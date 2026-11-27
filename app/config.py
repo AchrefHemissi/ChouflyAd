@@ -1,0 +1,78 @@
+"""All settings in one place. Values come from the .env file next to README.md."""
+import json
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
+
+PROJECTS_DIR = Path(os.getenv("PROJECTS_DIR", ROOT / "projects"))
+PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+
+# MOCK_MODE=1 -> no paid API is called. Everything is faked locally so you can
+# test the whole flow for free.
+MOCK_MODE = os.getenv("MOCK_MODE", "1") == "1"
+
+# --- API keys -------------------------------------------------------------
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
+FAL_KEY = os.getenv("FAL_KEY", "")
+if FAL_KEY:
+    os.environ["FAL_KEY"] = FAL_KEY  # fal_client reads it from the environment
+
+# --- Script writer (Claude) ----------------------------------------------
+CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
+
+# --- Voice (ElevenLabs speech-to-speech) ----------------------------------
+ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "")
+ELEVENLABS_STS_MODEL = os.getenv("ELEVENLABS_STS_MODEL", "eleven_multilingual_sts_v2")
+
+# --- fal.ai models ----------------------------------------------------------
+# Model IDs change often. If fal.ai renames one, change it here (or in .env).
+FAL_IMAGE_MODEL = os.getenv("FAL_IMAGE_MODEL", "fal-ai/nano-banana")            # text -> image (actor)
+FAL_EDIT_MODEL = os.getenv("FAL_EDIT_MODEL", "fal-ai/nano-banana/edit")         # actor + product photos -> scene image
+FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman")  # image + audio -> talking video
+FAL_VIDEO_MODEL = os.getenv("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")  # image -> b-roll
+
+# Extra arguments sent to each model (JSON in .env), e.g. FAL_LIPSYNC_EXTRA={"resolution":"1080p"}
+def _json_env(name, default):
+    raw = os.getenv(name)
+    if not raw:
+        return default
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        print(f"[config] {name} is not valid JSON, ignoring it")
+        return default
+
+FAL_IMAGE_EXTRA = _json_env("FAL_IMAGE_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg"})
+FAL_EDIT_EXTRA = _json_env("FAL_EDIT_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg"})
+FAL_LIPSYNC_EXTRA = _json_env("FAL_LIPSYNC_EXTRA", {})
+FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distort, low quality, extra fingers, deformed clothes, text, logo"})
+
+# --- Cost estimates (USD) used for the cost log ----------------------------
+# Check them against your real bills and adjust.
+COST = {
+    "script": float(os.getenv("COST_SCRIPT", "0.03")),                 # one Claude call (estimate)
+    "voice_per_sec": float(os.getenv("COST_VOICE_PER_SEC", "0.0035")),  # ElevenLabs STS (estimate)
+    "image": float(os.getenv("COST_IMAGE", "0.0398")),                  # nano-banana, per image
+    "lipsync_per_sec": float(os.getenv("COST_LIPSYNC_PER_SEC", "0.14")),  # omnihuman, per second
+    "video_per_sec": float(os.getenv("COST_VIDEO_PER_SEC", "0.07")),    # kling 2.5 turbo pro, per second
+}
+USD_TO_TND = float(os.getenv("USD_TO_TND", "2.95"))
+
+# --- Final video -----------------------------------------------------------
+WIDTH, HEIGHT, FPS = 1080, 1920, 30
+MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.12"))
+FONT_PATH = os.getenv("FONT_PATH", "")
+FONT_CANDIDATES = [
+    FONT_PATH,
+    "C:/Windows/Fonts/arialbd.ttf",
+    "C:/Windows/Fonts/tahomabd.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "/Library/Fonts/Arial Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf",
+]

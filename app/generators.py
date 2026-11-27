@@ -1,0 +1,194 @@
+"""Calls to the paid AI services (or local fakes in MOCK_MODE)."""
+import shutil
+from pathlib import Path
+
+import requests
+
+from . import config, media, store
+
+TIMEOUT = 600
+
+
+# ---------------------------------------------------------------- helpers
+def _download(url: str, dst: Path) -> Path:
+    with requests.get(url, stream=True, timeout=TIMEOUT) as r:
+        r.raise_for_status()
+        with open(dst, "wb") as f:
+            for chunk in r.iter_content(1 << 16):
+                f.write(chunk)
+    return dst
+
+
+def _fal_url(pid: str, rel: str) -> str:
+    """Upload a project file to fal.ai storage once and reuse the URL."""
+    p = store.load(pid)
+    if rel in p["fal_urls"]:
+        return p["fal_urls"][rel]
+    import fal_client
+
+    url = fal_client.upload_file(store.pdir(pid) / rel)
+    with store.edit(pid) as p:
+        p["fal_urls"][rel] = url
+    return url
+
+
+def _fal(model: str, args: dict) -> dict:
+    if not config.FAL_KEY:
+        raise RuntimeError("FAL_KEY is missing in .env")
+    import fal_client
+
+    return fal_client.subscribe(model, arguments=args, client_timeout=TIMEOUT)
+
+
+def _first_image_url(result: dict) -> str:
+    imgs = result.get("images") or ([result["image"]] if result.get("image") else [])
+    if not imgs:
+        raise RuntimeError(f"No image in result: {str(result)[:300]}")
+    return imgs[0]["url"]
+
+
+def _video_url(result: dict) -> str:
+    v = result.get("video")
+    if isinstance(v, dict) and v.get("url"):
+        return v["url"]
+    if isinstance(v, str):
+        return v
+    raise RuntimeError(f"No video in result: {str(result)[:300]}")
+
+
+# ---------------------------------------------------------------- voice
+def list_voices() -> list[dict]:
+    if config.MOCK_MODE or not config.ELEVENLABS_API_KEY:
+        return [{"voice_id": "mock", "name": "Mock voice (your own recording)"}]
+    r = requests.get("https://api.elevenlabs.io/v1/voices",
+                     headers={"xi-api-key": config.ELEVENLABS_API_KEY}, timeout=60)
+    r.raise_for_status()
+    return [{"voice_id": v["voice_id"], "name": v["name"]} for v in r.json().get("voices", [])]
+
+
+def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
+    """Your recording -> pro AI voice that keeps your Tunisian accent (speech-to-speech)."""
+    d = store.pdir(pid)
+    line = store.load(pid)["script"]["lines"][i]
+    if not line["recording"]:
+        raise RuntimeError("Record this line first.")
+    wav = media.to_wav(d / line["recording"], d / "tmp" / f"line{i}.wav")
+    out = d / "audio" / f"line{i}_voice.mp3"
+
+    if config.MOCK_MODE:
+        media.to_mp3(wav, out)
+    else:
+        if not config.ELEVENLABS_API_KEY:
+            raise RuntimeError("ELEVENLABS_API_KEY is missing in .env")
+        voice_id = voice_id or config.ELEVENLABS_VOICE_ID
+        if not voice_id:
+            raise RuntimeError("Choose an ElevenLabs voice first.")
+        with open(wav, "rb") as f:
+            r = requests.post(
+                f"https://api.elevenlabs.io/v1/speech-to-speech/{voice_id}",
+                params={"output_format": "mp3_44100_128"},
+                headers={"xi-api-key": config.ELEVENLABS_API_KEY},
+                files={"audio": ("line.wav", f, "audio/wav")},
+                data={"model_id": config.ELEVENLABS_STS_MODEL, "remove_background_noise": "true"},
+                timeout=TIMEOUT,
+            )
+        if r.status_code != 200:
+            raise RuntimeError(f"ElevenLabs error {r.status_code}: {r.text[:300]}")
+        out.write_bytes(r.content)
+    secs = media.duration(out)
+    store.add_cost(pid, f"voice line {i + 1}", 0 if config.MOCK_MODE else secs * config.COST["voice_per_sec"])
+    return str(out.relative_to(d)), secs
+
+
+# ---------------------------------------------------------------- images
+def make_actor(pid: str) -> str:
+    p = store.load(pid)
+    d = store.pdir(pid)
+    prompt = p["script"]["actor_prompt"] + ", vertical portrait photo, plain background, looking at camera, photorealistic"
+    n = len(list((d / "images").glob("actor_*.jpg")))
+    out = d / "images" / f"actor_{n}.jpg"
+    if config.MOCK_MODE:
+        media.placeholder_image(out, "ACTOR: " + prompt, (40, 30, 60))
+    else:
+        res = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, **config.FAL_IMAGE_EXTRA})
+        _download(_first_image_url(res), out)
+    store.add_cost(pid, "actor image", 0 if config.MOCK_MODE else config.COST["image"])
+    return str(out.relative_to(d))
+
+
+def make_scene_image(pid: str, j: int) -> str:
+    p = store.load(pid)
+    d = store.pdir(pid)
+    scene = p["script"]["scenes"][j]
+    n = len(list((d / "images").glob(f"scene{j}_*.jpg")))
+    out = d / "images" / f"scene{j}_{n}.jpg"
+    if config.MOCK_MODE:
+        media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}): {scene['image_prompt']}")
+    else:
+        refs = []
+        if p["actor"]["image"]:
+            refs.append(_fal_url(pid, p["actor"]["image"]))
+        refs += [_fal_url(pid, ph) for ph in p["photos"][:4]]
+        if not refs:
+            raise RuntimeError("Upload product photos and make the actor first.")
+        prompt = (
+            f"{scene['image_prompt']}. "
+            + ("The person must be exactly the same person as in the first reference image. " if p["actor"]["image"] else "")
+            + "Any clothing or product shown must match the product reference images exactly "
+              "(same cut, colour, seams, piping and details). Photorealistic, vertical 9:16 phone photo, no text, no logos."
+        )
+        res = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, **config.FAL_EDIT_EXTRA})
+        _download(_first_image_url(res), out)
+    store.add_cost(pid, f"scene {j + 1} image", 0 if config.MOCK_MODE else config.COST["image"])
+    return str(out.relative_to(d))
+
+
+# ---------------------------------------------------------------- video clips
+def make_scene_clip(pid: str, j: int) -> str:
+    p = store.load(pid)
+    d = store.pdir(pid)
+    scene = p["script"]["scenes"][j]
+    if not scene["image"]:
+        raise RuntimeError("Make this scene's image first.")
+    line = p["script"]["lines"][scene["line"]] if scene["line"] is not None else None
+    n = len(list((d / "clips").glob(f"scene{j}_*.mp4")))
+    out = d / "clips" / f"scene{j}_{n}.mp4"
+
+    if scene["type"] == "talking":
+        if not line or not line["converted"]:
+            raise RuntimeError("Convert this scene's voice line first.")
+        secs = line["duration"]
+        if secs > 29.5:
+            raise RuntimeError("Line is too long for lip sync (max 30 s). Split it.")
+        if config.MOCK_MODE:
+            media.placeholder_clip(d / scene["image"], out, secs, d / line["converted"])
+        else:
+            res = _fal(config.FAL_LIPSYNC_MODEL, {
+                "image_url": _fal_url(pid, scene["image"]),
+                "audio_url": _fal_url(pid, line["converted"]),
+                **config.FAL_LIPSYNC_EXTRA,
+            })
+            _download(_video_url(res), out)
+        store.add_cost(pid, f"scene {j + 1} lip sync", 0 if config.MOCK_MODE else secs * config.COST["lipsync_per_sec"])
+    else:
+        need = line["duration"] if line and line["converted"] else scene["duration"]
+        gen_secs = 10 if need > 5.2 else 5
+        if config.MOCK_MODE:
+            media.placeholder_clip(d / scene["image"], out, gen_secs)
+        else:
+            prompt = (scene["motion_prompt"] or "slow cinematic camera push-in") + \
+                ", photorealistic, smooth motion, keep the clothes exactly as in the image"
+            res = _fal(config.FAL_VIDEO_MODEL, {
+                "prompt": prompt, "image_url": _fal_url(pid, scene["image"]),
+                "duration": str(gen_secs), **config.FAL_VIDEO_EXTRA,
+            })
+            _download(_video_url(res), out)
+        store.add_cost(pid, f"scene {j + 1} b-roll", 0 if config.MOCK_MODE else gen_secs * config.COST["video_per_sec"])
+    return str(out.relative_to(d))
+
+
+def copy_into(pid: str, src: Path, sub: str, name: str) -> str:
+    d = store.pdir(pid)
+    dst = d / sub / name
+    shutil.copyfile(src, dst)
+    return str(dst.relative_to(d))

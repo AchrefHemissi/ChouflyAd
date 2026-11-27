@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derja Ad Studio</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <div class="logo">Derja Ad Studio</div>
+  <div id="status" class="status"></div>
+</header>
+
+<div class="layout">
+  <aside>
+    <button class="primary wide" id="newBtn">+ New ad</button>
+    <form id="newForm" class="card hidden">
+      <label>Ad name<input name="name" placeholder="Hares – pack baggy + compression"></label>
+      <label>Brand<input name="brand" placeholder="Hares"></label>
+      <label>Products, prices, offer (Derja / Arabizi / French is fine)
+        <textarea name="info" rows="7" placeholder="baggy wa7dou b 49dt, compression ..."></textarea></label>
+      <label>Product photos<input type="file" name="photos" accept="image/*" multiple></label>
+      <button class="primary" type="submit">Create</button>
+    </form>
+    <h4>Your ads</h4>
+    <div id="projects"></div>
+  </aside>
+
+  <main id="main">
+    <div class="empty">Create a new ad or pick one on the left.</div>
+  </main>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

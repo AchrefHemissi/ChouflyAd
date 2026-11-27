@@ -1,0 +1,80 @@
+"""Small FFmpeg helpers and the placeholder media used in MOCK_MODE."""
+import shutil
+import subprocess
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+from . import config
+
+
+def run(cmd: list[str]) -> None:
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("FFmpeg failed:\n" + r.stderr[-1500:])
+
+
+def check_ffmpeg() -> bool:
+    return bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
+
+
+def duration(path: Path) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                        "-of", "default=nw=1:nk=1", str(path)], capture_output=True, text=True)
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+def to_wav(src: Path, dst: Path) -> Path:
+    """Browser recordings are webm/ogg; convert to clean 44.1 kHz mono WAV."""
+    run(["ffmpeg", "-y", "-i", str(src), "-ac", "1", "-ar", "44100", str(dst)])
+    return dst
+
+
+def to_mp3(src: Path, dst: Path) -> Path:
+    run(["ffmpeg", "-y", "-i", str(src), "-ac", "1", "-ar", "44100", "-b:a", "128k", str(dst)])
+    return dst
+
+
+def font(size: int) -> ImageFont.FreeTypeFont:
+    for c in config.FONT_CANDIDATES:
+        if c and Path(c).exists():
+            return ImageFont.truetype(c, size)
+    return ImageFont.load_default(size)
+
+
+def placeholder_image(dst: Path, label: str, color=(30, 30, 38)) -> Path:
+    img = Image.new("RGB", (config.WIDTH, config.HEIGHT), color)
+    d = ImageDraw.Draw(img)
+    f = font(44)
+    words, lines, cur = label.split(), [], ""
+    for w in words:
+        if len(cur) + len(w) > 34:
+            lines.append(cur)
+            cur = w
+        else:
+            cur = (cur + " " + w).strip()
+    lines.append(cur)
+    y = 760
+    d.text((60, 640), "MOCK IMAGE", font=font(64), fill=(255, 200, 60))
+    for ln in lines[:12]:
+        d.text((60, y), ln, font=f, fill=(235, 235, 235))
+        y += 60
+    img.save(dst, quality=90)
+    return dst
+
+
+def placeholder_clip(image: Path, dst: Path, seconds: float, audio: Path | None = None) -> Path:
+    """A slow zoom on the image, like a cheap b-roll / talking shot."""
+    frames = max(1, int(seconds * config.FPS))
+    vf = (f"scale={config.WIDTH * 2}:{config.HEIGHT * 2},"
+          f"zoompan=z='min(zoom+0.0015,1.15)':d={frames}:s={config.WIDTH}x{config.HEIGHT}:fps={config.FPS}")
+    cmd = ["ffmpeg", "-y", "-loop", "1", "-i", str(image)]
+    if audio:
+        cmd += ["-i", str(audio)]
+    cmd += ["-vf", vf, "-t", f"{seconds:.2f}", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+    cmd += (["-c:a", "aac", "-shortest"] if audio else ["-an"])
+    run(cmd + [str(dst)])
+    return dst

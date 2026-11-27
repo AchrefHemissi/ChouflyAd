@@ -1,0 +1,52 @@
+:root{--bg:#0f1115;--panel:#171a21;--card:#1e222b;--line:#2b303b;--txt:#e8e9ec;--mut:#9aa0ab;--acc:#e0b64a;--ok:#4cc38a;--err:#ff6b6b;--run:#5aa2ff}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--txt)}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{font-weight:700;letter-spacing:.3px}
+.status{font-size:13px;color:var(--mut);display:flex;gap:10px;flex-wrap:wrap}
+.pill{padding:2px 9px;border-radius:99px;border:1px solid var(--line)}
+.pill.on{color:var(--ok);border-color:#2f6b50}.pill.off{color:var(--err);border-color:#6b2f2f}.pill.mock{color:var(--acc);border-color:#6b5a2f}
+.layout{display:grid;grid-template-columns:300px 1fr;min-height:calc(100vh - 50px)}
+aside{border-right:1px solid var(--line);padding:16px;background:var(--panel)}
+aside h4{margin:18px 0 8px;color:var(--mut);font-weight:600}
+main{padding:20px 26px;max-width:1200px}
+.empty{color:var(--mut);margin-top:60px;text-align:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+section.card h2{margin:0 0 4px;font-size:17px}
+section.card .hint{color:var(--mut);font-size:13px;margin:0 0 12px}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
+input,textarea,select{width:100%;margin-top:4px;background:#11141a;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+textarea{resize:vertical}
+.rtl{direction:rtl;text-align:right;font-size:17px}
+button{background:#2a2f3a;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 13px;font:inherit;cursor:pointer}
+button:hover{border-color:#4a5162}
+button.primary{background:var(--acc);color:#1b1606;border-color:var(--acc);font-weight:600}
+button.rec{background:#a8323a;border-color:#a8323a}
+button:disabled{opacity:.45;cursor:not-allowed}
+.wide{width:100%}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.proj{padding:9px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.proj:hover{background:var(--card)}.proj.active{background:var(--card);border-color:var(--line)}
+.proj small{display:block;color:var(--mut)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumbs img{width:90px;height:90px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.scene{background:#161920;border:1px solid var(--line);border-radius:10px;padding:12px}
+.scene .media{display:flex;gap:8px;margin:8px 0}
+.scene img,.scene video{width:110px;aspect-ratio:9/16;object-fit:cover;border-radius:6px;background:#0b0d11;border:1px solid var(--line)}
+.ph{width:110px;aspect-ratio:9/16;border-radius:6px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:12px;text-align:center}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;background:#2a2f3a;color:var(--mut);margin-right:6px}
+.tag.talking{background:#3a2f12;color:var(--acc)}
+.st{font-size:12px}.st.running{color:var(--run)}.st.done{color:var(--ok)}.st.error{color:var(--err)}
+.err{color:var(--err);font-size:13px;white-space:pre-wrap}
+.line{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:#161920}
+.line .say{direction:rtl;text-align:right;font-size:21px;line-height:1.6;margin:4px 0 10px}
+audio{height:34px;vertical-align:middle}
+table{width:100%;border-collapse:collapse}
+td,th{border-bottom:1px solid var(--line);padding:6px;vertical-align:top;font-size:13px;text-align:left}
+th{color:var(--mut);font-weight:600}
+.small{font-size:12px;color:var(--mut)}
+.hidden{display:none}
+video.final{width:300px;aspect-ratio:9/16;border-radius:10px;background:#000}
+.costs{font-size:13px;color:var(--mut)}
+@media (max-width:820px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}}
