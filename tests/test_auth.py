@@ -46,3 +46,10 @@ def test_pages_redirect_by_login_state(client, user):
     anon = TestClient(app)
     assert anon.get("/app", follow_redirects=False).headers["location"] == "/login"
     assert anon.get("/api/projects").status_code == 401
+
+
+def test_static_files_are_revalidated(client):
+    r = client.get("/static/js/i18n.js")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+    etag = r.headers["etag"]
+    assert client.get("/static/js/i18n.js", headers={"If-None-Match": etag}).status_code == 304
