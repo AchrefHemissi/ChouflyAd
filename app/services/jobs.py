@@ -104,6 +104,27 @@ def voice(pid, i):
     _start(pid, f"voice line={i + 1}", st, work, credits.hold(pid, f"voice line {i + 1}", credits.PRICE["voice_line"]))
 
 
+# ---- the whole script in one take
+def take(pid):
+    n = len(projects.load(pid)["script"]["lines"])
+
+    def st(s, e):
+        with projects.edit(pid) as p:
+            for l in p["script"]["lines"]:
+                l["st"], l["err"] = s, e
+
+    def work():
+        pieces = generators.convert_take(pid, projects.load(pid).get("voice_id", ""))
+        with projects.edit(pid) as p:
+            for i, (rec, rel, secs) in enumerate(pieces):
+                p["script"]["lines"][i].update(recording=rec, converted=rel, duration=secs, st="done", err="")
+            for sc in p["script"]["scenes"]:   # new voice -> old lip-sync clips no longer match
+                if sc["type"] == "talking" and sc["clip"]:
+                    sc.update(clip="", st_clip="idle", err=status("voice_changed"))
+
+    _start(pid, "voice take", st, work, credits.hold(pid, "voice (one take)", credits.PRICE["voice_line"] * n))
+
+
 # ---- actor
 def actor(pid):
     def st(s, e):

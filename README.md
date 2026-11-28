@@ -98,13 +98,20 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
 ## 7. Tips for good results
 
 - **Voice:** quiet room (a closet full of clothes is perfect), phone/mic ~20 cm away, read like a real ad with energy.
-  Keep each line short (4–6 s): lip sync looks better and costs less.
+  The actor's face and body follow the energy of your voice: a flat reading gives a flat actor.
+- **Record the whole script in one take** (top of the Voice step). Read every line one after the other with a short
+  pause between lines. The app converts it once, cuts it at the pauses, and the pieces join back with no gap, so the
+  ad sounds like one person talking, not separate clips. You can still re-record one line on its own afterwards.
+  Aim for 25–35 s in total: longer ads cost more credits and lose viewers.
 - **Product photos:** clear, front view, plain background. The image model copies them, so check every scene image
   against the real product (cut, seams, piping) before making its clip.
 - **Actor:** regenerate until you like the face *before* making scenes. Changing the actor later means redoing the scenes.
 - **On-screen text** works best in Latin letters / numbers ("131 DT → 99 DT", "Commandi tawa").
   For full Derja captions, add them in CapCut after downloading.
-- **Music:** only use music you have the right to use in ads.
+- **Music:** only use music you have the right to use in ads. Music runs under the whole ad, which is a big part
+  of what makes the scenes feel like one video. Put a track you have the rights to at
+  `web/assets/music/default.mp3` (or set `DEFAULT_MUSIC` in `.env`): every ad without its own music uses it.
+- **Scene joins:** scenes cross-fade in 0.2 s (`SCENE_FADE`, 0 for hard cuts). The voice is never cross-faded.
 - **Before posting:** have a Tunisian listen, and tick the *AI-generated* label on Meta/TikTok.
 
 ## 8. Where things are saved

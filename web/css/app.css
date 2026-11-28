@@ -335,3 +335,8 @@ main.settings{max-width:860px}
 .buy b{font-weight:500;font-size:14px}.buy span{font-size:13.5px;font-variant-numeric:tabular-nums}.buy small{color:var(--muted);font-size:12.5px}
 .plan-name{font-size:20px;font-weight:400}
 .ad-link{color:var(--ink);text-decoration:none}.ad-link:hover{text-decoration:underline}
+
+.take-card{margin-bottom:22px}
+.take-card .muted{margin:6px 0 10px;max-width:62ch}
+.say-all{margin:0 0 14px;padding-inline-start:22px;font-size:17px;line-height:1.7}
+.or-lines{font-size:15px;font-weight:500;color:var(--ink-2);margin:0 0 12px}

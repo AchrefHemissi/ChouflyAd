@@ -1,0 +1,57 @@
+"""One take for the whole script: cut at the pauses, joined back with no gap."""
+from app.services.generators import split_points
+
+
+def test_cuts_land_in_the_middle_of_the_nearest_pauses():
+    # three sentences of 2 s, 3 s and 1.5 s with pauses of 0.5 s and 0.6 s between them
+    pauses = [(2.12, 2.62), (5.62, 6.22)]
+    cuts = split_points(7.84, pauses, ["Asma3 hedhy w 9oli", "Baggy wa7dou b 49dt w compression b 39dt", "Commandi tawa"])
+    assert cuts == [2.37, 5.92]
+
+
+def test_a_short_breath_inside_a_sentence_loses_to_the_real_pause():
+    pauses = [(1.0, 1.2), (2.1, 2.7)]          # a breath at 1.1 s, the sentence ends at 2.4 s
+    assert split_points(5.0, pauses, ["aaaa aaaa", "bbbb bbbb bbbb"]) == [2.4]
+
+
+def test_no_pause_near_means_a_cut_at_the_estimate():
+    assert split_points(10.0, [], ["aaaa", "aaaa"]) == [5.0]
+    assert split_points(4.0, [(0.1, 0.3)], ["one"]) == []
+
+
+def test_every_line_gets_a_piece_even_with_few_pauses():
+    cuts = split_points(6.0, [(2.9, 3.1)], ["a", "b", "c", "d"])
+    assert len(cuts) == 3 and cuts == sorted(cuts) and cuts[0] >= 0.4 and cuts[-1] <= 5.6
+
+
+def test_join_keeps_the_ad_length(tmp_path):
+    from pathlib import Path
+    from app.services import assemble
+    cmd = assemble.join_command([Path("a.mov"), Path("b.mov"), Path("c.mov")], [2.4, 3.6, 2.0],
+                                tmp_path / "o.mp4", Path("m.mp3"), None)
+    graph = cmd[cmd.index("-filter_complex") + 1]
+    assert "offset=2.400" in graph and "offset=6.000" in graph        # scene 2 starts with its voice
+    assert "concat=n=3:v=0:a=1[voice]" in graph and "atrim=duration=8.000" in graph
+
+
+def test_take_upload_fills_every_line(client, user, tmp_path):
+    import time
+    from tests.test_projects import new_ad
+    ad = new_ad(client)
+    client.put(f"/api/projects/{ad['id']}/script", json={"actor_prompt": "", "lines": [{"text": "Asma3 hedhy"}, {"text": "Commandi tawa"}],
+               "scenes": [{"type": "talking", "line": 0}, {"type": "talking", "line": 1}]})
+    client.post("/api/account/consent", json={"kind": "voice"})
+    import subprocess
+    wav = tmp_path / "take.wav"      # two "sentences" with a pause between them
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=300:d=1.5", "-f", "lavfi",
+                    "-i", "anullsrc=r=44100:cl=mono:d=0.6", "-f", "lavfi", "-i", "sine=f=400:d=1.5",
+                    "-filter_complex", "[0][1][2]concat=n=3:v=0:a=1", str(wav)], check=True)
+    take = wav.read_bytes()
+    r = client.post(f"/api/projects/{ad['id']}/take", files={"audio": ("take.wav", take, "audio/wav")})
+    assert r.status_code == 202, r.text
+    for _ in range(100):
+        lines = client.get(f"/api/projects/{ad['id']}").json()["script"]["lines"]
+        if all(l["st"] in ("done", "error") for l in lines):
+            break
+        time.sleep(0.1)
+    assert all(l["st"] == "done" and l["converted"] and l["duration"] > 0.4 for l in lines), lines

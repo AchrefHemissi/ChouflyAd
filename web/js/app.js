@@ -598,6 +598,19 @@ async function renderVoice() {
   const L = P.script.lines;
   $("#body").innerHTML = `
     <label class="voice-pick">${t("ai_voice")}<select id="voiceSel"><option>${t("loading")}</option></select></label>
+    <div class="prompt take-card ${recLine === "take" ? "is-rec" : ""}" data-prompt="take">
+      <div class="p-top"><strong>${t("take_title")}</strong>${badge(takeState(L))}</div>
+      <p class="muted">${t("take_hint")}</p>
+      <ol class="say-all" dir="rtl">${L.map((l) => `<li>${esc(l.text)}</li>`).join("")}</ol>
+      <div class="p-row">
+        <button class="rec" data-rec="take" aria-label="${t("record")}"></button>
+        <span class="rec-label" data-timer="take">${P.take ? t("record_again") : t("record")}</span>
+        <span class="spacer"></span>
+        ${P.take ? `<div class="take"><small>${t("your_rec")}</small><audio controls preload="none" src="${file(P.take)}"></audio></div>` : ""}
+      </div>
+      <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="take"></label></div>
+    </div>
+    <h3 class="or-lines">${t("or_by_line")}</h3>
     <div class="prompts">${L.map((l, i) => `<div class="prompt ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
       <div class="p-top"><span class="n">${i + 1}</span>${badge(l.st)}</div>
       <p class="say" dir="rtl">${esc(l.text)}</p>
@@ -611,11 +624,12 @@ async function renderVoice() {
       <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="${i}"></label>
         ${l.recording && l.st !== "running" ? `<button class="link" data-conv="${i}">${t("convert_again")}</button>` : ""}</div>
       ${l.err ? `<div class="err" role="alert">${esc(errText(l.err))}</div>` : ""}</div>`).join("")}</div>`;
-  $$("[data-rec]").forEach((b) => (b.onclick = () => toggleRecord(+b.dataset.rec)));
+  const key = (v) => (v === "take" ? "take" : +v);
+  $$("[data-rec]").forEach((b) => (b.onclick = () => toggleRecord(key(b.dataset.rec))));
   $$("[data-conv]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/lines/${b.dataset.conv}/convert`))));
   $$("[data-up-audio]").forEach((inp) => (inp.onchange = async () => {
     const f = inp.files[0]; inp.value = "";
-    if (f && (await ensureVoiceConsent())) sendAudio(+inp.dataset.upAudio, f, f.name);
+    if (f && (await ensureVoiceConsent())) sendAudio(key(inp.dataset.upAudio), f, f.name);
   }));
   try {
     const voices = window.VOICES || (window.VOICES = await api("/api/voices"));
@@ -649,15 +663,23 @@ async function toggleRecord(i) {
     await sendAudio(i, new Blob(chunks, { type }), type.includes("ogg") ? "rec.ogg" : type.includes("mp4") ? "rec.m4a" : "rec.webm");
   };
   recorder.start();
-  $$("[data-prompt]").forEach((p) => p.classList.toggle("is-rec", +p.dataset.prompt === i));
-  $$("[data-rec]").forEach((b) => { const on = +b.dataset.rec === i; b.classList.toggle("on", on); b.disabled = !on; b.setAttribute("aria-label", on ? t("stop") : t("record")); });
+  $$("[data-prompt]").forEach((p) => p.classList.toggle("is-rec", p.dataset.prompt === String(i)));
+  $$("[data-rec]").forEach((b) => { const on = b.dataset.rec === String(i); b.classList.toggle("on", on); b.disabled = !on; b.setAttribute("aria-label", on ? t("stop") : t("record")); });
   const lab = $(`[data-timer='${i}']`); lab.classList.add("timer");
   const tick = () => { const s = Math.floor((Date.now() - recStart) / 1000); lab.textContent = `${t("stop")} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   tick(); recTick = setInterval(tick, 250);
 }
+// The one-take card's status: what all the lines say together.
+function takeState(L) {
+  if (L.some((l) => l.st === "running")) return "running";
+  if (L.some((l) => l.st === "error")) return "error";
+  return P.take && L.every((l) => l.st === "done") ? "done" : "idle";
+}
 async function sendAudio(i, blob, name) {
   const fd = new FormData(); fd.append("audio", blob, name);
-  try { await api(`/api/projects/${P.id}/lines/${i}/recording`, { method: "POST", body: fd }); toast(t("line_saved", { n: i + 1 })); } catch (_) {}
+  const take = i === "take";
+  const url = take ? `/api/projects/${P.id}/take` : `/api/projects/${P.id}/lines/${i}/recording`;
+  try { await api(url, { method: "POST", body: fd }); toast(take ? t("take_saved") : t("line_saved", { n: i + 1 })); } catch (_) {}
   quiet(refresh)();
 }
 

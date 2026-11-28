@@ -121,13 +121,7 @@ def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
     if config.MOCK_MODE:
         media.to_mp3(wav, out)
     else:
-        if not config.ELEVENLABS_API_KEY:
-            raise AppError("missing_key", service="ElevenLabs", key="ELEVENLABS_API_KEY")
-        if voice_id == "mock":  # left over from test mode
-            voice_id = ""
-        voice_id = voice_id or config.ELEVENLABS_VOICE_ID
-        if not voice_id:
-            raise AppError("pick_voice")
+        voice_id = _voice_id(voice_id)
         try:
             r = _elevenlabs_sts(wav, voice_id)
         except requests.RequestException as e:
@@ -144,6 +138,97 @@ def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
     if config.MOCK_MODE:
         costs.elevenlabs_call(pid, f"voice line {i + 1}", media.duration(wav))
     return str(out.relative_to(d)), secs
+
+
+# ---------------------------------------------------------------- one take for the whole script
+def split_points(total: float, pauses: list[tuple[float, float]], texts: list[str]) -> list[float]:
+    """Where to cut one recording of the whole script into its lines.
+
+    Each line's share of the recording is guessed from its length in letters; each cut then moves
+    to the middle of the nearest pause, so no word is cut and each piece keeps half of the breath
+    on each side. Played back to back, the pieces are the original take again."""
+    n = len(texts)
+    if n <= 1:
+        return []
+    weights = [max(1, len("".join(t.split()))) for t in texts]
+    cuts, used, done = [], set(), 0.0
+    for k in range(1, n):
+        target = total * sum(weights[:k]) / sum(weights)
+        lo = cuts[-1] + 0.4 if cuts else 0.4                     # every piece at least 0.4 s
+        hi = total - 0.4 * (n - k)
+        best = None
+        for idx, (a, b) in enumerate(pauses):
+            mid = (a + b) / 2
+            if idx in used or not lo <= mid <= hi:
+                continue
+            # a long pause is a better place to cut than a short one at the same distance
+            score = abs(mid - target) - min(b - a, 1.0) * 0.5
+            if best is None or score < best[0]:
+                best = (score, idx, mid)
+        if best and abs(best[2] - target) < max(2.5, total * 0.15):
+            used.add(best[1])
+            done = best[2]
+        else:
+            done = min(max(target, lo), hi)                       # no pause near: cut at the estimate
+        cuts.append(round(done, 3))
+    return cuts
+
+
+def convert_take(pid: str, voice_id: str) -> list[tuple[str, str, float]]:
+    """The whole script recorded in one go -> one AI voice -> one piece per line.
+
+    Recording in one take keeps the rhythm and the energy of a real person talking, and the pieces
+    join without a gap, so the ad sounds like one continuous video."""
+    p = projects.load(pid)
+    d = projects.pdir(pid)
+    lines = p["script"]["lines"]
+    if not p.get("take"):
+        raise AppError("record_first", n=1)
+    wav = media.to_wav(d / p["take"], d / "tmp" / "take.wav")
+    media.trim_silence(wav, wav)
+    voice = d / "audio" / "take_voice.mp3"
+    if config.MOCK_MODE:
+        media.to_mp3(wav, voice)
+        costs.elevenlabs_call(pid, "voice (one take)", media.duration(wav))
+    else:
+        voice_id = _voice_id(voice_id)
+        try:
+            r = _elevenlabs_sts(wav, voice_id)
+        except requests.RequestException as e:
+            raise provider_error("elevenlabs", exc=e) from e
+        if r.status_code != 200:
+            raise provider_error("elevenlabs", status=r.status_code, text=r.text[:300])
+        voice.write_bytes(r.content)
+        used = r.headers.get("character-cost") or r.headers.get("x-character-count")
+        costs.elevenlabs_call(pid, "voice (one take)", media.duration(wav), float(used) if used else None,
+                              r.headers.get("request-id"))
+    media.trim_silence(voice, voice)
+    texts = [l["text"] for l in lines]
+    voice_parts = _split(voice, texts, d / "audio", "line{i}_voice.mp3")
+    # your own recording is cut the same way, so any single line can later be re-recorded or reconverted alone
+    rec_parts = _split(wav, texts, d / "audio", "line{i}_rec_take.wav")
+    return [(rec, v, secs) for (rec, _), (v, secs) in zip(rec_parts, voice_parts)]
+
+
+def _split(src: Path, texts: list[str], folder: Path, name: str) -> list[tuple[str, float]]:
+    total = media.duration(src)
+    edges = [0.0, *split_points(total, media.silences(src), texts), total]
+    out = []
+    for i in range(len(texts)):
+        piece = media.cut(src, folder / name.format(i=i), edges[i], edges[i + 1])
+        out.append((f"{folder.name}/{piece.name}", media.duration(piece)))
+    return out
+
+
+def _voice_id(voice_id: str) -> str:
+    if not config.ELEVENLABS_API_KEY:
+        raise AppError("missing_key", service="ElevenLabs", key="ELEVENLABS_API_KEY")
+    if voice_id == "mock":  # left over from test mode
+        voice_id = ""
+    voice_id = voice_id or config.ELEVENLABS_VOICE_ID
+    if not voice_id:
+        raise AppError("pick_voice")
+    return voice_id
 
 
 # ---------------------------------------------------------------- images

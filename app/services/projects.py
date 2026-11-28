@@ -170,6 +170,14 @@ def attach_recording(pid: str, i: int, rel: str) -> None:
         p["script"]["lines"][i].update(recording=rel, converted="", duration=0.0, st="idle", err="")
 
 
+def attach_take(pid: str, rel: str) -> None:
+    """One recording of the whole script: every line's AI voice will be redone from it."""
+    with edit(pid) as p:
+        p["take"] = rel
+        for l in p["script"]["lines"]:
+            l.update(recording="", converted="", duration=0.0, st="idle", err="")
+
+
 def set_music(pid: str, rel: str) -> None:
     with edit(pid) as p:
         p["music"] = rel

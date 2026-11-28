@@ -54,6 +54,28 @@ def trim_silence(src: Path, dst: Path, keep: float = 0.12, threshold: str = "-40
     return dst
 
 
+def silences(path: Path, threshold: str = "-35dB", min_len: float = 0.18) -> list[tuple[float, float]]:
+    """The pauses in a recording, as (start, end) in seconds."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af",
+                        f"silencedetect=noise={threshold}:d={min_len}", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    out, start = [], None
+    for ln in r.stderr.splitlines():
+        if "silence_start:" in ln:
+            start = float(ln.split("silence_start:")[1].split()[0])
+        elif "silence_end:" in ln and start is not None:
+            out.append((max(0.0, start), float(ln.split("silence_end:")[1].split()[0])))
+            start = None
+    return out
+
+
+def cut(src: Path, dst: Path, start: float, end: float) -> Path:
+    """A piece of a recording, re-encoded so it starts exactly at `start`."""
+    run(["ffmpeg", "-y", "-i", str(src), "-ss", f"{start:.3f}", "-to", f"{end:.3f}",
+         "-ac", "1", "-ar", "44100", "-b:a", "160k", str(dst)])
+    return dst
+
+
 def to_mp3(src: Path, dst: Path) -> Path:
     run(["ffmpeg", "-y", "-i", str(src), "-ac", "1", "-ar", "44100", "-b:a", "128k", str(dst)])
     return dst

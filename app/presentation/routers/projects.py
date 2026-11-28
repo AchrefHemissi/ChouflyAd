@@ -139,6 +139,20 @@ async def upload_recording(i: int, audio: UploadFile = File(...), p: dict = Depe
     return {"ok": True}
 
 
+@router.post("/{pid}/take", status_code=202)
+async def upload_take(audio: UploadFile = File(...), p: dict = Depends(owned_project),
+                      user: dict = Depends(current_user)):
+    """The whole script read in one go: cut into lines after the voice conversion."""
+    if not user["voice_consent"]:
+        raise AppError("voice_consent_required")
+    need_script(p)
+    dst, rel = projects.new_media_file(p["id"], "audio", audio_ext(audio, ".webm"), stem="take_rec")
+    await save_upload(audio, dst, MAX_AUDIO)
+    projects.attach_take(p["id"], rel)
+    jobs.take(p["id"])
+    return {"ok": True}
+
+
 @router.post("/{pid}/lines/{i}/convert", status_code=202)
 def convert_line(i: int, p: dict = Depends(owned_project)):
     check_index(need_script(p)["lines"], i, "Line")
