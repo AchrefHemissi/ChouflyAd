@@ -11,8 +11,8 @@ from typing import Callable, Iterator
 
 from sqlalchemy import select
 
-from .. import db
-from ..models import Project
+from ..infrastructure import db
+from ..infrastructure.models import Project
 
 _locks: dict[str, threading.RLock] = {}
 _locks_guard = threading.Lock()

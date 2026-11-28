@@ -8,8 +8,8 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import config, db
-from .routers import account, auth, files, health, pages, projects, system
+from .infrastructure import config, db
+from .presentation.routers import account, auth, files, health, pages, projects, system
 from .services import projects as project_service
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")

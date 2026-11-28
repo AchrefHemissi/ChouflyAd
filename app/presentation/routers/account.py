@@ -7,7 +7,7 @@ from starlette.background import BackgroundTask
 
 from ..deps import current_user
 from ..schemas import ConsentIn, DeleteAccountIn
-from ..services import accounts
+from ...services import accounts
 
 router = APIRouter(prefix="/api/account", tags=["account"])
 

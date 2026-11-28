@@ -5,7 +5,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]  # the repository folder
 load_dotenv(ROOT / ".env")
 
 WEB_DIR = ROOT / "web"

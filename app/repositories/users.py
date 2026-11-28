@@ -2,8 +2,8 @@
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from .. import db
-from ..models import Project, User
+from ..infrastructure import db
+from ..infrastructure.models import Project, User
 
 
 class EmailTaken(Exception):

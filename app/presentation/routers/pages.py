@@ -2,8 +2,8 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, RedirectResponse
 
-from ..config import WEB_DIR
-from ..services import accounts
+from ...infrastructure.config import WEB_DIR
+from ...services import accounts
 
 router = APIRouter(include_in_schema=False)
 

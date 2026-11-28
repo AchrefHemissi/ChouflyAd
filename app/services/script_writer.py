@@ -4,7 +4,7 @@ import json
 import re
 from pathlib import Path
 
-from .. import config
+from ..infrastructure import config
 
 SYSTEM = """You write short video ads for Tunisian e-commerce brands, in authentic Tunisian Derja.
 

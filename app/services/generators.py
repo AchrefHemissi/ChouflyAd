@@ -4,7 +4,7 @@ from pathlib import Path
 
 import requests
 
-from .. import config
+from ..infrastructure import config
 from . import media, projects
 
 TIMEOUT = 600

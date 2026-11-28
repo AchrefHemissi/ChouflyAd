@@ -3,7 +3,7 @@ import time
 import uuid
 from pathlib import Path
 
-from .. import config
+from ..infrastructure import config
 from ..repositories import media_files
 from ..repositories import projects as repo
 from ..repositories.projects import NotFound  # noqa: F401  (re-exported for callers)

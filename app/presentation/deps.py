@@ -1,7 +1,7 @@
 """Shared FastAPI dependencies: who is logged in, and may they touch this ad."""
 from fastapi import Depends, HTTPException, Request
 
-from .services import accounts, projects
+from ..services import accounts, projects
 
 
 def current_user(request: Request) -> dict:

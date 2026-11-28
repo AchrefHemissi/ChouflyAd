@@ -1,8 +1,10 @@
-"""Keeps the layers clean: each layer may only use the layer below it.
+"""Keeps the layers clean: each layer lives in its own folder and only uses the layers below it.
 
-    presentation  (routers/, deps.py, cli.py)   -> services only
-    services      (services/)                   -> repositories, never the database or HTTP directly
-    repositories  (repositories/)               -> database, files; never services or HTTP
+    app/main.py, app/cli.py        entry points: wire everything together
+    app/presentation/              routers, request schemas, permissions, CLI   -> services
+    app/services/                  business rules                               -> repositories
+    app/repositories/              data access (database, media folder, files)  -> infrastructure
+    app/infrastructure/            settings, database connection, tables, password hashing
 
 If this test fails, move the code to the right layer instead of loosening the rule.
 """
@@ -10,6 +12,8 @@ import ast
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent.parent / "app"
+ENTRY_POINTS = {"__init__.py", "main.py", "cli.py"}
+LAYERS = {"presentation", "services", "repositories", "infrastructure"}
 
 
 def imports_of(path: Path) -> set[str]:
@@ -27,13 +31,12 @@ def imports_of(path: Path) -> set[str]:
             else:
                 mod = node.module or ""
             out.add(mod)
-            out |= {f"{mod}.{a.name}" for a in node.names}   # "from .. import db" -> app.db
+            out |= {f"{mod}.{a.name}" for a in node.names}   # "from ..infrastructure import db" -> app.infrastructure.db
     return out
 
 
-def files(*parts: str) -> list[Path]:
-    target = APP.joinpath(*parts)
-    return sorted(target.glob("*.py")) if target.is_dir() else [target]
+def layer(name: str) -> list[Path]:
+    return sorted((APP / name).rglob("*.py"))
 
 
 def violations(paths: list[Path], forbidden: tuple[str, ...]) -> list[str]:
@@ -45,23 +48,28 @@ def violations(paths: list[Path], forbidden: tuple[str, ...]) -> list[str]:
     return sorted(set(bad))
 
 
-DATA = ("app.repositories", "app.models", "app.db", "sqlalchemy", "sqlite3")
-HTTP = ("fastapi", "starlette", "app.routers", "app.deps")
+STORAGE = ("app.infrastructure.db", "app.infrastructure.models", "sqlalchemy", "sqlite3")
+HTTP = ("fastapi", "starlette")
 
 
-def test_routers_and_deps_only_use_services():
-    assert violations(files("routers") + files("deps.py"), DATA) == []
+def test_app_root_only_holds_entry_points_and_layer_folders():
+    files = {p.name for p in APP.glob("*.py")}
+    folders = {p.name for p in APP.iterdir() if p.is_dir() and not p.name.startswith("__")}
+    assert files <= ENTRY_POINTS, f"move {sorted(files - ENTRY_POINTS)} into a layer folder"
+    assert folders == LAYERS
 
 
-def test_cli_only_uses_services():
-    # the CLI may run the database migrations at start-up (app.db.migrate), nothing else from the data layer
-    bad = [v for v in violations(files("cli.py"), DATA) if not v.endswith(("imports app.db", "imports app.db.migrate"))]
-    assert bad == []
+def test_presentation_only_uses_services():
+    assert violations(layer("presentation"), ("app.repositories",) + STORAGE) == []
 
 
-def test_services_never_touch_the_database_or_http():
-    assert violations(files("services"), ("app.models", "app.db", "sqlalchemy", "sqlite3") + HTTP) == []
+def test_services_never_touch_storage_or_http():
+    assert violations(layer("services"), ("app.presentation",) + STORAGE + HTTP) == []
 
 
-def test_repositories_never_use_services_or_http():
-    assert violations(files("repositories"), ("app.services",) + HTTP) == []
+def test_repositories_never_use_services_presentation_or_http():
+    assert violations(layer("repositories"), ("app.services", "app.presentation") + HTTP) == []
+
+
+def test_infrastructure_never_uses_the_layers_above():
+    assert violations(layer("infrastructure"), ("app.services", "app.repositories", "app.presentation") + HTTP) == []

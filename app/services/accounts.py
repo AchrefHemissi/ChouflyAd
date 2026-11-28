@@ -5,7 +5,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from .. import config, security
+from ..infrastructure import config, security
 from ..repositories import media_files
 from ..repositories import users as repo
 from ..repositories.users import EmailTaken  # noqa: F401  (re-exported for callers)

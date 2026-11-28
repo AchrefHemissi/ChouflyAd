@@ -2,7 +2,7 @@
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 
-from .. import config
+from ..infrastructure import config
 from . import assemble, generators, projects, script_writer
 
 pool = ThreadPoolExecutor(max_workers=4)

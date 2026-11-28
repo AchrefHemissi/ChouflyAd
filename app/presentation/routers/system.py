@@ -1,9 +1,9 @@
 """App status for the UI: mode, which keys are set, available voices."""
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import config
+from ...infrastructure import config
 from ..deps import current_user
-from ..services import generators, media
+from ...services import generators, media
 
 router = APIRouter(prefix="/api", tags=["system"], dependencies=[Depends(current_user)])
 

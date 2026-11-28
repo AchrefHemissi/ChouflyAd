@@ -168,72 +168,79 @@ Other admin commands: `python -m app.cli list-users`, `create-user --email …`,
 One web server (FastAPI) serving the pages and the API, organized in **layers**. Each layer only calls the one below it:
 
 ```
-presentation   routers/  deps.py  cli.py     HTTP and command line: read input, check permissions, call services
+app/main.py, app/cli.py          entry points: wire the layers together (web server, admin commands)
      ↓
-services       services/                     business rules: accounts, ads, consent, AI steps, video
+app/presentation/                routes, request schemas, permissions, CLI: read input, call services
      ↓
-repositories   repositories/                 the only code that touches the database, the media folder, old files
+app/services/                    business rules: accounts, ads, consent, AI steps, video
      ↓
-infrastructure db.py  models.py              connection (SQLite / PostgreSQL) and tables
+app/repositories/                the only code that touches the database, the media folder, old files
+     ↓
+app/infrastructure/              settings, database connection and tables, password hashing
 ```
 
-`tests/test_architecture.py` **fails if a file breaks these rules** (for example a router importing the database,
-or a service importing FastAPI). If it fails, move the code to the right layer instead of loosening the rule.
+`tests/test_architecture.py` **fails if a file breaks these rules**: a file outside the layer folders, a router importing
+the database, a service importing FastAPI, infrastructure importing a service, and so on. If it fails, move the code to the
+right layer instead of loosening the rule.
 
 ```
 app/
-  main.py          composition root: builds the app (migrations + recovery at startup, session, headers, routers)
-  config.py        every setting, read from .env
-  security.py      password hashing (scrypt) and login throttling
-  schemas.py       validated request bodies
+  main.py              entry point: builds the web app (migrations + recovery at startup, session, headers, routers)
+  cli.py               entry point: python -m app.cli … (updates the database, then runs the command)
 
-  routers/         presentation (HTTP), one file per area
-    pages.py         /  /login  /signup  /app  /privacy  /terms
-    auth.py          /api/auth/signup, login, logout, me
-    account.py       /api/account: consent, download my data, delete my account
-    projects.py      /api/projects/...  (the 6 steps; also receives uploaded files)
-    files.py         /files/<ad>/...  (media, owner only)
-    system.py        /api/config, /api/voices
-    health.py        /healthz
-  deps.py          "who is logged in", "may they open this ad"
-  cli.py           admin commands (import-legacy, create-user, reset-password, list-users)
+  presentation/        HTTP and command line
+    routers/             one file per area
+      pages.py             /  /login  /signup  /app  /privacy  /terms
+      auth.py              /api/auth/signup, login, logout, me
+      account.py           /api/account: consent, download my data, delete my account
+      projects.py          /api/projects/...  (the 6 steps; also receives uploaded files)
+      files.py             /files/<ad>/...  (media, owner only)
+      system.py            /api/config, /api/voices
+      health.py            /healthz
+    schemas.py           validated request bodies
+    deps.py              "who is logged in", "may they open this ad"
+    cli.py               the admin commands (import-legacy, create-user, reset-password, list-users)
 
-  services/        business logic (no SQL, no HTTP)
-    accounts.py      sign-up, log-in, consent, export zip, delete account
-    projects.py      an ad's life cycle and progress rules (script, photos, recordings, costs, recovery)
-    jobs.py          runs the slow steps in background threads
-    script_writer.py Claude: Derja script + shot list
-    generators.py    ElevenLabs voice, fal.ai images / lip sync / b-roll (or test-mode fakes)
-    assemble.py      FFmpeg: final 9:16 video
-    media.py         FFmpeg helpers, placeholder media
-    legacy.py        importing data from older versions
-    health.py        is the app able to work
+  services/            business logic (no SQL, no HTTP)
+    accounts.py          sign-up, log-in, consent, export zip, delete account
+    projects.py          an ad's life cycle and progress rules (script, photos, recordings, costs, recovery)
+    jobs.py              runs the slow steps in background threads
+    script_writer.py     Claude: Derja script + shot list
+    generators.py        ElevenLabs voice, fal.ai images / lip sync / b-roll (or test-mode fakes)
+    assemble.py          FFmpeg: final 9:16 video
+    media.py             FFmpeg helpers, placeholder media
+    legacy.py            importing data from older versions
+    health.py            is the app able to work
 
-  repositories/    data access (returns plain dicts)
-    users.py         users table
-    projects.py      projects table (state JSON, version, row locking)
-    media_files.py   the media folder on disk
-    legacy.py        the first database and old project.json files (read-only)
-    system.py        database health
+  repositories/        data access (returns plain dicts)
+    users.py             users table
+    projects.py          projects table (state JSON, version, row locking)
+    media_files.py       the media folder on disk
+    legacy.py            the first database and old project.json files (read-only)
+    system.py            database health
 
-  db.py            SQLAlchemy engine/session, migrations runner
-  models.py        tables: users, projects
-migrations/        database schema versions (Alembic)
-web/               frontend (plain HTML/CSS/JS, no build step)
+  infrastructure/      used by everything above, never imports it
+    config.py            every setting, read from .env
+    db.py                SQLAlchemy engine/session, migrations runner
+    models.py            tables: users, projects
+    security.py          password hashing (scrypt) and login throttling
+
+migrations/          database schema versions (Alembic)
+web/                 frontend (plain HTML/CSS/JS, no build step)
   index.html  auth.html  app.html  privacy.html  terms.html
   css/base.css (shared design)  landing.css  auth.css  app.css  legal.css
   js/i18n.js (French/Arabic texts)  auth.js  app.js
-tests/             pytest: architecture rules, accounts, consent, export, deletion, ownership, ads, storage, import
+tests/               pytest: architecture rules, accounts, consent, export, deletion, ownership, ads, storage, import
 Dockerfile, docker-compose.yml   deployment (app + PostgreSQL)
 ```
 
-**Where to put new code:** a new URL goes in `routers/`; what it decides goes in `services/`; how it's stored goes in
-`repositories/` (plus a migration if a table changes).
+**Where to put new code:** a new URL goes in `presentation/routers/`; what it decides goes in `services/`; how it's stored
+goes in `repositories/` (plus a change in `infrastructure/models.py` and a migration if a table changes).
 
 **Run the tests:** `pip install -r requirements-dev.txt`, then `python -m pytest`.
 To run them on PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@host/db python -m pytest`.
 
-**Changing the database schema:** edit `app/models.py`, then `alembic revision --autogenerate -m "what changed"`,
+**Changing the database schema:** edit `app/infrastructure/models.py`, then `alembic revision --autogenerate -m "what changed"`,
 check the new file in `migrations/versions/`, and commit it. It's applied automatically at the next start.
 
 ## 12. Deploying on a server

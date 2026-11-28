@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 from typing import Iterator
 
-from ..config import LEGACY_DB_PATH, MEDIA_DIR
+from ..infrastructure.config import LEGACY_DB_PATH, MEDIA_DIR
 
 
 def find_user(email: str) -> dict | None:

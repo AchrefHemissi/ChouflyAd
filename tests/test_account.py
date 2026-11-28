@@ -3,7 +3,7 @@ import zipfile
 
 from fastapi.testclient import TestClient
 
-from app import config
+from app.infrastructure import config
 from app.main import app
 from app.repositories import users as users_repo
 from app.services import accounts

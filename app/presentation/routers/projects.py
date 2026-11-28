@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from ..deps import current_user, owned_project
 from ..schemas import ProjectUpdate, ScriptIn
-from ..services import jobs, projects, script_writer
+from ...services import jobs, projects, script_writer
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 

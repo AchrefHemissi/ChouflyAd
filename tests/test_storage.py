@@ -1,7 +1,9 @@
 import json
 import threading
 
-from app import cli, config, security
+from app import cli
+from app.infrastructure import config, security
+from app.presentation import cli as cli_commands
 from app.repositories import users as users_repo
 from app.services import accounts
 from app.services import projects as store
@@ -43,16 +45,16 @@ def test_import_legacy_puts_old_ads_under_the_email(monkeypatch, tmp_path):
     (config.MEDIA_DIR / pid).mkdir(parents=True)
     old = store.empty_state(pid, owner_id=999, name="Old Hares ad", brand="Hares", info="")
     (config.MEDIA_DIR / pid / "project.json").write_text(json.dumps(old), encoding="utf-8")
-    monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": "newpass123")
+    monkeypatch.setattr(cli_commands.getpass, "getpass", lambda prompt="": "newpass123")
 
-    assert cli.main(["import-legacy", "--email", "Legacy@Example.com"]) == 0
+    assert cli.run(["import-legacy", "--email", "Legacy@Example.com"]) == 0
     owner = accounts.get_by_email("legacy@example.com")
     assert store.owner_of(pid) == owner["id"]
     assert [a["name"] for a in store.summaries_for(owner["id"])] == ["Old Hares ad"]
     _, pw_hash = users_repo.get_password_hash("legacy@example.com")
     assert security.verify_password("newpass123", pw_hash)
 
-    assert cli.main(["import-legacy", "--email", "legacy@example.com"]) == 0   # running it again changes nothing
+    assert cli.run(["import-legacy", "--email", "legacy@example.com"]) == 0   # running it again changes nothing
     assert len(store.summaries_for(owner["id"])) == 1
 
 

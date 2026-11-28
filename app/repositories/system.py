@@ -1,5 +1,5 @@
 """Infrastructure checks."""
-from .. import db
+from ..infrastructure import db
 
 
 def database_ok() -> bool:

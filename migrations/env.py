@@ -2,8 +2,8 @@
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
-from app import config, models  # noqa: F401  (registers the tables)
-from app.db import Base
+from app.infrastructure import config, models  # noqa: F401  (registers the tables)
+from app.infrastructure.db import Base
 
 cfg = context.config
 if not cfg.get_main_option("sqlalchemy.url"):

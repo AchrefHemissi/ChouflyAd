@@ -2,7 +2,7 @@
 import shutil
 from pathlib import Path
 
-from ..config import MEDIA_DIR
+from ..infrastructure.config import MEDIA_DIR
 
 SUBDIRS = ("uploads", "audio", "images", "clips", "out", "tmp")
 

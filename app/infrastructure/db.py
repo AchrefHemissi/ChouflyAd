@@ -10,7 +10,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from . import config
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]  # the repository folder
 IS_SQLITE = config.DATABASE_URL.startswith("sqlite")
 
 engine = create_engine(

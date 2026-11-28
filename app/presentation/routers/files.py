@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
 
 from ..deps import owned_project
-from ..services import projects
+from ...services import projects
 
 router = APIRouter(tags=["files"])
 

@@ -2,7 +2,7 @@
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
-from ..services import health
+from ...services import health
 
 router = APIRouter(tags=["health"])
 

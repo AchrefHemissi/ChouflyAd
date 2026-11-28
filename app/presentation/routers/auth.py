@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ..deps import current_user
 from ..schemas import LoginIn, SignupIn
-from ..services import accounts
+from ...services import accounts
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
