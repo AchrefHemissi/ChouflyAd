@@ -57,7 +57,7 @@ def test_fal_price_falls_back_to_config_when_fal_is_unreachable(live, monkeypatc
         raise ConnectionError("down")
 
     monkeypatch.setattr(costs.requests, "get", down)
-    assert costs.fal_price(config.FAL_LIPSYNC_MODEL) == (0.14, "second", "config")
+    assert costs.fal_price(config.FAL_LIPSYNC_MODEL) == (0.16, "second", "config")
 
 
 def test_each_call_is_recorded_for_the_ads_owner(client, user, admin, live, monkeypatch):

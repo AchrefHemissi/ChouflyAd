@@ -39,6 +39,21 @@ def to_wav(src: Path, dst: Path) -> Path:
     return dst
 
 
+def trim_silence(src: Path, dst: Path, keep: float = 0.12, threshold: str = "-40dB") -> Path:
+    """Cuts the silence before the first word and after the last one, keeping `keep` seconds of air.
+    Silence inside the line is left alone. If almost nothing would be left, keeps the original."""
+    trim = f"silenceremove=start_periods=1:start_threshold={threshold}:start_silence={keep}"
+    tmp = dst.with_name(dst.stem + "_trim" + dst.suffix)
+    run(["ffmpeg", "-y", "-i", str(src), "-af", f"{trim},areverse,{trim},areverse", str(tmp)])
+    if duration(tmp) < 0.4:              # a quiet recording: trimming would eat the words
+        tmp.unlink(missing_ok=True)
+        if src != dst:
+            run(["ffmpeg", "-y", "-i", str(src), str(dst)])
+        return dst
+    tmp.replace(dst)
+    return dst
+
+
 def to_mp3(src: Path, dst: Path) -> Path:
     run(["ffmpeg", "-y", "-i", str(src), "-ac", "1", "-ar", "44100", "-b:a", "128k", str(dst)])
     return dst

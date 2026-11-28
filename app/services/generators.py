@@ -113,6 +113,9 @@ def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
     if not line["recording"]:
         raise AppError("record_first", n=i + 1)
     wav = media.to_wav(d / line["recording"], d / "tmp" / f"line{i}.wav")
+    # no dead air: the silence before the first word and after the last one makes the ad drag
+    # (and every second of it is paid again in the talking clip)
+    media.trim_silence(wav, wav)
     out = d / "audio" / f"line{i}_voice.mp3"
 
     if config.MOCK_MODE:
@@ -136,6 +139,7 @@ def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
         sent = media.duration(wav)
         costs.elevenlabs_call(pid, f"voice line {i + 1}", sent, float(credits) if credits else None,
                               r.headers.get("request-id"))
+    media.trim_silence(out, out)          # the converted voice can come back with a little silence too
     secs = media.duration(out)
     if config.MOCK_MODE:
         costs.elevenlabs_call(pid, f"voice line {i + 1}", media.duration(wav))
@@ -173,10 +177,13 @@ def make_scene_image(pid: str, j: int) -> str:
         refs = []
         if p["actor"]["image"]:
             refs.append(_fal_url(pid, p["actor"]["image"]))
-        refs += [_fal_url(pid, ph) for ph in p["photos"][:4]]
+        refs += [_fal_url(pid, ph) for ph in p["photos"][:3]]
         if not refs:
             raise AppError("photos_first")
-        prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]))
+        place = _place_reference(p, j)       # every scene in the same street as the first one
+        if place:
+            refs.append(_fal_url(pid, place))
+        prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]), has_place=bool(place))
         res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, **config.FAL_EDIT_EXTRA})
         imgs = _images(res)
         costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
@@ -184,6 +191,25 @@ def make_scene_image(pid: str, j: int) -> str:
     if config.MOCK_MODE:
         costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, None, images=1)
     return str(out.relative_to(d))
+
+
+def _place_reference(p: dict, j: int) -> str:
+    """The image that sets the place for scene j: the first talking scene's image (else the first image)
+    made before it. Scene 1 itself has none: it sets the place for the others."""
+    scenes = p["script"]["scenes"]
+    before = [s for s in scenes[:j] if s.get("image")]
+    talking = [s for s in before if s["type"] == "talking"]
+    pick = (talking or before or [None])[0]
+    return pick["image"] if pick else ""
+
+
+def _position(scenes: list[dict], j: int) -> str:
+    talking = [k for k, s in enumerate(scenes) if s["type"] == "talking"]
+    if len(talking) > 1 and j == talking[0]:
+        return "first"
+    if j == talking[-1]:
+        return "last"
+    return "middle"
 
 
 # ---------------------------------------------------------------- video clips
@@ -210,6 +236,7 @@ def make_scene_clip(pid: str, j: int) -> str:
             res, rid = _fal(config.FAL_LIPSYNC_MODEL, {
                 "image_url": _fal_url(pid, scene["image"]),
                 "audio_url": _fal_url(pid, line["converted"]),
+                "prompt": prompts.acting(scene, _position(p["script"]["scenes"], j)),
                 **config.FAL_LIPSYNC_EXTRA,
             })
             try:

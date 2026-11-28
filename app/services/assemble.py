@@ -84,11 +84,11 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None) -> Path:
         cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
     cmd += ["-loop", "1", "-i", str(ov)]
     W, H, F = config.WIDTH, config.HEIGHT, config.FPS
-    fc = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={F},setsar=1,format=yuv420p[v0];"
+    fc = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},fps={F},setsar=1,format=yuv420p[v0];"
           f"[v0][2:v]overlay=0:0:format=auto,format=yuv420p[v];"
           f"[1:a]aresample=44100,aformat=channel_layouts=stereo,apad[a]")
     cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{secs:.3f}",
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", str(F),
+            *config.X264, "-r", str(F),
             "-c:a", "aac", "-b:a", "160k", "-ar", "44100", "-ac", "2", str(out)]
     media.run(cmd)
     return out
@@ -128,7 +128,7 @@ def build(pid: str) -> str:
     if p.get("watermark"):          # made with trial credits
         marked = d / "tmp" / "marked.mp4"
         media.run(["ffmpeg", "-y", "-i", str(final), "-i", str(watermark_png(d / "tmp" / "watermark.png")),
-                   "-filter_complex", "[0:v][1:v]overlay=0:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                   "-filter_complex", "[0:v][1:v]overlay=0:0", *config.X264,
                    "-c:a", "copy", "-movflags", "+faststart", str(marked)])
         marked.replace(final)
     return str(final.relative_to(d))

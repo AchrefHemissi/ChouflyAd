@@ -67,7 +67,7 @@ ELEVENLABS_STS_MODEL = os.getenv("ELEVENLABS_STS_MODEL", "eleven_multilingual_st
 # Model IDs change often. If fal.ai renames one, change it here (or in .env).
 FAL_IMAGE_MODEL = os.getenv("FAL_IMAGE_MODEL", "fal-ai/nano-banana")            # text -> image (actor)
 FAL_EDIT_MODEL = os.getenv("FAL_EDIT_MODEL", "fal-ai/nano-banana/edit")         # actor + product photos -> scene image
-FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman")  # image + audio -> talking video
+FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman/v1.5")  # image + audio (+ acting prompt) -> talking video
 FAL_VIDEO_MODEL = os.getenv("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")  # image -> b-roll
 
 # Extra arguments sent to each model (JSON in .env), e.g. FAL_LIPSYNC_EXTRA={"resolution":"1080p"}
@@ -84,7 +84,7 @@ def _json_env(name, default):
 
 FAL_IMAGE_EXTRA = _json_env("FAL_IMAGE_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg"})
 FAL_EDIT_EXTRA = _json_env("FAL_EDIT_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg"})
-FAL_LIPSYNC_EXTRA = _json_env("FAL_LIPSYNC_EXTRA", {})
+FAL_LIPSYNC_EXTRA = _json_env("FAL_LIPSYNC_EXTRA", {"resolution": "1080p"})
 FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distort, low quality, extra fingers, deformed clothes, text, logo"})
 
 # --- Cost estimates (USD) used for the cost log ----------------------------
@@ -95,7 +95,7 @@ FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distor
 FAL_FALLBACK_PRICES = {
     FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", "0.039")), "image"),
     FAL_EDIT_MODEL: (float(os.getenv("COST_IMAGE", "0.039")), "image"),
-    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.14")), "second"),
+    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.16")), "second"),
     FAL_VIDEO_MODEL: (float(os.getenv("COST_VIDEO_PER_SEC", "0.07")), "second"),
 }
 FAL_PRICE_TTL = 6 * 3600          # ask fal for its prices again after 6 hours
@@ -116,6 +116,10 @@ ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split("
 
 # --- Final video -----------------------------------------------------------
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
+# Final video encoding. CRF 17 is visually clean for faces and fabric; "medium" packs it better than "veryfast".
+VIDEO_CRF = os.getenv("VIDEO_CRF", "17")
+VIDEO_PRESET = os.getenv("VIDEO_PRESET", "medium")
+X264 = ["-c:v", "libx264", "-preset", VIDEO_PRESET, "-crf", VIDEO_CRF, "-pix_fmt", "yuv420p", "-profile:v", "high"]
 MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.12"))
 FONT_PATH = os.getenv("FONT_PATH", "")
 FONT_CANDIDATES = [

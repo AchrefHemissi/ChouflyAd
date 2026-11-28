@@ -1,6 +1,7 @@
 """The prompts sent to the image and video models. Server-side only: never sent to the browser.
 
 In an ad's script, an empty actor_prompt / image_prompt / motion_prompt means "use our default".
+motion_prompt is the camera motion of a product shot, and what the actor does in a talking scene.
 The person can still type their own text in the advanced editor; it then replaces the default
 part, and the quality instructions below are always added around it.
 """
@@ -11,12 +12,25 @@ ACTOR = ("Photorealistic young Tunisian man, 25, athletic build, short dark hair
 
 SCENE = {
     "talking": "The same person wearing the product from the photos, sunny street in Tunis, "
-               "natural light, medium shot, looking at the camera",
-    "broll": "Close-up of the product from the photos, premium lighting, clean background",
+               "natural light, medium shot from the waist up so the hands are visible, looking at the camera",
+    # the product shot stays in the actor's world: same person, same street, same light
+    "broll": "Close-up detail shot of the product from the photos, worn by the same person, "
+             "in the same sunny street in Tunis, same light, shallow depth of field",
+}
+
+# How the actor acts in a talking scene (OmniHuman v1.5 follows a short English direction).
+# The face and lips already follow the voice; this gives the body something to do that fits the line.
+ACTING = {
+    "first": "He grabs attention: lifts his eyebrows, smiles, leans slightly toward the camera "
+             "and opens his hand as if telling a friend something new",
+    "middle": "He explains with natural hand gestures, points to the clothes he is wearing, "
+              "nods when he stresses a word",
+    "last": "He invites the viewer to buy: points at the camera with a confident smile, then a small nod",
 }
 
 MOTION = {
-    "broll": "slow cinematic orbit around the product",
+    "broll": "slow cinematic push-in on the product, the person moves slightly and naturally, "
+             "light and background stay the same",
 }
 MOTION_FALLBACK = "slow cinematic camera push-in"
 
@@ -27,6 +41,10 @@ _SAME_PRODUCT = ("Any clothing or product shown must match the product reference
                  "(same cut, colour, seams, piping and details). Photorealistic, vertical 9:16 phone photo, "
                  "no text, no logos.")
 _MOTION_STYLE = ", photorealistic, smooth motion, keep the clothes exactly as in the image"
+_SAME_PLACE = ("Keep exactly the same place, background, light and time of day as the last reference image, "
+               "so this shot belongs to the same video. ")
+_ACTING_STYLE = (". Expressive face that matches the tone of his voice, natural head and shoulder movement, "
+                 "never frozen, keeps eye contact with the camera, stable camera, realistic")
 
 
 def actor(script: dict) -> str:
@@ -38,10 +56,18 @@ def actor_image(script: dict) -> str:
     return actor(script) + _ACTOR_STYLE
 
 
-def scene_image(scene: dict, has_actor: bool) -> str:
-    """Prompt for a scene still: what we see + same person + same product."""
+def scene_image(scene: dict, has_actor: bool, has_place: bool = False) -> str:
+    """Prompt for a scene still: what we see + same person + same product (+ same place as scene 1)."""
     what = (scene.get("image_prompt") or "").strip() or SCENE.get(scene.get("type"), SCENE["talking"])
-    return f"{what}. " + (_SAME_PERSON if has_actor else "") + _SAME_PRODUCT
+    return (f"{what}. " + (_SAME_PERSON if has_actor else "") + (_SAME_PLACE if has_place else "")
+            + _SAME_PRODUCT)
+
+
+def acting(scene: dict, position: str) -> str:
+    """Direction for a talking clip. position: "first", "middle" or "last" talking scene of the ad.
+    In a talking scene, the advanced editor's "what he does" field (motion_prompt) replaces the default."""
+    what = (scene.get("motion_prompt") or "").strip() or ACTING.get(position, ACTING["middle"])
+    return what + _ACTING_STYLE
 
 
 def scene_motion(scene: dict) -> str:

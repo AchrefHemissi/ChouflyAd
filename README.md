@@ -78,7 +78,7 @@ Default models (change them in `.env` if fal.ai renames them or you find a bette
 |---|---|---|
 | Actor image | `fal-ai/nano-banana` | ~$0.04 / image |
 | Scene image (actor + product) | `fal-ai/nano-banana/edit` | ~$0.04 / image |
-| Talking clip (lip sync) | `fal-ai/bytedance/omnihuman` | ~$0.14 / second |
+| Talking clip (lip sync + acting) | `fal-ai/bytedance/omnihuman/v1.5` (1080p) | ~$0.16 / second |
 | B-roll clip | `fal-ai/kling-video/v2.5-turbo/pro/image-to-video` | ~$0.07 / second (5 s or 10 s) |
 | Voice | ElevenLabs speech-to-speech | part of your plan's credits |
 

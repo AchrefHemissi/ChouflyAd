@@ -538,7 +538,7 @@ function renderScript() {
             <button class="icon-btn" data-up="${j}" ${j === 0 ? "disabled" : ""} title="${t("move_up")}" aria-label="${t("move_up")}">↑</button>
             <button class="icon-btn" data-del-scene="${j}" title="${t("delete_scene")}" aria-label="${t("delete_scene")}">✕</button></div>
           <label>${t("what_we_see")}<textarea data-scene="${j}" data-f="image_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(s.image_prompt)}</textarea></label>
-          ${s.type === "broll" ? `<label>${t("how_moves")}<textarea data-scene="${j}" data-f="motion_prompt" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc(s.motion_prompt)}</textarea></label>` : ""}
+          <label>${t(s.type === "broll" ? "how_moves" : "how_acts")}<textarea data-scene="${j}" data-f="motion_prompt" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc(s.motion_prompt)}</textarea></label>
           <div class="two"><label>${t("on_screen")}<input data-scene="${j}" data-f="overlay" value="${esc(s.overlay)}" placeholder="131 DT → 99 DT" dir="auto"></label>
             ${s.type === "broll" && s.line === null ? `<label>${t("seconds")}<input data-scene="${j}" data-f="duration" type="number" step="0.5" min="1" max="10" value="${s.duration ?? 3}"></label>` : "<span></span>"}</div>
         </div>`).join("")}</div>
