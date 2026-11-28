@@ -17,7 +17,6 @@
     $("#switchLink").textContent = t(mode === "login" ? "signup" : "login");
     $("#switchLink").href = mode === "login" ? "/signup" : "/login";
     form.password.autocomplete = mode === "login" ? "current-password" : "new-password";
-    document.title = `${t(mode)} · chouflyAd`;
     if (!$("#err").hidden && $("#err").dataset.code) showError($("#err").dataset.code);
   }
 
