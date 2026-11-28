@@ -118,7 +118,6 @@ async function renderHome() {
       <h1>${t("home_title")}</h1>
       <p>${t("home_sub")}</p>
       <div class="hero-actions"><button class="pill dark" id="newAd"><span class="dot"></span>${t("new_ad")}</button></div>
-      <div class="status">${statusLine()}</div>
     </section>
     <section class="ads"><h2>${t("your_ads")}</h2><div class="ad-grid" id="adGrid"></div></section>`;
   $("#newAd").onclick = quiet(newAd);
@@ -144,13 +143,6 @@ async function renderHome() {
     c.onkeydown = (e) => { if (e.key === "Enter" && e.target === c) location.hash = c.dataset.open; };
   });
   $$("[data-del]").forEach((b) => (b.onclick = () => deleteAd(b.dataset.del, b.dataset.name)));
-}
-
-function statusLine() {
-  const k = CFG.keys || {};
-  const item = (ok, label, optional) => `<span class="${ok ? "ok" : optional ? "" : "bad"}">${label}</span>`;
-  return `<span class="mode">${CFG.mock ? t("mode_test") : t("mode_real")}</span>` +
-    item(k.fal, "fal.ai") + item(k.elevenlabs, "ElevenLabs") + item(k.anthropic, "Claude", true) + item(CFG.ffmpeg, "FFmpeg");
 }
 
 async function newAd() {

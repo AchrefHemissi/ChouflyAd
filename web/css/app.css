@@ -6,13 +6,6 @@ main{max-width:1180px;margin:0 auto;padding:0 28px 100px}
 .hero p{color:var(--muted);font-size:18px;margin:18px auto 0;max-width:46ch;font-weight:300}
 .hero-actions{margin-top:34px;display:flex;justify-content:center}
 .hero-actions .pill{padding:14px 28px;font-size:16px}
-.status{margin-top:26px;display:flex;gap:16px;justify-content:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
-.status span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#CFC8BF;margin-inline-end:6px;vertical-align:1px}
-.status .ok::before{background:var(--ok)}
-.status .bad{color:var(--bad)}
-.status .bad::before{background:var(--bad)}
-.status .mode::before{display:none}
-.status .mode{color:var(--ink-2)}
 .ads h2{font-size:26px;margin-bottom:18px}
 .ad-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:18px}
 .ad-card{position:relative;display:flex;gap:18px;padding:16px;border-radius:var(--r-box);cursor:pointer;border:1px solid rgba(30,27,24,.04);transition:transform .18s}
