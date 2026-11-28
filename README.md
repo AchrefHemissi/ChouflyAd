@@ -174,8 +174,9 @@ In a terminal: `python -m app.cli costs --days 30`.
 
 ### Credits: what users spend
 
-Users never see our provider costs. They see **credits**. One credit is worth about $0.02 of what the providers charge us,
-and a typical ad uses about 100, redos included.
+Users never see our provider costs. They see **credits**. One credit is worth about $0.02 of what the providers charge us.
+Packs are sized on a **25-second ad** (5 lines of 5 s: 3 talking scenes, 2 product shots), which uses 158 credits on the first try:
+so one ad = 160 credits.
 
 | Action | Credits |
 |---|---|
@@ -190,14 +191,16 @@ and a typical ad uses about 100, redos included.
 - If the balance is too low, the step doesn't start, and the user sees how many credits they need and have.
   "Make all images" and "make all clips" check the total first: all or nothing.
 - **Packs** last 12 months. The ones that expire first are spent first. Every new account gets the **trial**
-  (`TRIAL_CREDITS`, 100 by default), and an ad made with trial credits gets the **chouflyAd watermark** on its video.
+  (`TRIAL_CREDITS`, 160 by default, one 25-second ad), and an ad made with trial credits gets the **chouflyAd watermark** on its video.
 
-| Pack | Credits | Price |
-|---|---|---|
-| Essai (trial) | 100 | free |
-| Starter | 300 | 59 TND |
-| Pro | 800 | 129 TND |
-| Agence | 2,000 | 299 TND |
+| Pack | Credits | ≈ 25 s ads | Price | Our cost (worst case) | Margin |
+|---|---|---|---|---|---|
+| Essai (trial) | 160 | 1 | free | ≈ 10 TND | — |
+| Starter | 480 | 3 | 59 TND | ≈ 30 TND | ≈ 38% |
+| Pro | 1,280 | 8 | 129 TND | ≈ 80 TND | ≈ 24% |
+| Agence | 3,200 | 20 | 299 TND | ≈ 201 TND | ≈ 18% |
+
+Margins are after 19% VAT and a 2% payment fee, with the dollar at 3.05 TND + 3% bank fee, assuming every credit is used.
 
 Payment isn't built yet. Until it is, give packs by hand:
 `python -m app.cli give-pack --email someone@x.com --pack pro`, or the **Give** button on `/admin`.

@@ -9,6 +9,8 @@ from app.services import credits, jobs, projects
 from app.services.errors import AppError
 from tests.test_projects import SCRIPT, new_ad
 
+T = config.TRIAL_CREDITS
+
 
 def balance(client):
     return client.get("/api/account/credits").json()["balance"]
@@ -24,9 +26,9 @@ def test_a_successful_step_spends_its_credits(client, user):
     ad = new_ad(client)
     pid = ad["id"]
     h = credits.hold(pid, "actor image", 2)
-    assert balance(client) == 98 and client.get("/api/account/credits").json()["held"] == 2
+    assert balance(client) == T - 2 and client.get("/api/account/credits").json()["held"] == 2
     credits.capture(h)
-    assert balance(client) == 98
+    assert balance(client) == T - 2
     view = client.get(f"/api/projects/{pid}").json()
     assert view["credits"]["spent"] == 2 and view["credits"]["steps"][0]["step"] == "actor image"
 
@@ -44,7 +46,7 @@ def test_a_failed_step_gives_its_credits_back(client, user):
 
     h = credits.hold(pid, "actor image", 2)
     jobs._run(pid, "actor", set_status, fail, h)
-    assert balance(client) == 100
+    assert balance(client) == T
     assert repo.holds_for_ad(pid)[0]["status"] == "released"
 
     def crash():
@@ -52,15 +54,15 @@ def test_a_failed_step_gives_its_credits_back(client, user):
 
     h = credits.hold(pid, "actor image", 2)
     jobs._run(pid, "actor", set_status, crash, h)
-    assert balance(client) == 100
+    assert balance(client) == T
 
 
 def test_not_enough_credits_blocks_the_step_and_says_how_many(client, user):
     ad = new_ad(client)
     with pytest.raises(AppError) as e:
-        credits.hold(ad["id"], "scene 1 clip", 150)
-    assert e.value.code == "not_enough_credits" and e.value.params == {"need": 150, "have": 100}
-    assert balance(client) == 100                    # nothing taken
+        credits.hold(ad["id"], "scene 1 clip", T + 50)
+    assert e.value.code == "not_enough_credits" and e.value.params == {"need": T + 50, "have": T}
+    assert balance(client) == T                    # nothing taken
 
     client.put(f"/api/projects/{ad['id']}/script", json=SCRIPT)
     repo.add_grant(user["id"], "gift", "admin", 0, time.time() + 86400)
@@ -68,11 +70,11 @@ def test_not_enough_credits_blocks_the_step_and_says_how_many(client, user):
         for sc in p["script"]["scenes"]:
             sc["image"] = "images/x.jpg"
         for line in p["script"]["lines"]:
-            line.update(converted="audio/x.mp3", duration=20.0)
-    r = client.post(f"/api/projects/{ad['id']}/clips/all")   # 20 s talking (140) + 10 s shot (35) > 100
+            line.update(converted="audio/x.mp3", duration=30.0)
+    r = client.post(f"/api/projects/{ad['id']}/clips/all")   # 30 s talking (210) + 10 s shot (35) > the trial
     assert r.status_code == 402 and r.json()["detail"] == "not_enough_credits"
-    assert r.json()["params"]["have"] == 100 and r.json()["params"]["need"] == 175
-    assert balance(client) == 100
+    assert r.json()["params"]["have"] == T and r.json()["params"]["need"] == 245
+    assert balance(client) == T
 
 
 def test_packs_that_expire_first_are_spent_first(client, user):
@@ -81,12 +83,12 @@ def test_packs_that_expire_first_are_spent_first(client, user):
     h = credits.hold(ad["id"], "scene 1 image", 7)
     assert h["split"][0] == {"grant": soon["id"], "n": 5} and h["split"][1]["n"] == 2
     credits.release(h)
-    assert balance(client) == 105
+    assert balance(client) == T + 5
 
 
 def test_expired_credits_do_not_count(client, user):
     repo.add_grant(user["id"], "gift", "admin", 50, time.time() - 1)
-    assert balance(client) == 100
+    assert balance(client) == T
 
 
 def test_trial_credits_put_the_watermark_on_the_ad(client, user):
@@ -98,7 +100,7 @@ def test_trial_credits_put_the_watermark_on_the_ad(client, user):
 def test_a_paid_pack_does_not_watermark(client, user):
     ad = new_ad(client)
     # spend the trial elsewhere first
-    credits.capture(credits.hold(ad["id"], "trial use", 100))
+    credits.capture(credits.hold(ad["id"], "trial use", T))
     credits.give_pack(user["id"], "starter")
     ad2 = new_ad(client)
     h = credits.hold(ad2["id"], "actor image", 2)
@@ -108,9 +110,9 @@ def test_a_paid_pack_does_not_watermark(client, user):
 def test_interrupted_steps_get_their_credits_back_at_startup(client, user):
     ad = new_ad(client)
     credits.hold(ad["id"], "scene 1 clip", 21)
-    assert balance(client) == 79
+    assert balance(client) == T - 21
     assert credits.release_open() == 1
-    assert balance(client) == 100
+    assert balance(client) == T
 
 
 def test_clip_prices_follow_the_voice_length():
@@ -125,7 +127,7 @@ def test_admins_can_give_a_pack(client, user, monkeypatch):
     assert client.post(f"/api/admin/users/{user['id']}/packs", json={"pack": "agence"}).status_code == 403
     monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()})
     r = client.post(f"/api/admin/users/{user['id']}/packs", json={"pack": "agence"})
-    assert r.status_code == 200 and r.json()["balance"] == 2100
+    assert r.status_code == 200 and r.json()["balance"] == T + 3200
     assert client.post(f"/api/admin/users/{user['id']}/packs", json={"pack": "nope"}).json()["detail"] == "unknown_pack"
 
 
@@ -133,8 +135,8 @@ def test_give_pack_command(client, user, capsys):
     from app.presentation import cli
 
     assert cli.main(["give-pack", "--email", user["email"], "--pack", "agence"]) == 0
-    assert "2000 credits" in capsys.readouterr().out
-    assert balance(client) == 2100
+    assert "3200 credits" in capsys.readouterr().out
+    assert balance(client) == T + 3200
 
 
 def test_homepage_prices_match_the_packs():

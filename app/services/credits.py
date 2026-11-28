@@ -21,10 +21,10 @@ VALID_DAYS = 365
 
 # Prepaid packs (price in TND, VAT included). The trial is given once, at sign-up.
 PACKS = {
-    "essai": {"credits": 100, "price_tnd": 0},
-    "starter": {"credits": 300, "price_tnd": 59},
-    "pro": {"credits": 800, "price_tnd": 129},
-    "agence": {"credits": 2000, "price_tnd": 299},
+    "essai": {"credits": 160, "price_tnd": 0},        # 1 ad
+    "starter": {"credits": 480, "price_tnd": 59},     # 3 ads
+    "pro": {"credits": 1280, "price_tnd": 129},       # 8 ads
+    "agence": {"credits": 3200, "price_tnd": 299},    # 20 ads
 }
 
 # Credits per action (≈ our provider cost ÷ $0.02, rounded up). Putting the video together is free.
@@ -36,7 +36,9 @@ PRICE = {
     "broll_5": 18,           # 5-second product shot
     "broll_10": 35,          # 10-second product shot
 }
-CREDITS_PER_AD = 100         # a typical ad, redos included: used to show "≈ 3 ads"
+# A 25-second ad (5 lines of 5 s: 3 talking scenes, 2 product shots) is 158 credits on the first try.
+# Packs are sized on it: 160 credits per ad, used to show "≈ 3 ads".
+CREDITS_PER_AD = 160
 
 
 # ---------------------------------------------------------------- prices
