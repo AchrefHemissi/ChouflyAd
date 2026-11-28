@@ -407,7 +407,16 @@ async function refresh() {
   renderAd(true); poll(); refreshSide();
 }
 function poll() { clearTimeout(timer); if (P && P.busy) timer = setTimeout(quiet(refresh), 2500); }
-const act = (fn) => quiet(async () => { try { await fn(); } finally { await refresh(); } });
+// An action button: greyed out from the click until the server answers; the next render keeps it greyed
+// while the job runs. A second click meanwhile does nothing.
+const act = (fn) => quiet(async (e) => {
+  const b = e && e.currentTarget;
+  if (b) { if (b.disabled || b.dataset.wait) return; b.disabled = true; b.dataset.wait = "1"; b.setAttribute("aria-busy", "true"); }
+  try { await fn(); } finally {
+    if (b) { b.disabled = false; delete b.dataset.wait; b.removeAttribute("aria-busy"); }
+    await refresh();
+  }
+});
 
 function renderAd(fromPoll = false) {
   const m = $("#main");

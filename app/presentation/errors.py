@@ -28,7 +28,7 @@ STATUS = {
     "not_logged_in": 401, "bad_credentials": 401,
     "bad_password": 403, "voice_consent_required": 403, "forbidden": 403,
     "not_found": 404, "method_not_allowed": 405,
-    "email_taken": 409, "ads_busy": 409, "ad_busy": 409,
+    "email_taken": 409, "ads_busy": 409, "ad_busy": 409, "already_running": 409,
     "file_too_large": 413,
     "not_enough_credits": 402,
     "too_many_attempts": 429,

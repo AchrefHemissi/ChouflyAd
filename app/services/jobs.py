@@ -5,6 +5,7 @@ detail goes to the log, under the same ref.
 """
 import contextvars
 import logging
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -26,12 +27,42 @@ class _Pool(ThreadPoolExecutor):
 pool = _Pool(max_workers=4)
 
 
+# What is generating right now, per ad: a second click on the same thing is refused (and never paid)
+# until the first one is done. The one-take voice and a single line's voice can't run together.
+_running: set[tuple[str, str]] = set()
+_lock = threading.Lock()
+
+
+def _clashes(pid: str, job: str) -> bool:
+    mine = [j for p, j in _running if p == pid]
+    if job in mine:
+        return True
+    if job == "voice take":
+        return any(j.startswith("voice line") for j in mine)
+    return job.startswith("voice line") and "voice take" in mine
+
+
+def is_running(pid: str, job: str) -> bool:
+    with _lock:
+        return _clashes(pid, job)
+
+
 def _start(pid, job, set_status, work, hold=None):
-    """Runs a job in the background with the credits already set aside for it (if any)."""
+    """Runs a job in the background, once: refused while the same job runs, credits set aside
+    only once it is accepted. `hold` is a function that sets the credits aside (or None: free)."""
+    with _lock:
+        if _clashes(pid, job):
+            raise AppError("already_running")
+        _running.add((pid, job))
+    held = None
     try:
-        pool.submit(_run, pid, job, set_status, work, hold)
+        held = hold() if hold else None
+        set_status("running", "")      # at once, so the next page refresh already shows it running
+        pool.submit(_run, pid, job, set_status, work, held)
     except Exception:
-        credits.release(hold)
+        credits.release(held)
+        with _lock:
+            _running.discard((pid, job))
         raise
 
 
@@ -39,7 +70,14 @@ def _run(pid, job, set_status, work, hold=None):
     """A failed step gives its credits back; a successful one keeps them."""
     t0 = time.monotonic()
     log.info("job started job=%s ad=%s", job, pid)
-    set_status("running", "")
+    try:
+        _work(pid, job, set_status, work, hold, t0)
+    finally:
+        with _lock:
+            _running.discard((pid, job))
+
+
+def _work(pid, job, set_status, work, hold, t0):
     try:
         work()
     except AppError as e:   # expected (missing key, no credit…): the code says it all; provider failures carry a ref
@@ -84,7 +122,7 @@ def script(pid):
         projects.set_script(pid, sc)
         st("done", "")
 
-    _start(pid, "script", st, work, credits.hold(pid, "script", credits.PRICE["script"]))
+    _start(pid, "script", st, work, lambda: credits.hold(pid, "script", credits.PRICE["script"]))
 
 
 # ---- voice
@@ -101,7 +139,7 @@ def voice(pid, i):
                 if sc["type"] == "talking" and sc["line"] == i and sc["clip"]:
                     sc.update(clip="", st_clip="idle", err=status("voice_changed"))
 
-    _start(pid, f"voice line={i + 1}", st, work, credits.hold(pid, f"voice line {i + 1}", credits.PRICE["voice_line"]))
+    _start(pid, f"voice line={i + 1}", st, work, lambda: credits.hold(pid, f"voice line {i + 1}", credits.PRICE["voice_line"]))
 
 
 # ---- the whole script in one take
@@ -123,7 +161,7 @@ def take(pid):
                 if sc["type"] == "talking" and sc["clip"]:
                     sc.update(clip="", st_clip="idle", err=status("voice_changed"))
 
-    _start(pid, "voice take", st, work, credits.hold(pid, "voice (one take)", credits.PRICE["voice_line"] * n))
+    _start(pid, "voice take", st, work, lambda: credits.hold(pid, "voice (one take)", credits.PRICE["voice_line"] * n))
 
 
 # ---- actor
@@ -137,7 +175,7 @@ def actor(pid):
         with projects.edit(pid) as p:
             p["actor"].update(image=rel, st="done", err="")
 
-    _start(pid, "actor", st, work, credits.hold(pid, "actor image", credits.PRICE["image"]))
+    _start(pid, "actor", st, work, lambda: credits.hold(pid, "actor image", credits.PRICE["image"]))
 
 
 # ---- scene image / clip
@@ -152,7 +190,7 @@ def scene_image(pid, j):
             sc = p["script"]["scenes"][j]
             sc.update(image=rel, st_image="done", err="", clip="", st_clip="idle")
 
-    _start(pid, f"scene image={j + 1}", st, work, credits.hold(pid, f"scene {j + 1} image", credits.PRICE["image"]))
+    _start(pid, f"scene image={j + 1}", st, work, lambda: credits.hold(pid, f"scene {j + 1} image", credits.PRICE["image"]))
 
 
 def scene_clip(pid, j):
@@ -166,7 +204,7 @@ def scene_clip(pid, j):
             p["script"]["scenes"][j].update(clip=rel, st_clip="done", err="")
 
     price = credits.clip_price(projects.load(pid)["script"], j)
-    _start(pid, f"scene clip={j + 1}", st, work, credits.hold(pid, f"scene {j + 1} clip", price))
+    _start(pid, f"scene clip={j + 1}", st, work, lambda: credits.hold(pid, f"scene {j + 1} clip", price))
 
 
 # ---- final video
@@ -185,15 +223,18 @@ def final(pid):
 
 def all_missing_images(pid):
     todo = [j for j, s in enumerate((projects.load(pid)["script"] or {}).get("scenes", []))
-            if not s["image"] and s["st_image"] != "running"]
+            if not s["image"] and s["st_image"] != "running" and not is_running(pid, f"scene image={j + 1}")]
     credits.ensure(pid, len(todo) * credits.PRICE["image"])   # all or nothing
     for j in todo:
-        scene_image(pid, j)
+        if not is_running(pid, f"scene image={j + 1}"):   # a second "make all" while the first one runs
+            scene_image(pid, j)
 
 
 def all_missing_clips(pid):
     script = projects.load(pid)["script"] or {}
-    todo = [j for j, s in enumerate(script.get("scenes", [])) if s["image"] and not s["clip"] and s["st_clip"] != "running"]
+    todo = [j for j, s in enumerate(script.get("scenes", []))
+            if s["image"] and not s["clip"] and s["st_clip"] != "running" and not is_running(pid, f"scene clip={j + 1}")]
     credits.ensure(pid, sum(credits.clip_price(script, j) for j in todo))
     for j in todo:
-        scene_clip(pid, j)
+        if not is_running(pid, f"scene clip={j + 1}"):
+            scene_clip(pid, j)
