@@ -32,7 +32,6 @@
 
 <main>
   <section class="lp-hero">
-    <span class="kicker" data-i18n="lp_kicker"></span>
     <h1 data-i18n="lp_title"></h1>
     <p class="lp-sub" data-i18n="lp_sub"></p>
     <div class="lp-cta">
@@ -104,6 +103,11 @@
 <script src="/static/js/i18n.js"></script>
 <script>
   initLang();
+  // The top bar is transparent at the top of the page and gets a light background once you scroll.
+  const bar = document.querySelector(".lp-bar");
+  const onScroll = () => bar.classList.toggle("scrolled", window.scrollY > 8);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
   // Logged-in visitors get "Open the app" instead of "Log in / Sign up".
   fetch("/api/auth/me").then((r) => {
     if (!r.ok) return;

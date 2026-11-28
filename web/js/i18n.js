@@ -68,7 +68,6 @@ const I18N = {
     // --- homepage
     nav_how: "Comment ça marche", nav_why: "Pourquoi chouflyAd", nav_faq: "Questions",
     login: "Se connecter", signup: "Créer un compte", start_free: "Créer mon compte", open_app: "Ouvrir l'app",
-    lp_kicker: "Pour les vendeurs en ligne en Tunisie",
     lp_title: "Des pubs vidéo qui parlent comme vos clients",
     lp_sub: "Ajoutez les photos de votre produit et enregistrez votre texte en derja. chouflyAd crée l'acteur, les scènes et la vidéo, prête pour TikTok, Instagram et Facebook.",
     lp_note: "L'IA change la voix, pas votre façon de parler : l'accent reste tunisien.",
@@ -165,7 +164,6 @@ const I18N = {
     // --- homepage
     nav_how: "كيف يعمل", nav_why: "لماذا chouflyAd", nav_faq: "أسئلة",
     login: "تسجيل الدخول", signup: "إنشاء حساب", start_free: "أنشئ حسابي", open_app: "افتح التطبيق",
-    lp_kicker: "للبائعين على الإنترنت في تونس",
     lp_title: "إعلانات فيديو تحكي كيف حرفاءك",
     lp_sub: "أضف صور منتوجك وسجّل نصّك بالدارجة. chouflyAd يصنع الممثل والمشاهد والفيديو، جاهز لـTikTok وInstagram وFacebook.",
     lp_note: "الذكاء الاصطناعي يغيّر الصوت، لا طريقة كلامك: اللهجة تبقى تونسية.",

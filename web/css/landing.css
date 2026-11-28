@@ -1,7 +1,9 @@
 /* chouflyAd · public homepage. Needs base.css. */
 a{color:inherit}
 body{overflow-x:hidden}
-.lp-bar{position:sticky;top:0;z-index:10;max-width:none;padding-inline:max(28px,calc((100vw - 1120px) / 2 + 28px));background:color-mix(in srgb,var(--canvas) 80%,transparent);backdrop-filter:blur(10px)}
+.lp-bar{position:sticky;top:0;z-index:10;max-width:none;padding-inline:max(28px,calc((100vw - 1120px) / 2 + 28px));
+  background:transparent;border-bottom:1px solid transparent;transition:background .2s,border-color .2s}
+.lp-bar.scrolled{background:rgba(247,246,243,.88);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-bottom-color:var(--line)}
 .lp-links{flex:1;display:flex;justify-content:center;gap:28px;font-size:15px}
 .lp-links a{text-decoration:none;color:var(--ink-2)}
 .lp-links a:hover{color:var(--ink)}
@@ -15,7 +17,6 @@ section h2{font-size:clamp(30px,4vw,46px);margin-bottom:34px}
 
 /* ---------------------------------------------------------------- hero */
 .lp-hero{text-align:center;padding:9vh 0 40px;display:flex;flex-direction:column;align-items:center}
-.lp-hero .kicker{display:inline-block;font-size:14px;color:var(--ink-2);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:5px 14px;margin-bottom:22px}
 .lp-hero h1{font-size:clamp(42px,6.4vw,76px);max-width:15ch}
 .lp-sub{color:var(--muted);font-size:19px;font-weight:300;max-width:52ch;margin-top:22px}
 .lp-cta{display:flex;gap:12px;margin-top:34px;flex-wrap:wrap;justify-content:center}
