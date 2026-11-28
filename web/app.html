@@ -39,6 +39,10 @@
     <div class="side-recent" id="recent"></div>
   </section>
   <div class="side-bottom">
+    <a href="#settings" class="side-link" id="navSettings">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span class="lbl" data-i18n="settings"></span>
+    </a>
     <button type="button" class="side-link" id="openHelp">
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><circle cx="12" cy="16.8" r=".6" fill="currentColor"/></svg>
       <span class="lbl" data-i18n="help"></span>
@@ -61,12 +65,7 @@
       <button class="pill ghost sm" id="userBtn" aria-haspopup="true" aria-expanded="false"><span class="avatar" id="avatar"></span><span id="userName"></span></button>
       <div class="user-menu hidden" id="userMenu" role="menu">
         <p class="muted" id="userEmail"></p>
-        <button type="button" role="menuitem" id="openAccount" data-i18n="my_account"></button>
-        <div class="menu-row"><span data-i18n="style"></span>
-          <div class="seg" role="group" data-i18n-aria="style">
-            <button type="button" data-layout="cool" data-i18n="style_cool"></button><button type="button" data-layout="pro" data-i18n="style_pro"></button>
-          </div>
-        </div>
+        <a href="#settings" role="menuitem" id="openSettings" data-i18n="settings"></a>
         <a href="/" role="menuitem" data-i18n="back_home"></a>
         <button type="button" role="menuitem" id="logout" data-i18n="logout"></button>
       </div>
@@ -86,25 +85,6 @@
       <button class="pill ghost" value="cancel" id="confirmCancel"></button>
       <button class="pill danger" value="ok" id="confirmOk"></button>
     </div>
-  </form>
-</dialog>
-
-<dialog id="accountDlg" class="dlg wide-dlg">
-  <form method="dialog">
-    <h2 data-i18n="my_account"></h2>
-    <p id="accEmail" class="acc-email"></p><p id="accSince" class="muted"></p>
-    <section class="acc-box">
-      <h3 data-i18n="export_title"></h3><p data-i18n="export_sub"></p>
-      <a class="pill ghost sm" href="/api/account/export" download data-i18n="export_btn"></a>
-    </section>
-    <section class="acc-box danger-box">
-      <h3 data-i18n="delete_title"></h3><p data-i18n="delete_sub"></p>
-      <label><span data-i18n="delete_pw"></span><input type="password" id="delPw" autocomplete="current-password" dir="ltr"></label>
-      <p class="form-err hidden" id="delErr"></p>
-      <button type="button" class="pill danger sm" id="delAccount" data-i18n="delete_btn"></button>
-    </section>
-    <p class="acc-legal"><a href="/privacy" target="_blank" data-i18n="privacy_link"></a> · <a href="/terms" target="_blank" data-i18n="terms_link"></a></p>
-    <div class="dlg-actions"><button class="pill ghost" value="close" data-i18n="close"></button></div>
   </form>
 </dialog>
 

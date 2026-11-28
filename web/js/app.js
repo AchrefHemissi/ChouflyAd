@@ -82,7 +82,7 @@ async function loadUser() {
   document.addEventListener("click", (e) => { if (!e.target.closest("#user")) close(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   $("#logout").onclick = logout;
-  $("#openAccount").onclick = () => { close(); openAccount(); };
+  $("#openSettings").onclick = () => close();
 }
 
 async function logout() { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/"; }
@@ -104,17 +104,13 @@ function applyLayout() {
   document.body.classList.toggle("folded", pro && store.get("side_folded") === "1" && !NARROW.matches);
   if (pro) $("#sideSlot").append($(".lang"), $("#user"));
   else $(".bar-end").append($("#user"), $(".lang"));
-  $$("[data-layout]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.layout === LAYOUT)));
+  $$("[data-layout]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.layout === LAYOUT)));
   const folded = document.body.classList.contains("folded");
   $("#sideFold").setAttribute("aria-label", t(folded ? "unfold_menu" : "fold_menu"));
   closeSide();
 }
 
 function setupLayout() {
-  $$("[data-layout]").forEach((b) => (b.onclick = (e) => {
-    e.stopPropagation();
-    LAYOUT = b.dataset.layout; store.set("layout", LAYOUT); applyLayout();
-  }));
   $("#sideFold").onclick = () => {
     store.set("side_folded", document.body.classList.contains("folded") ? "0" : "1"); applyLayout();
   };
@@ -140,7 +136,9 @@ async function refreshSide(list) {
 function drawSide() {
   const cur = P ? P.id : null;
   $("#adCount").textContent = SIDE_LIST.length || "";
-  $("#navAds").classList.toggle("on", !location.hash.slice(1));
+  const where = location.hash.slice(1);
+  $("#navAds").classList.toggle("on", !where);
+  $("#navSettings").classList.toggle("on", where === "settings");
   const recent = [...SIDE_LIST].sort((a, b) => b.created - a.created).slice(0, 5);
   $("#recent").innerHTML = recent.map((a) => `<a href="#${a.id}" class="side-ad${a.id === cur ? " on" : ""}"${a.id === cur ? ' aria-current="page"' : ""} title="${esc(a.name)} · ${t("st_" + a.status)}">
       <i class="sdot s-${a.status}" aria-hidden="true"></i><span class="lbl">${esc(a.name)}</span><span class="sr">${t("st_" + a.status)}</span></a>`).join("");
@@ -182,11 +180,48 @@ function ensureVoiceConsent() {
   });
 }
 
-function openAccount() {
-  const d = $("#accountDlg");
-  $("#accEmail").textContent = ME.email;
-  $("#accSince").textContent = t("account_since", { d: new Date(ME.created_at * 1000).toLocaleDateString(({ ar: "ar-TN", en: "en-GB", fr: "fr-FR" })[LANG]) });
-  $("#delPw").value = ""; $("#delErr").classList.add("hidden");
+// ------------------------------------------------------------------ settings: appearance and account
+const LOCALE = () => ({ ar: "ar-TN", en: "en-GB", fr: "fr-FR" })[LANG];
+
+function renderSettings() {
+  $("#barMid").innerHTML = "";
+  const m = $("#main");
+  m.className = "settings"; m.dataset.pid = "";
+  const row = (title, sub, right) => `<div class="set-row"><div class="set-label"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div><div class="set-ctl">${right}</div></div>`;
+  m.innerHTML = `
+    <h1 class="set-title">${t("settings")}</h1>
+    <section class="set-sec" aria-labelledby="secLook">
+      <h2 id="secLook">${t("appearance")}</h2>
+      ${row(t("style"), t("style_sub"), `<div class="style-opts" role="radiogroup" aria-label="${t("style")}">${["pro", "cool"].map((k) => `
+        <button type="button" role="radio" class="style-opt" data-layout="${k}" aria-checked="${LAYOUT === k}">
+          <span class="sp sp-${k}" aria-hidden="true"><i></i><b></b><b></b><b></b></span>
+          <span class="so-name">${t("style_" + k)}</span><span class="so-desc">${t("style_" + k + "_d")}</span>
+        </button>`).join("")}</div>`)}
+      ${row(t("language"), t("language_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("language")}">${LANGS.map((l) =>
+        `<button type="button" role="radio" data-pick-lang="${l.code}" lang="${l.code}" aria-checked="${LANG === l.code}">${l.name}</button>`).join("")}</div>`)}
+    </section>
+    <section class="set-sec" aria-labelledby="secAcc">
+      <h2 id="secAcc">${t("account")}</h2>
+      ${ME.name ? row(t("f_name"), "", `<span class="set-val">${esc(ME.name)}</span>`) : ""}
+      ${row(t("f_email"), "", `<span class="set-val" dir="ltr">${esc(ME.email)}</span>`)}
+      ${row(t("member_since"), "", `<span class="set-val">${new Date(ME.created_at * 1000).toLocaleDateString(LOCALE())}</span>`)}
+      ${row(t("export_title"), t("export_sub"), `<a class="pill ghost sm" href="/api/account/export" download>${t("export_btn")}</a>`)}
+      ${row(t("documents"), "", `<span class="set-val"><a href="/privacy" target="_blank">${t("privacy_link")}</a><br><a href="/terms" target="_blank">${t("terms_link")}</a></span>`)}
+    </section>
+    <section class="set-sec danger-sec" aria-labelledby="secDel">
+      <h2 id="secDel">${t("delete_title")}</h2>
+      <p class="set-note">${t("delete_sub")}</p>
+      <div class="del-form">
+        <label><span>${t("delete_pw")}</span><input type="password" id="delPw" autocomplete="current-password" dir="ltr"></label>
+        <button type="button" class="pill danger" id="delAccount">${t("delete_btn")}</button>
+      </div>
+      <p class="form-err hidden" id="delErr" role="alert"></p>
+    </section>`;
+
+  $$("[data-layout]", m).forEach((b) => (b.onclick = () => {
+    LAYOUT = b.dataset.layout; store.set("layout", LAYOUT); applyLayout();
+  }));
+  $$("[data-pick-lang]", m).forEach((b) => (b.onclick = () => changeLang(b.dataset.pickLang)));
   $("#delAccount").onclick = async () => {
     const err = (code) => { const k = "err_" + code; $("#delErr").textContent = t(k) === k ? t("err_generic") : t(k); $("#delErr").classList.remove("hidden"); };
     if (!$("#delPw").value) return err("bad_password");
@@ -198,15 +233,16 @@ function openAccount() {
       err(code);
     } finally { $("#delAccount").disabled = false; }
   };
-  d.showModal();
 }
 
 // ------------------------------------------------------------------ routing
 // #            -> home (list of ads)
+// #settings    -> settings (appearance and account)
 // #<id>/<n>    -> ad <id>, step n (1-6)
 function route(keep = false) {
   const [id, n] = location.hash.slice(1).split("/");
   if (!id) { P = null; clearTimeout(timer); drawSide(); renderHome(); return; }
+  if (id === "settings") { if (recorder) recorder.stop(); P = null; clearTimeout(timer); drawSide(); renderSettings(); return; }
   if (P && P.id === id) {
     if (keep) { renderAd(); return; }
     const want = n ? +n - 1 : step;
@@ -252,7 +288,7 @@ async function renderHome() {
         : a.thumb ? `<img src="${fileOf(a.id, a.thumb)}" alt="">` : `<span>${t("no_preview")}</span>`}</div>
       <div class="ad-info">
         <h3>${esc(a.name)}</h3>
-        <p class="muted">${esc(a.brand || "")}${a.brand ? " · " : ""}${new Date(a.created * 1000).toLocaleDateString(({ ar: "ar-TN", en: "en-GB", fr: "fr-FR" })[LANG])}</p>
+        <p class="muted">${esc(a.brand || "")}${a.brand ? " · " : ""}${new Date(a.created * 1000).toLocaleDateString(LOCALE())}</p>
         <div class="mini-steps" title="${n}/6">${a.done.map((d) => `<i class="${d ? "on" : ""}"></i>`).join("")}</div>
         <p class="next">${next === -1 ? t("ad_ready") : `${t("next_step")} ${t("step_" + STEP_KEYS[next])}`}</p>
       </div>

@@ -121,6 +121,10 @@ const I18N = {
     help_t3: "La voix", help_d3: "Une pièce calme, le micro à 20 cm. Parlez avec énergie, comme à un client devant vous.",
     help_t4: "Les images", help_d4: "Avant de créer les clips, vérifiez le produit dans chaque image. Refaire une image coûte bien moins cher qu'un clip.",
     help_t5: "La publication", help_d5: "Sur Meta et TikTok, activez l'étiquette « contenu généré par l'IA ».",
+    settings: "Paramètres", appearance: "Apparence", style_sub: "La présentation de l'application.",
+    style_pro_d: "Menu à gauche avec vos pubs récentes.", style_cool_d: "Barre en haut et grand titre centré.",
+    language: "Langue", language_sub: "La langue de l'interface. Le texte des pubs reste en derja.",
+    member_since: "Membre depuis", documents: "Documents",
   },
   en: {
     cur: "TND", working: "In progress", done: "Ready", failed: "Failed", delete: "Delete", cancel: "Cancel", remove: "Remove",
@@ -243,6 +247,10 @@ const I18N = {
     help_t3: "Voice", help_d3: "A quiet room, the mic about 20 cm away. Talk with energy, as if a customer were in front of you.",
     help_t4: "Images", help_d4: "Before creating the clips, check the product in every image. Redoing an image costs far less than a clip.",
     help_t5: "Publishing", help_d5: "On Meta and TikTok, turn on the “AI-generated content” label.",
+    settings: "Settings", appearance: "Appearance", style_sub: "How the app is laid out.",
+    style_pro_d: "Menu on the left with your recent ads.", style_cool_d: "Top bar and a big centred title.",
+    language: "Language", language_sub: "The interface language. Ad scripts stay in Derja.",
+    member_since: "Member since", documents: "Documents",
   },
   ar: {
     cur: "د.ت", working: "جارٍ العمل", done: "جاهز", failed: "فشل", delete: "حذف", cancel: "إلغاء", remove: "إزالة",
@@ -364,6 +372,10 @@ const I18N = {
     help_t3: "الصوت", help_d3: "غرفة هادئة، والميكروفون على بعد 20 سم تقريبًا. تكلّم بحماس، كأن الحريف أمامك.",
     help_t4: "الصور المولّدة", help_d4: "قبل إنشاء المقاطع، تحقّق من المنتج في كل صورة. إعادة صورة أرخص بكثير من إعادة مقطع.",
     help_t5: "النشر", help_d5: "على Meta وTikTok، فعّل علامة «محتوى مُنشأ بالذكاء الاصطناعي».",
+    settings: "الإعدادات", appearance: "المظهر", style_sub: "طريقة عرض التطبيق.",
+    style_pro_d: "قائمة جانبية مع إعلاناتك الأخيرة.", style_cool_d: "شريط في الأعلى وعنوان كبير في الوسط.",
+    language: "اللغة", language_sub: "لغة الواجهة. نص الإعلانات يبقى بالدارجة.",
+    member_since: "عضو منذ", documents: "الوثائق",
   },
 };
 
@@ -397,6 +409,7 @@ function applyStatic(root = document) {
 
 // Language menu: every <div class="lang"></div> becomes a button that opens the list of languages.
 // Also sets <html lang/dir> and re-runs onChange when the language changes.
+let changeLang = () => {};
 function initLang(onChange = () => {}) {
   const globe = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>';
   const menus = [...document.querySelectorAll(".lang")];
@@ -423,6 +436,7 @@ function initLang(onChange = () => {}) {
       btn.focus();
     }));
   });
+  changeLang = (code) => { if (code !== LANG && LANG_CODES.includes(code)) { setLang(code); apply(); onChange(); } };
   document.addEventListener("click", closeAll);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
 
