@@ -1,11 +1,11 @@
 // The soft orange glow behind the page drifts lazily toward the cursor.
-// Off on touch screens and for visitors who ask for reduced motion.
+// It only moves for a real mouse (not touch). It moves only when the visitor
+// moves the mouse, never on its own, so it stays on with "reduced motion" too,
+// just slower. Windows turns that setting on whenever "Animation effects" is off.
 (function () {
   const glow = document.querySelector(".glow");
   if (!glow) return;
-  const noHover = !matchMedia("(hover: hover) and (pointer: fine)").matches;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (noHover || reduced) return;
 
   // Where the glow's centre sits when the cursor is away (its CSS position).
   const home = () => {
@@ -16,7 +16,7 @@
   glow.classList.add("follow");
 
   let pos = { ...start }, target = { ...start }, running = false;
-  const EASE = 0.06; // lower = lazier
+  const EASE = reduced ? 0.03 : 0.06; // lower = lazier
 
   function frame() {
     pos.x += (target.x - pos.x) * EASE;
@@ -31,7 +31,7 @@
   }
 
   glow.style.transform = `translate(${pos.x}px, ${pos.y}px) translate(-50%, -50%)`;
-  addEventListener("pointermove", (e) => go(e.clientX, e.clientY), { passive: true });
+  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") go(e.clientX, e.clientY); }, { passive: true });
   document.documentElement.addEventListener("mouseleave", () => go(start.x, start.y));
   addEventListener("resize", () => {
     glow.classList.remove("follow"); glow.style.transform = "";
