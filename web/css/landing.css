@@ -25,19 +25,41 @@ section h2{font-size:clamp(30px,4vw,46px);margin-bottom:34px}
 
 /* the phone: the one illustration on the page */
 .phone-stage{position:relative;margin:64px auto 0;width:min(560px,100%);height:560px;display:grid;place-items:center}
-.phone{width:262px;height:536px;border-radius:44px;background:var(--ink);padding:10px;box-shadow:0 40px 80px rgba(30,27,24,.18),0 6px 18px rgba(30,27,24,.1);transform:rotate(-3deg)}
-[dir=rtl] .phone{transform:rotate(3deg)}
+.phone{width:262px;height:536px;border-radius:44px;background:var(--ink);padding:10px;box-shadow:0 40px 80px rgba(30,27,24,.18),0 6px 18px rgba(30,27,24,.1);--tilt:-3deg;transform:rotate(var(--tilt));animation:phone-float 6s ease-in-out infinite}
+[dir=rtl] .phone{--tilt:3deg}
 .screen{position:relative;height:100%;border-radius:35px;overflow:hidden;background:linear-gradient(170deg,#F9CDA8 0%,#F4DCCB 38%,#DCE6F2 100%)}
 .figure{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:150px;height:330px;border-radius:75px 75px 0 0;background:linear-gradient(180deg,#2A2622,#1E1B18)}
 .figure::before{content:"";position:absolute;left:50%;top:-78px;transform:translateX(-50%);width:86px;height:96px;border-radius:50%;background:#C99A78}
-.caption{position:absolute;left:16px;right:16px;bottom:56px;background:rgba(255,255,255,.92);border-radius:14px;padding:10px 12px;font-size:17px;line-height:1.5;text-align:center;color:var(--ink)}
+.caption{opacity:0;animation:caption 9s infinite;position:absolute;left:16px;right:16px;bottom:56px;background:rgba(255,255,255,.92);border-radius:14px;padding:10px 12px;font-size:17px;line-height:1.5;text-align:center;color:var(--ink)}
 .screen-bar{position:absolute;left:18px;right:18px;bottom:24px;height:4px;border-radius:2px;background:rgba(255,255,255,.45)}
-.screen-bar span{display:block;width:38%;height:100%;border-radius:2px;background:#fff}
+.screen-bar span{display:block;width:0;animation:bar 9s linear infinite;height:100%;border-radius:2px;background:#fff}
 .float{position:absolute;z-index:2;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-size:14px;box-shadow:var(--shadow);display:flex;align-items:center;gap:8px;white-space:nowrap}
 .f1{top:96px;inset-inline-start:-10px}
 .f2{bottom:120px;inset-inline-end:0;font-variant-numeric:tabular-nums}
 .f2 b{font-weight:600}
 .rec-dot{width:9px;height:9px;border-radius:50%;background:#E8705A;box-shadow:0 0 0 4px rgba(232,112,90,.2)}
+
+
+/* the ad "plays": one 9-second loop, three captions of 3 s each */
+.caption.c2{animation-delay:3s}.caption.c3{animation-delay:6s}
+@keyframes caption{0%{opacity:0;transform:translateY(8px)}3%,30%{opacity:1;transform:none}33.4%,100%{opacity:0;transform:translateY(-4px)}}
+@keyframes bar{from{width:0}to{width:100%}}
+@keyframes phone-float{0%,100%{transform:rotate(var(--tilt)) translateY(0)}50%{transform:rotate(var(--tilt)) translateY(-10px)}}
+.figure{animation:sway 4.5s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes sway{0%,100%{transform:translateX(-50%) rotate(-1.2deg)}50%{transform:translateX(-50%) rotate(1.2deg)}}
+.figure::before{animation:nod .9s ease-in-out infinite}
+@keyframes nod{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-3px) rotate(2deg)}}
+.f2{animation:price 9s infinite}
+@keyframes price{0%,64%,78%,100%{transform:scale(1)}68%{transform:scale(1.12)}72%{transform:scale(.98)}}
+.rec-dot{animation:rec 1.6s ease-in-out infinite}
+@keyframes rec{0%,100%{box-shadow:0 0 0 4px rgba(232,112,90,.2)}50%{box-shadow:0 0 0 8px rgba(232,112,90,0)}}
+/* reduced motion: keep the fades and the bar, drop everything that moves around */
+@media (prefers-reduced-motion:reduce){
+  .phone,.figure,.figure::before,.f2,.rec-dot{animation:none}
+  .caption{animation:caption 9s infinite!important}.caption.c2{animation-delay:3s!important}.caption.c3{animation-delay:6s!important}
+  .screen-bar span{animation:bar 9s linear infinite!important}
+  @keyframes caption{0%{opacity:0}3%,30%{opacity:1}33.4%,100%{opacity:0}}
+}
 
 /* ---------------------------------------------------------------- how it works: stacked cards */
 .lp-how{padding:90px 0 40px}
