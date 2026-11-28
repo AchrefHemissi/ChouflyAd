@@ -30,6 +30,7 @@ function toast(msg, bad = false) {
 }
 async function api(path, opts = {}) {
   const r = await fetch(path, opts);
+  if (r.status === 401) { location.href = "/login"; throw new Error("not_logged_in"); }
   if (!r.ok) {
     let msg = r.statusText;
     try { msg = (await r.json()).detail || msg; } catch (_) {}
@@ -62,16 +63,25 @@ function confirmBox(title, text, okLabel) {
 }
 
 // ------------------------------------------------------------------ language
-function applyLang() {
-  document.documentElement.lang = LANG;
-  document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
-  $$("[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
-}
-$$("[data-lang]").forEach((b) => (b.onclick = () => {
-  setLang(b.dataset.lang); applyLang();
+function onLangChange() {
   if (P) { $("#main").dataset.pid = ""; $("#barMid").innerHTML = ""; }
   route(true);
-}));
+}
+
+// ------------------------------------------------------------------ account menu
+async function loadUser() {
+  const me = await api("/api/auth/me");
+  const label = me.name || me.email.split("@")[0];
+  $("#userName").textContent = label;
+  $("#avatar").textContent = label.trim()[0]?.toUpperCase() || "?";
+  $("#userEmail").textContent = me.email;
+  const btn = $("#userBtn"), menu = $("#userMenu");
+  const close = () => { menu.classList.add("hidden"); btn.setAttribute("aria-expanded", "false"); };
+  btn.onclick = (e) => { e.stopPropagation(); const open = !menu.classList.toggle("hidden"); btn.setAttribute("aria-expanded", String(open)); };
+  document.addEventListener("click", (e) => { if (!e.target.closest("#user")) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  $("#logout").onclick = async () => { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/"; };
+}
 
 // ------------------------------------------------------------------ routing
 // #            -> home (list of ads)
@@ -93,7 +103,8 @@ function goHome() { if (recorder) recorder.stop(); location.hash = ""; }
 function goStep(i) { location.hash = `${P.id}/${i + 1}`; }
 
 async function boot() {
-  applyLang();
+  initLang(onLangChange);
+  await loadUser();
   CFG = await api("/api/config");
   route();
 }

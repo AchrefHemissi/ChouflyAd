@@ -1,0 +1,69 @@
+"""Request bodies, validated by FastAPI. Error codes (not sentences) so the UI can translate them."""
+import re
+from typing import Literal
+
+from pydantic import BaseModel, Field, field_validator
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class SignupIn(BaseModel):
+    name: str = Field("", max_length=80)
+    email: str = Field(..., max_length=254)
+    password: str = Field(..., max_length=200)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        v = v.strip().lower()
+        if not EMAIL_RE.match(v):
+            raise ValueError("bad_email")
+        return v
+
+    @field_validator("password")
+    @classmethod
+    def _password(cls, v: str) -> str:
+        if len(v) < 8:
+            raise ValueError("weak_password")
+        return v
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        return v.strip()
+
+
+class LoginIn(BaseModel):
+    email: str = Field(..., max_length=254)
+    password: str = Field(..., max_length=200)
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        return v.strip().lower()
+
+
+class ProjectUpdate(BaseModel):
+    name: str | None = Field(None, max_length=120)
+    brand: str | None = Field(None, max_length=120)
+    info: str | None = Field(None, max_length=5000)
+    voice_id: str | None = Field(None, max_length=100)
+
+
+class LineIn(BaseModel):
+    text: str = Field(..., max_length=500)
+
+
+class SceneIn(BaseModel):
+    type: Literal["talking", "broll"]
+    line: int | None = None
+    image_prompt: str = Field("", max_length=2000)
+    motion_prompt: str = Field("", max_length=1000)
+    overlay: str = Field("", max_length=120)
+    duration: float = Field(3, ge=1, le=10)
+
+
+class ScriptIn(BaseModel):
+    actor_prompt: str = Field("", max_length=2000)
+    lines: list[LineIn] = Field(..., max_length=30)
+    scenes: list[SceneIn] = Field(..., max_length=40)

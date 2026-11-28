@@ -1,74 +1,4 @@
-/* chouflyAd · calm, light, pastel. One soft colour per step; dark pills for the main action. */
-:root{
-  --canvas:#F7F6F3; --paper:#FFFFFF; --ink:#1E1B18; --ink-2:#4A4540; --muted:#857E76; --line:#E6E1DA; --line-2:#EFEBE5;
-  --sand:#F2E9DA; --lavender:#ECE4F4; --peach:#FBE4D2; --mint:#E0EFD8; --sky:#DAE8F4; --rose:#F6E0E2;
-  --ok:#3E7A4C; --ok-bg:#E3F0E2; --bad:#B9442F; --bad-bg:#FBE7E2; --run:#3A64A8; --run-bg:#E3ECF8;
-  --r-card:30px; --r-box:18px; --r-ctl:12px;
-  --font:"Readex Pro",system-ui,"Segoe UI",Tahoma,Arial,sans-serif;
-  --shadow:0 1px 2px rgba(30,27,24,.04),0 8px 30px rgba(30,27,24,.05);
-}
-*{box-sizing:border-box}
-html,body{margin:0}
-body{font:400 15.5px/1.55 var(--font);background:var(--canvas);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased}
-[dir=rtl] body{font-size:16.5px}
-h1,h2,h3{margin:0;font-weight:300;letter-spacing:-.02em;line-height:1.15}
-[dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3{letter-spacing:0;line-height:1.35}
-p{margin:0}
-button,input,textarea,select{font:inherit;color:inherit}
-:focus-visible{outline:2.5px solid #9DB6DD;outline-offset:2px}
-.muted{color:var(--muted);font-size:14px}
-.spacer{flex:1}
-.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-
-.glow{position:fixed;inset:-20vh auto auto -10vw;width:70vw;height:70vh;pointer-events:none;z-index:0;
-  background:radial-gradient(closest-side,rgba(249,206,170,.55),rgba(249,206,170,0));filter:blur(30px)}
-[dir=rtl] .glow{inset:-20vh -10vw auto auto}
-header,main,dialog,.toasts{position:relative;z-index:1}
-
-/* ---------------------------------------------------------------- top bar */
-.bar{display:flex;align-items:center;gap:16px;padding:18px 28px;max-width:1180px;margin:0 auto}
-.logo{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);font-weight:500;font-size:17px;letter-spacing:-.01em}
-.wordmark{font-weight:400;letter-spacing:-.02em;direction:ltr}
-.wordmark b{font-weight:600}
-.bar-mid{flex:1;display:flex;align-items:center;gap:12px;min-width:0;justify-content:center}
-.ad-name{flex:0 1 380px;min-width:0;text-align:center;font-size:16px;font-weight:500;background:transparent;border:1px solid transparent;border-radius:999px;padding:7px 14px}
-.ad-name:hover{border-color:var(--line)}
-.ad-name:focus{outline:none;background:var(--paper);border-color:var(--line)}
-.cost-pill{font-size:13px;color:var(--ink-2);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.lang{display:flex;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:3px}
-.lang button{border:0;background:transparent;border-radius:999px;padding:4px 12px;cursor:pointer;font-size:13px;color:var(--muted);min-width:40px}
-.lang button.on{background:var(--ink);color:#fff}
-
-/* ---------------------------------------------------------------- buttons */
-.pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:999px;border:1px solid var(--line);background:var(--paper);
-  padding:11px 22px;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--ink);transition:background .15s,transform .15s}
-.pill:hover{background:#FBFAF8}
-.pill:active{transform:scale(.98)}
-.pill.dark{background:var(--ink);border-color:var(--ink);color:#fff}
-.pill.dark:hover{background:#34302B}
-.pill.danger{background:var(--bad);border-color:var(--bad);color:#fff}
-.pill.ghost{background:rgba(255,255,255,.7)}
-.pill.sm{padding:7px 15px;font-size:14px}
-.pill:disabled{opacity:.4;cursor:not-allowed;transform:none}
-.pill .dot{width:9px;height:9px;border-radius:50%;background:#fff}
-.link{border:0;background:none;padding:0;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#C8C0B6;cursor:pointer;font-size:14px}
-.link:hover{color:var(--ink);text-decoration-color:var(--ink)}
-.link:disabled{opacity:.4;cursor:not-allowed}
-.file-link{position:relative;display:inline-block}
-.file-link input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.icon-btn{border:0;background:transparent;width:32px;height:32px;border-radius:50%;cursor:pointer;color:var(--muted);display:inline-grid;place-items:center;font-size:14px;flex:none}
-.icon-btn:hover{background:rgba(30,27,24,.06);color:var(--ink)}
-.icon-btn:disabled{opacity:.3;cursor:not-allowed}
-
-.badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;padding:3px 10px;border-radius:999px}
-.badge.running{background:var(--run-bg);color:var(--run)}
-.badge.running::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.2s infinite}
-.badge.done{background:var(--ok-bg);color:var(--ok)}
-.badge.error{background:var(--bad-bg);color:var(--bad)}
-.err{color:var(--bad);font-size:14px;margin-top:8px;white-space:pre-wrap}
-@keyframes pulse{50%{opacity:.3}}
-
+/* chouflyAd · the app: ads home and the 6-step wizard. Needs base.css. */
 /* ---------------------------------------------------------------- home */
 main{max-width:1180px;margin:0 auto;padding:0 28px 100px}
 .hero{text-align:center;padding:9vh 0 7vh;max-width:760px;margin:0 auto}
@@ -100,13 +30,17 @@ main{max-width:1180px;margin:0 auto;padding:0 28px 100px}
 .ad-card:hover .del,.ad-card:focus-within .del{opacity:1}
 .empty{color:var(--muted);padding:30px;text-align:center;border:1.5px dashed var(--line);border-radius:var(--r-box);grid-column:1/-1}
 
-/* ---------------------------------------------------------------- pastel tints */
-.tint-sand{background:linear-gradient(160deg,var(--sand),#F8F3EA)}
-.tint-lavender{background:linear-gradient(160deg,var(--lavender),#F5F1F9)}
-.tint-peach{background:linear-gradient(160deg,var(--peach),#FCF0E6)}
-.tint-mint{background:linear-gradient(160deg,var(--mint),#F0F7EC)}
-.tint-sky{background:linear-gradient(160deg,var(--sky),#EEF4FA)}
-.tint-rose{background:linear-gradient(160deg,var(--rose),#FAF0F1)}
+/* ---------------------------------------------------------------- account menu */
+header.bar{z-index:25}
+.bar-end{display:flex;align-items:center;gap:10px}
+.user{position:relative}
+.user .pill{padding:4px 14px 4px 4px;gap:8px}
+[dir=rtl] .user .pill{padding:4px 4px 4px 14px}
+.avatar{width:28px;height:28px;border-radius:50%;background:#F9CDA8;display:grid;place-items:center;font-size:13px;font-weight:600}
+.user-menu{position:absolute;top:calc(100% + 8px);inset-inline-end:0;min-width:220px;background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 40px rgba(30,27,24,.12);padding:8px;z-index:30;display:flex;flex-direction:column}
+.user-menu p{padding:8px 12px;margin:0 0 4px;border-bottom:1px solid var(--line-2);overflow:hidden;text-overflow:ellipsis}
+.user-menu a,.user-menu button{display:block;text-align:start;border:0;background:none;padding:9px 12px;border-radius:10px;cursor:pointer;text-decoration:none;color:var(--ink);font-size:14.5px}
+.user-menu a:hover,.user-menu button:hover{background:var(--canvas)}
 
 /* ---------------------------------------------------------------- wizard */
 .steps{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:8px 0 22px}
@@ -233,17 +167,6 @@ audio{height:38px;width:250px;max-width:100%}
 .costs .total td{font-weight:500;border-bottom:0;padding-top:12px}
 .costs small{color:var(--muted);font-weight:400;margin-inline-start:6px}
 
-/* ---------------------------------------------------------------- dialog + toasts */
-.dlg{border:0;border-radius:24px;padding:0;width:min(440px,92vw);box-shadow:0 30px 80px rgba(30,27,24,.25);color:var(--ink);background:var(--paper)}
-.dlg::backdrop{background:rgba(30,27,24,.3);backdrop-filter:blur(2px)}
-.dlg form{padding:28px}
-.dlg h2{font-size:23px;font-weight:400}
-.dlg p{color:var(--ink-2);margin-top:10px}
-.dlg-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
-.toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:20}
-.toast{background:var(--ink);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;box-shadow:0 10px 30px rgba(30,27,24,.25);max-width:min(620px,92vw);text-align:center}
-.toast.bad{background:var(--bad);border-radius:16px}
-
 /* the ad name in the top bar reads as a title, not a form field */
 #barMid .ad-name{display:block;width:auto;margin:0;flex:0 1 380px;background:transparent;border:1px solid transparent;border-radius:999px;padding:7px 14px;font-size:16px;font-weight:500;text-align:center}
 #barMid .ad-name:hover{border-color:var(--line)}
@@ -265,4 +188,3 @@ audio{height:38px;width:250px;max-width:100%}
   .card-foot{flex-wrap:wrap}
   .foot-hint{order:-1;flex-basis:100%}
 }
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

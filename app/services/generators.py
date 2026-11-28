@@ -4,7 +4,8 @@ from pathlib import Path
 
 import requests
 
-from . import config, media, store
+from .. import config
+from . import media, store
 
 TIMEOUT = 600
 

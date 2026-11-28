@@ -8,8 +8,25 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
-PROJECTS_DIR = Path(os.getenv("PROJECTS_DIR", ROOT / "projects"))
-PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
+WEB_DIR = ROOT / "web"
+PROJECTS_DIR = Path(os.getenv("PROJECTS_DIR", ROOT / "projects"))   # one folder per ad (media + project.json)
+DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data"))                # database lives here
+DB_PATH = DATA_DIR / "choufly.db"
+for _d in (PROJECTS_DIR, DATA_DIR):
+    _d.mkdir(parents=True, exist_ok=True)
+
+# --- Accounts and sessions ----------------------------------------------------
+# SECRET_KEY signs the login cookie. Set a long random value in .env before
+# opening the app to other people: python -c "import secrets; print(secrets.token_urlsafe(48))"
+_DEV_SECRET = "dev-only-change-me"
+SECRET_KEY = os.getenv("SECRET_KEY") or _DEV_SECRET
+SECRET_KEY_IS_DEFAULT = SECRET_KEY == _DEV_SECRET
+SESSION_COOKIE = "choufly_session"
+SESSION_MAX_AGE = int(os.getenv("SESSION_MAX_AGE_DAYS", "30")) * 24 * 3600
+# Set to 1 when the app is served over https (public deployment).
+SESSION_HTTPS_ONLY = os.getenv("SESSION_HTTPS_ONLY", "0") == "1"
+LOGIN_MAX_ATTEMPTS = 5          # per IP + email ...
+LOGIN_WINDOW_SECONDS = 600      # ... within 10 minutes
 
 # MOCK_MODE=1 -> no paid API is called. Everything is faked locally so you can
 # test the whole flow for free.

@@ -2,6 +2,7 @@
 import traceback
 from concurrent.futures import ThreadPoolExecutor
 
+from .. import config
 from . import assemble, generators, script_writer, store
 
 pool = ThreadPoolExecutor(max_workers=4)
@@ -31,7 +32,7 @@ def script(pid):
         p = store.load(pid)
         sc = script_writer.write_script(p["brand"], p["info"], _photos(pid))
         store.set_script(pid, sc)
-        store.add_cost(pid, "script", 0 if generators.config.MOCK_MODE else generators.config.COST["script"])
+        store.add_cost(pid, "script", 0 if config.MOCK_MODE else config.COST["script"])
         st("done", "")
 
     pool.submit(_run, pid, st, work)

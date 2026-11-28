@@ -6,7 +6,8 @@ from bidi.algorithm import get_display
 from PIL import Image, ImageDraw, ImageFilter
 from PIL import features
 
-from . import config, media, store
+from .. import config
+from . import media, store
 
 HAS_RAQM = features.check("raqm")  # proper Arabic shaping built into Pillow
 

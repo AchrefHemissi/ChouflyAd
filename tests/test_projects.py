@@ -1,0 +1,66 @@
+import io
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app.main import app
+
+SCRIPT = {
+    "actor_prompt": "A young Tunisian man",
+    "lines": [{"text": "شفت السروال هذا؟"}, {"text": "بـ49 دينار برك!"}],
+    "scenes": [
+        {"type": "talking", "line": 0, "image_prompt": "street", "motion_prompt": "", "overlay": "", "duration": 3},
+        {"type": "broll", "line": 1, "image_prompt": "product", "motion_prompt": "push in", "overlay": "49 DT", "duration": 3},
+    ],
+}
+
+
+def png() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 40), (20, 20, 20)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def new_ad(client, name="Test ad"):
+    r = client.post("/api/projects", data={"name": name}, files=[("photos", ("p.png", png(), "image/png"))])
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_create_list_update_delete(client, user):
+    ad = new_ad(client)
+    assert len(ad["photos"]) == 1 and ad["owner_id"] == user["id"]
+    assert [a["id"] for a in client.get("/api/projects").json()] == [ad["id"]]
+
+    r = client.put(f"/api/projects/{ad['id']}", json={"brand": "Hares", "info": "baggy 49dt"})
+    assert r.json()["brand"] == "Hares"
+
+    assert client.get(f"/files/{ad['id']}/{ad['photos'][0]}").status_code == 200
+    assert client.delete(f"/api/projects/{ad['id']}").status_code == 200
+    assert client.get("/api/projects").json() == []
+
+
+def test_script_is_validated(client, user):
+    ad = new_ad(client)
+    bad = {**SCRIPT, "scenes": [SCRIPT["scenes"][0]]}  # line 2 not used by any scene
+    assert client.put(f"/api/projects/{ad['id']}/script", json=bad).status_code == 400
+    r = client.put(f"/api/projects/{ad['id']}/script", json=SCRIPT)
+    assert r.status_code == 200 and len(r.json()["script"]["scenes"]) == 2
+    assert client.post(f"/api/projects/{ad['id']}/scenes/9/image").status_code == 404
+
+
+def test_users_cannot_see_each_others_ads(client, user):
+    ad = new_ad(client, "Private ad")
+    other = TestClient(app)
+    other.post("/api/auth/signup", json={"email": f"other-{ad['id']}@example.com", "password": "secret123"})
+    assert other.get("/api/projects").json() == []
+    assert other.get(f"/api/projects/{ad['id']}").status_code == 404
+    assert other.get(f"/files/{ad['id']}/{ad['photos'][0]}").status_code == 404
+    assert other.delete(f"/api/projects/{ad['id']}").status_code == 404
+    assert client.get(f"/api/projects/{ad['id']}").status_code == 200
+
+
+def test_project_json_is_never_served(client, user):
+    ad = new_ad(client)
+    assert client.get(f"/files/{ad['id']}/project.json").status_code == 404
+    assert client.get(f"/files/{ad['id']}/../../data/choufly.db").status_code == 404

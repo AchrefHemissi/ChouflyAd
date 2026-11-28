@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import config
+from .. import config
 
 
 def run(cmd: list[str]) -> None:

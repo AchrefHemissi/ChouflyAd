@@ -1,12 +1,13 @@
 """Projects are saved as folders: projects/<id>/project.json plus media files."""
 import json
+import shutil
 import threading
 import time
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
-from .config import PROJECTS_DIR
+from ..config import PROJECTS_DIR
 
 _locks: dict[str, threading.RLock] = {}
 _locks_guard = threading.Lock()
@@ -24,13 +25,14 @@ def pdir(pid: str) -> Path:
     return p
 
 
-def new_project(name: str, brand: str, info: str) -> dict:
+def new_project(name: str, brand: str, info: str, owner_id: int) -> dict:
     pid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4]
     d = pdir(pid)
     for sub in ("uploads", "audio", "images", "clips", "out", "tmp"):
         (d / sub).mkdir(parents=True, exist_ok=True)
     project = {
         "id": pid,
+        "owner_id": owner_id,
         "name": name or "Untitled ad",
         "brand": brand,
         "info": info,
@@ -73,9 +75,20 @@ def edit(pid: str):
         save(p)
 
 
-def list_projects() -> list[dict]:
+def all_project_ids() -> list[str]:
+    return [f.parent.name for f in PROJECTS_DIR.glob("*/project.json")]
+
+
+def delete_project(pid: str) -> None:
+    shutil.rmtree(pdir(pid))
+
+
+def summaries(ids: list[str]) -> list[dict]:
+    """Short info for the home page cards (newest first)."""
     out = []
-    for f in sorted(PROJECTS_DIR.glob("*/project.json"), reverse=True):
+    for f in sorted((PROJECTS_DIR / i / "project.json" for i in ids), reverse=True):
+        if not f.is_file():
+            continue
         try:
             p = json.loads(f.read_text(encoding="utf-8"))
             sc = p.get("script") or {}

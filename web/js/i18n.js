@@ -63,6 +63,40 @@ const I18N = {
     label_ai: "Avant de publier sur Meta ou TikTok, cochez l'étiquette « contenu généré par l'IA ».",
     cost_script: "Texte (Claude)", cost_voice_line: "Voix", cost_actor_image: "Acteur", cost_scene_image: "Images des scènes",
     cost_scene_lip_sync: "Clips face caméra", cost_scene_b_roll: "Plans produit",
+    // --- account
+    logout: "Se déconnecter", account: "Compte",
+    // --- homepage
+    nav_how: "Comment ça marche", nav_why: "Pourquoi chouflyAd", nav_faq: "Questions",
+    login: "Se connecter", signup: "Créer un compte", start_free: "Créer mon compte", open_app: "Ouvrir l'app",
+    lp_kicker: "Pour les vendeurs en ligne en Tunisie",
+    lp_title: "Des pubs vidéo qui parlent comme vos clients",
+    lp_sub: "Ajoutez les photos de votre produit et enregistrez votre texte en derja. chouflyAd crée l'acteur, les scènes et la vidéo, prête pour TikTok, Instagram et Facebook.",
+    lp_note: "L'IA change la voix, pas votre façon de parler : l'accent reste tunisien.",
+    lp_how_title: "Une pub en quatre étapes",
+    lp_s1_t: "Votre produit", lp_s1_d: "Une ou plusieurs photos nettes, et vos prix et offres écrits comme vous voulez : derja, arabizi ou français.",
+    lp_s2_t: "Le texte en derja", lp_s2_d: "Écrivez les phrases vous-même, ou laissez Claude proposer un texte que vous corrigez.",
+    lp_s3_t: "Votre voix", lp_s3_d: "Lisez chaque phrase dans le navigateur. La voix devient professionnelle, l'accent reste le vôtre.",
+    lp_s4_t: "La vidéo", lp_s4_d: "Un acteur IA porte votre produit, ses lèvres suivent votre voix, et tout est assemblé en 9:16.",
+    lp_why_title: "Fait pour le marché tunisien",
+    lp_w1_t: "La vraie derja", lp_w1_d: "Pas d'arabe standard, pas d'accent du Machrek. C'est vous qui parlez, l'IA ne fait que changer le timbre.",
+    lp_w2_t: "Le coût sous les yeux", lp_w2_d: "Chaque pub affiche ce qu'elle a coûté, étape par étape, en dinars.",
+    lp_w3_t: "Sans tournage", lp_w3_d: "Pas de caméra, pas de studio, pas d'acteur à payer. Refaites une scène autant de fois que nécessaire.",
+    lp_faq_title: "Questions fréquentes",
+    lp_q1: "Les vidéos sont-elles générées par l'IA ?", lp_a1: "Oui : l'acteur, les images et les mouvements sont générés. Indiquez-le en publiant, Meta et TikTok le demandent.",
+    lp_q2: "Dois-je enregistrer ma voix ?", lp_a2: "Oui, c'est ce qui garde l'accent tunisien. Vous pouvez aussi importer un fichier audio.",
+    lp_q3: "Combien coûte une pub ?", lp_a3: "Le coût dépend du nombre de scènes et des essais. Il est affiché pour chaque pub. Les formules seront annoncées bientôt.",
+    lp_q4: "Puis-je utiliser mes propres photos de produit ?", lp_a4: "Oui, c'est même indispensable : l'IA recopie vos photos dans chaque scène. Vérifiez chaque image avant de créer les clips.",
+    lp_cta_title: "Prêt pour votre première pub ?", lp_cta_sub: "Créez votre compte et commencez avec les photos de votre produit.",
+    lp_rights: "Tous droits réservés.",
+    phone_tag: "Voix : votre accent",
+    // --- login / sign up
+    auth_login_title: "Bon retour", auth_signup_title: "Créez votre compte",
+    auth_login_sub: "Connectez-vous pour retrouver vos pubs.", auth_signup_sub: "Quelques secondes, puis vous créez votre première pub.",
+    f_name: "Votre nom", f_email: "E-mail", f_password: "Mot de passe", f_password_hint: "8 caractères minimum",
+    no_account: "Pas encore de compte ?", have_account: "Déjà un compte ?", back_home: "Retour à l'accueil",
+    err_bad_email: "Cette adresse e-mail n'est pas valide.", err_weak_password: "Le mot de passe doit contenir au moins 8 caractères.",
+    err_email_taken: "Un compte existe déjà avec cet e-mail. Connectez-vous.", err_bad_credentials: "E-mail ou mot de passe incorrect.",
+    err_too_many_attempts: "Trop d'essais. Réessayez dans 10 minutes.", err_generic: "Une erreur est survenue. Réessayez.",
   },
   ar: {
     cur: "د.ت", working: "جارٍ العمل", done: "جاهز", failed: "فشل", delete: "حذف", cancel: "إلغاء", remove: "إزالة",
@@ -126,6 +160,40 @@ const I18N = {
     label_ai: "قبل النشر على Meta أو TikTok، فعّل علامة «محتوى مُنشأ بالذكاء الاصطناعي».",
     cost_script: "النص (Claude)", cost_voice_line: "الصوت", cost_actor_image: "الممثل", cost_scene_image: "صور المشاهد",
     cost_scene_lip_sync: "مقاطع أمام الكاميرا", cost_scene_b_roll: "لقطات المنتوج",
+    // --- account
+    logout: "تسجيل الخروج", account: "الحساب",
+    // --- homepage
+    nav_how: "كيف يعمل", nav_why: "لماذا chouflyAd", nav_faq: "أسئلة",
+    login: "تسجيل الدخول", signup: "إنشاء حساب", start_free: "أنشئ حسابي", open_app: "افتح التطبيق",
+    lp_kicker: "للبائعين على الإنترنت في تونس",
+    lp_title: "إعلانات فيديو تحكي كيف حرفاءك",
+    lp_sub: "أضف صور منتوجك وسجّل نصّك بالدارجة. chouflyAd يصنع الممثل والمشاهد والفيديو، جاهز لـTikTok وInstagram وFacebook.",
+    lp_note: "الذكاء الاصطناعي يغيّر الصوت، لا طريقة كلامك: اللهجة تبقى تونسية.",
+    lp_how_title: "إعلان في أربع خطوات",
+    lp_s1_t: "منتوجك", lp_s1_d: "صورة واضحة أو أكثر، وأسعارك وعروضك مكتوبة كما تريد: دارجة، عربيزي أو فرنسية.",
+    lp_s2_t: "النص بالدارجة", lp_s2_d: "اكتب الجمل بنفسك، أو اترك Claude يقترح نصًا وتصحّحه أنت.",
+    lp_s3_t: "صوتك", lp_s3_d: "اقرأ كل جملة في المتصفح. الصوت يصبح احترافيًا واللهجة تبقى لهجتك.",
+    lp_s4_t: "الفيديو", lp_s4_d: "ممثل بالذكاء الاصطناعي يلبس منتوجك، شفتاه تتبعان صوتك، وكل شيء يُجمّع بصيغة 9:16.",
+    lp_why_title: "مصنوع للسوق التونسية",
+    lp_w1_t: "الدارجة الحقيقية", lp_w1_d: "لا عربية فصحى ولا لهجة مشرقية. أنت من يتكلم، والذكاء الاصطناعي يغيّر نبرة الصوت فقط.",
+    lp_w2_t: "التكلفة أمام عينيك", lp_w2_d: "كل إعلان يعرض كم كلّف، خطوة بخطوة، بالدينار.",
+    lp_w3_t: "بدون تصوير", lp_w3_d: "لا كاميرا ولا استوديو ولا ممثل تدفع له. أعد أي مشهد كلما احتجت.",
+    lp_faq_title: "أسئلة متكررة",
+    lp_q1: "هل الفيديوهات مُنشأة بالذكاء الاصطناعي؟", lp_a1: "نعم: الممثل والصور والحركات مُنشأة. أشر إلى ذلك عند النشر، Meta وTikTok يطلبان ذلك.",
+    lp_q2: "هل يجب أن أسجّل صوتي؟", lp_a2: "نعم، هذا ما يحافظ على اللهجة التونسية. يمكنك أيضًا استيراد ملف صوتي.",
+    lp_q3: "كم يكلّف الإعلان؟", lp_a3: "التكلفة تتبع عدد المشاهد والمحاولات، وتُعرض لكل إعلان. سيتم الإعلان عن العروض قريبًا.",
+    lp_q4: "هل أستعمل صور منتوجي؟", lp_a4: "نعم، وهذا ضروري: الذكاء الاصطناعي ينقل صورك في كل مشهد. تحقّق من كل صورة قبل صنع المقاطع.",
+    lp_cta_title: "جاهز لإعلانك الأول؟", lp_cta_sub: "أنشئ حسابك وابدأ بصور منتوجك.",
+    lp_rights: "جميع الحقوق محفوظة.",
+    phone_tag: "الصوت: لهجتك",
+    // --- login / sign up
+    auth_login_title: "مرحبًا بعودتك", auth_signup_title: "أنشئ حسابك",
+    auth_login_sub: "سجّل الدخول لتجد إعلاناتك.", auth_signup_sub: "بضع ثوانٍ، ثم تصنع إعلانك الأول.",
+    f_name: "اسمك", f_email: "البريد الإلكتروني", f_password: "كلمة المرور", f_password_hint: "8 أحرف على الأقل",
+    no_account: "ليس لديك حساب؟", have_account: "لديك حساب؟", back_home: "العودة إلى الصفحة الرئيسية",
+    err_bad_email: "هذا البريد الإلكتروني غير صالح.", err_weak_password: "يجب أن تحتوي كلمة المرور على 8 أحرف على الأقل.",
+    err_email_taken: "يوجد حساب بهذا البريد. سجّل الدخول.", err_bad_credentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+    err_too_many_attempts: "محاولات كثيرة. أعد المحاولة بعد 10 دقائق.", err_generic: "حدث خطأ. أعد المحاولة.",
   },
 };
 
@@ -136,4 +204,23 @@ function t(key, vars = {}) {
   let s = (I18N[LANG] && I18N[LANG][key]) ?? I18N.fr[key] ?? key;
   for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
   return s;
+}
+
+// Fills elements marked with data-i18n (text), data-i18n-ph (placeholder) and data-i18n-aria (label).
+function applyStatic(root = document) {
+  root.querySelectorAll("[data-i18n]").forEach((el) => (el.textContent = t(el.dataset.i18n)));
+  root.querySelectorAll("[data-i18n-ph]").forEach((el) => (el.placeholder = t(el.dataset.i18nPh)));
+  root.querySelectorAll("[data-i18n-aria]").forEach((el) => el.setAttribute("aria-label", t(el.dataset.i18nAria)));
+}
+
+// Sets <html lang/dir>, highlights the active FR / ع button, and re-runs onChange when the language changes.
+function initLang(onChange = () => {}) {
+  const apply = () => {
+    document.documentElement.lang = LANG;
+    document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
+    document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
+    applyStatic();
+  };
+  document.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = () => { setLang(b.dataset.lang); apply(); onChange(); }));
+  apply();
 }

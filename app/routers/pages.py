@@ -1,0 +1,37 @@
+"""HTML pages: public homepage, login / sign-up, and the app itself (logged-in only)."""
+from fastapi import APIRouter, Request
+from fastapi.responses import FileResponse, RedirectResponse
+
+from ..config import WEB_DIR
+from ..services import users
+
+router = APIRouter(include_in_schema=False)
+
+
+def _logged_in(request: Request) -> bool:
+    uid = request.session.get("uid")
+    return bool(uid and users.get(uid))
+
+
+def _page(name: str) -> FileResponse:
+    return FileResponse(WEB_DIR / name, headers={"Cache-Control": "no-cache"})
+
+
+@router.get("/")
+def home():
+    return _page("index.html")
+
+
+@router.get("/login")
+@router.get("/signup")
+def auth_page(request: Request):
+    if _logged_in(request):
+        return RedirectResponse("/app", 303)
+    return _page("auth.html")
+
+
+@router.get("/app")
+def app_page(request: Request):
+    if not _logged_in(request):
+        return RedirectResponse("/login", 303)
+    return _page("app.html")
