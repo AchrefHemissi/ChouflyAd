@@ -5,10 +5,25 @@ params ({"n": 2}). The technical detail (a provider's response, a traceback) goe
 never to the person. When a failure needs investigating, it carries a `ref`: the same short id
 is shown in the UI and written in the log line, so "Réf. 3f9a1c2e" finds the exact traceback.
 """
+import contextvars
 import logging
+import threading
+import time
 import uuid
+from collections import deque
 
 log = logging.getLogger("choufly.errors")
+
+# Problems with OUR setup or OUR suppliers: the person can do nothing about them, and must not see
+# them (nor which suppliers we use). They see one calm message; admins and the logs see the real code.
+INTERNAL = {"provider_quota", "provider_auth", "missing_key", "provider_error", "provider_unavailable",
+            "provider_busy", "ffmpeg_missing", "unexpected"}
+FOR_CLIENT = {**{c: "service_busy" for c in INTERNAL - {"unexpected"}}, "provider_rejected": "request_refused"}
+# The ones that need someone to act now (top up, fix a key or a setting): shown in red on /admin.
+ALERTS = {"provider_quota", "provider_auth", "missing_key", "ffmpeg_missing"}
+
+# True while answering a request from an admin (set by presentation/errors.py).
+viewer_admin: contextvars.ContextVar[bool] = contextvars.ContextVar("viewer_admin", default=False)
 
 # How the services are named in messages shown to the person.
 SERVICES = {"fal": "fal.ai", "elevenlabs": "ElevenLabs", "anthropic": "Claude", "ffmpeg": "FFmpeg"}
@@ -49,6 +64,14 @@ def _http_status(exc: BaseException | None) -> int | None:
     return None
 
 
+_QUOTA = ("exhausted balance", "insufficient balance", "insufficient credit", "insufficient funds", "not enough credit",
+          "out of credits", "quota exceeded", "exceeded your quota", "quota_exceeded", "user is locked",
+          "top up your balance", "payment required")
+_AUTH = ("invalid api key", "invalid_api_key", "unauthorized", "authentication failed", "invalid key",
+         "missing_permissions", "permission denied")
+_REFUSED = ("content policy", "content_policy", "nsfw", "safety filter", "safety system", "flagged", "moderation")
+
+
 def provider_error(service: str, *, status: int | None = None, text: str = "",
                    exc: BaseException | None = None) -> AppError:
     """Turns a failed call to fal.ai / ElevenLabs / Claude into a clean AppError, and logs the raw detail."""
@@ -59,22 +82,74 @@ def provider_error(service: str, *, status: int | None = None, text: str = "",
         "ConnectionError", "Timeout", "ReadTimeout", "ConnectTimeout", "APIConnectionError",
         "APITimeoutError", "TimeoutError", "ConnectError", "ReadError", "RemoteProtocolError"}
 
-    if status == 402 or any(w in low for w in ("exhausted balance", "insufficient", "quota", "credit", "balance", "user is locked")):
+    # Only clear statements count: a stray word ("credit", "insufficient") in another error must not
+    # turn it into "no credit left" (that happened: a false alarm).
+    if status == 402 or any(p in low for p in _QUOTA):
         code = "provider_quota"
-    elif status in (401, 403) or "unauthorized" in low or "invalid api key" in low or "authentication" in low:
+    elif status in (401, 403) or any(p in low for p in _AUTH):
         code = "provider_auth"
     elif status == 429 or "rate limit" in low or "too many requests" in low:
         code = "provider_busy"
-    elif status == 404 and "voice" in low:
+    elif status == 404 and "voice_not_found" in low.replace(" ", "_"):
         code = "voice_not_found"
-    elif status in (400, 422) or "content policy" in low or "nsfw" in low or "safety" in low:
-        code = "provider_rejected"
+    elif any(p in low for p in _REFUSED):
+        code = "provider_rejected"           # the content itself was refused: the person can change it
     elif network or (status is not None and status >= 500) or "overloaded" in low:
         code = "provider_unavailable"
     else:
-        code = "provider_error"
+        code = "provider_error"              # includes 400/422 caused by our own request: our problem
 
     ref = new_ref()
-    log.warning("provider call failed service=%s status=%s code=%s ref=%s detail=%r",
-                service, status, code, ref, raw)
-    return AppError(code, ref=ref, service=SERVICES.get(service, service))
+    log.log(logging.ERROR if code in ALERTS else logging.WARNING,
+            "provider call failed service=%s status=%s code=%s ref=%s detail=%r", service, status, code, ref, raw)
+    e = AppError(code, ref=ref, service=SERVICES.get(service, service))
+    if code in ALERTS:
+        raise_alert(e)
+    return e
+
+
+# ---------------------------------------------------------------- what the person sees
+def for_client(err, admin: bool | None = None):
+    """An error as the person may see it. Admins get the real code; everyone else gets a calm,
+    general one for problems on our side, with the ref kept so a report can still be traced."""
+    if admin is None:
+        admin = viewer_admin.get()
+    if not err or admin:
+        return err
+    if isinstance(err, str):                  # older saved errors were raw text: never show it
+        return {"code": "generic", "params": {}}
+    code = err.get("code")
+    if code in FOR_CLIENT:
+        out = {"code": FOR_CLIENT[code], "params": {}}
+        if err.get("ref"):
+            out["ref"] = err["ref"]
+        return out
+    if code == "voice_not_found":
+        return {"code": code, "params": {}}
+    return err
+
+
+# ---------------------------------------------------------------- alerts for admins
+_alerts: deque = deque(maxlen=200)
+_alerts_lock = threading.Lock()
+
+
+def raise_alert(e: AppError) -> None:
+    """Something only we can fix (no credit at a provider, a refused key, a missing setting)."""
+    with _alerts_lock:
+        _alerts.append({"at": time.time(), "code": e.code, "service": e.params.get("service", ""),
+                        "key": e.params.get("key", ""), "ref": e.ref})
+
+
+def recent_alerts(hours: float = 24) -> list[dict]:
+    since = time.time() - hours * 3600
+    with _alerts_lock:
+        rows = [a for a in _alerts if a["at"] >= since]
+    grouped: dict[tuple, dict] = {}
+    for a in rows:
+        k = (a["code"], a["service"])
+        g = grouped.setdefault(k, {**a, "count": 0})
+        g["count"] += 1
+        if a["at"] >= g["at"]:
+            g.update(at=a["at"], ref=a["ref"])
+    return sorted(grouped.values(), key=lambda a: -a["at"])

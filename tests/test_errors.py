@@ -65,6 +65,7 @@ def test_provider_failures_are_recognised(caplog):
     assert provider_error("elevenlabs", status=404, text='{"detail":{"status":"voice_not_found"}}').code == "voice_not_found"
     assert provider_error("elevenlabs", status=429, text="rate limit").code == "provider_busy"
     assert provider_error("fal", status=422, text="content policy violation").code == "provider_rejected"
+    assert provider_error("fal", status=422, text="field required: image_url").code == "provider_error"   # our bug, not theirs
     assert provider_error("fal", exc=requests.ConnectionError("down")).code == "provider_unavailable"
     assert provider_error("anthropic", status=503, text="overloaded").code == "provider_unavailable"
     assert provider_error("fal", text="something odd").code == "provider_error"
@@ -84,6 +85,8 @@ def test_a_failed_job_stores_a_code_not_a_message(client, user, caplog):
     jobs._run(pid, "actor", set_actor, quota)
     err = projects.load(pid)["actor"]["err"]
     assert err["code"] == "provider_quota" and err["params"] == {"service": "fal.ai"} and len(err["ref"]) == 8
+    shown = client.get(f"/api/projects/{pid}").json()["actor"]["err"]
+    assert shown == {"code": "service_busy", "params": {}, "ref": err["ref"]}          # no provider, no "credit"
 
     def crash():
         raise KeyError("scenes")
@@ -94,11 +97,49 @@ def test_a_failed_job_stores_a_code_not_a_message(client, user, caplog):
     assert err["code"] == "unexpected" and err["ref"]
     assert any(err["ref"] in r.getMessage() and r.exc_info for r in caplog.records)
 
-    # what the UI reads back is the same clean value
-    assert client.get(f"/api/projects/{pid}").json()["actor"]["err"] == err
+    # a client sees a calm, general message (with the ref); an admin sees the real cause
+    shown = client.get(f"/api/projects/{pid}").json()["actor"]["err"]
+    assert shown == {"code": "unexpected", "params": {}, "ref": err["ref"]}
 
 
 def test_expected_errors_have_no_ref_until_a_job_fails():
     e = AppError("record_first", n=2)
     assert e.as_status() == {"code": "record_first", "params": {"n": 2}}
     assert errors.status("voice_changed") == {"code": "voice_changed", "params": {}}
+
+
+def test_no_false_no_credit_alarm():
+    """A stray word must not turn another error into 'no credit left' (it happened)."""
+    for text in ("insufficient image resolution", "credit card field is not supported", "unbalanced quotes in prompt",
+                 "Error: audio duration exceeds the quota of 30 seconds per request"):
+        assert provider_error("fal", text=text).code != "provider_quota", text
+    for text in ("User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing.",
+                 "Insufficient balance", "You have run out of credits"):
+        assert provider_error("fal", text=text).code == "provider_quota", text
+
+
+def test_clients_get_calm_errors_and_admins_the_real_one(client, user, monkeypatch):
+    from app.infrastructure import config
+    from app.presentation.routers import system
+    from app.services import generators
+
+    def no_credit():
+        raise provider_error("elevenlabs", status=402, text="payment required")
+
+    monkeypatch.setattr(generators, "list_voices", no_credit)
+    r = client.get("/api/voices")
+    assert r.status_code == 502 and r.json()["detail"] == "service_busy" and r.json()["params"] == {}
+    assert "ElevenLabs" not in r.text and "credit" not in r.text.lower()
+
+    monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()})
+    r = client.get("/api/voices")
+    assert r.json()["detail"] == "provider_quota" and r.json()["params"]["service"] == "ElevenLabs"
+
+
+def test_admins_get_an_alert_for_problems_only_they_can_fix(client, user, monkeypatch):
+    from app.infrastructure import config
+
+    provider_error("fal", text="User is locked. Reason: Exhausted balance")
+    monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()})
+    alerts = client.get("/api/admin/costs?days=1").json()["alerts"]
+    assert any(a["code"] == "provider_quota" and a["service"] == "fal.ai" and a["count"] >= 1 for a in alerts)

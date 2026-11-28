@@ -19,6 +19,13 @@ class FakeResponse:
 
 
 @pytest.fixture
+def admin(user, monkeypatch):
+    """The logged-in user is an admin: only admins see our provider costs."""
+    monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()})
+    return user
+
+
+@pytest.fixture
 def live(monkeypatch):
     """Live mode with a fal key, without calling anyone: prices and answers are faked per test."""
     monkeypatch.setattr(config, "MOCK_MODE", False)
@@ -53,7 +60,7 @@ def test_fal_price_falls_back_to_config_when_fal_is_unreachable(live, monkeypatc
     assert costs.fal_price(config.FAL_LIPSYNC_MODEL) == (0.14, "second", "config")
 
 
-def test_each_call_is_recorded_for_the_ads_owner(client, user, live, monkeypatch):
+def test_each_call_is_recorded_for_the_ads_owner(client, user, admin, live, monkeypatch):
     monkeypatch.setattr(costs, "fal_price", lambda e: (0.039, "image", "fal-api") if "banana" in e else (0.14, "second", "fal-api"))
     ad = new_ad(client)
     pid = ad["id"]
@@ -83,7 +90,7 @@ def test_claude_cost_comes_from_its_token_counts(client, user, live):
     assert row["detail"]["input_tokens"] == 8000 and row["request_id"] == "msg_1"
 
 
-def test_test_mode_records_but_charges_nothing(client, user):
+def test_test_mode_records_but_charges_nothing(client, user, admin):
     ad = new_ad(client)
     row = costs.fal_call(ad["id"], "actor image", config.FAL_IMAGE_MODEL, None, images=1)
     assert row["status"] == "test" and row["cost_usd"] == pytest.approx(0.039)
@@ -116,7 +123,7 @@ def test_the_charge_is_kept_even_if_the_download_fails(client, user, live, monke
     assert costs.repo.for_ad(ad["id"])[-1]["request_id"] == "fal-req-7"
 
 
-def test_fal_billing_records_confirm_our_lines(client, user, live, monkeypatch):
+def test_fal_billing_records_confirm_our_lines(client, user, admin, live, monkeypatch):
     ad = new_ad(client)
     monkeypatch.setattr(costs, "fal_price", lambda e: (0.14, "second", "fal-api"))
     costs.fal_call(ad["id"], "scene 1 lip sync", config.FAL_LIPSYNC_MODEL, "r-ok", seconds=3.0)
@@ -153,3 +160,11 @@ def test_only_admins_see_the_cost_page(client, user, monkeypatch):
     assert me["calls"] == 1 and me["test_usd"] == pytest.approx(0.039)
     assert client.get("/admin").status_code == 200
     assert client.get("/api/auth/me").json()["is_admin"] is True
+
+
+def test_clients_never_see_our_costs(client, user, live, monkeypatch):
+    monkeypatch.setattr(costs, "fal_price", lambda e: (0.039, "image", "fal-api"))
+    ad = new_ad(client)
+    costs.fal_call(ad["id"], "actor image", config.FAL_IMAGE_MODEL, "r-1", images=1)
+    view = client.get(f"/api/projects/{ad['id']}").json()
+    assert "costs" not in view and "total_usd" not in view and "total_tnd" not in view

@@ -8,7 +8,7 @@ from ..infrastructure import config
 from ..repositories import media_files
 from ..repositories import projects as repo
 from ..repositories.projects import NotFound  # noqa: F401  (re-exported for callers)
-from . import costs, credits
+from . import costs, credits, errors
 from .errors import status as notice
 
 # --- storage access, passed through ---------------------------------------------------------
@@ -75,6 +75,22 @@ def view(pid: str) -> dict:
     out["total_usd"] = round(sum(c["usd"] for c in out["costs"]), 4)
     out["total_tnd"] = costs.to_tnd(out["total_usd"])
     out["credits"] = credits.for_ad(pid)           # what the person sees: credits, not our cost
+    return _for_viewer(out)
+
+
+def _for_viewer(out: dict) -> dict:
+    """Non-admins never see our provider costs, nor errors about our setup or suppliers."""
+    if errors.viewer_admin.get():
+        return out
+    for k in ("costs", "total_usd", "total_tnd"):
+        out.pop(k, None)
+    out["script_err"] = errors.for_client(out.get("script_err"))
+    for part in ("actor", "final"):
+        if isinstance(out.get(part), dict):
+            out[part]["err"] = errors.for_client(out[part].get("err"))
+    sc = out.get("script") or {}
+    for item in sc.get("lines", []) + sc.get("scenes", []):
+        item["err"] = errors.for_client(item.get("err"))
     return out
 
 

@@ -218,7 +218,13 @@ Prices and packs are in `app/services/credits.py`.
 The UI turns the code into a sentence in the person's language (`err_<code>` in `web/js/i18n.js`), for example *"Crédit épuisé chez fal.ai. Rechargez votre compte, puis réessayez. (réf. 3f9a1c2e)"*. A failed generation step stores the same kind of value in the ad, so it's shown the same way.
 
 - **Expected problems** (an empty line, a missing key, no credit left) are an `AppError` raised in `services/` with a code (`services/errors.py`). `presentation/errors.py` picks the HTTP status.
-- **Provider failures** (fal.ai, ElevenLabs, Claude) go through `provider_error()`. It recognises no credit, a bad key, too many requests, a refused request and the service being down. It logs the provider's raw answer and returns a clean code.
+- **Clients never see problems on our side.** No credit at a provider, a refused key, a missing setting, a provider
+  that is down: sellers only see *"Le service est momentanément indisponible… Aucun crédit n'a été utilisé."* (code
+  `service_busy`), with the ref. Content a provider refused becomes `request_refused`. No provider names, and no costs
+  (`for_client()` in `services/errors.py`). **Admins** (`ADMIN_EMAILS`) see the real code everywhere, and problems only we
+  can fix show as a **red alert on /admin** (kept in memory for 24 h; the logs keep everything).
+- **Provider failures** (fal.ai, ElevenLabs, Claude) go through `provider_error()`. "No credit" is only recognised from
+  clear statements (HTTP 402, "exhausted balance", "insufficient balance"…), never from a stray word. It recognises no credit, a bad key, too many requests, a refused request and the service being down. It logs the provider's raw answer and returns a clean code.
 - **Bugs** become `unexpected`, with a `ref`.
 
 **Finding a problem from a reference.** When someone sends you "réf. 3f9a1c2e", search the logs for it: `grep 3f9a1c2e data/logs/chouflyad.log`. The line has the full detail and, for a bug, the traceback.

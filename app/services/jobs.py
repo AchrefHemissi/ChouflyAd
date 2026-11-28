@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from ..infrastructure import config
 from . import assemble, credits, generators, projects, script_writer
-from .errors import AppError, new_ref, status
+from .errors import ALERTS, AppError, new_ref, raise_alert, status
 
 log = logging.getLogger("choufly.jobs")
 
@@ -43,8 +43,11 @@ def _run(pid, job, set_status, work, hold=None):
     try:
         work()
     except AppError as e:   # expected (missing key, no credit…): the code says it all; provider failures carry a ref
-        log.warning("job failed job=%s ad=%s code=%s params=%s ref=%s ms=%d",
-                    job, pid, e.code, e.params, e.ref, (time.monotonic() - t0) * 1000)
+        if e.code in ALERTS and e.code not in ("provider_quota", "provider_auth"):   # those alert in provider_error()
+            e.ref = e.ref or new_ref()
+            raise_alert(e)
+        log.log(logging.ERROR if e.code in ALERTS else logging.WARNING,
+                "job failed job=%s ad=%s code=%s params=%s ref=%s ms=%d", job, pid, e.code, e.params, e.ref, (time.monotonic() - t0) * 1000)
         credits.release(hold)
         _safe_set(set_status, e.as_status(), pid, job)
     except Exception:  # noqa: BLE001  (a bug: keep the traceback, tell the person only that it failed)

@@ -150,7 +150,8 @@ def summary(days: int = 30) -> dict:
         a["cost_tnd"] = to_tnd(a["cost_usd"])
     providers = repo.totals_by_provider(since)
     total = sum(p["cost_usd"] for p in providers)
-    return {"days": days, "usd_to_tnd": config.USD_TO_TND, "bank_fee_pct": config.BANK_FEE_PCT,
+    from .errors import recent_alerts
+    return {"alerts": recent_alerts(24), "days": days, "usd_to_tnd": config.USD_TO_TND, "bank_fee_pct": config.BANK_FEE_PCT,
             "total_usd": round(total, 4), "total_tnd": to_tnd(total),
             "test_usd": round(sum(p["test_usd"] for p in providers), 4),
             "providers": providers, "users": users, "ads": ads, "recent": repo.recent(40)}

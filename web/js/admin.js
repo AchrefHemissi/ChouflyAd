@@ -41,6 +41,10 @@
     try {
       const s = await get(`/api/admin/costs?days=${days}`);
       RATE = s.usd_to_tnd * (1 + s.bank_fee_pct / 100);
+      const WHAT = { provider_quota: "has no credit left: top it up", provider_auth: "refused our key: check it in .env",
+                     missing_key: "is not set up: its key is missing in .env", ffmpeg_missing: "is not installed on the server" };
+      $("#alerts").innerHTML = (s.alerts || []).map((a) => `<div class="alert"><b>${esc(a.service || a.key || "FFmpeg")}</b> ${WHAT[a.code] || esc(a.code)}
+        <small>${a.count}× in the last 24 h · last at ${when(a.at)}${a.ref ? ` · ref. ${esc(a.ref)}` : ""}. Users only saw "service temporarily unavailable" and got their credits back.</small></div>`).join("");
       s.users.forEach((u) => { users[u.user_id] = u.name || u.email || "deleted account"; });
       const calls = s.providers.reduce((n, p) => n + p.calls, 0);
       const confirmed = s.providers.reduce((n, p) => n + p.confirmed, 0);

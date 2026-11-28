@@ -16,7 +16,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from ..infrastructure import logs
-from ..services.errors import AppError
+from ..services import accounts
+from ..services.errors import AppError, for_client, viewer_admin
 
 log = logging.getLogger("choufly.http")
 _CODE = re.compile(r"^[a-z][a-z0-9_]{1,40}$")
@@ -56,7 +57,8 @@ def install(app: FastAPI) -> None:
         rid = request.headers.get("x-request-id", "")
         rid = rid if _RID.match(rid) else uuid.uuid4().hex[:12]
         uid = (request.scope.get("session") or {}).get("uid")
-        tokens = (logs.request_id.set(rid), logs.user_id.set(str(uid) if uid else "-"))
+        admin = bool(uid) and bool((accounts.get(uid) or {}).get("is_admin"))
+        tokens = (logs.request_id.set(rid), logs.user_id.set(str(uid) if uid else "-"), viewer_admin.set(admin))
         t0 = time.monotonic()
         try:
             try:
@@ -75,6 +77,7 @@ def install(app: FastAPI) -> None:
         finally:
             logs.request_id.reset(tokens[0])
             logs.user_id.reset(tokens[1])
+            viewer_admin.reset(tokens[2])
 
     @app.exception_handler(AppError)
     async def app_error(_: Request, exc: AppError):
@@ -82,7 +85,8 @@ def install(app: FastAPI) -> None:
         ref = exc.ref or (logs.request_id.get() if status >= 500 else None)
         log.log(logging.WARNING if status >= 500 else logging.INFO,
                 "request refused code=%s status=%d params=%s ref=%s", exc.code, status, exc.params, ref)
-        return error_response(status, exc.code, exc.params, ref)
+        shown = for_client({"code": exc.code, "params": exc.params, "ref": ref})
+        return error_response(status, shown["code"], shown.get("params"), shown.get("ref"))
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, exc: StarletteHTTPException):
