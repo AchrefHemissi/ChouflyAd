@@ -319,3 +319,5 @@ Copyright © 2026 ChouflyAd. All rights reserved.
 This code is proprietary. No one may copy, modify, host, distribute or reuse it, in whole or in part,
 without a written agreement from ChouflyAd. See [LICENSE](LICENSE) (French and English).
 Third-party libraries keep their own licenses.
+
+Contributors are listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).
