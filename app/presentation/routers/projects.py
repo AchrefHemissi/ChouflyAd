@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from ..deps import current_user, owned_project
 from ..schemas import ProjectUpdate, ScriptIn
+from ...infrastructure import config
 from ...services import jobs, projects, script_writer
 from ...services.errors import AppError
 
@@ -110,6 +111,8 @@ def delete_photo(k: int, p: dict = Depends(owned_project)):
 # ---------------------------------------------------------------- script
 @router.post("/{pid}/script/generate", status_code=202)
 def generate_script(p: dict = Depends(owned_project)):
+    if not config.SCRIPT_AI:
+        raise AppError("script_ai_off")
     jobs.script(p["id"])
     return {"ok": True}
 

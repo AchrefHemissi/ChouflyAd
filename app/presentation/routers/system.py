@@ -12,6 +12,7 @@ router = APIRouter(prefix="/api", tags=["system"], dependencies=[Depends(current
 def get_config():
     return {
         "mock": config.MOCK_MODE,
+        "script_ai": config.SCRIPT_AI,
         "ffmpeg": media.check_ffmpeg(),
         "keys": {"anthropic": bool(config.ANTHROPIC_API_KEY), "elevenlabs": bool(config.ELEVENLABS_API_KEY),
                  "fal": bool(config.FAL_KEY)},

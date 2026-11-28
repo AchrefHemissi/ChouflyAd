@@ -113,3 +113,10 @@ def test_product_name_stops_at_the_price():
 def test_list_gives_the_first_product_photo(client, user):
     ad = new_ad(client)
     assert client.get("/api/projects").json()[0]["photo"] == ad["photos"][0]
+
+
+def test_ai_script_is_off_for_now(client, user):
+    ad = new_ad(client)
+    assert client.get("/api/config").json()["script_ai"] is False
+    r = client.post(f"/api/projects/{ad['id']}/script/generate")
+    assert r.status_code == 400 and r.json()["detail"] == "script_ai_off"

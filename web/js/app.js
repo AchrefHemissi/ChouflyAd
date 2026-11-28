@@ -468,6 +468,8 @@ function renderProduct() {
 
 // ------------------------------------------------------------------ 2 · script
 function renderScript() {
+  // Without the AI option there is nothing to choose: open the editor straight away.
+  if (!draft && !CFG.script_ai) { draft = JSON.parse(JSON.stringify(OWN_TEMPLATE)); dirty = true; }
   const running = P.script_st === "running";
   const claudeOff = !(CFG.keys.anthropic || CFG.mock);
   const body = $("#body");
@@ -487,7 +489,7 @@ function renderScript() {
       <div class="row"><button class="pill ghost sm" id="addLine">+ ${t("add_line")}</button>
         <span class="spacer"></span>
         <button class="link" id="ownScript">${t("restart_empty")}</button>
-        <button class="link" id="genScript" ${running || claudeOff ? "disabled" : ""} title="${claudeOff ? t("claude_off") : ""}">${t("claude_rewrite")}</button>
+        ${CFG.script_ai ? `<button class="link" id="genScript" ${running || claudeOff ? "disabled" : ""} title="${claudeOff ? t("claude_off") : ""}">${t("claude_rewrite")}</button>` : ""}
         ${badge(P.script_st)}</div>
       ${P.script_err ? `<div class="err" role="alert">${esc(errText(P.script_err))}</div>` : ""}
       <details class="advanced">
@@ -514,7 +516,7 @@ function renderScript() {
     draft = JSON.parse(JSON.stringify(OWN_TEMPLATE)); dirty = true; renderScript(); renderFoot();
     const f = $("[data-line='0']"); if (f) f.focus();
   };
-  $("#genScript").onclick = quiet(async () => {
+  if ($("#genScript")) $("#genScript").onclick = quiet(async () => {
     if (P.script && !(await confirmBox(t("replace_q"), t("replace_text"), t("replace")))) return;
     await post(`/api/projects/${P.id}/script/generate`); dirty = false; await refresh();
   });

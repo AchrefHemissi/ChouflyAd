@@ -46,6 +46,8 @@ LOGIN_WINDOW_SECONDS = 600      # ... within 10 minutes
 # MOCK_MODE=1 -> no paid API is called. Everything is faked locally so you can
 # test the whole flow for free.
 MOCK_MODE = os.getenv("MOCK_MODE", "1") == "1"
+# "Claude writes the script for me". Off for now: sellers write their own lines. SCRIPT_AI=1 brings it back.
+SCRIPT_AI = os.getenv("SCRIPT_AI", "0") == "1"
 
 # --- API keys -------------------------------------------------------------
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
