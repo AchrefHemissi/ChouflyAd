@@ -521,7 +521,9 @@ function renderScript() {
       <details class="paste" ${hasText ? "" : "open"}>
         <summary><b>${t("paste_title")}</b> <span class="muted">${t("paste_sub")}</span></summary>
         <textarea id="pasteText" rows="6" dir="auto" placeholder="${t("paste_ph")}"></textarea>
-        <div class="row"><button class="pill dark sm" id="splitText">${t("paste_split")}</button>
+        <div class="row"><label class="size-pick">${t("paste_size")}
+            <select id="pasteSize"><option value="short">${t("size_short")}</option><option value="long" ${localStorage.getItem("pasteSize") === "long" ? "selected" : ""}>${t("size_long")}</option></select></label>
+          <button class="pill dark sm" id="splitText">${t("paste_split")}</button>
           <span class="muted" id="pasteLen"></span></div>
       </details>
       <div class="lines">${draft.lines.map((l, i) => `<div class="line-edit"><span class="n">${i + 1}</span>
@@ -569,11 +571,12 @@ function renderScript() {
     len.textContent = s ? t("paste_len", { s }) + (s > 35 ? " · " + t("paste_long") : "") : "";
     len.classList.toggle("warn", s > 35);
   };
+  $("#pasteSize").onchange = (e) => { try { localStorage.setItem("pasteSize", e.target.value); } catch (_) {} };
   $("#splitText").onclick = quiet(async () => {
     if (!paste.value.trim()) { paste.focus(); return; }
     const written = draft.lines.some((l) => l.text.trim());
     if (written && !(await confirmBox(t("replace_q"), t("paste_replace"), t("replace")))) return;
-    const sc = await api(`/api/projects/${P.id}/script/split`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value }) });
+    const sc = await api(`/api/projects/${P.id}/script/split`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value, size: $("#pasteSize").value }) });
     draft = { actor_prompt: draft.actor_prompt || "", lines: sc.lines, scenes: sc.scenes };
     dirty = true; renderScript(); renderFoot();
     toast(t("paste_done", { n: sc.lines.length, s: Math.round(sc.seconds) }));

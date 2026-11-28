@@ -120,7 +120,7 @@ def generate_script(p: dict = Depends(owned_project)):
 @router.post("/{pid}/script/split")
 def split_script(body: TextIn, p: dict = Depends(owned_project)):
     """The whole text pasted at once -> lines and scenes, for the person to check before saving."""
-    return script_writer.split_text(body.text)
+    return script_writer.split_text(body.text, body.size)
 
 
 @router.put("/{pid}/script")

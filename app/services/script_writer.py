@@ -126,7 +126,10 @@ def write_script(brand: str, info: str, photos: list[Path], pid: str) -> dict:
 
 # ---------------------------------------------------------------- your own text, cut into scenes
 WORDS_PER_SEC = 2.6          # Derja read like an ad, measured on real recordings
-LINE_MIN, LINE_MAX = 2.5, 7.0  # seconds: shorter lines are joined, longer ones cut at a comma
+# seconds per scene: shorter lines are joined, longer ones cut at a comma.
+# "long" = fewer, calmer scenes; 10 s at most, the longest product shot the video model makes.
+SIZES = {"short": (2.5, 7.0), "long": (5.0, 10.0)}
+LINE_MIN, LINE_MAX = SIZES["short"]
 _PRICE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(dt|dinars?|tnd|د\.?ت|دينار)", re.I)
 
 
@@ -151,59 +154,61 @@ def _sentences(text: str) -> list[str]:
 _JOINS = r"\s(?=(?:w|wela|walla|khater|siwa|ama|ki|bch|w ki|و|ولا|خاطر|كي|باش)\s)"
 
 
-def _cut_long(s: str) -> list[str]:
+def _cut_long(s: str, top: float = LINE_MAX) -> list[str]:
     """A sentence too long for one scene: cut at the comma (else the little joining word, else the
     space) closest to its middle, and again if a half is still too long."""
-    if seconds(s) <= LINE_MAX:
+    if seconds(s) <= top:
         return [s]
     marks = [m.end() for m in re.finditer(r"[,،:]\s", s)] or [m.start() for m in re.finditer(_JOINS, s)] \
         or [m.start() for m in re.finditer(r"\s", s)]
     mid = min(marks, key=lambda k: abs(k - len(s) / 2))
-    return _cut_long(s[:mid].strip()) + _cut_long(s[mid:].strip())
+    return _cut_long(s[:mid].strip(), top) + _cut_long(s[mid:].strip(), top)
 
 
 def _clean_end(line: str) -> str:
     return line.rstrip(" ,;:،")
 
 
-def _pack(sentences: list[str]) -> list[str]:
+def _pack(sentences: list[str], low: float = LINE_MIN, top: float = LINE_MAX) -> list[str]:
     """The sentences of one of the person's own lines, kept together while they fit in one scene."""
     out: list[str] = []
     for sen in sentences:
-        for p in _cut_long(sen):
-            if out and seconds(out[-1]) + seconds(p) <= LINE_MAX:
+        for p in _cut_long(sen, top):
+            if out and seconds(out[-1]) + seconds(p) <= top:
                 out[-1] = f"{out[-1]} {p}"
             else:
                 out.append(p)
     return out
 
 
-def _join_short(pieces: list[str]) -> list[str]:
+def _join_short(pieces: list[str], low: float = LINE_MIN, top: float = LINE_MAX) -> list[str]:
     """One pasted paragraph: a short piece joins the one before it while the line stays short enough.
     The first line is the hook: a short punchy one stays alone."""
     lines: list[str] = []
     for p in pieces:
         if lines and not (len(lines) == 1 and seconds(lines[0]) >= 1.5) \
-                and (seconds(lines[-1]) < LINE_MIN or seconds(p) < LINE_MIN * 0.6) \
-                and seconds(lines[-1]) + seconds(p) <= LINE_MAX:
+                and (seconds(lines[-1]) < low or seconds(p) < low * 0.6) \
+                and seconds(lines[-1]) + seconds(p) <= top:
             lines[-1] = f"{lines[-1]} {p}"
         else:
             lines.append(p)
     return lines
 
 
-def split_text(text: str) -> dict:
-    """The person's whole ad text -> a script: lines of about 3 to 7 seconds, one scene each.
+def split_text(text: str, size: str = "short") -> dict:
+    """The person's whole ad text -> a script: lines of about 3 to 7 seconds (size "short") or
+    5 to 10 seconds (size "long"), one scene each.
 
     Written on several lines, the person's own line breaks are kept (a line too long for one
     scene is still cut). One pasted paragraph is cut at its sentences and commas.
     Talking scenes open and close the ad, product shots go in between (one in two); a line that
     gives prices shows them on screen. Everything stays editable afterwards."""
+    low, top = SIZES.get(size, SIZES["short"])
     blocks = [b for b in (text or "").splitlines() if b.strip(" .;")]
     if len(blocks) > 1:
-        lines = [ln for b in blocks for ln in _pack(_sentences(b))]
+        lines = [ln for b in blocks for ln in _pack(_sentences(b), low, top)]
     else:
-        lines = _join_short([p for s in _sentences(text or "") for p in _cut_long(s)])
+        lines = _join_short([p for s in _sentences(text or "") for p in _cut_long(s, top)], low, top)
     lines = [_clean_end(ln) for ln in lines if ln.strip(" ,;:")]
     if not lines:
         raise AppError("script_empty")

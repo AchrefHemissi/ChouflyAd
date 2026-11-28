@@ -345,3 +345,5 @@ main.settings{max-width:860px}
 .paste summary{cursor:pointer}
 .paste textarea{width:100%;margin:12px 0 10px;font-size:16px;line-height:1.6;resize:vertical}
 #pasteLen.warn{color:var(--bad)}
+.size-pick{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink-2)}
+.size-pick select{border:1px solid var(--line);border-radius:var(--r-ctl);padding:6px 10px;background:var(--paper)}

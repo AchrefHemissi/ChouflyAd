@@ -38,3 +38,9 @@ def test_the_split_passes_the_script_rules(client, user):
     script_writer.validate(r.json())
     body = {k: r.json()[k] for k in ("actor_prompt", "lines", "scenes")}
     assert client.put(f"/api/projects/{ad['id']}/script", json=body).status_code == 200
+
+
+def test_long_scenes_mean_fewer_lines_and_never_over_ten_seconds():
+    short, long = split_text(ONE_PARAGRAPH), split_text(ONE_PARAGRAPH, "long")
+    assert len(long["lines"]) < len(short["lines"])
+    assert all(seconds(l["text"]) <= 10.0 for l in long["lines"])
