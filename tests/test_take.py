@@ -48,7 +48,10 @@ def test_take_upload_fills_every_line(client, user, tmp_path):
                     "-filter_complex", "[0][1][2]concat=n=3:v=0:a=1", str(wav)], check=True)
     take = wav.read_bytes()
     r = client.post(f"/api/projects/{ad['id']}/take", files={"audio": ("take.wav", take, "audio/wav")})
-    assert r.status_code == 202, r.text
+    assert r.status_code == 200, r.text
+    lines = r.json()["script"]["lines"]
+    assert r.json()["take_new"] and not any(l["converted"] for l in lines)   # nothing paid before the person confirms
+    assert client.post(f"/api/projects/{ad['id']}/take/convert").status_code == 202
     for _ in range(100):
         lines = client.get(f"/api/projects/{ad['id']}").json()["script"]["lines"]
         if all(l["st"] in ("done", "error") for l in lines):

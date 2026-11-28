@@ -132,7 +132,7 @@ def save_script(body: ScriptIn, p: dict = Depends(owned_project)):
 
 
 # ---------------------------------------------------------------- voice
-@router.post("/{pid}/lines/{i}/recording", status_code=202)
+@router.post("/{pid}/lines/{i}/recording")
 async def upload_recording(i: int, audio: UploadFile = File(...), p: dict = Depends(owned_project),
                            user: dict = Depends(current_user)):
     if not user["voice_consent"]:
@@ -141,11 +141,11 @@ async def upload_recording(i: int, audio: UploadFile = File(...), p: dict = Depe
     dst, rel = projects.new_media_file(p["id"], "audio", audio_ext(audio, ".webm"), stem=f"line{i}_rec")
     await save_upload(audio, dst, MAX_AUDIO)
     projects.attach_recording(p["id"], i, rel)
-    jobs.voice(p["id"], i)  # convert straight away
-    return {"ok": True}
+    # not converted yet: the person listens first, and pays only for the take they keep
+    return projects.view(p["id"])
 
 
-@router.post("/{pid}/take", status_code=202)
+@router.post("/{pid}/take")
 async def upload_take(audio: UploadFile = File(...), p: dict = Depends(owned_project),
                       user: dict = Depends(current_user)):
     """The whole script read in one go: cut into lines after the voice conversion."""
@@ -155,6 +155,15 @@ async def upload_take(audio: UploadFile = File(...), p: dict = Depends(owned_pro
     dst, rel = projects.new_media_file(p["id"], "audio", audio_ext(audio, ".webm"), stem="take_rec")
     await save_upload(audio, dst, MAX_AUDIO)
     projects.attach_take(p["id"], rel)
+    return projects.view(p["id"])     # converted only once the person confirms it
+
+
+@router.post("/{pid}/take/convert", status_code=202)
+def convert_take(p: dict = Depends(owned_project)):
+    """The person listened to their take and keeps it: AI voice, then cut into lines."""
+    need_script(p)
+    if not p.get("take"):
+        raise AppError("record_first", n=1)
     jobs.take(p["id"])
     return {"ok": True}
 

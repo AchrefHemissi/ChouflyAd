@@ -623,7 +623,11 @@ async function saveScript() {
 async function renderVoice() {
   const L = P.script.lines;
   $("#body").innerHTML = `
-    <label class="voice-pick">${t("ai_voice")}<select id="voiceSel"><option>${t("loading")}</option></select></label>
+    <section class="voice-choose" aria-labelledby="vcTitle">
+      <h3 id="vcTitle">${t("vc_title")}</h3><p class="muted">${t("vc_sub")}</p>
+      <div class="voice-grid" id="voiceGrid" role="radiogroup" aria-labelledby="vcTitle"><span class="muted">${t("loading")}</span></div>
+    </section>
+    <h3 class="rec-title">${t("rec_title")}</h3>
     <div class="prompt take-card ${recLine === "take" ? "is-rec" : ""}" data-prompt="take">
       <div class="p-top"><strong>${t("take_title")}</strong>${badge(takeState(L))}</div>
       <p class="muted">${t("take_hint")}</p>
@@ -634,6 +638,8 @@ async function renderVoice() {
         <span class="spacer"></span>
         ${P.take ? `<div class="take"><small>${t("your_rec")}</small><audio controls preload="none" src="${file(P.take)}"></audio></div>` : ""}
       </div>
+      ${P.take_new && takeState(L) !== "running" ? `<div class="confirm-row"><span>${t("listen_first")}</span>
+        <button class="pill dark sm" id="convTake">${t("convert_keep", { n: cr(PRICE().voice_line * L.length) })}</button></div>` : ""}
       <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="take"></label></div>
     </div>
     <h3 class="or-lines">${t("or_by_line")}</h3>
@@ -648,24 +654,53 @@ async function renderVoice() {
         ${l.converted ? `<div class="take"><small>${t("ai_voice")} · ${l.duration.toFixed(1)} s</small><audio controls preload="none" src="${file(l.converted)}"></audio></div>` : ""}
       </div>
       <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="${i}"></label>
-        ${l.recording && l.st !== "running" ? `<button class="link" data-conv="${i}">${t("convert_again")}</button>` : ""}</div>
+        ${l.recording && l.st !== "running" && l.converted ? `<button class="link" data-conv="${i}">${t("convert_again")}</button>` : ""}</div>
+      ${l.recording && !l.converted && l.st !== "running" ? `<div class="confirm-row"><span>${t("listen_first")}</span>
+        <button class="pill dark sm" data-conv="${i}">${t("convert_keep", { n: cr(PRICE().voice_line) })}</button></div>` : ""}
       ${l.err ? `<div class="err" role="alert">${esc(errText(l.err))}</div>` : ""}</div>`).join("")}</div>`;
   const key = (v) => (v === "take" ? "take" : +v);
   $$("[data-rec]").forEach((b) => (b.onclick = () => toggleRecord(key(b.dataset.rec))));
   $$("[data-conv]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/lines/${b.dataset.conv}/convert`))));
+  if ($("#convTake")) $("#convTake").onclick = act(() => post(`/api/projects/${P.id}/take/convert`));
   $$("[data-up-audio]").forEach((inp) => (inp.onchange = async () => {
     const f = inp.files[0]; inp.value = "";
     if (f && (await ensureVoiceConsent())) sendAudio(key(inp.dataset.upAudio), f, f.name);
   }));
-  try {
-    const voices = window.VOICES || (window.VOICES = await api("/api/voices"));
-    const sel = $("#voiceSel"); if (!sel) return;
-    const cur = P.voice_id || CFG.default_voice;
-    sel.innerHTML = voices.map((v) => `<option value="${v.voice_id}" ${v.voice_id === cur ? "selected" : ""}>${esc(v.name)}</option>`).join("");
-    sel.onchange = quiet(async (e) => { P = await putJSON(`/api/projects/${P.id}`, { voice_id: e.target.value }); toast(t("voice_changed")); });
-    // A saved voice that no longer exists (e.g. the fake test-mode voice after switching to real mode): use the first real one.
-    if (voices[0] && !voices.some((v) => v.voice_id === P.voice_id)) P = await putJSON(`/api/projects/${P.id}`, { voice_id: sel.value });
-  } catch (_) {}
+  drawVoices();
+}
+
+// The voice picker: every voice with its free sample, the chosen one clearly marked.
+let sample = null;
+async function drawVoices() {
+  let voices;
+  try { voices = window.VOICES || (window.VOICES = await api("/api/voices")); } catch (_) { return; }
+  const grid = $("#voiceGrid"); if (!grid) return;
+  // a saved voice that no longer exists (e.g. the test-mode voice after switching to real mode): take the first
+  if (voices[0] && !voices.some((v) => v.voice_id === P.voice_id)) {
+    try { P = await putJSON(`/api/projects/${P.id}`, { voice_id: voices[0].voice_id }); } catch (_) {}
+  }
+  const cur = P.voice_id;
+  grid.innerHTML = voices.map((v) => `<div class="vcard ${v.voice_id === cur ? "on" : ""}">
+      <button class="vplay" data-play="${esc(v.preview)}" ${v.preview ? "" : "disabled"} aria-label="${t("vc_listen")} ${esc(v.name)}" title="${v.preview ? t("vc_listen") : t("vc_no_sample")}"></button>
+      <button class="vpick" role="radio" aria-checked="${v.voice_id === cur}" data-voice="${v.voice_id}">
+        <b>${esc(v.name)}</b><small>${esc(v.about || "")}</small>
+        <span class="vstate">${v.voice_id === cur ? "✓ " + t("vc_chosen") : t("vc_choose")}</span></button></div>`).join("");
+  $$("[data-play]").forEach((b) => (b.onclick = () => {
+    const playing = b.classList.contains("on");
+    if (sample) { sample.pause(); sample = null; }
+    $$(".vplay.on").forEach((x) => x.classList.remove("on"));
+    if (playing) return;                       // second press stops it
+    sample = new Audio(b.dataset.play); b.classList.add("on");
+    sample.onended = sample.onerror = () => b.classList.remove("on");
+    sample.play().catch(() => b.classList.remove("on"));
+  }));
+  $$("[data-voice]").forEach((b) => (b.onclick = quiet(async () => {
+    if (b.dataset.voice === P.voice_id) return;
+    const done = P.script.lines.some((l) => l.converted);
+    if (done && !(await confirmBox(t("vc_change_q"), t("vc_change_text"), t("vc_change")))) return;
+    P = await putJSON(`/api/projects/${P.id}`, { voice_id: b.dataset.voice });
+    toast(t("voice_changed")); drawVoices();
+  })));
 }
 
 async function toggleRecord(i) {
@@ -698,6 +733,7 @@ async function toggleRecord(i) {
 // The one-take card's status: what all the lines say together.
 function takeState(L) {
   if (L.some((l) => l.st === "running")) return "running";
+  if (P.take_new) return "idle";
   if (L.some((l) => l.st === "error")) return "error";
   return P.take && L.every((l) => l.st === "done") ? "done" : "idle";
 }
@@ -705,7 +741,7 @@ async function sendAudio(i, blob, name) {
   const fd = new FormData(); fd.append("audio", blob, name);
   const take = i === "take";
   const url = take ? `/api/projects/${P.id}/take` : `/api/projects/${P.id}/lines/${i}/recording`;
-  try { await api(url, { method: "POST", body: fd }); toast(take ? t("take_saved") : t("line_saved", { n: i + 1 })); } catch (_) {}
+  try { await api(url, { method: "POST", body: fd }); toast(t("rec_saved")); } catch (_) {}
   quiet(refresh)();
 }
 

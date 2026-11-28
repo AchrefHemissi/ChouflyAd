@@ -116,6 +116,7 @@ def take(pid):
     def work():
         pieces = generators.convert_take(pid, projects.load(pid).get("voice_id", ""))
         with projects.edit(pid) as p:
+            p["take_new"] = False
             for i, (rec, rel, secs) in enumerate(pieces):
                 p["script"]["lines"][i].update(recording=rec, converted=rel, duration=secs, st="done", err="")
             for sc in p["script"]["scenes"]:   # new voice -> old lip-sync clips no longer match

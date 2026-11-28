@@ -171,11 +171,10 @@ def attach_recording(pid: str, i: int, rel: str) -> None:
 
 
 def attach_take(pid: str, rel: str) -> None:
-    """One recording of the whole script: every line's AI voice will be redone from it."""
+    """One recording of the whole script, waiting for the person to listen and confirm it.
+    The lines keep their current voice until then: nothing is lost if this take is thrown away."""
     with edit(pid) as p:
-        p["take"] = rel
-        for l in p["script"]["lines"]:
-            l.update(recording="", converted="", duration=0.0, st="idle", err="")
+        p["take"], p["take_new"] = rel, True
 
 
 def set_music(pid: str, rel: str) -> None:

@@ -30,7 +30,10 @@ def test_recording_needs_voice_consent(client, user):
     r = client.post(f"/api/projects/{ad['id']}/lines/0/recording", files=rec)
     assert r.status_code == 403 and r.json()["detail"] == "voice_consent_required"
     assert client.post("/api/account/consent", json={"kind": "voice"}).json()["voice_consent"] is True
-    assert client.post(f"/api/projects/{ad['id']}/lines/0/recording", files=rec).status_code == 202
+    r = client.post(f"/api/projects/{ad['id']}/lines/0/recording", files=rec)
+    assert r.status_code == 200
+    line = r.json()["script"]["lines"][0]
+    assert line["recording"] and not line["converted"] and line["st"] == "idle"   # saved, not converted (not paid) yet
 
 
 def test_export_contains_account_ads_and_files(client, user):

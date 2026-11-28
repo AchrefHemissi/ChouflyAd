@@ -83,7 +83,7 @@ def _video_url(result: dict) -> str:
 # ---------------------------------------------------------------- voice
 def list_voices() -> list[dict]:
     if config.MOCK_MODE or not config.ELEVENLABS_API_KEY:
-        return [{"voice_id": "mock", "name": "Mock voice (your own recording)"}]
+        return [{"voice_id": "mock", "name": "Mock voice (your own recording)", "about": "test mode", "preview": ""}]
     try:
         r = requests.get("https://api.elevenlabs.io/v1/voices",
                          headers={"xi-api-key": config.ELEVENLABS_API_KEY}, timeout=60)
@@ -91,7 +91,17 @@ def list_voices() -> list[dict]:
         raise provider_error("elevenlabs", exc=e) from e
     if r.status_code != 200:
         raise provider_error("elevenlabs", status=r.status_code, text=r.text[:300])
-    return [{"voice_id": v["voice_id"], "name": v["name"]} for v in r.json().get("voices", [])]
+    return [_voice(v) for v in r.json().get("voices", [])]
+
+
+def _voice(v: dict) -> dict:
+    """What the voice picker shows: name, a few words about it, and ElevenLabs' free sample
+    (a public MP3: listening to it costs nothing)."""
+    lab = v.get("labels") or {}
+    about = " · ".join(x for x in (lab.get("gender"), lab.get("age"), lab.get("accent"),
+                                   lab.get("description") or lab.get("descriptive")) if x)
+    name = (v.get("name") or "").split(" - ")[0].strip() or v.get("voice_id", "")
+    return {"voice_id": v["voice_id"], "name": name, "about": about, "preview": v.get("preview_url") or ""}
 
 
 def _elevenlabs_sts(wav: Path, voice_id: str) -> requests.Response:
