@@ -145,6 +145,33 @@ Other admin commands: `python -m app.cli list-users`, `create-user --email …`,
   and have a Tunisian lawyer review them before opening to the public (Organic Law 2004-63, INPDP).
 - **Logs** contain IP addresses; the Docker setup keeps at most 3 × 10 MB of app logs.
 
+### What each ad costs us
+
+Every call to a paid AI provider writes one line in the `usage_events` table **the moment it finishes**: who it was
+for (the ad's owner), the ad, the step, the provider and model, the provider's **request id**, the units it billed and the cost.
+
+```
+cost = units the provider billed  ×  its price per unit
+```
+
+| Provider | Units | Price per unit |
+|---|---|---|
+| fal.ai (images, talking clips, product shots) | images returned, or seconds of video **measured from the returned file** | read live from fal's pricing API (refreshed every 6 h; a change is logged) |
+| ElevenLabs (voice) | the credits ElevenLabs reports in its answer, else the seconds of audio sent | `ELEVENLABS_USD_PER_MIN` (its published rate, the same on every plan) |
+| Claude (script, off for now) | the tokens Claude reports in its answer | `CLAUDE_USD_PER_MTOK_IN` / `_OUT` |
+
+- **Confirmed by fal:** every hour, the server compares its fal lines with fal's own billing records (same request id)
+  and keeps fal's exact figure. Lines show *measured*, then *confirmed*. Run it by hand with `python -m app.cli confirm-costs`.
+  It needs a fal key with billing read access (the BILLING or FULL preset).
+- **In dinars:** `USD_TO_TND` (the BCT rate) plus `BANK_FEE_PCT` (what your bank adds when it pays in dollars).
+- **Test mode** writes the same lines with status *test*: nothing is charged, but you see what the ad would have cost.
+- Lines are **kept when an ad or an account is deleted**, because the money was spent. Only the link to the user is removed.
+- **Fixed monthly costs** (ElevenLabs plan, server, domain) are not in this table.
+
+**The cost page:** `/admin` shows it all live, refreshed every 5 seconds: totals, per provider, per user, per ad, and every call.
+Only the emails in `ADMIN_EMAILS` can open it, and they get a "Provider costs" link in the account menu.
+In a terminal: `python -m app.cli costs --days 30`.
+
 ### Errors and logs
 
 **What people see.** The server never sends a raw error, a traceback or a provider's message to the browser. Every error is a short code with a few values:

@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from ..infrastructure import config
+from . import costs
 from .errors import AppError, provider_error
 
 SYSTEM = """You write short video ads for Tunisian e-commerce brands, in authentic Tunisian Derja.
@@ -93,8 +94,9 @@ def validate(script: dict) -> dict:
     return script
 
 
-def write_script(brand: str, info: str, photos: list[Path]) -> dict:
+def write_script(brand: str, info: str, photos: list[Path], pid: str) -> dict:
     if config.MOCK_MODE:
+        costs.anthropic_call(pid, "script", {"input_tokens": 8000, "output_tokens": 1500})   # what it would cost
         return json.loads(json.dumps(MOCK_SCRIPT))
     if not config.ANTHROPIC_API_KEY:
         raise AppError("missing_key", service="Claude", key="ANTHROPIC_API_KEY")
@@ -111,6 +113,7 @@ def write_script(brand: str, info: str, photos: list[Path]) -> dict:
                                      messages=[{"role": "user", "content": content}])
     except anthropic.AnthropicError as e:
         raise provider_error("anthropic", exc=e) from e
+    costs.anthropic_call(pid, "script", msg.usage.model_dump(), msg.id)   # the tokens Claude reports
     text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
     m = re.search(r"\{.*\}", text, re.S)
     if not m:

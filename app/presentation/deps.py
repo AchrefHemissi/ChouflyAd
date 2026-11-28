@@ -14,6 +14,13 @@ def current_user(request: Request) -> dict:
     return user
 
 
+def admin_user(user: dict = Depends(current_user)) -> dict:
+    """Only the emails in ADMIN_EMAILS may see what the providers cost us."""
+    if not user.get("is_admin"):
+        raise AppError("forbidden")
+    return user
+
+
 def owned_project(pid: str, user: dict = Depends(current_user)) -> dict:
     """Loads the ad if it belongs to the user. Someone else's ad looks exactly like a missing one."""
     if not projects.owns(user["id"], pid):

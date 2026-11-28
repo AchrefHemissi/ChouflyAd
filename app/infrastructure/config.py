@@ -89,14 +89,28 @@ FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distor
 
 # --- Cost estimates (USD) used for the cost log ----------------------------
 # Check them against your real bills and adjust.
-COST = {
-    "script": float(os.getenv("COST_SCRIPT", "0.03")),                 # one Claude call (estimate)
-    "voice_per_sec": float(os.getenv("COST_VOICE_PER_SEC", "0.0035")),  # ElevenLabs STS (estimate)
-    "image": float(os.getenv("COST_IMAGE", "0.0398")),                  # nano-banana, per image
-    "lipsync_per_sec": float(os.getenv("COST_LIPSYNC_PER_SEC", "0.14")),  # omnihuman, per second
-    "video_per_sec": float(os.getenv("COST_VIDEO_PER_SEC", "0.07")),    # kling 2.5 turbo pro, per second
+# --- What each provider charges us (see services/costs.py) -------------------------------------
+# fal.ai: the live price comes from fal's pricing API. These are only used if that API can't be
+# reached, and in test mode, to show what a step would have cost.
+FAL_FALLBACK_PRICES = {
+    FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", "0.039")), "image"),
+    FAL_EDIT_MODEL: (float(os.getenv("COST_IMAGE", "0.039")), "image"),
+    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.14")), "second"),
+    FAL_VIDEO_MODEL: (float(os.getenv("COST_VIDEO_PER_SEC", "0.07")), "second"),
 }
-USD_TO_TND = float(os.getenv("USD_TO_TND", "2.95"))
+FAL_PRICE_TTL = 6 * 3600          # ask fal for its prices again after 6 hours
+# ElevenLabs has no price API: its published Voice Changer rate, the same on every plan.
+ELEVENLABS_USD_PER_MIN = float(os.getenv("ELEVENLABS_USD_PER_MIN", "0.12"))
+ELEVENLABS_CREDITS_PER_MIN = float(os.getenv("ELEVENLABS_CREDITS_PER_MIN", "1000"))
+# Anthropic's published price for CLAUDE_MODEL, per million tokens.
+CLAUDE_USD_PER_MTOK_IN = float(os.getenv("CLAUDE_USD_PER_MTOK_IN", "2"))
+CLAUDE_USD_PER_MTOK_OUT = float(os.getenv("CLAUDE_USD_PER_MTOK_OUT", "10"))
+# Dinars: the BCT rate, plus what your bank adds when it pays the providers in dollars.
+USD_TO_TND = float(os.getenv("USD_TO_TND", "3.05"))
+BANK_FEE_PCT = float(os.getenv("BANK_FEE_PCT", "3"))
+USD_TO_TND_PAID = USD_TO_TND * (1 + BANK_FEE_PCT / 100)
+# Who can open the cost page (/admin): comma-separated emails.
+ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
 
 # --- Final video -----------------------------------------------------------
 WIDTH, HEIGHT, FPS = 1080, 1920, 30

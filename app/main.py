@@ -8,7 +8,8 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .infrastructure import config, db, logs
 from .presentation import errors
-from .presentation.routers import account, auth, files, health, pages, projects, system
+from .presentation.routers import account, admin, auth, files, health, pages, projects, system
+from .services import costs
 from .services import projects as project_service
 
 logs.setup()
@@ -24,6 +25,7 @@ async def lifespan(_: FastAPI):
         log.warning("Marked %d ad(s) with steps interrupted by the last shutdown.", n)
     if config.SECRET_KEY_IS_DEFAULT:
         log.warning("SECRET_KEY is not set in .env. Fine on your own computer; set it before anyone else uses the app.")
+    costs.start_confirming()
     log.info("chouflyAd started mode=%s database=%s", "test" if config.MOCK_MODE else "live",
              config.DATABASE_URL.split(":", 1)[0])
     yield
@@ -58,7 +60,7 @@ def create_app() -> FastAPI:
         https_only=config.SESSION_HTTPS_ONLY,
     )
 
-    for r in (health.router, auth.router, account.router, system.router, projects.router, files.router, pages.router):
+    for r in (health.router, auth.router, account.router, admin.router, system.router, projects.router, files.router, pages.router):
         app.include_router(r)
     app.mount("/static", StaticFiles(directory=config.WEB_DIR), name="static")
     return app

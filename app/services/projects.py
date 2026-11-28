@@ -8,6 +8,7 @@ from ..infrastructure import config
 from ..repositories import media_files
 from ..repositories import projects as repo
 from ..repositories.projects import NotFound  # noqa: F401  (re-exported for callers)
+from . import costs
 from .errors import status as notice
 
 # --- storage access, passed through ---------------------------------------------------------
@@ -45,7 +46,6 @@ def empty_state(pid: str, owner_id: int, name: str, brand: str, info: str) -> di
         "music": "",
         "final": {"video": "", "st": "idle", "err": ""},
         "fal_urls": {},          # local file -> uploaded fal URL (cache)
-        "costs": [],             # [{"step", "usd", "at"}]
     }
 
 
@@ -69,8 +69,11 @@ def view(pid: str) -> dict:
     p = load(pid)
     out = public_state(p)
     out["busy"] = is_busy(p)
-    out["total_usd"] = round(sum(c["usd"] for c in p["costs"]), 3)
-    out["total_tnd"] = round(out["total_usd"] * config.USD_TO_TND, 2)
+    # what this ad cost us, from the usage ledger (older ads also keep their earlier estimates)
+    out["costs"] = [{"step": c["step"], "usd": c["usd"], "status": "estimate", "at": c["at"]} for c in p.get("costs", [])] \
+        + costs.for_ad(pid)
+    out["total_usd"] = round(sum(c["usd"] for c in out["costs"]), 4)
+    out["total_tnd"] = costs.to_tnd(out["total_usd"])
     return out
 
 
@@ -225,7 +228,7 @@ def summary(p: dict) -> dict:
     return {"id": p["id"], "name": p["name"], "brand": p.get("brand", ""), "created": p["created"],
             "done": done, "thumb": thumb, "photo": (p.get("photos") or [""])[0], "video": p.get("final", {}).get("video", ""),
             "status": status(p),
-            "cost_usd": round(sum(c["usd"] for c in p.get("costs", [])), 3)}
+            }
 
 
 def summaries_for(owner_id: int) -> list[dict]:
@@ -255,11 +258,6 @@ def _interrupt(state: dict) -> bool:
 def recover_interrupted() -> int:
     """At startup: a job that was running when the server stopped will never finish. Mark it failed."""
     return repo.update_all(_interrupt)
-
-
-def add_cost(pid: str, step: str, usd: float) -> None:
-    with edit(pid) as p:
-        p["costs"].append({"step": step, "usd": round(usd, 4), "at": time.time()})
 
 
 def fresh_line(text: str) -> dict:

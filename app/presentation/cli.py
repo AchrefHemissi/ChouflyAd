@@ -4,6 +4,8 @@
   create-user   --email you@x.com   create an account (asks for the password)
   reset-password --email you@x.com  set a new password
   list-users                        accounts and how many ads each has
+  costs [--days 30]                 what the AI providers cost us, per user
+  confirm-costs [--days 2]          check our fal costs against fal's billing records
 
 Presentation layer, like the routers: it only reads input, calls services and prints.
 """
@@ -13,7 +15,7 @@ import sys
 import time
 
 from .schemas import EMAIL_RE
-from ..services import accounts, legacy
+from ..services import accounts, costs, legacy
 
 
 def _ask_password() -> str:
@@ -76,6 +78,27 @@ def cmd_list_users(_) -> int:
     return 0
 
 
+def cmd_costs(a) -> int:
+    sm = costs.summary(a.days)
+    print(f"Last {sm['days']} days: ${sm['total_usd']:.2f} = {sm['total_tnd']:.2f} TND "
+          f"(1 $ = {sm['usd_to_tnd']} TND + {sm['bank_fee_pct']}% bank fee). Test mode, not charged: ${sm['test_usd']:.2f}")
+    for p in sm["providers"]:
+        print(f"  {p['provider']:<11} {p['calls']:>5} calls  ${p['cost_usd']:>8.2f}  confirmed {p['confirmed']}")
+    print("Per user:")
+    for u in sm["users"]:
+        who = u["email"] or "(deleted account)"
+        print(f"  {who:<32} {u['ads']:>3} ads {u['calls']:>5} calls  ${u['cost_usd']:>8.2f}  {u['cost_tnd']:>8.2f} TND")
+    return 0
+
+
+def cmd_confirm_costs(a) -> int:
+    r = costs.confirm_fal(a.days)
+    print(f"Checked {r['checked']} fal calls, confirmed {r['confirmed']}.")
+    for d in r["differences"]:
+        print(f"  differs: {d['step']} request {d['request_id']}: ours ${d['ours']:.4f}, fal ${d['fal']:.4f}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m app.cli", description="chouflyAd admin commands")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -91,6 +114,12 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--email", required=True)
     s.set_defaults(fn=cmd_reset_password)
     sub.add_parser("list-users", help="accounts and their number of ads").set_defaults(fn=cmd_list_users)
+    s = sub.add_parser("costs", help="what the AI providers cost us, per user")
+    s.add_argument("--days", type=int, default=30)
+    s.set_defaults(fn=cmd_costs)
+    s = sub.add_parser("confirm-costs", help="check our fal costs against fal's billing records")
+    s.add_argument("--days", type=int, default=2)
+    s.set_defaults(fn=cmd_confirm_costs)
     a = p.parse_args(argv)
     if getattr(a, "email", None) and not EMAIL_RE.match(a.email.strip()):
         print("That email address doesn't look valid.")

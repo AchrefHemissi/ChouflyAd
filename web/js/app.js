@@ -82,6 +82,7 @@ async function loadUser() {
   $("#userName").textContent = label;
   $("#avatar").textContent = label.trim()[0]?.toUpperCase() || "?";
   $("#userEmail").textContent = me.email;
+  $("#openAdmin").classList.toggle("hidden", !me.is_admin);
   const btn = $("#userBtn"), menu = $("#userMenu");
   const close = () => { menu.classList.add("hidden"); btn.setAttribute("aria-expanded", "false"); };
   btn.onclick = (e) => { e.stopPropagation(); const open = !menu.classList.toggle("hidden"); btn.setAttribute("aria-expanded", String(open)); };

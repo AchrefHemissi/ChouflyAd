@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>chouflyAd</title>
+<link rel="icon" href="/static/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/base.css">
+<link rel="stylesheet" href="/static/css/admin.css">
+</head>
+<body>
+<header class="bar">
+  <a href="/app" class="logo" aria-label="chouflyAd"><img src="/static/img/logo.svg" width="47" height="26" alt=""><span class="wordmark">choufly<b>Ad</b></span></a>
+  <span class="adm-tag">Provider costs</span>
+  <span class="spacer"></span>
+  <label class="adm-period">Period
+    <select id="days"><option value="1">Today</option><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option></select>
+  </label>
+  <button class="pill ghost sm" id="confirm" type="button">Check against fal</button>
+  <a class="pill ghost sm" href="/app">Back to the app</a>
+</header>
+
+<main class="adm">
+  <p class="adm-live"><span class="live-dot" aria-hidden="true"></span><span id="updated">Loading…</span></p>
+  <p class="form-err hidden" id="err" role="alert"></p>
+
+  <section class="kpis" aria-label="Totals">
+    <div class="kpi"><span>Paid to providers</span><b id="kTnd">–</b><small id="kUsd"></small></div>
+    <div class="kpi"><span>AI calls</span><b id="kCalls">–</b><small id="kConfirmed"></small></div>
+    <div class="kpi"><span>Ads with costs</span><b id="kAds">–</b><small id="kPerAd"></small></div>
+    <div class="kpi"><span>Test mode (not charged)</span><b id="kTest">–</b><small id="kRate"></small></div>
+  </section>
+
+  <section class="adm-box">
+    <h2>By provider</h2>
+    <table><thead><tr><th>Provider</th><th class="n">Calls</th><th class="n">Confirmed by provider</th><th class="n">Cost</th></tr></thead>
+      <tbody id="providers"></tbody></table>
+  </section>
+
+  <div class="adm-two">
+    <section class="adm-box">
+      <h2>By user</h2>
+      <table><thead><tr><th>User</th><th class="n">Ads</th><th class="n">Calls</th><th class="n">Cost</th></tr></thead>
+        <tbody id="users"></tbody></table>
+    </section>
+    <section class="adm-box">
+      <h2>By ad</h2>
+      <table><thead><tr><th>Ad</th><th class="n">Calls</th><th class="n">Cost</th></tr></thead>
+        <tbody id="ads"></tbody></table>
+    </section>
+  </div>
+
+  <section class="adm-box">
+    <h2 id="callsTitle">Latest calls</h2>
+    <p class="muted" id="callsHint">Every call to a paid provider, the moment it finishes. Click a user above to see only theirs.</p>
+    <table><thead><tr><th>When</th><th>User</th><th>Ad · step</th><th>Provider · model</th><th class="n">Units</th><th class="n">Price / unit</th><th class="n">Cost</th><th>Status</th></tr></thead>
+      <tbody id="calls"></tbody></table>
+  </section>
+</main>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="/static/js/admin.js"></script>
+</body>
+</html>

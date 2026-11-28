@@ -40,6 +40,17 @@ def auth_page(request: Request):
     return _page("auth.html")
 
 
+@router.get("/admin")
+def admin_page(request: Request):
+    uid = request.session.get("uid")
+    user = accounts.get(uid) if uid else None
+    if not user:
+        return RedirectResponse("/login", 303)
+    if not user["is_admin"]:
+        return RedirectResponse("/app", 303)
+    return _page("admin.html")
+
+
 @router.get("/app")
 def app_page(request: Request):
     if not _logged_in(request):

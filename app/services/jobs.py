@@ -64,9 +64,8 @@ def script(pid):
 
     def work():
         p = projects.load(pid)
-        sc = script_writer.write_script(p["brand"], p["info"], _photos(pid))
+        sc = script_writer.write_script(p["brand"], p["info"], _photos(pid), pid)
         projects.set_script(pid, sc)
-        projects.add_cost(pid, "script", 0 if config.MOCK_MODE else config.COST["script"])
         st("done", "")
 
     pool.submit(_run, pid, "script", st, work)

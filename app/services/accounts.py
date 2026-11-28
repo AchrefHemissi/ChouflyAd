@@ -39,7 +39,8 @@ def public(u: dict | None) -> dict | None:
     if u is None:
         return None
     return {"id": u["id"], "email": u["email"], "name": u["name"], "created_at": u["created_at"],
-            "terms_accepted": u["terms_accepted_at"] is not None, "voice_consent": u["voice_consent_at"] is not None}
+            "terms_accepted": u["terms_accepted_at"] is not None, "voice_consent": u["voice_consent_at"] is not None,
+            "is_admin": u["email"].lower() in config.ADMIN_EMAILS}
 
 
 # ---------------------------------------------------------------- reading

@@ -1,11 +1,12 @@
 """Calls to the paid AI services (or local fakes in MOCK_MODE)."""
 import shutil
+import time
 from pathlib import Path
 
 import requests
 
 from ..infrastructure import config
-from . import media, projects, prompts
+from . import costs, media, projects, prompts
 from .errors import AppError, provider_error
 
 TIMEOUT = 600
@@ -42,22 +43,32 @@ def _fal_url(pid: str, rel: str) -> str:
     return url
 
 
-def _fal(model: str, args: dict) -> dict:
+def _fal(model: str, args: dict) -> tuple[dict, str]:
+    """Runs a fal model. Returns (result, fal's request id); the id links our cost line to fal's bill."""
     if not config.FAL_KEY:
         raise AppError("missing_key", service="fal.ai", key="FAL_KEY")
     import fal_client
 
     try:
-        return fal_client.subscribe(model, arguments=args, client_timeout=TIMEOUT)
+        handle = fal_client.submit(model, arguments=args)
+        deadline = time.monotonic() + TIMEOUT
+        while not isinstance(handle.status(), fal_client.Completed):
+            if time.monotonic() > deadline:
+                handle.cancel()
+                raise provider_error("fal", text=f"timeout after {TIMEOUT}s request={handle.request_id}")
+            time.sleep(2)
+        return handle.get(), handle.request_id
+    except AppError:
+        raise
     except Exception as e:  # noqa: BLE001
         raise provider_error("fal", exc=e) from e
 
 
-def _first_image_url(result: dict) -> str:
+def _images(result: dict) -> list[dict]:
     imgs = result.get("images") or ([result["image"]] if result.get("image") else [])
     if not imgs:
         raise provider_error("fal", text=f"no image in result: {str(result)[:300]}")
-    return imgs[0]["url"]
+    return imgs
 
 
 def _video_url(result: dict) -> str:
@@ -121,8 +132,13 @@ def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
         if r.status_code != 200:
             raise provider_error("elevenlabs", status=r.status_code, text=r.text[:300])
         out.write_bytes(r.content)
+        credits = r.headers.get("character-cost") or r.headers.get("x-character-count")
+        sent = media.duration(wav)
+        costs.elevenlabs_call(pid, f"voice line {i + 1}", sent, float(credits) if credits else None,
+                              r.headers.get("request-id"))
     secs = media.duration(out)
-    projects.add_cost(pid, f"voice line {i + 1}", 0 if config.MOCK_MODE else secs * config.COST["voice_per_sec"])
+    if config.MOCK_MODE:
+        costs.elevenlabs_call(pid, f"voice line {i + 1}", media.duration(wav))
     return str(out.relative_to(d)), secs
 
 
@@ -136,9 +152,12 @@ def make_actor(pid: str) -> str:
     if config.MOCK_MODE:
         media.placeholder_image(out, "ACTOR (test mode)", (40, 30, 60))
     else:
-        res = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, **config.FAL_IMAGE_EXTRA})
-        _download(_first_image_url(res), out)
-    projects.add_cost(pid, "actor image", 0 if config.MOCK_MODE else config.COST["image"])
+        res, rid = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, **config.FAL_IMAGE_EXTRA})
+        imgs = _images(res)
+        costs.fal_call(pid, "actor image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))  # charged even if the download fails
+        _download(imgs[0]["url"], out)
+    if config.MOCK_MODE:
+        costs.fal_call(pid, "actor image", config.FAL_IMAGE_MODEL, None, images=1)
     return str(out.relative_to(d))
 
 
@@ -158,9 +177,12 @@ def make_scene_image(pid: str, j: int) -> str:
         if not refs:
             raise AppError("photos_first")
         prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]))
-        res = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, **config.FAL_EDIT_EXTRA})
-        _download(_first_image_url(res), out)
-    projects.add_cost(pid, f"scene {j + 1} image", 0 if config.MOCK_MODE else config.COST["image"])
+        res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, **config.FAL_EDIT_EXTRA})
+        imgs = _images(res)
+        costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
+        _download(imgs[0]["url"], out)
+    if config.MOCK_MODE:
+        costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, None, images=1)
     return str(out.relative_to(d))
 
 
@@ -181,29 +203,37 @@ def make_scene_clip(pid: str, j: int) -> str:
         secs = line["duration"]
         if secs > 29.5:
             raise AppError("line_too_long", n=scene["line"] + 1, max=30)
+        rid = None
         if config.MOCK_MODE:
             media.placeholder_clip(d / scene["image"], out, secs, d / line["converted"])
         else:
-            res = _fal(config.FAL_LIPSYNC_MODEL, {
+            res, rid = _fal(config.FAL_LIPSYNC_MODEL, {
                 "image_url": _fal_url(pid, scene["image"]),
                 "audio_url": _fal_url(pid, line["converted"]),
                 **config.FAL_LIPSYNC_EXTRA,
             })
-            _download(_video_url(res), out)
-        projects.add_cost(pid, f"scene {j + 1} lip sync", 0 if config.MOCK_MODE else secs * config.COST["lipsync_per_sec"])
+            try:
+                _download(_video_url(res), out)
+            except Exception:
+                costs.fal_call(pid, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, rid, seconds=secs)
+                raise
+        # fal bills the seconds of video it returned: measure them from the file
+        costs.fal_call(pid, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, rid, seconds=media.duration(out))
     else:
         need = line["duration"] if line and line["converted"] else scene["duration"]
         gen_secs = 10 if need > 5.2 else 5
+        rid = None
         if config.MOCK_MODE:
             media.placeholder_clip(d / scene["image"], out, gen_secs)
+            costs.fal_call(pid, f"scene {j + 1} b-roll", config.FAL_VIDEO_MODEL, None, seconds=float(gen_secs))
         else:
             prompt = prompts.scene_motion(scene)
-            res = _fal(config.FAL_VIDEO_MODEL, {
+            res, rid = _fal(config.FAL_VIDEO_MODEL, {
                 "prompt": prompt, "image_url": _fal_url(pid, scene["image"]),
                 "duration": str(gen_secs), **config.FAL_VIDEO_EXTRA,
             })
+            costs.fal_call(pid, f"scene {j + 1} b-roll", config.FAL_VIDEO_MODEL, rid, seconds=float(gen_secs))
             _download(_video_url(res), out)
-        projects.add_cost(pid, f"scene {j + 1} b-roll", 0 if config.MOCK_MODE else gen_secs * config.COST["video_per_sec"])
     return str(out.relative_to(d))
 
 

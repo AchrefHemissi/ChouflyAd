@@ -17,8 +17,8 @@ def get_config():
         "keys": {"anthropic": bool(config.ANTHROPIC_API_KEY), "elevenlabs": bool(config.ELEVENLABS_API_KEY),
                  "fal": bool(config.FAL_KEY)},
         "default_voice": config.ELEVENLABS_VOICE_ID,
-        "usd_to_tnd": config.USD_TO_TND,
-        "cost_image": config.COST["image"],
+        "usd_to_tnd": config.USD_TO_TND_PAID,
+        "cost_image": config.FAL_FALLBACK_PRICES[config.FAL_IMAGE_MODEL][0],
     }
 
 

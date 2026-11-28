@@ -1,0 +1,155 @@
+"""What each AI call costs us is recorded the moment it finishes, from what the provider reports."""
+import pytest
+
+from app.infrastructure import config
+from app.services import costs, generators, projects
+from tests.test_projects import SCRIPT, new_ad
+
+
+class FakeResponse:
+    def __init__(self, body, status=200):
+        self.body, self.status_code = body, status
+
+    def json(self):
+        return self.body
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(self.status_code)
+
+
+@pytest.fixture
+def live(monkeypatch):
+    """Live mode with a fal key, without calling anyone: prices and answers are faked per test."""
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(config, "FAL_KEY", "test-key")
+
+    def no_network(*a, **k):
+        raise ConnectionError("tests never call the real providers")
+
+    monkeypatch.setattr(costs.requests, "get", no_network)
+    costs._prices.clear()
+    yield
+    costs._prices.clear()
+
+
+def test_fal_price_comes_from_fals_api_and_is_cached(live, monkeypatch):
+    calls = []
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        calls.append(params)
+        return FakeResponse({"prices": [{"endpoint_id": params["endpoint_id"], "unit_price": 0.12, "unit": "seconds", "currency": "USD"}]})
+
+    monkeypatch.setattr(costs.requests, "get", fake_get)
+    assert costs.fal_price("fal-ai/bytedance/omnihuman") == (0.12, "second", "fal-api")
+    assert costs.fal_price("fal-ai/bytedance/omnihuman")[2] == "fal-api" and len(calls) == 1   # cached
+
+
+def test_fal_price_falls_back_to_config_when_fal_is_unreachable(live, monkeypatch):
+    def down(*a, **k):
+        raise ConnectionError("down")
+
+    monkeypatch.setattr(costs.requests, "get", down)
+    assert costs.fal_price(config.FAL_LIPSYNC_MODEL) == (0.14, "second", "config")
+
+
+def test_each_call_is_recorded_for_the_ads_owner(client, user, live, monkeypatch):
+    monkeypatch.setattr(costs, "fal_price", lambda e: (0.039, "image", "fal-api") if "banana" in e else (0.14, "second", "fal-api"))
+    ad = new_ad(client)
+    pid = ad["id"]
+    img = costs.fal_call(pid, "scene 1 image", config.FAL_EDIT_MODEL, "req-img", images=1)
+    clip = costs.fal_call(pid, "scene 1 lip sync", config.FAL_LIPSYNC_MODEL, "req-clip", seconds=3.2)
+    assert img["user_id"] == user["id"] and img["request_id"] == "req-img" and img["cost_usd"] == pytest.approx(0.039)
+    assert clip["quantity"] == pytest.approx(3.2) and clip["cost_usd"] == pytest.approx(0.448)
+    assert img["status"] == "measured"
+
+    view = client.get(f"/api/projects/{pid}").json()
+    assert view["total_usd"] == pytest.approx(0.487, abs=1e-4)
+    assert [c["step"] for c in view["costs"]] == ["scene 1 image", "scene 1 lip sync"]
+
+
+def test_elevenlabs_uses_the_credits_it_reports(client, user, live):
+    ad = new_ad(client)
+    with_credits = costs.elevenlabs_call(ad["id"], "voice line 1", 3.0, credits=50, request_id="el-1")
+    assert with_credits["unit"] == "credit" and with_credits["cost_usd"] == pytest.approx(50 * 0.12 / 1000)
+    by_length = costs.elevenlabs_call(ad["id"], "voice line 2", 3.0)
+    assert by_length["unit"] == "second" and by_length["cost_usd"] == pytest.approx(3 * 0.12 / 60)
+
+
+def test_claude_cost_comes_from_its_token_counts(client, user, live):
+    ad = new_ad(client)
+    row = costs.anthropic_call(ad["id"], "script", {"input_tokens": 8000, "output_tokens": 1500}, "msg_1")
+    assert row["cost_usd"] == pytest.approx(8000 * 2e-6 + 1500 * 10e-6)
+    assert row["detail"]["input_tokens"] == 8000 and row["request_id"] == "msg_1"
+
+
+def test_test_mode_records_but_charges_nothing(client, user):
+    ad = new_ad(client)
+    row = costs.fal_call(ad["id"], "actor image", config.FAL_IMAGE_MODEL, None, images=1)
+    assert row["status"] == "test" and row["cost_usd"] == pytest.approx(0.039)
+    assert client.get(f"/api/projects/{ad['id']}").json()["total_usd"] == 0
+
+
+def test_a_real_fal_step_records_fals_request_id(client, user, live, monkeypatch):
+    ad = new_ad(client)
+    client.put(f"/api/projects/{ad['id']}/script", json=SCRIPT)
+    monkeypatch.setattr(costs, "fal_price", lambda e: (0.039, "image", "fal-api"))
+    monkeypatch.setattr(generators, "_fal", lambda model, args: ({"images": [{"url": "https://x/a.jpg"}]}, "fal-req-42"))
+    monkeypatch.setattr(generators, "_download", lambda url, dst: dst.write_bytes(b"jpg") or dst)
+    generators.make_actor(ad["id"])
+    rows = costs.repo.for_ad(ad["id"])
+    assert rows[-1]["request_id"] == "fal-req-42" and rows[-1]["step"] == "actor image" and rows[-1]["user_id"] == user["id"]
+
+
+def test_the_charge_is_kept_even_if_the_download_fails(client, user, live, monkeypatch):
+    ad = new_ad(client)
+    client.put(f"/api/projects/{ad['id']}/script", json=SCRIPT)
+    monkeypatch.setattr(costs, "fal_price", lambda e: (0.039, "image", "fal-api"))
+    monkeypatch.setattr(generators, "_fal", lambda model, args: ({"images": [{"url": "https://x/a.jpg"}]}, "fal-req-7"))
+
+    def broken(url, dst):
+        raise ConnectionError("download cut")
+
+    monkeypatch.setattr(generators, "_download", broken)
+    with pytest.raises(ConnectionError):
+        generators.make_actor(ad["id"])
+    assert costs.repo.for_ad(ad["id"])[-1]["request_id"] == "fal-req-7"
+
+
+def test_fal_billing_records_confirm_our_lines(client, user, live, monkeypatch):
+    ad = new_ad(client)
+    monkeypatch.setattr(costs, "fal_price", lambda e: (0.14, "second", "fal-api"))
+    costs.fal_call(ad["id"], "scene 1 lip sync", config.FAL_LIPSYNC_MODEL, "r-ok", seconds=3.0)
+    costs.fal_call(ad["id"], "scene 2 lip sync", config.FAL_LIPSYNC_MODEL, "r-diff", seconds=3.0)
+    events = [{"request_id": "r-ok", "cost_total": 0.42}, {"request_id": "r-diff", "cost_total": 0.56},
+              {"request_id": "someone-else", "cost_total": 1.0}]
+    monkeypatch.setattr(costs.requests, "get", lambda *a, **k: FakeResponse({"billing_events": events, "next_cursor": None}))
+    r = costs.confirm_fal()
+    assert r["confirmed"] == 2 and [d["request_id"] for d in r["differences"]] == ["r-diff"]
+    view = client.get(f"/api/projects/{ad['id']}").json()
+    assert view["total_usd"] == pytest.approx(0.98)          # fal's own figures win
+    assert {c["status"] for c in view["costs"]} == {"confirmed"}
+
+
+def test_costs_stay_after_the_ad_and_the_account_are_deleted(client, user, live):
+    ad = new_ad(client)
+    costs.fal_call(ad["id"], "actor image", config.FAL_IMAGE_MODEL, "r-1", images=1)
+    client.delete(f"/api/projects/{ad['id']}")
+    assert len(costs.repo.for_ad(ad["id"])) == 1
+    client.request("DELETE", "/api/account", json={"password": user["password"]})
+    rows = costs.repo.for_ad(ad["id"])
+    assert len(rows) == 1 and rows[0]["user_id"] is None and rows[0]["cost_usd"] > 0
+
+
+def test_only_admins_see_the_cost_page(client, user, monkeypatch):
+    assert client.get("/api/admin/costs").status_code == 403
+    assert client.get("/admin", follow_redirects=False).headers["location"] == "/app"
+    monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()})
+    ad = new_ad(client)
+    costs.fal_call(ad["id"], "actor image", config.FAL_IMAGE_MODEL, None, images=1)
+    r = client.get("/api/admin/costs?days=1")
+    assert r.status_code == 200
+    me = next(u for u in r.json()["users"] if u["user_id"] == user["id"])
+    assert me["calls"] == 1 and me["test_usd"] == pytest.approx(0.039)
+    assert client.get("/admin").status_code == 200
+    assert client.get("/api/auth/me").json()["is_admin"] is True
