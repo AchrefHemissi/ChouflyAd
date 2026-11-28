@@ -120,7 +120,7 @@ def test_clip_prices_follow_the_voice_length():
                         {"duration": 7.5, "converted": "c.mp3"}],
               "scenes": [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}, {"type": "broll", "line": None, "duration": 3},
                          {"type": "broll", "line": 2}]}
-    assert credits.clip_price(script, 0) == 19       # ceil(2.6 × 7)
+    assert credits.clip_price(script, 0) == 28       # 2.6 s is billed as the model's 4-second minimum: 4 × 7
     assert credits.clip_price(script, 1) == 18       # covers 7 s: a 5-second shot, played a little slower
     assert credits.clip_price(script, 2) == 18
     assert credits.clip_price(script, 3) == 35       # over 7 s: a 10-second shot

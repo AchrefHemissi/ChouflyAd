@@ -67,7 +67,13 @@ ELEVENLABS_STS_MODEL = os.getenv("ELEVENLABS_STS_MODEL", "eleven_multilingual_st
 # Model IDs change often. If fal.ai renames one, change it here (or in .env).
 FAL_IMAGE_MODEL = os.getenv("FAL_IMAGE_MODEL", "fal-ai/nano-banana")            # text -> image (actor)
 FAL_EDIT_MODEL = os.getenv("FAL_EDIT_MODEL", "fal-ai/nano-banana/edit")         # actor + product photos -> scene image
-FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman/v1.5")  # image + audio (+ acting prompt) -> talking video
+# image + audio (+ acting prompt) -> talking video. OmniHuman v2: newer than v1.5, about a third cheaper,
+# expressive; 720p (the app scales it to 1080p). v1.5: "fal-ai/bytedance/omnihuman/v1.5" with
+# FAL_LIPSYNC_EXTRA={"resolution":"1080p"} and FAL_LIPSYNC_MIN_SECS=0.
+FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "bytedance/omnihuman/v2")
+# The shortest voice the lip-sync model takes (v2: 4 s). A shorter line is sent padded with silence,
+# and the clip is cut back to the line's real length when the video is put together.
+FAL_LIPSYNC_MIN_SECS = float(os.getenv("FAL_LIPSYNC_MIN_SECS", "4" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0"))
 FAL_VIDEO_MODEL = os.getenv("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")  # image -> b-roll
 
 # Extra arguments sent to each model (JSON in .env), e.g. FAL_LIPSYNC_EXTRA={"resolution":"1080p"}
@@ -84,7 +90,7 @@ def _json_env(name, default):
 
 FAL_IMAGE_EXTRA = _json_env("FAL_IMAGE_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg"})
 FAL_EDIT_EXTRA = _json_env("FAL_EDIT_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg"})
-FAL_LIPSYNC_EXTRA = _json_env("FAL_LIPSYNC_EXTRA", {"resolution": "1080p"})
+FAL_LIPSYNC_EXTRA = _json_env("FAL_LIPSYNC_EXTRA", {} if "omnihuman/v2" in FAL_LIPSYNC_MODEL else {"resolution": "1080p"})
 FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distort, low quality, extra fingers, deformed clothes, text, logo"})
 
 # --- Cost estimates (USD) used for the cost log ----------------------------
@@ -95,7 +101,7 @@ FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distor
 FAL_FALLBACK_PRICES = {
     FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", "0.039")), "image"),
     FAL_EDIT_MODEL: (float(os.getenv("COST_IMAGE", "0.039")), "image"),
-    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.16")), "second"),
+    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.105" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0.16")), "second"),
     FAL_VIDEO_MODEL: (float(os.getenv("COST_VIDEO_PER_SEC", "0.07")), "second"),
 }
 FAL_PRICE_TTL = 6 * 3600          # ask fal for its prices again after 6 hours

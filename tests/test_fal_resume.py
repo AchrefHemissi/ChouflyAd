@@ -76,3 +76,28 @@ def test_a_failed_download_is_retried_from_the_same_paid_result(client, user, fa
         generators.make_actor(ad["id"])
     generators.make_actor(ad["id"])
     assert fal.submitted == 1 and costs == ["req1"]             # billed once, recorded once
+
+
+def test_a_short_line_is_sent_padded_to_the_models_minimum(client, user, monkeypatch):
+    import subprocess
+    from app.services import media
+    ad = new_ad(client)
+    pid = ad["id"]
+    client.put(f"/api/projects/{pid}/script", json={"actor_prompt": "", "lines": [{"text": "Asma3"}], "scenes": [{"type": "talking", "line": 0}]})
+    d = projects.pdir(pid)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=300:d=2", str(d / "audio" / "v0.mp3")], check=True)
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=gray:s=540x960", "-frames:v", "1", str(d / "images" / "a.jpg")], check=True)
+    with projects.edit(pid) as p:
+        p["script"]["lines"][0].update(converted="audio/v0.mp3", duration=2.0, st="done")
+        p["script"]["scenes"][0]["image"] = "images/a.jpg"
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(config, "FAL_LIPSYNC_MIN_SECS", 4.0)
+    sent = {}
+    monkeypatch.setattr(generators, "_fal_url", lambda pid, rel: rel)
+    monkeypatch.setattr(generators, "_fal", lambda model, args, pid="", slot="": (sent.update(args) or {"video": {"url": "x"}}, "r1"))
+    monkeypatch.setattr(generators, "_download", lambda url, dst, tries=3: subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=720x1280:d=4.6", str(dst)], check=True) and dst)
+    monkeypatch.setattr(generators.costs, "fal_call", lambda *a, **k: None)
+    generators.make_scene_clip(pid, 0)
+    assert sent["audio_url"] != "audio/v0.mp3"                     # a padded copy was sent…
+    assert media.duration(d / sent["audio_url"]) >= 4.0            # …at least 4 s long

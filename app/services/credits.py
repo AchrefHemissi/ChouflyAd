@@ -79,7 +79,8 @@ def clip_price(script: dict, j: int) -> int:
     scene = script["scenes"][j]
     line = script["lines"][scene["line"]] if scene.get("line") is not None else None
     if scene["type"] == "talking":
-        secs = (line or {}).get("duration") or 3
+        # a line shorter than the model's minimum is billed as the minimum
+        secs = max((line or {}).get("duration") or 3, config.FAL_LIPSYNC_MIN_SECS)
         return max(PRICE["talking_per_sec"], math.ceil(secs * PRICE["talking_per_sec"]))
     return PRICE["broll_10"] if broll_seconds(scene, line) == 10 else PRICE["broll_5"]
 

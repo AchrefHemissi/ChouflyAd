@@ -405,9 +405,15 @@ def make_scene_clip(pid: str, j: int) -> str:
             costs.fal_call(pid, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, None, seconds=media.duration(out))
         else:
             slot = f"scene{j}_clip"
+            voice = line["converted"]
+            if secs < config.FAL_LIPSYNC_MIN_SECS:     # too short for the model: send it with silence after it
+                padded = d / "audio" / f"{Path(voice).stem}_min{config.FAL_LIPSYNC_MIN_SECS:g}.mp3"
+                media.run(["ffmpeg", "-y", "-i", str(d / voice), "-af",
+                           f"apad=whole_dur={config.FAL_LIPSYNC_MIN_SECS + 0.05:.2f}", "-ac", "1", "-b:a", "192k", str(padded)])
+                voice = str(padded.relative_to(d))
             res, rid = _fal(config.FAL_LIPSYNC_MODEL, {
                 "image_url": _fal_url(pid, scene["image"]),
-                "audio_url": _fal_url(pid, line["converted"]),
+                "audio_url": _fal_url(pid, voice),
                 "prompt": prompts.acting(scene, _position(p["script"]["scenes"], j)),
                 **config.FAL_LIPSYNC_EXTRA,
             }, pid, slot)

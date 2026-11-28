@@ -60,7 +60,10 @@ const voicePrice = (secs) => Math.max(PRICE().voice_line || 1, Math.ceil((secs |
 // The same rule as the server (services/credits.py): talking clips by the second, product shots 5 or 10 s.
 function clipPrice(j) {
   const s = P.script.scenes[j], line = s.line !== null ? P.script.lines[s.line] : null, p = PRICE();
-  if (s.type === "talking") return Math.max(p.talking_per_sec, Math.ceil(((line && line.duration) || 3) * p.talking_per_sec));
+  if (s.type === "talking") {   // same rule as the server: a short line is billed as the model's minimum
+    const secs = Math.max((line && line.duration) || 3, (CFG.credits && CFG.credits.talking_min_secs) || 0);
+    return Math.max(p.talking_per_sec, Math.ceil(secs * p.talking_per_sec));
+  }
   const need = line && line.converted ? line.duration : s.duration;
   return need > 7.0 ? p.broll_10 : p.broll_5;
 }
