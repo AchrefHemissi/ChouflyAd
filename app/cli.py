@@ -4,17 +4,17 @@
   create-user   --email you@x.com   create an account (asks for the password)
   reset-password --email you@x.com  set a new password
   list-users                        accounts and how many ads each has
+
+Presentation layer, like the routers: it only reads input, calls services and prints.
 """
 import argparse
 import getpass
-import json
-import sqlite3
 import sys
 import time
 
-from . import config, db, security
+from . import db
 from .schemas import EMAIL_RE
-from .services import store, users
+from .services import accounts, legacy
 
 
 def _ask_password() -> str:
@@ -29,85 +29,46 @@ def _ask_password() -> str:
         return pw
 
 
-def _legacy_hash(email: str) -> tuple[str, str] | None:
-    """(name, password_hash) for this email in the database used before this version, if any."""
-    if not config.LEGACY_DB_PATH.is_file():
-        return None
-    try:
-        con = sqlite3.connect(config.LEGACY_DB_PATH)
-        row = con.execute("SELECT name, password_hash FROM users WHERE email = ?", (email,)).fetchone()
-        con.close()
-        return (row[0], row[1]) if row else None
-    except sqlite3.Error:
-        return None
-
-
-def _get_or_create(email: str, name: str = "") -> dict:
-    email = email.strip().lower()
-    user = users.get_by_email(email)
-    if user:
-        print(f"Using the existing account {email}.")
-        return user
-    old = _legacy_hash(email)
-    if old:
-        print(f"Account {email} found in the old database: same password as before.")
-        return users.create(email, name or old[0], old[1])
-    print(f"No account {email} yet. Creating it.")
-    return users.create(email, name, security.hash_password(_ask_password()))
-
-
 def cmd_import_legacy(a) -> int:
-    user = _get_or_create(a.email, a.name)
-    found = sorted(config.MEDIA_DIR.glob("*/project.json"))
-    imported = skipped = broken = 0
-    for f in found:
-        pid = f.parent.name
-        if store.exists(pid):
-            skipped += 1
-            continue
-        try:
-            state = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            print(f"  ! could not read {f}, skipped")
-            broken += 1
-            continue
-        state["id"], state["owner_id"] = pid, user["id"]
-        state.setdefault("created", f.stat().st_mtime)
-        store.insert(state)
-        store.ensure_media_dirs(pid)
-        print(f"  + {pid}  {state.get('name', '')}")
-        imported += 1
-    print(f"\nDone: {imported} ad(s) imported into {user['email']}, {skipped} already in the database"
-          + (f", {broken} unreadable" if broken else "") + ".")
-    if imported:
-        n = store.recover_interrupted()
-        if n:
-            print(f"{n} of them had a step still marked 'running'; it's now marked interrupted so you can redo it.")
+    user, how = legacy.get_or_create_account(a.email, a.name, _ask_password)
+    print({"existing": f"Using the existing account {user['email']}.",
+           "old-database": f"Account {user['email']} found in the old database: same password as before.",
+           "new": f"Created the account {user['email']}."}[how])
+    r = legacy.import_ads(user["id"])
+    for pid, name in r["imported"]:
+        print(f"  + {pid}  {name}")
+    for f in r["unreadable"]:
+        print(f"  ! could not read {f}, skipped")
+    print(f"\nDone: {len(r['imported'])} ad(s) imported into {user['email']}, {r['skipped']} already in the database"
+          + (f", {len(r['unreadable'])} unreadable" if r["unreadable"] else "") + ".")
+    if r["interrupted_fixed"]:
+        print(f"{r['interrupted_fixed']} had a step still marked 'running'; it's now marked interrupted so you can redo it.")
+    if r["imported"]:
         print("The old project.json files were left in place as a backup; the app no longer reads them.")
     return 0
 
 
 def cmd_create_user(a) -> int:
     try:
-        u = users.create(a.email, a.name, security.hash_password(_ask_password()))
-    except users.EmailTaken:
+        u = accounts.sign_up(a.email, a.name, _ask_password(), accepted_terms=False)
+    except accounts.EmailTaken:
         print("An account with this email already exists.")
         return 1
-    print(f"Created {u['email']} (id {u['id']}).")
+    print(f"Created {u['email']} (id {u['id']}). They'll be asked to accept the terms when they first open the app.")
     return 0
 
 
 def cmd_reset_password(a) -> int:
-    if not users.get_by_email(a.email):
+    if not accounts.get_by_email(a.email):
         print("No account with this email.")
         return 1
-    users.set_password(a.email, security.hash_password(_ask_password()))
+    accounts.set_password(a.email, _ask_password())
     print("Password changed.")
     return 0
 
 
 def cmd_list_users(_) -> int:
-    rows = users.list_with_counts()
+    rows = accounts.list_users()
     if not rows:
         print("No accounts yet.")
     for r in rows:

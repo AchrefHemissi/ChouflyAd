@@ -10,7 +10,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from . import config, db
 from .routers import account, auth, files, health, pages, projects, system
-from .services import store
+from .services import projects as project_service
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("choufly")
@@ -19,7 +19,7 @@ log = logging.getLogger("choufly")
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db.migrate()
-    n = store.recover_interrupted()
+    n = project_service.recover_interrupted()
     if n:
         log.warning("Marked %d ad(s) with steps interrupted by the last shutdown.", n)
     if config.SECRET_KEY_IS_DEFAULT:

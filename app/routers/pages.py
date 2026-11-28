@@ -3,14 +3,14 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, RedirectResponse
 
 from ..config import WEB_DIR
-from ..services import users
+from ..services import accounts
 
 router = APIRouter(include_in_schema=False)
 
 
 def _logged_in(request: Request) -> bool:
     uid = request.session.get("uid")
-    return bool(uid and users.get(uid))
+    return bool(uid and accounts.get(uid))
 
 
 def _page(name: str) -> FileResponse:

@@ -5,7 +5,9 @@ from fastapi.testclient import TestClient
 
 from app import config
 from app.main import app
-from app.services import store, users
+from app.repositories import users as users_repo
+from app.services import accounts
+from app.services import projects as store
 from tests.test_projects import SCRIPT, new_ad
 
 
@@ -50,7 +52,7 @@ def test_delete_account_removes_everything(client, user):
     assert client.request("DELETE", "/api/account", json={"password": "wrong-one"}).status_code == 403
     assert client.request("DELETE", "/api/account", json={"password": user["password"]}).status_code == 200
     assert not media.exists() and not store.exists(ad["id"])
-    assert users.get_by_email(user["email"]) is None
+    assert accounts.get_by_email(user["email"]) is None
     assert client.get("/api/auth/me").status_code == 401
     assert TestClient(app).post("/api/auth/login", json={"email": user["email"], "password": user["password"]}).status_code == 401
 

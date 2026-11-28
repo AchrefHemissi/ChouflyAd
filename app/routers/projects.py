@@ -4,10 +4,9 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
-from .. import config
 from ..deps import current_user, owned_project
 from ..schemas import ProjectUpdate, ScriptIn
-from ..services import jobs, script_writer, store
+from ..services import jobs, projects, script_writer
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -17,17 +16,7 @@ MAX_IMAGE = 15 * 1024 * 1024
 MAX_AUDIO = 30 * 1024 * 1024
 
 
-# ---------------------------------------------------------------- helpers
-def present(pid: str) -> dict:
-    """The project as the UI sees it (fresh from disk, internals removed)."""
-    p = store.load(pid)
-    p["busy"] = store.is_busy(p)
-    p["total_usd"] = round(sum(c["usd"] for c in p["costs"]), 3)
-    p["total_tnd"] = round(p["total_usd"] * config.USD_TO_TND, 2)
-    p.pop("fal_urls", None)
-    return p
-
-
+# ---------------------------------------------------------------- helpers (HTTP: validating and receiving files)
 async def save_upload(up: UploadFile, dst: Path, max_bytes: int) -> None:
     size = 0
     with open(dst, "wb") as f:
@@ -41,14 +30,14 @@ async def save_upload(up: UploadFile, dst: Path, max_bytes: int) -> None:
 
 
 async def save_photos(pid: str, photos: list[UploadFile]) -> list[str]:
-    d, saved = store.pdir(pid), []
+    saved = []
     for up in photos:
         ext = Path(up.filename or "").suffix.lower()
         if ext not in IMAGE_TYPES:
             continue
-        dst = d / "uploads" / f"product_{uuid.uuid4().hex[:8]}{ext}"
+        dst, rel = projects.new_media_file(pid, "uploads", ext, stem=f"product_{uuid.uuid4().hex[:8]}")
         await save_upload(up, dst, MAX_IMAGE)
-        saved.append(str(dst.relative_to(d)))
+        saved.append(rel)
     return saved
 
 
@@ -73,58 +62,48 @@ def check_index(items: list, i: int, what: str) -> None:
 # ---------------------------------------------------------------- list / create / read / update / delete
 @router.get("")
 def list_projects(user: dict = Depends(current_user)):
-    return store.summaries_for(user["id"])
+    return projects.summaries_for(user["id"])
 
 
 @router.post("", status_code=201)
 async def create_project(name: str = Form(""), brand: str = Form(""), info: str = Form(""),
                          photos: list[UploadFile] = File(default=[]), user: dict = Depends(current_user)):
-    p = store.new_project(name[:120], brand[:120], info[:5000], owner_id=user["id"])
-    saved = await save_photos(p["id"], photos)
-    with store.edit(p["id"]) as pp:
-        pp["photos"] = saved
-        pp["voice_id"] = config.ELEVENLABS_VOICE_ID
-    return present(p["id"])
+    p = projects.new_project(name[:120], brand[:120], info[:5000], owner_id=user["id"])
+    projects.add_photos(p["id"], await save_photos(p["id"], photos))
+    return projects.view(p["id"])
 
 
 @router.get("/{pid}")
 def get_project(p: dict = Depends(owned_project)):
-    return present(p["id"])
+    return projects.view(p["id"])
 
 
 @router.put("/{pid}")
 def update_project(body: ProjectUpdate, p: dict = Depends(owned_project)):
-    with store.edit(p["id"]) as pp:
-        for k, v in body.model_dump(exclude_none=True).items():
-            pp[k] = v
-    return present(p["id"])
+    projects.update_details(p["id"], body.model_dump(exclude_none=True))
+    return projects.view(p["id"])
 
 
 @router.delete("/{pid}")
 def delete_project(p: dict = Depends(owned_project)):
-    if store.is_busy(p):
+    if projects.is_busy(p):
         raise HTTPException(409, "This ad is still generating. Wait for it to finish, then delete it.")
-    store.delete_project(p["id"])
+    projects.delete_project(p["id"])
     return {"ok": True}
 
 
 # ---------------------------------------------------------------- photos
 @router.post("/{pid}/photos")
 async def add_photos(photos: list[UploadFile] = File(...), p: dict = Depends(owned_project)):
-    new = await save_photos(p["id"], photos)
-    with store.edit(p["id"]) as pp:
-        pp["photos"] += new
-    return present(p["id"])
+    projects.add_photos(p["id"], await save_photos(p["id"], photos))
+    return projects.view(p["id"])
 
 
 @router.delete("/{pid}/photos/{k}")
 def delete_photo(k: int, p: dict = Depends(owned_project)):
     check_index(p["photos"], k, "Photo")
-    with store.edit(p["id"]) as pp:
-        rel = pp["photos"].pop(k)
-        pp["fal_urls"].pop(rel, None)
-    (store.pdir(p["id"]) / rel).unlink(missing_ok=True)
-    return present(p["id"])
+    projects.remove_photo(p["id"], k)
+    return projects.view(p["id"])
 
 
 # ---------------------------------------------------------------- script
@@ -141,8 +120,8 @@ def save_script(body: ScriptIn, p: dict = Depends(owned_project)):
         script_writer.validate(script)
     except ValueError as e:
         raise HTTPException(400, str(e))
-    store.set_script(p["id"], script)
-    return present(p["id"])
+    projects.set_script(p["id"], script)
+    return projects.view(p["id"])
 
 
 # ---------------------------------------------------------------- voice
@@ -152,11 +131,9 @@ async def upload_recording(i: int, audio: UploadFile = File(...), p: dict = Depe
     if not user["voice_consent"]:
         raise HTTPException(403, "voice_consent_required")
     check_index(need_script(p)["lines"], i, "Line")
-    d = store.pdir(p["id"])
-    dst = d / "audio" / f"line{i}_rec{audio_ext(audio, '.webm')}"
+    dst, rel = projects.new_media_file(p["id"], "audio", audio_ext(audio, ".webm"), stem=f"line{i}_rec")
     await save_upload(audio, dst, MAX_AUDIO)
-    with store.edit(p["id"]) as pp:
-        pp["script"]["lines"][i].update(recording=str(dst.relative_to(d)), converted="", duration=0.0, st="idle", err="")
+    projects.attach_recording(p["id"], i, rel)
     jobs.voice(p["id"], i)  # convert straight away
     return {"ok": True}
 
@@ -192,36 +169,31 @@ def make_scene_clip(j: int, p: dict = Depends(owned_project)):
 
 @router.post("/{pid}/images/all", status_code=202)
 def make_all_images(p: dict = Depends(owned_project)):
-    for j, s in enumerate(need_script(p)["scenes"]):
-        if not s["image"] and s["st_image"] != "running":
-            jobs.scene_image(p["id"], j)
+    need_script(p)
+    jobs.all_missing_images(p["id"])
     return {"ok": True}
 
 
 @router.post("/{pid}/clips/all", status_code=202)
 def make_all_clips(p: dict = Depends(owned_project)):
-    for j, s in enumerate(need_script(p)["scenes"]):
-        if s["image"] and not s["clip"] and s["st_clip"] != "running":
-            jobs.scene_clip(p["id"], j)
+    need_script(p)
+    jobs.all_missing_clips(p["id"])
     return {"ok": True}
 
 
 # ---------------------------------------------------------------- music & final video
 @router.post("/{pid}/music")
 async def add_music(audio: UploadFile = File(...), p: dict = Depends(owned_project)):
-    d = store.pdir(p["id"])
-    dst = d / "uploads" / f"music{audio_ext(audio)}"
+    dst, rel = projects.new_media_file(p["id"], "uploads", audio_ext(audio), stem="music")
     await save_upload(audio, dst, MAX_AUDIO)
-    with store.edit(p["id"]) as pp:
-        pp["music"] = str(dst.relative_to(d))
-    return present(p["id"])
+    projects.set_music(p["id"], rel)
+    return projects.view(p["id"])
 
 
 @router.delete("/{pid}/music")
 def remove_music(p: dict = Depends(owned_project)):
-    with store.edit(p["id"]) as pp:
-        pp["music"] = ""
-    return present(p["id"])
+    projects.set_music(p["id"], "")
+    return projects.view(p["id"])
 
 
 @router.post("/{pid}/final", status_code=202)

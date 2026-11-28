@@ -1,49 +1,25 @@
-"""An ad's progress, stored in the database (projects.state), plus its media folder on disk.
-
-Every change goes through edit(): load the row, change the dict, save it back with version + 1.
-A per-ad lock (and SELECT ... FOR UPDATE on PostgreSQL) keeps parallel background jobs from
-overwriting each other's updates.
-"""
-import copy
-import shutil
-import threading
+"""Ads: their life cycle and progress rules (business logic only; storage is in repositories/)."""
 import time
 import uuid
-from contextlib import contextmanager
 from pathlib import Path
 
-from sqlalchemy import select
+from .. import config
+from ..repositories import media_files
+from ..repositories import projects as repo
+from ..repositories.projects import NotFound  # noqa: F401  (re-exported for callers)
 
-from .. import db
-from ..config import MEDIA_DIR
-from ..models import Project
+# --- storage access, passed through ---------------------------------------------------------
+load = repo.get          # load(pid) -> state dict (with "_version")
+save = repo.save
+edit = repo.edit         # with edit(pid) as state: ...
+exists = repo.exists
+owner_of = repo.owner_of
+ids_for = repo.ids_for_owner
+pdir = media_files.path  # the ad's media folder
+ensure_media_dirs = media_files.ensure_dirs
 
-MEDIA_SUBDIRS = ("uploads", "audio", "images", "clips", "out", "tmp")
-
-_locks: dict[str, threading.RLock] = {}
-_locks_guard = threading.Lock()
-
-
-class NotFound(Exception):
-    pass
-
-
-def _lock(pid: str) -> threading.RLock:
-    with _locks_guard:
-        return _locks.setdefault(pid, threading.RLock())
-
-
-def pdir(pid: str) -> Path:
-    """The ad's media folder (photos, recordings, images, clips, videos)."""
-    p = (MEDIA_DIR / pid).resolve()
-    if MEDIA_DIR.resolve() not in p.parents:
-        raise ValueError("bad project id")
-    return p
-
-
-def ensure_media_dirs(pid: str) -> None:
-    for sub in MEDIA_SUBDIRS:
-        (pdir(pid) / sub).mkdir(parents=True, exist_ok=True)
+# Internal working data that is not the user's content (never exported or shown).
+PRIVATE_KEYS = {"fal_urls", "_version"}
 
 
 def empty_state(pid: str, owner_id: int, name: str, brand: str, info: str) -> dict:
@@ -55,7 +31,7 @@ def empty_state(pid: str, owner_id: int, name: str, brand: str, info: str) -> di
         "info": info,
         "created": time.time(),
         "photos": [],
-        "voice_id": "",
+        "voice_id": config.ELEVENLABS_VOICE_ID,
         "script": None,          # {"actor_prompt", "lines": [...], "scenes": [...]}
         "script_st": "idle",
         "script_err": "",
@@ -69,73 +45,78 @@ def empty_state(pid: str, owner_id: int, name: str, brand: str, info: str) -> di
 
 def new_project(name: str, brand: str, info: str, owner_id: int) -> dict:
     pid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
-    ensure_media_dirs(pid)
+    media_files.ensure_dirs(pid)
     state = empty_state(pid, owner_id, name, brand, info)
-    insert(state)
+    repo.insert(state)
     return state
 
 
-def insert(state: dict) -> None:
-    now = time.time()
-    with db.session() as s:
-        s.add(Project(id=state["id"], owner_id=state["owner_id"], name=state.get("name", "")[:120],
-                      state=state, version=1, created_at=state.get("created", now), updated_at=now))
+def import_state(state: dict, owner_id: int) -> None:
+    """Adds an ad that came from an older version, under owner_id."""
+    state["owner_id"] = owner_id
+    repo.insert(state)
+    media_files.ensure_dirs(state["id"])
 
 
-def exists(pid: str) -> bool:
-    with db.session() as s:
-        return s.get(Project, pid) is not None
+def view(pid: str) -> dict:
+    """The ad as the app shows it: its progress, whether something is generating, and its total cost."""
+    p = load(pid)
+    out = public_state(p)
+    out["busy"] = is_busy(p)
+    out["total_usd"] = round(sum(c["usd"] for c in p["costs"]), 3)
+    out["total_tnd"] = round(out["total_usd"] * config.USD_TO_TND, 2)
+    return out
 
 
-def owner_of(pid: str) -> int | None:
-    with db.session() as s:
-        return s.scalar(select(Project.owner_id).where(Project.id == pid))
+def new_media_file(pid: str, folder: str, ext: str, stem: str | None = None) -> tuple[Path, str]:
+    """A place to save an uploaded file: (absolute path, relative path to store in the ad)."""
+    return media_files.new_file(pid, folder, f"{stem or uuid.uuid4().hex[:8]}{ext}")
 
 
-def load(pid: str) -> dict:
-    with db.session() as s:
-        row = s.get(Project, pid)
-        if row is None:
-            raise NotFound(pid)
-        state = copy.deepcopy(row.state)
-    state["_version"] = row.version
-    return state
+def update_details(pid: str, fields: dict) -> None:
+    allowed = {"name", "brand", "info", "voice_id"}
+    with edit(pid) as p:
+        for k, v in fields.items():
+            if k in allowed:
+                p[k] = v
 
 
-def _write(s, row: Project, state: dict) -> None:
-    state = {k: v for k, v in state.items() if k != "_version"}
-    row.state = state                      # a new dict, so SQLAlchemy sees the change
-    row.name = (state.get("name") or "")[:120]
-    row.version += 1
-    row.updated_at = time.time()
+def add_photos(pid: str, rels: list[str]) -> None:
+    with edit(pid) as p:
+        p["photos"] += rels
 
 
-def save(state: dict) -> None:
-    with _lock(state["id"]), db.session() as s:
-        row = s.get(Project, state["id"])
-        if row is None:
-            raise NotFound(state["id"])
-        _write(s, row, copy.deepcopy(state))
+def attach_recording(pid: str, i: int, rel: str) -> None:
+    """A new recording for line i: its old AI voice no longer matches."""
+    with edit(pid) as p:
+        p["script"]["lines"][i].update(recording=rel, converted="", duration=0.0, st="idle", err="")
 
 
-@contextmanager
-def edit(pid: str):
-    """with edit(pid) as p: p["x"] = 1   -> loads, lets you change, saves (in one transaction)."""
-    with _lock(pid), db.session() as s:
-        row = s.execute(select(Project).where(Project.id == pid).with_for_update()).scalar_one_or_none()
-        if row is None:
-            raise NotFound(pid)
-        state = copy.deepcopy(row.state)
-        yield state
-        _write(s, row, state)
+def set_music(pid: str, rel: str) -> None:
+    with edit(pid) as p:
+        p["music"] = rel
+
+
+def owns(uid: int, pid: str) -> bool:
+    return repo.owner_of(pid) == uid
 
 
 def delete_project(pid: str) -> None:
-    with db.session() as s:
-        row = s.get(Project, pid)
-        if row is not None:
-            s.delete(row)
-    shutil.rmtree(pdir(pid), ignore_errors=True)
+    repo.delete(pid)
+    media_files.delete_dir(pid)
+
+
+def public_file(pid: str, rel: str) -> Path | None:
+    """A media file the owner may download (never project.json, never outside the ad folder)."""
+    f = media_files.resolve_file(pid, rel)
+    return f if f and f.name != "project.json" else None
+
+
+def remove_photo(pid: str, k: int) -> None:
+    with repo.edit(pid) as p:
+        rel = p["photos"].pop(k)
+        p["fal_urls"].pop(rel, None)
+    media_files.delete_file(pid, rel)
 
 
 def is_busy(p: dict) -> bool:
@@ -147,12 +128,12 @@ def is_busy(p: dict) -> bool:
         any("running" in (s["st_image"], s["st_clip"]) for s in sc.get("scenes", []))
 
 
-def ids_for(owner_id: int) -> list[str]:
-    with db.session() as s:
-        return list(s.scalars(select(Project.id).where(Project.owner_id == owner_id)))
+def public_state(p: dict) -> dict:
+    return {k: v for k, v in p.items() if k not in PRIVATE_KEYS}
 
 
-def _summary(p: dict) -> dict:
+def summary(p: dict) -> dict:
+    """Short info for a home page card."""
     sc = p.get("script") or {}
     lines, scenes = sc.get("lines", []), sc.get("scenes", [])
     done = [
@@ -171,10 +152,7 @@ def _summary(p: dict) -> dict:
 
 
 def summaries_for(owner_id: int) -> list[dict]:
-    """Short info for the home page cards, newest first."""
-    with db.session() as s:
-        rows = s.scalars(select(Project).where(Project.owner_id == owner_id).order_by(Project.created_at.desc())).all()
-        return [_summary(r.state) for r in rows]
+    return [summary(p) for p in repo.states_for_owner(owner_id)]
 
 
 def _interrupt(state: dict) -> bool:
@@ -199,14 +177,7 @@ def _interrupt(state: dict) -> bool:
 
 def recover_interrupted() -> int:
     """At startup: a job that was running when the server stopped will never finish. Mark it failed."""
-    n = 0
-    with db.session() as s:
-        for row in s.scalars(select(Project)).all():
-            state = copy.deepcopy(row.state)
-            if _interrupt(state):
-                _write(s, row, state)
-                n += 1
-    return n
+    return repo.update_all(_interrupt)
 
 
 def add_cost(pid: str, step: str, usd: float) -> None:

@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from PIL import features
 
 from .. import config
-from . import media, store
+from . import media, projects
 
 HAS_RAQM = features.check("raqm")  # proper Arabic shaping built into Pillow
 
@@ -76,8 +76,8 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None) -> Path:
 def build(pid: str) -> str:
     if not media.check_ffmpeg():
         raise RuntimeError("FFmpeg is not installed. See README.")
-    p = store.load(pid)
-    d = store.pdir(pid)
+    p = projects.load(pid)
+    d = projects.pdir(pid)
     sc = p["script"]
     missing = [str(j + 1) for j, s in enumerate(sc["scenes"]) if not s.get("clip")]
     if missing:

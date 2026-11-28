@@ -35,8 +35,8 @@ def test_login_is_throttled(client, user):
 
 
 def test_password_is_not_stored_in_plain_text(user):
-    from app.services import users
-    _, stored = users.get_login(user["email"])
+    from app.repositories import users as users_repo
+    _, stored = users_repo.get_password_hash(user["email"])
     assert stored.startswith("scrypt$") and user["password"] not in stored
 
 

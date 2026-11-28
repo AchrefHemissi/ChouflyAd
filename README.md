@@ -165,43 +165,70 @@ Other admin commands: `python -m app.cli list-users`, `create-user --email …`,
 
 ## 11. How the code is organized
 
-One small web server (FastAPI) that serves both the pages and the API. Accounts live in SQLite; each ad's content and
-media live in its own folder. Long AI jobs run in background threads. Sized for one server and a first group of users.
+One web server (FastAPI) serving the pages and the API, organized in **layers**. Each layer only calls the one below it:
+
+```
+presentation   routers/  deps.py  cli.py     HTTP and command line: read input, check permissions, call services
+     ↓
+services       services/                     business rules: accounts, ads, consent, AI steps, video
+     ↓
+repositories   repositories/                 the only code that touches the database, the media folder, old files
+     ↓
+infrastructure db.py  models.py              connection (SQLite / PostgreSQL) and tables
+```
+
+`tests/test_architecture.py` **fails if a file breaks these rules** (for example a router importing the database,
+or a service importing FastAPI). If it fails, move the code to the right layer instead of loosening the rule.
 
 ```
 app/
-  main.py          builds the app: migrations + recovery at startup, session cookie, security headers, routers
+  main.py          composition root: builds the app (migrations + recovery at startup, session, headers, routers)
   config.py        every setting, read from .env
-  db.py            database connection (SQLAlchemy): SQLite or PostgreSQL from DATABASE_URL
-  models.py        tables: users, projects (owner, name, timestamps, version, progress as JSON/JSONB)
-  cli.py           admin commands (import-legacy, create-user, reset-password, list-users)
   security.py      password hashing (scrypt) and login throttling
-  deps.py          "who is logged in" and "may they open this ad" (used by every protected route)
-  schemas.py       validated request bodies (sign-up, login, script, ad update)
-  routers/         HTTP routes, one file per area
+  schemas.py       validated request bodies
+
+  routers/         presentation (HTTP), one file per area
     pages.py         /  /login  /signup  /app  /privacy  /terms
     auth.py          /api/auth/signup, login, logout, me
-    projects.py      /api/projects/...  (the 6 steps)
     account.py       /api/account: consent, download my data, delete my account
+    projects.py      /api/projects/...  (the 6 steps; also receives uploaded files)
     files.py         /files/<ad>/...  (media, owner only)
     system.py        /api/config, /api/voices
-    health.py        /healthz (for the server / monitoring)
-  services/        the business logic, no HTTP inside
-    users.py         accounts (database)
-    store.py         an ad's progress in the database + its media folder; safe parallel updates
+    health.py        /healthz
+  deps.py          "who is logged in", "may they open this ad"
+  cli.py           admin commands (import-legacy, create-user, reset-password, list-users)
+
+  services/        business logic (no SQL, no HTTP)
+    accounts.py      sign-up, log-in, consent, export zip, delete account
+    projects.py      an ad's life cycle and progress rules (script, photos, recordings, costs, recovery)
+    jobs.py          runs the slow steps in background threads
     script_writer.py Claude: Derja script + shot list
     generators.py    ElevenLabs voice, fal.ai images / lip sync / b-roll (or test-mode fakes)
     assemble.py      FFmpeg: final 9:16 video
     media.py         FFmpeg helpers, placeholder media
-    jobs.py          runs the slow steps in background threads
-web/               the frontend (plain HTML/CSS/JS, no build step)
+    legacy.py        importing data from older versions
+    health.py        is the app able to work
+
+  repositories/    data access (returns plain dicts)
+    users.py         users table
+    projects.py      projects table (state JSON, version, row locking)
+    media_files.py   the media folder on disk
+    legacy.py        the first database and old project.json files (read-only)
+    system.py        database health
+
+  db.py            SQLAlchemy engine/session, migrations runner
+  models.py        tables: users, projects
+migrations/        database schema versions (Alembic)
+web/               frontend (plain HTML/CSS/JS, no build step)
   index.html  auth.html  app.html  privacy.html  terms.html
   css/base.css (shared design)  landing.css  auth.css  app.css  legal.css
   js/i18n.js (French/Arabic texts)  auth.js  app.js
-migrations/        database schema versions (Alembic)
-tests/             pytest: accounts, consent, export, account deletion, ownership, ads, parallel updates, recovery, import
+tests/             pytest: architecture rules, accounts, consent, export, deletion, ownership, ads, storage, import
 Dockerfile, docker-compose.yml   deployment (app + PostgreSQL)
 ```
+
+**Where to put new code:** a new URL goes in `routers/`; what it decides goes in `services/`; how it's stored goes in
+`repositories/` (plus a migration if a table changes).
 
 **Run the tests:** `pip install -r requirements-dev.txt`, then `python -m pytest`.
 To run them on PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@host/db python -m pytest`.

@@ -2,7 +2,9 @@ import json
 import threading
 
 from app import cli, config, security
-from app.services import store, users
+from app.repositories import users as users_repo
+from app.services import accounts
+from app.services import projects as store
 
 
 def test_parallel_edits_are_not_lost(user):
@@ -44,10 +46,10 @@ def test_import_legacy_puts_old_ads_under_the_email(monkeypatch, tmp_path):
     monkeypatch.setattr(cli.getpass, "getpass", lambda prompt="": "newpass123")
 
     assert cli.main(["import-legacy", "--email", "Legacy@Example.com"]) == 0
-    owner = users.get_by_email("legacy@example.com")
+    owner = accounts.get_by_email("legacy@example.com")
     assert store.owner_of(pid) == owner["id"]
     assert [a["name"] for a in store.summaries_for(owner["id"])] == ["Old Hares ad"]
-    _, pw_hash = users.get_login("legacy@example.com")
+    _, pw_hash = users_repo.get_password_hash("legacy@example.com")
     assert security.verify_password("newpass123", pw_hash)
 
     assert cli.main(["import-legacy", "--email", "legacy@example.com"]) == 0   # running it again changes nothing

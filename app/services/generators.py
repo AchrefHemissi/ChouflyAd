@@ -5,7 +5,7 @@ from pathlib import Path
 import requests
 
 from .. import config
-from . import media, store
+from . import media, projects
 
 TIMEOUT = 600
 
@@ -22,13 +22,13 @@ def _download(url: str, dst: Path) -> Path:
 
 def _fal_url(pid: str, rel: str) -> str:
     """Upload a project file to fal.ai storage once and reuse the URL."""
-    p = store.load(pid)
+    p = projects.load(pid)
     if rel in p["fal_urls"]:
         return p["fal_urls"][rel]
     import fal_client
 
-    url = fal_client.upload_file(store.pdir(pid) / rel)
-    with store.edit(pid) as p:
+    url = fal_client.upload_file(projects.pdir(pid) / rel)
+    with projects.edit(pid) as p:
         p["fal_urls"][rel] = url
     return url
 
@@ -69,8 +69,8 @@ def list_voices() -> list[dict]:
 
 def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
     """Your recording -> pro AI voice that keeps your Tunisian accent (speech-to-speech)."""
-    d = store.pdir(pid)
-    line = store.load(pid)["script"]["lines"][i]
+    d = projects.pdir(pid)
+    line = projects.load(pid)["script"]["lines"][i]
     if not line["recording"]:
         raise RuntimeError("Record this line first.")
     wav = media.to_wav(d / line["recording"], d / "tmp" / f"line{i}.wav")
@@ -99,14 +99,14 @@ def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
             raise RuntimeError(f"ElevenLabs error {r.status_code}: {r.text[:300]}")
         out.write_bytes(r.content)
     secs = media.duration(out)
-    store.add_cost(pid, f"voice line {i + 1}", 0 if config.MOCK_MODE else secs * config.COST["voice_per_sec"])
+    projects.add_cost(pid, f"voice line {i + 1}", 0 if config.MOCK_MODE else secs * config.COST["voice_per_sec"])
     return str(out.relative_to(d)), secs
 
 
 # ---------------------------------------------------------------- images
 def make_actor(pid: str) -> str:
-    p = store.load(pid)
-    d = store.pdir(pid)
+    p = projects.load(pid)
+    d = projects.pdir(pid)
     prompt = p["script"]["actor_prompt"] + ", vertical portrait photo, plain background, looking at camera, photorealistic"
     n = len(list((d / "images").glob("actor_*.jpg")))
     out = d / "images" / f"actor_{n}.jpg"
@@ -115,13 +115,13 @@ def make_actor(pid: str) -> str:
     else:
         res = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, **config.FAL_IMAGE_EXTRA})
         _download(_first_image_url(res), out)
-    store.add_cost(pid, "actor image", 0 if config.MOCK_MODE else config.COST["image"])
+    projects.add_cost(pid, "actor image", 0 if config.MOCK_MODE else config.COST["image"])
     return str(out.relative_to(d))
 
 
 def make_scene_image(pid: str, j: int) -> str:
-    p = store.load(pid)
-    d = store.pdir(pid)
+    p = projects.load(pid)
+    d = projects.pdir(pid)
     scene = p["script"]["scenes"][j]
     n = len(list((d / "images").glob(f"scene{j}_*.jpg")))
     out = d / "images" / f"scene{j}_{n}.jpg"
@@ -142,14 +142,14 @@ def make_scene_image(pid: str, j: int) -> str:
         )
         res = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, **config.FAL_EDIT_EXTRA})
         _download(_first_image_url(res), out)
-    store.add_cost(pid, f"scene {j + 1} image", 0 if config.MOCK_MODE else config.COST["image"])
+    projects.add_cost(pid, f"scene {j + 1} image", 0 if config.MOCK_MODE else config.COST["image"])
     return str(out.relative_to(d))
 
 
 # ---------------------------------------------------------------- video clips
 def make_scene_clip(pid: str, j: int) -> str:
-    p = store.load(pid)
-    d = store.pdir(pid)
+    p = projects.load(pid)
+    d = projects.pdir(pid)
     scene = p["script"]["scenes"][j]
     if not scene["image"]:
         raise RuntimeError("Make this scene's image first.")
@@ -172,7 +172,7 @@ def make_scene_clip(pid: str, j: int) -> str:
                 **config.FAL_LIPSYNC_EXTRA,
             })
             _download(_video_url(res), out)
-        store.add_cost(pid, f"scene {j + 1} lip sync", 0 if config.MOCK_MODE else secs * config.COST["lipsync_per_sec"])
+        projects.add_cost(pid, f"scene {j + 1} lip sync", 0 if config.MOCK_MODE else secs * config.COST["lipsync_per_sec"])
     else:
         need = line["duration"] if line and line["converted"] else scene["duration"]
         gen_secs = 10 if need > 5.2 else 5
@@ -186,12 +186,12 @@ def make_scene_clip(pid: str, j: int) -> str:
                 "duration": str(gen_secs), **config.FAL_VIDEO_EXTRA,
             })
             _download(_video_url(res), out)
-        store.add_cost(pid, f"scene {j + 1} b-roll", 0 if config.MOCK_MODE else gen_secs * config.COST["video_per_sec"])
+        projects.add_cost(pid, f"scene {j + 1} b-roll", 0 if config.MOCK_MODE else gen_secs * config.COST["video_per_sec"])
     return str(out.relative_to(d))
 
 
 def copy_into(pid: str, src: Path, sub: str, name: str) -> str:
-    d = store.pdir(pid)
+    d = projects.pdir(pid)
     dst = d / sub / name
     shutil.copyfile(src, dst)
     return str(dst.relative_to(d))
