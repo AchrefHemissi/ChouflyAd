@@ -87,7 +87,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:#B7AEA3;box-sh
 .lines{display:flex;flex-direction:column;gap:10px}
 .line-edit{display:grid;grid-template-columns:34px 1fr 32px;gap:10px;align-items:center}
 .line-edit .n,.prompt .n{width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:500}
-textarea.derja{font-size:20px;line-height:1.7;margin-top:0;padding:12px 16px;direction:rtl;text-align:right;font-family:var(--font)}
+textarea.derja{font-size:20px;line-height:1.7;margin-top:0;padding:12px 16px;text-align:start;font-family:var(--font)}
 .advanced{padding:4px 20px}
 .advanced summary{cursor:pointer;padding:14px 0;font-weight:500}
 .advanced[open]{padding-bottom:20px}
@@ -105,7 +105,7 @@ textarea.derja{font-size:20px;line-height:1.7;margin-top:0;padding:12px 16px;dir
 .prompt{padding:20px 24px;display:flex;flex-direction:column;gap:12px;transition:box-shadow .2s,border-color .2s}
 .prompt.is-rec{border-color:#E0A08F;box-shadow:0 0 0 5px rgba(224,160,143,.22)}
 .p-top{display:flex;gap:10px;align-items:center}
-.say{direction:rtl;text-align:right;font-size:30px;line-height:1.7;font-weight:400}
+.say{text-align:start;font-size:30px;line-height:1.7;font-weight:400}
 .p-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .rec{width:56px;height:56px;border-radius:50%;border:0;background:var(--ink);cursor:pointer;display:grid;place-items:center;position:relative;flex:none}
 .rec::before{content:"";width:18px;height:18px;border-radius:50%;background:#E8705A}
@@ -340,3 +340,8 @@ main.settings{max-width:860px}
 .take-card .muted{margin:6px 0 10px;max-width:62ch}
 .say-all{margin:0 0 14px;padding-inline-start:22px;font-size:17px;line-height:1.7}
 .or-lines{font-size:15px;font-weight:500;color:var(--ink-2);margin:0 0 12px}
+
+.paste{border:1px solid var(--line);border-radius:var(--r-box);background:var(--paper);padding:14px 16px;margin-bottom:18px}
+.paste summary{cursor:pointer}
+.paste textarea{width:100%;margin:12px 0 10px;font-size:16px;line-height:1.6;resize:vertical}
+#pasteLen.warn{color:var(--bad)}

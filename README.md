@@ -99,6 +99,9 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
 
 - **Voice:** quiet room (a closet full of clothes is perfect), phone/mic ~20 cm away, read like a real ad with energy.
   The actor's face and body follow the energy of your voice: a flat reading gives a flat actor.
+- **Paste your whole text** at the top of the Script step and press *Cut into scenes*: it is cut into lines of
+  3–7 seconds, one scene each (talking at the start and the end, product shots in between), and prices go on
+  screen. Write one idea per line if you want to choose the cuts yourself. Check, then save.
 - **Record the whole script in one take** (top of the Voice step). Read every line one after the other with a short
   pause between lines. The app converts it once, cuts it at the pauses, and the pieces join back with no gap, so the
   ad sounds like one person talking, not separate clips. You can still re-record one line on its own afterwards.

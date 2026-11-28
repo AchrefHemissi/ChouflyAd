@@ -516,9 +516,16 @@ function renderScript() {
       ${P.script_err ? `<div class="err" role="alert">${esc(errText(P.script_err))}</div>` : ""}`;
   } else {
     const lineOpts = (sel) => `<option value="">${t("no_voice")}</option>` + draft.lines.map((_, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${t("line")} ${i + 1}</option>`).join("");
+    const hasText = draft.lines.some((l) => l.text.trim());
     body.innerHTML = `
+      <details class="paste" ${hasText ? "" : "open"}>
+        <summary><b>${t("paste_title")}</b> <span class="muted">${t("paste_sub")}</span></summary>
+        <textarea id="pasteText" rows="6" dir="auto" placeholder="${t("paste_ph")}"></textarea>
+        <div class="row"><button class="pill dark sm" id="splitText">${t("paste_split")}</button>
+          <span class="muted" id="pasteLen"></span></div>
+      </details>
       <div class="lines">${draft.lines.map((l, i) => `<div class="line-edit"><span class="n">${i + 1}</span>
-        <textarea class="derja" data-line="${i}" rows="2" dir="rtl" placeholder="${esc(LINE_HINTS[i] || "اكتب الجملة هنا بالدارجة…")}">${esc(l.text)}</textarea>
+        <textarea class="derja" data-line="${i}" rows="2" dir="auto" placeholder="${esc(LINE_HINTS[i] || "اكتب الجملة هنا بالدارجة…")}">${esc(l.text)}</textarea>
         <button class="icon-btn" data-del-line="${i}" title="${t("delete_line")}" aria-label="${t("delete_line")} ${i + 1}">✕</button></div>`).join("")}</div>
       <div class="row"><button class="pill ghost sm" id="addLine">+ ${t("add_line")}</button>
         <span class="spacer"></span>
@@ -555,6 +562,22 @@ function renderScript() {
     await post(`/api/projects/${P.id}/script/generate`); dirty = false; await refresh();
   });
   if (!draft) return;
+  const paste = $("#pasteText"), len = $("#pasteLen");
+  // a rough length while typing, the same rule as the server (about 2.6 words a second)
+  paste.oninput = () => {
+    const s = Math.round(paste.value.trim().split(/\s+/).filter(Boolean).length / 2.6);
+    len.textContent = s ? t("paste_len", { s }) + (s > 35 ? " · " + t("paste_long") : "") : "";
+    len.classList.toggle("warn", s > 35);
+  };
+  $("#splitText").onclick = quiet(async () => {
+    if (!paste.value.trim()) { paste.focus(); return; }
+    const written = draft.lines.some((l) => l.text.trim());
+    if (written && !(await confirmBox(t("replace_q"), t("paste_replace"), t("replace")))) return;
+    const sc = await api(`/api/projects/${P.id}/script/split`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value }) });
+    draft = { actor_prompt: draft.actor_prompt || "", lines: sc.lines, scenes: sc.scenes };
+    dirty = true; renderScript(); renderFoot();
+    toast(t("paste_done", { n: sc.lines.length, s: Math.round(sc.seconds) }));
+  });
   const mark = () => { if (!dirty) { dirty = true; renderFoot(); } };
   const rerender = () => { const open = $(".advanced") && $(".advanced").open; dirty = true; renderScript(); renderFoot(); if ($(".advanced")) $(".advanced").open = open; };
   $$("[data-k]").forEach((x) => (x.oninput = () => { draft[x.dataset.k] = x.value; mark(); }));

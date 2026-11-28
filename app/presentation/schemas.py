@@ -79,6 +79,10 @@ class SceneIn(BaseModel):
     duration: float = Field(3, ge=1, le=10)
 
 
+class TextIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=6000)
+
+
 class ScriptIn(BaseModel):
     actor_prompt: str = Field("", max_length=2000)
     lines: list[LineIn] = Field(..., max_length=30)

@@ -122,3 +122,97 @@ def write_script(brand: str, info: str, photos: list[Path], pid: str) -> dict:
         return validate(json.loads(m.group(0)))
     except (ValueError, AppError) as e:   # bad JSON, or a script that breaks the rules
         raise provider_error("anthropic", text=f"unusable script ({e}): {m.group(0)[:300]}") from e
+
+
+# ---------------------------------------------------------------- your own text, cut into scenes
+WORDS_PER_SEC = 2.6          # Derja read like an ad, measured on real recordings
+LINE_MIN, LINE_MAX = 2.5, 7.0  # seconds: shorter lines are joined, longer ones cut at a comma
+_PRICE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(dt|dinars?|tnd|د\.?ت|دينار)", re.I)
+
+
+def seconds(text: str) -> float:
+    return len(text.split()) / WORDS_PER_SEC
+
+
+def _tidy(text: str) -> str:
+    text = re.sub(r"\s+([,.;:!?؟،])", r"\1", text)          # "49dt ," -> "49dt,"
+    text = re.sub(r"([,;:،])(?=\S)", r"\1 ", text)           # ",el" -> ", el"
+    text = re.sub(r"\.{2,}", "…", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _sentences(text: str) -> list[str]:
+    """Sentences, each keeping its own . ! ? ; and each new line counted as an end too."""
+    parts = re.split(r"(?<=[.!?؟…;])\s+|\n+", text.strip())
+    return [_tidy(p) for p in parts if p and p.strip(" .;")]
+
+
+# where a spoken Derja sentence can be cut when it has no comma: before these little words
+_JOINS = r"\s(?=(?:w|wela|walla|khater|siwa|ama|ki|bch|w ki|و|ولا|خاطر|كي|باش)\s)"
+
+
+def _cut_long(s: str) -> list[str]:
+    """A sentence too long for one scene: cut at the comma (else the little joining word, else the
+    space) closest to its middle, and again if a half is still too long."""
+    if seconds(s) <= LINE_MAX:
+        return [s]
+    marks = [m.end() for m in re.finditer(r"[,،:]\s", s)] or [m.start() for m in re.finditer(_JOINS, s)] \
+        or [m.start() for m in re.finditer(r"\s", s)]
+    mid = min(marks, key=lambda k: abs(k - len(s) / 2))
+    return _cut_long(s[:mid].strip()) + _cut_long(s[mid:].strip())
+
+
+def _clean_end(line: str) -> str:
+    return line.rstrip(" ,;:،")
+
+
+def _pack(sentences: list[str]) -> list[str]:
+    """The sentences of one of the person's own lines, kept together while they fit in one scene."""
+    out: list[str] = []
+    for sen in sentences:
+        for p in _cut_long(sen):
+            if out and seconds(out[-1]) + seconds(p) <= LINE_MAX:
+                out[-1] = f"{out[-1]} {p}"
+            else:
+                out.append(p)
+    return out
+
+
+def _join_short(pieces: list[str]) -> list[str]:
+    """One pasted paragraph: a short piece joins the one before it while the line stays short enough.
+    The first line is the hook: a short punchy one stays alone."""
+    lines: list[str] = []
+    for p in pieces:
+        if lines and not (len(lines) == 1 and seconds(lines[0]) >= 1.5) \
+                and (seconds(lines[-1]) < LINE_MIN or seconds(p) < LINE_MIN * 0.6) \
+                and seconds(lines[-1]) + seconds(p) <= LINE_MAX:
+            lines[-1] = f"{lines[-1]} {p}"
+        else:
+            lines.append(p)
+    return lines
+
+
+def split_text(text: str) -> dict:
+    """The person's whole ad text -> a script: lines of about 3 to 7 seconds, one scene each.
+
+    Written on several lines, the person's own line breaks are kept (a line too long for one
+    scene is still cut). One pasted paragraph is cut at its sentences and commas.
+    Talking scenes open and close the ad, product shots go in between (one in two); a line that
+    gives prices shows them on screen. Everything stays editable afterwards."""
+    blocks = [b for b in (text or "").splitlines() if b.strip(" .;")]
+    if len(blocks) > 1:
+        lines = [ln for b in blocks for ln in _pack(_sentences(b))]
+    else:
+        lines = _join_short([p for s in _sentences(text or "") for p in _cut_long(s)])
+    lines = [_clean_end(ln) for ln in lines if ln.strip(" ,;:")]
+    if not lines:
+        raise AppError("script_empty")
+    scenes = []
+    for i, ln in enumerate(lines):
+        edge = i == 0 or i == len(lines) - 1
+        kind = "talking" if edge or i % 2 == 0 else "broll"
+        prices = [f"{m.group(1)} DT" for m in _PRICE.finditer(ln)]
+        scenes.append({"type": kind, "line": i, "image_prompt": "", "motion_prompt": "",
+                       "overlay": " · ".join(dict.fromkeys(prices))[:60], "duration": 3})
+    return {"actor_prompt": "", "lines": [{"text": ln} for ln in lines], "scenes": scenes,
+            "seconds": round(sum(seconds(ln) for ln in lines), 1)}

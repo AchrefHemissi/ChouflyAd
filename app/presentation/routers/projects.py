@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from ..deps import current_user, owned_project
-from ..schemas import ProjectUpdate, ScriptIn
+from ..schemas import ProjectUpdate, ScriptIn, TextIn
 from ...infrastructure import config
 from ...services import jobs, projects, script_writer
 from ...services.errors import AppError
@@ -115,6 +115,12 @@ def generate_script(p: dict = Depends(owned_project)):
         raise AppError("script_ai_off")
     jobs.script(p["id"])
     return {"ok": True}
+
+
+@router.post("/{pid}/script/split")
+def split_script(body: TextIn, p: dict = Depends(owned_project)):
+    """The whole text pasted at once -> lines and scenes, for the person to check before saving."""
+    return script_writer.split_text(body.text)
 
 
 @router.put("/{pid}/script")
