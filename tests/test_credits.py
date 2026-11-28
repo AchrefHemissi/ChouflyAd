@@ -151,3 +151,17 @@ def test_homepage_prices_match_the_packs():
         price, n = shown[pack]
         assert n == spec["credits"], pack
         assert price == f'{spec["price_tnd"]} TND' or (spec["price_tnd"] == 0 and "lp_free" in price), pack
+
+
+def test_usage_lists_credits_per_ad_and_this_month(client, user):
+    a1, a2 = new_ad(client, "Baggy"), new_ad(client, "Compression")
+    credits.capture(credits.hold(a1["id"], "actor image", 2))
+    credits.capture(credits.hold(a1["id"], "scene 1 clip", 21))
+    credits.capture(credits.hold(a2["id"], "actor image", 2))
+    credits.release(credits.hold(a2["id"], "scene 1 clip", 21))          # failed: not counted
+    u = client.get("/api/account/usage").json()
+    assert u["used_month"] == 25 and u["used_total"] == 25 and u["balance"] == T - 25
+    assert {a["name"]: a["credits"] for a in u["per_ad"]} == {"Baggy": 23, "Compression": 2}
+    client.delete(f"/api/projects/{a2['id']}")
+    gone = next(a for a in client.get("/api/account/usage").json()["per_ad"] if a["ad_id"] == a2["id"])
+    assert gone["deleted"] is True and gone["credits"] == 2

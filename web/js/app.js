@@ -53,7 +53,6 @@ const file = (rel) => fileOf(P.id, rel);
 const quiet = (fn) => (...a) => fn(...a).catch(() => {});
 const tnd = (usd) => (usd * (CFG.usd_to_tnd || 3)).toFixed(2);
 // --- credits: what the person spends (our provider cost stays on the admin page)
-let CREDITS = null;
 const cr = (n) => t(n === 1 ? "credit_one" : "credits_n", { n });
 const PRICE = () => (CFG.credits && CFG.credits.price) || {};
 // The same rule as the server (services/credits.py): talking clips by the second, product shots 5 or 10 s.
@@ -63,11 +62,11 @@ function clipPrice(j) {
   const need = line && line.converted ? line.duration : s.duration;
   return need > 5.2 ? p.broll_10 : p.broll_5;
 }
-async function refreshCredits() {
-  try { CREDITS = await api("/api/account/credits"); } catch (_) { return; }
-  $("#creditText").textContent = `${cr(CREDITS.balance)} · ${t("ads_left", { n: CREDITS.ads_left })}`;
-  $("#creditPill").classList.toggle("low", CREDITS.balance < (CREDITS.per_ad || 100));
-  if ($("#main").className === "settings" && $("#credBox")) renderSettings();
+// Settings › Usage: loaded when the page opens, and again when a step finishes while it is open.
+let USAGE = null;
+async function loadUsage() {
+  try { USAGE = await api("/api/account/usage"); } catch (_) { return; }
+  if ($("#main").className === "settings") renderSettings();
 }
 const badge = (s) => s === "running" ? `<span class="badge running">${t("working")}</span>` :
   s === "done" ? `<span class="badge done">${t("done")}</span>` : s === "error" ? `<span class="badge error">${t("failed")}</span>` : "";
@@ -129,7 +128,7 @@ function applyLayout() {
   document.body.classList.toggle("cool", !pro);
   // folding is for wide screens; on a phone the sidebar is a drawer
   document.body.classList.toggle("folded", pro && store.get("side_folded") === "1" && !NARROW.matches);
-  (pro ? $("#sideSlot") : $(".bar-end")).append($("#creditPill"), $("#user"));
+  (pro ? $("#sideSlot") : $(".bar-end")).append($("#user"));
   $$("[data-layout]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.layout === LAYOUT)));
   const folded = document.body.classList.contains("folded");
   $("#sideFold").setAttribute("aria-label", t(folded ? "unfold_menu" : "fold_menu"));
@@ -219,8 +218,7 @@ function renderSettings() {
   const m = $("#main");
   m.className = "settings"; m.dataset.pid = "";
   const row = (title, sub, right) => `<div class="set-row"><div class="set-label"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div><div class="set-ctl">${right}</div></div>`;
-  const C = CREDITS || { balance: 0, held: 0, ads_left: 0, grants: [] };
-  const packs = (CFG.credits && CFG.credits.packs) || {}, pr = PRICE();
+  const C = USAGE || { balance: 0, held: 0, ads_left: 0, grants: [], used_month: 0, used_total: 0, per_ad: [] };
   const until = (ts) => new Date(ts * 1000).toLocaleDateString(LOCALE());
   const live = C.grants.filter((g) => !g.expired && g.left > 0);
   const expiry = live.length ? Math.min(...live.map((g) => g.expires_at)) : 0;   // the first credits to expire
@@ -229,12 +227,16 @@ function renderSettings() {
   const plan = live.filter((g) => g.pack !== "essai").sort((a, b) => b.created_at - a.created_at)[0] || live[0];
   m.innerHTML = `
     <h1 class="set-title">${t("settings")}</h1>
-    <section class="set-sec" id="credBox" aria-labelledby="secCred">
-      <h2 id="secCred">${t("credits_title")}</h2>
+    <section class="set-sec" id="credBox" aria-labelledby="secUse">
+      <h2 id="secUse">${t("usage_title")}</h2>
       ${row(t("credits_balance"), trialLeft ? t("trial_mark") : "",
         `<div class="cred-wrap"><span class="cred-big">${cr(C.balance)}</span><span class="set-val">${t("ads_left", { n: C.ads_left })}</span></div>`)}
       ${row(t("your_plan"), expiry ? t("valid_until", { d: until(expiry) }) : "",
         `<div class="cred-wrap"><span class="plan-name">${plan ? t("pack_" + plan.pack) : "—"}</span><a class="link" href="/#pricing">${t("see_plans")}</a></div>`)}
+      ${row(t("used_month"), C.held ? t("credits_held", { n: C.held }) : "", `<span class="set-val">${cr(C.used_month)}</span>`)}
+      ${row(t("used_per_ad"), t("credits_refund_note"), C.per_ad.length ? `<table class="price-list">${C.per_ad.map((a) => `<tr>
+          <td>${a.deleted ? `<span class="muted">${t("deleted_ad")}</span>` : `<a href="#${a.ad_id}" class="ad-link">${esc(a.name)}</a>`}</td><td>${cr(a.credits)}</td></tr>`).join("")}</table>`
+        : `<span class="set-val">${t("no_usage")}</span>`)}
     </section>
     <section class="set-sec" aria-labelledby="secLook">
       <h2 id="secLook">${t("appearance")}</h2>
@@ -289,8 +291,7 @@ function route(keep = false) {
   if (!ME || !CFG.credits) return;        // still starting: boot() calls route() once the user is loaded
   const [id, n] = location.hash.slice(1).split("/");
   if (!id) { P = null; clearTimeout(timer); drawSide(); renderHome(); return; }
-  refreshCredits();                       // the balance may have changed (another tab, a step that finished)
-  if (id === "settings") { if (recorder) recorder.stop(); P = null; clearTimeout(timer); drawSide(); renderSettings(); return; }
+  if (id === "settings") { if (recorder) recorder.stop(); P = null; clearTimeout(timer); drawSide(); renderSettings(); loadUsage(); return; }
   if (P && P.id === id) {
     if (keep) { renderAd(); return; }
     const want = n ? +n - 1 : step;
@@ -403,7 +404,7 @@ async function refresh() {
   if (!P || P.id !== pid) return;
   P = fresh;
   if ((wasScript && P.script_st !== "running") || !dirty) draft = P.script ? JSON.parse(JSON.stringify(P.script)) : null;
-  renderAd(true); poll(); refreshSide(); refreshCredits();
+  renderAd(true); poll(); refreshSide();
 }
 function poll() { clearTimeout(timer); if (P && P.busy) timer = setTimeout(quiet(refresh), 2500); }
 const act = (fn) => quiet(async () => { try { await fn(); } finally { await refresh(); } });
@@ -415,14 +416,11 @@ function renderAd(fromPoll = false) {
   if (!$("#adName")) {
     $("#barMid").innerHTML = `<button class="pill ghost sm" id="backHome">${t("my_ads")}</button>
       <input id="adName" class="ad-name" aria-label="${t("ad_name")}">
-      <span class="cost-pill" id="costPill"></span>`;
+`;
     $("#backHome").onclick = goHome;
     $("#adName").onchange = quiet(async (e) => { P = await putJSON(`/api/projects/${P.id}`, { name: e.target.value }); toast(t("name_saved")); });
   }
   if (document.activeElement !== $("#adName")) $("#adName").value = P.name;
-  const used = P.credits.spent + P.credits.held;
-  $("#costPill").textContent = cr(used);
-  $("#costPill").title = t("credits_used_ad");
 
   if (m.dataset.pid !== P.id || m.dataset.step !== String(step)) {
     if (recorder) recorder.stop();
@@ -730,8 +728,6 @@ function renderVideo() {
       <div class="music">${P.music ? `<span>♪ ${esc(P.music.split("/").pop())}</span><button class="link" id="noMusic">${t("remove")}</button>`
         : `<label class="link file-link">+ ${t("add_music")}<input type="file" id="music" accept="audio/*"></label>`}
         <small class="muted">${t("music_rights")}</small></div>
-      <table class="costs"><tr class="total"><td>${t("credits_used_ad")}</td><td>${cr(P.credits.spent + P.credits.held)}</td></tr></table>
-      <p class="muted">${t("credits_refund_note")}</p>
       <p class="muted">${t("label_ai")}</p>
     </div></div>`;
   $("#build").onclick = act(() => post(`/api/projects/${P.id}/final`));

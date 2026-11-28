@@ -43,3 +43,9 @@ def delete_account(body: DeleteAccountIn, request: Request, user: dict = Depends
 def my_credits(user: dict = Depends(current_user)):
     """Balance, packs and how many ads that makes, for the sidebar and the settings page."""
     return credits.status(user["id"])
+
+
+@router.get("/usage")
+def my_usage(user: dict = Depends(current_user)):
+    """Settings › Usage: balance, plan, credits used this month and per ad."""
+    return credits.usage(user["id"])

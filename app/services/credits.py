@@ -141,3 +141,15 @@ def history(user_id: int) -> list[dict]:
 
 def spent_by_user(since: float) -> dict[int, int]:
     return repo.spent_by_user(since)
+
+
+def usage(user_id: int) -> dict:
+    """For Settings › Usage: balance, plan, credits used this month, and per ad."""
+    lt = time.localtime()
+    month_start = time.mktime((lt.tm_year, lt.tm_mon, 1, 0, 0, 0, 0, 0, -1))
+    per_ad = []
+    for row in repo.used_by_ad(user_id):
+        ad = ads.get(row["ad_id"]) if ads.exists(row["ad_id"]) else None
+        per_ad.append({**row, "name": (ad or {}).get("name", ""), "deleted": ad is None})
+    return {**status(user_id), "used_month": repo.used_since(user_id, month_start),
+            "used_total": sum(r["credits"] for r in per_ad), "per_ad": per_ad}

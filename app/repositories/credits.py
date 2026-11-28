@@ -114,3 +114,19 @@ def spent_by_user(since: float) -> dict[int, int]:
                          .where(CreditHold.status == "captured", CreditHold.created_at >= since)
                          .group_by(CreditHold.user_id))
         return {uid: int(n or 0) for uid, n in rows}
+
+
+def used_by_ad(user_id: int) -> list[dict]:
+    """Credits spent (or set aside) per ad, newest activity first."""
+    with db.session() as s:
+        rows = s.execute(select(CreditHold.ad_id, func.sum(CreditHold.credits), func.max(CreditHold.created_at))
+                         .where(CreditHold.user_id == user_id, CreditHold.status.in_(("captured", "held")))
+                         .group_by(CreditHold.ad_id).order_by(func.max(CreditHold.created_at).desc()))
+        return [{"ad_id": a, "credits": int(n or 0), "last_at": last} for a, n, last in rows]
+
+
+def used_since(user_id: int, since: float) -> int:
+    with db.session() as s:
+        return int(s.scalar(select(func.coalesce(func.sum(CreditHold.credits), 0))
+                            .where(CreditHold.user_id == user_id, CreditHold.status.in_(("captured", "held")),
+                                   CreditHold.created_at >= since)) or 0)
