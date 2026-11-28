@@ -1,0 +1,41 @@
+# Production-style setup on one server: the app + PostgreSQL, with persistent volumes.
+#   1. cp .env.example .env   and fill in SECRET_KEY, POSTGRES_PASSWORD, API keys, MOCK_MODE=0
+#   2. docker compose up -d --build
+#   3. put a reverse proxy with HTTPS in front of port 8000 (see README, "Deploying")
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: chouflyad
+      POSTGRES_USER: chouflyad
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chouflyad -d chouflyad"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://chouflyad:${POSTGRES_PASSWORD}@db:5432/chouflyad
+      DATA_DIR: /data
+      MEDIA_DIR: /media
+    volumes:
+      - media:/media
+      - appdata:/data
+    ports:
+      - "127.0.0.1:8000:8000"   # only reachable through the reverse proxy on the same server
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  media:
+  appdata:

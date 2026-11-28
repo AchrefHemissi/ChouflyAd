@@ -9,10 +9,19 @@ ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 
 WEB_DIR = ROOT / "web"
-PROJECTS_DIR = Path(os.getenv("PROJECTS_DIR", ROOT / "projects"))   # one folder per ad (media + project.json)
-DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data"))                # database lives here
-DB_PATH = DATA_DIR / "choufly.db"
-for _d in (PROJECTS_DIR, DATA_DIR):
+
+# --- Storage -----------------------------------------------------------------
+# Accounts and every ad's progress live in the database. SQLite on your computer;
+# PostgreSQL on a server, e.g. DATABASE_URL=postgresql+psycopg://user:pass@db:5432/chouflyad
+DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data"))
+DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{(DATA_DIR / 'chouflyad.db').as_posix()}"
+# Media files (photos, recordings, images, clips, videos): one folder per ad.
+# On a server this must be a persistent volume.
+MEDIA_DIR = Path(os.getenv("MEDIA_DIR") or os.getenv("PROJECTS_DIR") or ROOT / "projects")
+PROJECTS_DIR = MEDIA_DIR  # older name, still used by the media code
+# Database used before this version (only read by: python -m app.cli import-legacy)
+LEGACY_DB_PATH = DATA_DIR / "choufly.db"
+for _d in (MEDIA_DIR, DATA_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 
 # --- Accounts and sessions ----------------------------------------------------

@@ -47,9 +47,8 @@ python run.py
 The homepage opens at **http://127.0.0.1:8000**. Click **Créer un compte** to make your account, then you land in the app.
 Stop the server with `Ctrl+C`.
 
-**Updating from an older version** (before accounts existed): run `pip install -r requirements.txt` again (one new package),
-then create your account. **The first account created takes over all ads made before**, so create yours first.
-(Next time: activate the venv again (`.venv\Scripts\activate` or `source .venv/bin/activate`), then `python run.py`.)
+**Updating from an older version:** run `pip install -r requirements.txt` again (new packages), start the app once,
+then put the ads you already made under your account (see section 8).
 
 ## 3. Try it free first (test mode)
 
@@ -110,12 +109,28 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
 
 ## 8. Where things are saved
 
-- `projects/<ad id>/`: one folder per ad (photos, recordings, voices, images, clips, final videos, `project.json`).
-- `data/choufly.db`: the accounts and which ads belong to whom (SQLite).
+| What | Where | Notes |
+|---|---|---|
+| Accounts, and every ad's progress (script, scenes, statuses, costs) | the database: `data/chouflyad.db` (SQLite) on your computer, PostgreSQL on a server | the schema is created and upgraded automatically at startup (Alembic migrations) |
+| Photos, recordings, AI voices, images, clips, final videos | `projects/<ad id>/` (the media folder, `MEDIA_DIR`) | the database stores only the paths |
 
-Back up **both** folders together.
-To delete an ad, hover over its card on the home page and click the ✕. This removes its whole folder
-(photos, recordings, images, clips, videos) and can't be undone. You can also remove single product photos with the ✕ on each photo.
+Back up **both** together. To delete an ad, hover over its card in the app and click the ✕: its database row and media
+folder are removed, and this can't be undone.
+
+If the server stops while something is generating, that step is marked **"Interrupted, try again"** at the next start.
+
+### Bring the ads you made before under your account
+
+Ads made with an older version (before this storage) are only folders with a `project.json`. Import them once:
+
+```bash
+python -m app.cli import-legacy --email you@example.com
+```
+
+- If you already had an account with that email, it keeps the **same password**. If not, the command creates the account and asks for a password.
+- Every old ad goes under that email. Running it again skips ads already imported. The old `project.json` files stay as a backup.
+
+Other admin commands: `python -m app.cli list-users`, `create-user --email …`, `reset-password --email …`.
 
 ## 9. Problems
 
@@ -142,9 +157,11 @@ media live in its own folder. Long AI jobs run in background threads. Sized for 
 
 ```
 app/
-  main.py          builds the app: session cookie, security headers, error format, routers, static files
+  main.py          builds the app: migrations + recovery at startup, session cookie, security headers, routers
   config.py        every setting, read from .env
-  db.py            SQLite connection and tables (users, projects = who owns which ad)
+  db.py            database connection (SQLAlchemy): SQLite or PostgreSQL from DATABASE_URL
+  models.py        tables: users, projects (owner, name, timestamps, version, progress as JSON/JSONB)
+  cli.py           admin commands (import-legacy, create-user, reset-password, list-users)
   security.py      password hashing (scrypt) and login throttling
   deps.py          "who is logged in" and "may they open this ad" (used by every protected route)
   schemas.py       validated request bodies (sign-up, login, script, ad update)
@@ -154,9 +171,10 @@ app/
     projects.py      /api/projects/...  (the 6 steps)
     files.py         /files/<ad>/...  (media, owner only)
     system.py        /api/config, /api/voices
+    health.py        /healthz (for the server / monitoring)
   services/        the business logic, no HTTP inside
-    users.py         accounts and ownership (database)
-    store.py         reading/writing an ad's project.json
+    users.py         accounts (database)
+    store.py         an ad's progress in the database + its media folder; safe parallel updates
     script_writer.py Claude: Derja script + shot list
     generators.py    ElevenLabs voice, fal.ai images / lip sync / b-roll (or test-mode fakes)
     assemble.py      FFmpeg: final 9:16 video
@@ -166,19 +184,55 @@ web/               the frontend (plain HTML/CSS/JS, no build step)
   index.html  auth.html  app.html
   css/base.css (shared design)  landing.css  auth.css  app.css
   js/i18n.js (French/Arabic texts)  auth.js  app.js
-tests/             pytest: accounts, ownership, ads
+migrations/        database schema versions (Alembic)
+tests/             pytest: accounts, ownership, ads, parallel updates, restart recovery, import
+Dockerfile, docker-compose.yml   deployment (app + PostgreSQL)
 ```
 
 **Run the tests:** `pip install -r requirements-dev.txt`, then `python -m pytest`.
+To run them on PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@host/db python -m pytest`.
 
-## 12. Before opening it to the public
+**Changing the database schema:** edit `app/models.py`, then `alembic revision --autogenerate -m "what changed"`,
+check the new file in `migrations/versions/`, and commit it. It's applied automatically at the next start.
 
-The code is ready for accounts, but a public launch also needs these:
+## 12. Deploying on a server
 
-1. **`SECRET_KEY`** in `.env`: a long random value (`python -c "import secrets; print(secrets.token_urlsafe(48))"`).
-2. **HTTPS**: run it behind a reverse proxy (Caddy or Nginx) with a certificate, and set `SESSION_HTTPS_ONLY=1`.
-3. **One server process** (the default `python run.py`): background jobs and login throttling live in memory.
-   To scale past one server later, move jobs to a queue (e.g. RQ + Redis) and files to object storage.
-4. **Backups** of `data/` and `projects/`.
-5. **Not built yet:** payment (Konnect / Flouci credit packs), email verification and password reset,
-   usage limits per account, a library of consenting Tunisian voice actors, and terms of use / privacy pages.
+One Linux server (a small VPS is enough to start) with Docker:
+
+```bash
+git clone https://github.com/AchrefHemissi/ad-studio.git && cd ad-studio
+cp .env.example .env
+#   in .env set: MOCK_MODE=0, the API keys, SESSION_HTTPS_ONLY=1,
+#   SECRET_KEY=<python -c "import secrets; print(secrets.token_urlsafe(48))">
+#   POSTGRES_PASSWORD=<another long random value>
+docker compose up -d --build
+docker compose exec app python -m app.cli create-user --email you@example.com
+```
+
+This starts **PostgreSQL** and the app (with FFmpeg and Arabic fonts inside). Data lives in Docker volumes:
+`pgdata` (database) and `media` (files). The app listens on `127.0.0.1:8000` only, so put **HTTPS** in front, e.g. with Caddy
+(`/etc/caddy/Caddyfile`, it gets the certificate automatically):
+
+```
+chouflyad.tn {
+    reverse_proxy 127.0.0.1:8000
+}
+```
+
+- **Health check:** `GET /healthz` returns `{"ok": true}` when the app and database are fine (Docker uses it too).
+- **Logs:** `docker compose logs -f app`.
+- **Update:** `git pull && docker compose up -d --build` (migrations run by themselves).
+- **Backups (daily):** `docker compose exec db pg_dump -U chouflyad chouflyad > backup.sql`, plus a copy of the `media` volume.
+- **Moving your local ads to the server:** copy your `projects/` folder into the `media` volume, then run
+  `docker compose exec app python -m app.cli import-legacy --email you@example.com`.
+
+### Scaling later
+
+Today it's one app process: background jobs and login throttling live in memory. That's fine for a first group of users.
+When you need more: move jobs to a queue (e.g. RQ + Redis) so several app processes can run, and media to object
+storage (S3 / Cloudflare R2). The database part is already ready for that (PostgreSQL, row locking on updates).
+
+### Not built yet
+
+Payment (Konnect / Flouci credit packs), email verification and password reset by email, usage limits per account,
+a library of consenting Tunisian voice actors, and terms of use / privacy pages.

@@ -1,71 +1,67 @@
-"""Accounts and ad ownership (database access only)."""
-import sqlite3
+"""Accounts (database access only)."""
 import time
 
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+
 from .. import db
-from . import store
+from ..models import Project, User
 
 
 class EmailTaken(Exception):
     pass
 
 
-def _public(row: sqlite3.Row | None) -> dict | None:
-    return {"id": row["id"], "email": row["email"], "name": row["name"]} if row else None
+def _public(u: User | None) -> dict | None:
+    return {"id": u.id, "email": u.email, "name": u.name} if u else None
 
 
 def create(email: str, name: str, password_hash: str) -> dict:
-    with db.session() as c:
-        try:
-            cur = c.execute("INSERT INTO users (email, name, password_hash, created_at) VALUES (?, ?, ?, ?)",
-                            (email, name, password_hash, time.time()))
-        except sqlite3.IntegrityError as e:
-            raise EmailTaken() from e
-        uid = cur.lastrowid
-        first = c.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1
-    if first:
-        adopt_unowned_projects(uid)
-    return get(uid)
+    try:
+        with db.session() as s:
+            u = User(email=email.strip().lower(), name=name, password_hash=password_hash, created_at=time.time())
+            s.add(u)
+            s.flush()
+            return _public(u)
+    except IntegrityError as e:
+        raise EmailTaken() from e
 
 
 def get(uid: int) -> dict | None:
-    with db.session() as c:
-        return _public(c.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone())
+    with db.session() as s:
+        return _public(s.get(User, uid))
+
+
+def get_by_email(email: str) -> dict | None:
+    with db.session() as s:
+        return _public(s.scalar(select(User).where(User.email == email.strip().lower())))
 
 
 def get_login(email: str) -> tuple[dict | None, str | None]:
     """Returns (user, password_hash) for an email, or (None, None)."""
-    with db.session() as c:
-        row = c.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
-    return (_public(row), row["password_hash"]) if row else (None, None)
+    with db.session() as s:
+        u = s.scalar(select(User).where(User.email == email.strip().lower()))
+        return (_public(u), u.password_hash) if u else (None, None)
 
 
-# ---------------------------------------------------------------- ownership
-def add_project(pid: str, owner_id: int) -> None:
-    with db.session() as c:
-        c.execute("INSERT INTO projects (id, owner_id, created_at) VALUES (?, ?, ?)", (pid, owner_id, time.time()))
+def set_password(email: str, password_hash: str) -> bool:
+    with db.session() as s:
+        u = s.scalar(select(User).where(User.email == email.strip().lower()))
+        if not u:
+            return False
+        u.password_hash = password_hash
+        return True
 
 
-def remove_project(pid: str) -> None:
-    with db.session() as c:
-        c.execute("DELETE FROM projects WHERE id = ?", (pid,))
+def list_with_counts() -> list[dict]:
+    with db.session() as s:
+        rows = s.execute(
+            select(User.id, User.email, User.name, User.created_at, func.count(Project.id))
+            .outerjoin(Project, Project.owner_id == User.id).group_by(User.id).order_by(User.id)
+        ).all()
+        return [{"id": r[0], "email": r[1], "name": r[2], "created_at": r[3], "ads": r[4]} for r in rows]
 
 
 def owns(uid: int, pid: str) -> bool:
-    with db.session() as c:
-        return c.execute("SELECT 1 FROM projects WHERE id = ? AND owner_id = ?", (pid, uid)).fetchone() is not None
-
-
-def project_ids(uid: int) -> list[str]:
-    with db.session() as c:
-        return [r["id"] for r in c.execute("SELECT id FROM projects WHERE owner_id = ?", (uid,))]
-
-
-def adopt_unowned_projects(uid: int) -> int:
-    """Ads made before accounts existed belong to the first account created."""
-    with db.session() as c:
-        known = {r["id"] for r in c.execute("SELECT id FROM projects")}
-        new = [pid for pid in store.all_project_ids() if pid not in known]
-        now = time.time()
-        c.executemany("INSERT INTO projects (id, owner_id, created_at) VALUES (?, ?, ?)", [(p, uid, now) for p in new])
-    return len(new)
+    with db.session() as s:
+        return s.scalar(select(func.count()).select_from(Project).where(Project.id == pid, Project.owner_id == uid)) == 1

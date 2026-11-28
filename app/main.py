@@ -9,14 +9,19 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import config, db
-from .routers import auth, files, pages, projects, system
+from .routers import auth, files, health, pages, projects, system
+from .services import store
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("choufly")
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    db.init()
+    db.migrate()
+    n = store.recover_interrupted()
+    if n:
+        log.warning("Marked %d ad(s) with steps interrupted by the last shutdown.", n)
     if config.SECRET_KEY_IS_DEFAULT:
         log.warning("SECRET_KEY is not set in .env. Fine on your own computer; set it before anyone else uses the app.")
     yield
@@ -48,7 +53,7 @@ def create_app() -> FastAPI:
         msg = str(exc.errors()[0].get("msg", "invalid_input")) if exc.errors() else "invalid_input"
         return JSONResponse({"detail": msg.removeprefix("Value error, ")}, status_code=422)
 
-    for r in (auth.router, system.router, projects.router, files.router, pages.router):
+    for r in (health.router, auth.router, system.router, projects.router, files.router, pages.router):
         app.include_router(r)
     app.mount("/static", StaticFiles(directory=config.WEB_DIR), name="static")
     return app

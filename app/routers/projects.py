@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from .. import config
 from ..deps import current_user, owned_project
 from ..schemas import ProjectUpdate, ScriptIn
-from ..services import jobs, script_writer, store, users
+from ..services import jobs, script_writer, store
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -81,14 +81,13 @@ def check_index(items: list, i: int, what: str) -> None:
 # ---------------------------------------------------------------- list / create / read / update / delete
 @router.get("")
 def list_projects(user: dict = Depends(current_user)):
-    return store.summaries(users.project_ids(user["id"]))
+    return store.summaries_for(user["id"])
 
 
 @router.post("", status_code=201)
 async def create_project(name: str = Form(""), brand: str = Form(""), info: str = Form(""),
                          photos: list[UploadFile] = File(default=[]), user: dict = Depends(current_user)):
     p = store.new_project(name[:120], brand[:120], info[:5000], owner_id=user["id"])
-    users.add_project(p["id"], user["id"])
     saved = await save_photos(p["id"], photos)
     with store.edit(p["id"]) as pp:
         pp["photos"] = saved
@@ -114,7 +113,6 @@ def delete_project(p: dict = Depends(owned_project)):
     if is_busy(p):
         raise HTTPException(409, "This ad is still generating. Wait for it to finish, then delete it.")
     store.delete_project(p["id"])
-    users.remove_project(p["id"])
     return {"ok": True}
 
 

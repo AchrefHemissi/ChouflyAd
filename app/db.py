@@ -1,52 +1,72 @@
-"""SQLite database: accounts and who owns which ad.
+"""Database connection (SQLAlchemy). SQLite locally, PostgreSQL in production; same code for both.
 
-The ad's own content (script, media, statuses) stays in projects/<id>/project.json;
-the database only answers "who is this user" and "which ads are theirs".
+The schema is created and upgraded by Alembic migrations (migrations/), run automatically at startup.
 """
-import sqlite3
 from contextlib import contextmanager
+from pathlib import Path
 
-from .config import DB_PATH
+from sqlalchemy import create_engine, event, text
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS users (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    email         TEXT    NOT NULL UNIQUE,
-    name          TEXT    NOT NULL DEFAULT '',
-    password_hash TEXT    NOT NULL,
-    created_at    REAL    NOT NULL
-);
-CREATE TABLE IF NOT EXISTS projects (
-    id         TEXT    PRIMARY KEY,
-    owner_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    created_at REAL    NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_projects_owner ON projects(owner_id);
-"""
+from . import config
+
+ROOT = Path(__file__).resolve().parent.parent
+IS_SQLITE = config.DATABASE_URL.startswith("sqlite")
+
+engine = create_engine(
+    config.DATABASE_URL,
+    pool_pre_ping=True,
+    future=True,
+    # background jobs use the database from several threads
+    connect_args={"check_same_thread": False, "timeout": 15} if IS_SQLITE else {},
+)
+
+if IS_SQLITE:
+    @event.listens_for(engine, "connect")
+    def _sqlite_pragmas(dbapi_conn, _):
+        cur = dbapi_conn.cursor()
+        cur.execute("PRAGMA foreign_keys = ON")
+        cur.execute("PRAGMA journal_mode = WAL")   # readers don't block the writer
+        cur.execute("PRAGMA busy_timeout = 15000")
+        cur.close()
+
+SessionLocal = sessionmaker(engine, expire_on_commit=False, future=True)
 
 
-def connect() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH, timeout=10)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
-    return conn
+class Base(DeclarativeBase):
+    pass
 
 
 @contextmanager
-def session():
-    """with db.session() as c: c.execute(...)  -> commits on success, rolls back on error."""
-    conn = connect()
+def session() -> Session:
+    """with db.session() as s: ...   -> commits on success, rolls back on error."""
+    s = SessionLocal()
     try:
-        yield conn
-        conn.commit()
+        yield s
+        s.commit()
     except Exception:
-        conn.rollback()
+        s.rollback()
         raise
     finally:
-        conn.close()
+        s.close()
 
 
-def init() -> None:
-    with session() as c:
-        c.executescript(SCHEMA)
-        c.execute("PRAGMA journal_mode = WAL")
+def migrate() -> None:
+    """Bring the database schema up to date (alembic upgrade head)."""
+    import logging
+
+    from alembic import command
+    from alembic.config import Config
+
+    for name in ("alembic", "alembic.runtime.plugins", "alembic.runtime.migration"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+    cfg = Config(str(ROOT / "alembic.ini"))
+    cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    cfg.set_main_option("sqlalchemy.url", config.DATABASE_URL.replace("%", "%%"))
+    command.upgrade(cfg, "head")
+
+
+def ping() -> bool:
+    with engine.connect() as c:
+        return c.execute(text("SELECT 1")).scalar() == 1

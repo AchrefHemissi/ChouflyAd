@@ -19,5 +19,5 @@ def owned_project(pid: str, user: dict = Depends(current_user)) -> dict:
         raise HTTPException(404, "Project not found")
     try:
         return store.load(pid)
-    except (FileNotFoundError, ValueError):
+    except store.NotFound:
         raise HTTPException(404, "Project not found")
