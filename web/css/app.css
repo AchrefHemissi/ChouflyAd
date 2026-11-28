@@ -32,8 +32,8 @@ header.bar{z-index:25}
 .avatar{width:28px;height:28px;border-radius:50%;background:#F9CDA8;display:grid;place-items:center;font-size:13px;font-weight:600}
 .user-menu{position:absolute;top:calc(100% + 8px);inset-inline-end:0;min-width:220px;background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 40px rgba(30,27,24,.12);padding:8px;z-index:30;display:flex;flex-direction:column}
 .user-menu p{padding:8px 12px;margin:0 0 4px;border-bottom:1px solid var(--line-2);overflow:hidden;text-overflow:ellipsis}
-.user-menu a,.user-menu button{display:block;text-align:start;border:0;background:none;padding:9px 12px;border-radius:10px;cursor:pointer;text-decoration:none;color:var(--ink);font-size:14.5px}
-.user-menu a:hover,.user-menu button:hover{background:var(--canvas)}
+.user-menu>a,.user-menu>button{display:flex;align-items:center;gap:10px;width:100%;text-align:start;border:0;background:none;padding:9px 12px;border-radius:10px;cursor:pointer;text-decoration:none;color:var(--ink);font-size:14.5px}
+.user-menu>a:hover,.user-menu>button:hover{background:var(--canvas)}
 
 /* ---------------------------------------------------------------- wizard */
 .steps{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:8px 0 22px}
@@ -223,19 +223,17 @@ body.pro header.bar{padding-block:14px;min-height:68px}
 .sdot.s-working{background:var(--run);animation:pulse 1.2s infinite}
 .side-bottom{margin-top:auto;display:flex;flex-direction:column;gap:8px}
 .side-slot{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line-2)}
-.side-slot .lang-btn{width:100%;justify-content:flex-start}
 .side-slot .user .pill{width:100%;justify-content:flex-start}
 .side-slot .user #userName{overflow:hidden;text-overflow:ellipsis}
-.side-slot .user-menu,.side-slot .lang-list{top:auto;bottom:calc(100% + 8px);inset-inline-start:0;inset-inline-end:auto}
+.side-slot .user-menu{top:auto;bottom:calc(100% + 8px);inset-inline-start:0;inset-inline-end:auto}
 
 /* folded: icons only */
-body.pro.folded .side .lbl,body.pro.folded .side-sec,body.pro.folded .side-slot .lang-cur,body.pro.folded #userName{display:none}
+body.pro.folded .side .lbl,body.pro.folded .side-sec,body.pro.folded #userName{display:none}
 body.pro.folded .side-top{flex-direction:column;gap:12px}
 body.pro.folded .side-new{width:46px;height:46px;padding:0;margin:0 auto}
 body.pro.folded .side-link{justify-content:center;padding:10px}
 body.pro.folded .side-slot{align-items:center}
-body.pro.folded .side-slot .lang-btn,body.pro.folded .side-slot .user .pill{width:auto}
-body.pro.folded .side-slot .lang-btn{padding:0 10px}
+body.pro.folded .side-slot .user .pill{width:auto}
 body.pro.folded .user .pill{padding:4px}
 
 /* the Pro home: a compact header instead of the big hero */
@@ -307,3 +305,12 @@ main.settings{max-width:860px}
   .style-opt{width:auto;flex:1}
   .set-sec{padding:18px}
 }
+
+/* account menu: settings, help, language, home, log out */
+.user-menu{min-width:250px}
+.user-menu svg{flex:none;color:var(--ink-2)}
+.user-menu hr{border:0;border-top:1px solid var(--line-2);margin:4px 0}
+.menu-lang{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 12px;font-size:14.5px}
+[dir=rtl] .menu-lang{padding:6px 12px 6px 6px}
+.menu-lang>span{flex:1}
+.menu-lang .seg button{padding:3px 9px;min-width:34px}

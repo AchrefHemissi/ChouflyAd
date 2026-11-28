@@ -65,7 +65,7 @@ function confirmBox(title, text, okLabel) {
 // ------------------------------------------------------------------ language
 function onLangChange() {
   if (P) { $("#main").dataset.pid = ""; $("#barMid").innerHTML = ""; }
-  applyLayout(); drawSide();
+  applyLayout(); drawSide(); syncLangPick();
   route(true);
 }
 
@@ -83,6 +83,9 @@ async function loadUser() {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   $("#logout").onclick = logout;
   $("#openSettings").onclick = () => close();
+  $("#openHelp").onclick = () => { close(); closeSide(); $("#helpDlg").showModal(); };
+  $$("[data-pick-lang]", menu).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); changeLang(b.dataset.pickLang); }));
+  syncLangPick();
 }
 
 async function logout() { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/"; }
@@ -102,8 +105,7 @@ function applyLayout() {
   document.body.classList.toggle("cool", !pro);
   // folding is for wide screens; on a phone the sidebar is a drawer
   document.body.classList.toggle("folded", pro && store.get("side_folded") === "1" && !NARROW.matches);
-  if (pro) $("#sideSlot").append($(".lang"), $("#user"));
-  else $(".bar-end").append($("#user"), $(".lang"));
+  (pro ? $("#sideSlot") : $(".bar-end")).append($("#user"));
   $$("[data-layout]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.layout === LAYOUT)));
   const folded = document.body.classList.contains("folded");
   $("#sideFold").setAttribute("aria-label", t(folded ? "unfold_menu" : "fold_menu"));
@@ -117,7 +119,6 @@ function setupLayout() {
   $("#sideLogo").onclick = (e) => { e.preventDefault(); goHome(); };
   $("#navAds").onclick = (e) => { e.preventDefault(); goHome(); };
   $("#sideNew").onclick = quiet(newAd);
-  $("#openHelp").onclick = () => { closeSide(); $("#helpDlg").showModal(); };
   // phones: the sidebar slides in over the page
   $("#menuBtn").onclick = () => document.body.classList.add("side-open");
   $("#sideScrim").onclick = closeSide;
@@ -126,6 +127,8 @@ function setupLayout() {
   NARROW.addEventListener("change", applyLayout);
   applyLayout();
 }
+// Marks the current language in every FR / EN / ع picker (account menu, settings page).
+function syncLangPick() { $$("[data-pick-lang]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.pickLang === LANG))); }
 function closeSide() { document.body.classList.remove("side-open"); }
 
 // The sidebar's list of ads: a count, and the five most recent with a status dot.
@@ -138,7 +141,6 @@ function drawSide() {
   $("#adCount").textContent = SIDE_LIST.length || "";
   const where = location.hash.slice(1);
   $("#navAds").classList.toggle("on", !where);
-  $("#navSettings").classList.toggle("on", where === "settings");
   const recent = [...SIDE_LIST].sort((a, b) => b.created - a.created).slice(0, 5);
   $("#recent").innerHTML = recent.map((a) => `<a href="#${a.id}" class="side-ad${a.id === cur ? " on" : ""}"${a.id === cur ? ' aria-current="page"' : ""} title="${esc(a.name)} · ${t("st_" + a.status)}">
       <i class="sdot s-${a.status}" aria-hidden="true"></i><span class="lbl">${esc(a.name)}</span><span class="sr">${t("st_" + a.status)}</span></a>`).join("");
