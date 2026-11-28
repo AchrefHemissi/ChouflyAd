@@ -601,7 +601,7 @@ async function renderVoice() {
     <div class="prompt take-card ${recLine === "take" ? "is-rec" : ""}" data-prompt="take">
       <div class="p-top"><strong>${t("take_title")}</strong>${badge(takeState(L))}</div>
       <p class="muted">${t("take_hint")}</p>
-      <ol class="say-all" dir="rtl">${L.map((l) => `<li>${esc(l.text)}</li>`).join("")}</ol>
+      <ol class="say-all" dir="auto">${L.map((l) => `<li>${esc(l.text)}</li>`).join("")}</ol>
       <div class="p-row">
         <button class="rec" data-rec="take" aria-label="${t("record")}"></button>
         <span class="rec-label" data-timer="take">${P.take ? t("record_again") : t("record")}</span>
@@ -613,7 +613,7 @@ async function renderVoice() {
     <h3 class="or-lines">${t("or_by_line")}</h3>
     <div class="prompts">${L.map((l, i) => `<div class="prompt ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
       <div class="p-top"><span class="n">${i + 1}</span>${badge(l.st)}</div>
-      <p class="say" dir="rtl">${esc(l.text)}</p>
+      <p class="say" dir="auto">${esc(l.text)}</p>
       <div class="p-row">
         <button class="rec" data-rec="${i}" aria-label="${t("record")} ${i + 1}"></button>
         <span class="rec-label" data-timer="${i}">${l.recording ? t("record_again") : t("record")}</span>
