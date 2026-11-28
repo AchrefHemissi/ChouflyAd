@@ -722,10 +722,6 @@ function renderScenes() {
 // ------------------------------------------------------------------ 6 · video
 function renderVideo() {
   const f = P.final;
-  // credits this ad used, grouped by kind of step ("scene 2 clip" -> "scene clip")
-  const byStep = {};
-  P.credits.steps.forEach((c) => { const k = c.step.replace(/\d+/g, "").replace(/\s+/g, " ").trim(); byStep[k] = (byStep[k] || 0) + c.credits; });
-  const stepName = (k) => { const key = "cr_" + k.replace(/[^a-z]+/gi, "_").toLowerCase(); const v = t(key); return v === key ? k : v; };
   $("#body").innerHTML = `<div class="final">
     <div class="player">${f.video ? `<video src="${file(f.video)}" controls playsinline preload="metadata"></video>` : `<div class="frame tall"><span>${f.st === "running" ? t("working") + "…" : t("video_here")}</span></div>`}</div>
     <div class="final-side">
@@ -737,9 +733,7 @@ function renderVideo() {
       <div class="music">${P.music ? `<span>♪ ${esc(P.music.split("/").pop())}</span><button class="link" id="noMusic">${t("remove")}</button>`
         : `<label class="link file-link">+ ${t("add_music")}<input type="file" id="music" accept="audio/*"></label>`}
         <small class="muted">${t("music_rights")}</small></div>
-      <h3>${t("credits_used_ad")}</h3>
-      <table class="costs">${Object.entries(byStep).map(([k, v]) => `<tr><td>${esc(stepName(k))}</td><td>${cr(v)}</td></tr>`).join("")}
-        <tr class="total"><td>${t("total")}</td><td>${cr(P.credits.spent + P.credits.held)}</td></tr></table>
+      <table class="costs"><tr class="total"><td>${t("credits_used_ad")}</td><td>${cr(P.credits.spent + P.credits.held)}</td></tr></table>
       <p class="muted">${t("credits_refund_note")}</p>
       <p class="muted">${t("label_ai")}</p>
     </div></div>`;
