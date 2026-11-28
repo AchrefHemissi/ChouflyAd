@@ -124,7 +124,7 @@ function ensureVoiceConsent() {
 function openAccount() {
   const d = $("#accountDlg");
   $("#accEmail").textContent = ME.email;
-  $("#accSince").textContent = t("account_since", { d: new Date(ME.created_at * 1000).toLocaleDateString(LANG === "ar" ? "ar-TN" : "fr-FR") });
+  $("#accSince").textContent = t("account_since", { d: new Date(ME.created_at * 1000).toLocaleDateString(({ ar: "ar-TN", en: "en-GB", fr: "fr-FR" })[LANG]) });
   $("#delPw").value = ""; $("#delErr").classList.add("hidden");
   $("#delAccount").onclick = async () => {
     const err = (code) => { const k = "err_" + code; $("#delErr").textContent = t(k) === k ? t("err_generic") : t(k); $("#delErr").classList.remove("hidden"); };
@@ -189,7 +189,7 @@ async function renderHome() {
         : a.thumb ? `<img src="${fileOf(a.id, a.thumb)}" alt="">` : `<span>${t("no_preview")}</span>`}</div>
       <div class="ad-info">
         <h3>${esc(a.name)}</h3>
-        <p class="muted">${esc(a.brand || "")}${a.brand ? " · " : ""}${new Date(a.created * 1000).toLocaleDateString(LANG === "ar" ? "ar-TN" : "fr-FR")}</p>
+        <p class="muted">${esc(a.brand || "")}${a.brand ? " · " : ""}${new Date(a.created * 1000).toLocaleDateString(({ ar: "ar-TN", en: "en-GB", fr: "fr-FR" })[LANG])}</p>
         <div class="mini-steps" title="${n}/6">${a.done.map((d) => `<i class="${d ? "on" : ""}"></i>`).join("")}</div>
         <p class="next">${next === -1 ? t("ad_ready") : `${t("next_step")} ${t("step_" + STEP_KEYS[next])}`}</p>
       </div>

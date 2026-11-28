@@ -1,4 +1,4 @@
-// Interface texts in French and Arabic. The ad script itself is always written in Derja.
+// Interface texts in French, English and Arabic. The ad script itself is always written in Derja.
 const I18N = {
   fr: {
     cur: "TND", working: "En cours", done: "Prêt", failed: "Échec", delete: "Supprimer", cancel: "Annuler", remove: "Retirer",
@@ -112,6 +112,119 @@ const I18N = {
     voice_q_title: "Avant d'enregistrer", voice_q_text: "Votre enregistrement est envoyé à ElevenLabs pour produire la voix de la pub.",
     voice_q_check: "Je confirme que c'est ma voix, ou que la personne enregistrée m'a donné son accord écrit.",
     confirm: "Confirmer", voice_ready: "Merci. Appuyez sur le bouton rouge quand vous êtes prêt.",
+  },
+  en: {
+    cur: "TND", working: "In progress", done: "Ready", failed: "Failed", delete: "Delete", cancel: "Cancel", remove: "Remove",
+    my_ads: "My ads", ad_name: "Ad name", name_saved: "Name saved", saved: "Saved",
+    mode_test: "Test mode · free", mode_real: "Live mode · uses your credits",
+    home_title: "Your video ad, in Tunisian Derja",
+    home_sub: "Your product photos and your voice. The AI creates the actor, the scenes and the video.",
+    new_ad: "New ad", new_ad_name: "New ad", your_ads: "Your ads",
+    no_ads: "No ads yet. Click “New ad” to start.",
+    no_preview: "No preview yet", ad_ready: "Video ready", next_step: "Next step:",
+    delete_ad: "Delete ad", delete_ad_q: "Delete “{name}”?",
+    delete_ad_text: "This ad's photos, recordings, images, clips and videos will be deleted from your computer. This can't be undone.",
+    ad_deleted: "Ad deleted",
+    steps: "Steps", step_of: "Step {n} of 6",
+    step_product: "Product", step_script: "Script", step_voice: "Voice", step_actor: "Actor", step_scenes: "Scenes", step_video: "Video",
+    title_product: "Your product", intro_product: "Sharp photos, from the front, on a plain background. The AI copies them into every scene.",
+    title_script: "The script in Derja", intro_script: "Write the lines the way you'll say them. Each line becomes a scene.",
+    title_voice: "Your voice", intro_voice: "Read each line out loud, with energy. The AI changes the voice and keeps your Tunisian accent.",
+    title_actor: "The actor", intro_actor: "The same person appears in every scene. Try again until you like the face.",
+    title_scenes: "The scenes", intro_scenes: "Images first, to check the product looks right. Then the animated clips.",
+    title_video: "Your video", intro_video: "All the scenes put together with your voice and on-screen text, in 9:16.",
+    hint_product: "Add at least one photo to continue", hint_script: "Choose how to write the script",
+    hint_voice: "Record every line to continue", hint_actor: "Create the actor to continue",
+    hint_scenes: "Each scene needs its clip",
+    back: "Back", continue: "Continue", save_continue: "Save and continue",
+    photo: "Photo", remove_photo: "Remove photo", add_photos: "Add", drop_photos: "Drop your photos here or click",
+    brand: "Brand", info: "Products, prices and offer", info_ph: "baggy wa7dou b 49dt, compression b 39dt… (Derja, Arabizi, French or English)",
+    photos_added: "Photos added", photo_removed: "Photo removed", remove_photo_q: "Remove this photo?",
+    remove_photo_text: "Scenes already created keep their images. New ones won't use this photo.",
+    own_script: "I'll write it myself", own_script_sub: "3 lines to fill in: the hook, the product, the price.",
+    claude_script: "Let Claude write it", claude_script_sub: "From your photos and details. You edit it afterwards.",
+    claude_off: "Add the ANTHROPIC_API_KEY key to .env to use this option",
+    claude_writing: "Claude is writing the script…",
+    line: "Line", no_voice: "No voice", delete_line: "Delete line", add_line: "Add a line",
+    restart_empty: "Start over empty", claude_rewrite: "Have Claude rewrite it",
+    advanced: "Scenes and actor", advanced_sub: "· {n} scenes · optional",
+    actor_desc: "Actor description (in English)", scene: "Scene", scene_type: "Scene type",
+    talking: "Talking to camera", broll: "Product shot", move_up: "Move up", delete_scene: "Delete scene",
+    what_we_see: "What we see (in English)", how_moves: "Movement (in English)", on_screen: "On-screen text", seconds: "Seconds",
+    add_broll: "Add a product shot",
+    empty_q: "Start from an empty script?", empty_text: "Your current lines will be replaced when you save.", start_empty: "Start empty",
+    replace_q: "Replace your script?", replace_text: "Claude writes a new script and replaces your current lines.", replace: "Replace",
+    script_saved: "Script saved",
+    ai_voice: "AI voice", loading: "Loading…", record: "Record", record_again: "Record again", stop: "Stop",
+    your_rec: "Your recording", upload_audio: "or upload an audio file", convert_again: "Convert again",
+    voice_changed: "Voice changed. Click “Convert again” to hear it.",
+    no_mic: "Microphone unavailable. Allow it in your browser, or upload an audio file.",
+    line_saved: "Line {n} recorded. Converting the voice…",
+    no_actor: "No actor yet", make_actor: "Create the actor", new_actor: "Create another actor",
+    actor_cost: "≈ {v} TND per try", actor_note: "Changing the actor later means redoing the scene images.",
+    phase_images: "Images", phase_clips: "Animated clips",
+    make_n_images: "Create {n} image(s)", all_images_done: "Images ready", make_n_clips: "Create {n} clip(s)", all_clips_done: "Clips ready",
+    check_product: "Check each image: same person, same product (cut, colour, details)? If not, redo it before creating the clips.",
+    clips_slow: "A talking clip takes 2 to 5 minutes. You can leave the page open and come back.",
+    image: "Image", clip: "Clip", make_image: "Create image", redo_image: "Redo image", make_clip: "Create clip", redo_clip: "Redo clip",
+    need_image: "Create the image first", need_voice: "Record this line first",
+    video_here: "Your ad will appear here", build: "Put the video together", build_again: "Put it together again", download: "Download the MP4",
+    add_music: "Add music", music_rights: "Only use music you have the rights to.",
+    music_added: "Music added", music_removed: "Music removed",
+    cost_title: "Cost of this ad", total: "Total", cost_mock: "Test mode is free.",
+    cost_note: "Estimate based on the prices in .env. Compare with your fal.ai and ElevenLabs bills.",
+    label_ai: "Before posting on Meta or TikTok, turn on the “AI-generated content” label.",
+    cost_script: "Script (Claude)", cost_voice_line: "Voice", cost_actor_image: "Actor", cost_scene_image: "Scene images",
+    cost_scene_lip_sync: "Talking clips", cost_scene_b_roll: "Product shots",
+    // --- account
+    logout: "Log out", account: "Account",
+    // --- homepage
+    nav_how: "How it works", nav_why: "Why chouflyAd", nav_faq: "Questions",
+    login: "Log in", signup: "Sign up", start_free: "Create my account", open_app: "Open the app",
+    lp_title: "Video ads that talk like your customers",
+    lp_sub: "Add your product photos and record your script in Derja. chouflyAd creates the actor, the scenes and the video, ready for TikTok, Instagram and Facebook.",
+    lp_note: "The AI changes the voice, not the way you talk: the accent stays Tunisian.",
+    lp_how_title: "An ad in four steps",
+    lp_s1_t: "Your product", lp_s1_d: "One or more sharp photos, plus your prices and offers written however you like: Derja, Arabizi, French or English.",
+    lp_s2_t: "The script in Derja", lp_s2_d: "Write the lines yourself, or let Claude suggest a script that you edit.",
+    lp_s3_t: "Your voice", lp_s3_d: "Read each line in the browser. The voice sounds professional, and the accent stays yours.",
+    lp_s4_t: "The video", lp_s4_d: "An AI actor wears your product, their lips follow your voice, and everything is put together in 9:16.",
+    lp_why_title: "Made for the Tunisian market",
+    lp_w1_t: "Real Derja", lp_w1_d: "No Modern Standard Arabic, no Levantine accent. You do the talking; the AI only changes the tone of voice.",
+    lp_w2_t: "The cost in plain sight", lp_w2_d: "Every ad shows what it cost, step by step, in dinars.",
+    lp_w3_t: "No filming", lp_w3_d: "No camera, no studio, no actor to pay. Redo a scene as many times as you need.",
+    lp_faq_title: "Frequently asked questions",
+    lp_q1: "Are the videos AI-generated?", lp_a1: "Yes: the actor, the images and the movements are generated. Say so when you post; Meta and TikTok ask for it.",
+    lp_q2: "Do I have to record my voice?", lp_a2: "Yes, that's what keeps the Tunisian accent. You can also upload an audio file.",
+    lp_q3: "How much does an ad cost?", lp_a3: "It depends on the number of scenes and tries. The cost is shown for every ad. Plans will be announced soon.",
+    lp_q4: "Can I use my own product photos?", lp_a4: "Yes, you need to: the AI copies your photos into every scene. Check each image before creating the clips.",
+    lp_cta_title: "Ready for your first ad?", lp_cta_sub: "Create your account and start with your product photos.",
+    lp_rights: "All rights reserved.",
+    phone_tag: "Voice: your accent",
+    // --- login / sign up
+    auth_login_title: "Welcome back", auth_signup_title: "Create your account",
+    auth_login_sub: "Log in to get back to your ads.", auth_signup_sub: "A few seconds, then you make your first ad.",
+    f_name: "Your name", f_email: "Email", f_password: "Password", f_password_hint: "At least 8 characters",
+    no_account: "No account yet?", have_account: "Already have an account?", back_home: "Back to home",
+    err_bad_email: "This email address isn't valid.", err_weak_password: "The password needs at least 8 characters.",
+    err_email_taken: "An account already exists with this email. Log in instead.", err_bad_credentials: "Wrong email or password.",
+    err_too_many_attempts: "Too many tries. Try again in 10 minutes.", err_generic: "Something went wrong. Try again.",
+    // --- consent, account, legal
+    privacy_link: "Privacy policy", terms_link: "Terms of use",
+    accept_a: "I accept the", accept_and: "and the",
+    err_terms_required: "Accept the terms of use and the privacy policy to create an account.",
+    my_account: "My account", account_since: "Account created on {d}",
+    export_title: "Download my data", export_sub: "A zip file with your account, each ad's progress and all its files.",
+    export_btn: "Download (zip)",
+    delete_title: "Delete my account", delete_sub: "Deletes your account, all your ads and all their files from our servers. This can't be undone.",
+    delete_pw: "Your password, to confirm", delete_btn: "Delete permanently",
+    err_bad_password: "Wrong password.", err_ads_busy: "An ad is still being created. Wait until it's done, then try again.",
+    close: "Close", account_deleted: "Account deleted.",
+    terms_q_title: "Before you continue", terms_q_text: "To use chouflyAd, accept the terms of use and the privacy policy.",
+    accept_continue: "I accept and continue",
+    voice_q_title: "Before you record", voice_q_text: "Your recording is sent to ElevenLabs to produce the ad's voice.",
+    voice_q_check: "I confirm this is my voice, or that the person recorded gave me their written consent.",
+    confirm: "Confirm", voice_ready: "Thanks. Press the red button when you're ready.",
   },
   ar: {
     cur: "د.ت", working: "جارٍ العمل", done: "جاهز", failed: "فشل", delete: "حذف", cancel: "إلغاء", remove: "إزالة",
@@ -227,8 +340,20 @@ const I18N = {
   },
 };
 
-let LANG = "fr";
-try { LANG = localStorage.getItem("lang") === "ar" ? "ar" : "fr"; } catch (_) {}
+const LANGS = [
+  { code: "fr", name: "Français" },
+  { code: "en", name: "English" },
+  { code: "ar", name: "العربية" },
+];
+const LANG_CODES = LANGS.map((l) => l.code);
+
+// The saved choice wins; otherwise follow the browser (Arabic or English), else French.
+function detectLang() {
+  try { const saved = localStorage.getItem("lang"); if (LANG_CODES.includes(saved)) return saved; } catch (_) {}
+  const nav = (navigator.language || "").slice(0, 2).toLowerCase();
+  return LANG_CODES.includes(nav) ? nav : "fr";
+}
+let LANG = detectLang();
 function setLang(l) { LANG = l; try { localStorage.setItem("lang", l); } catch (_) {} }
 function t(key, vars = {}) {
   let s = (I18N[LANG] && I18N[LANG][key]) ?? I18N.fr[key] ?? key;
@@ -243,14 +368,47 @@ function applyStatic(root = document) {
   root.querySelectorAll("[data-i18n-aria]").forEach((el) => el.setAttribute("aria-label", t(el.dataset.i18nAria)));
 }
 
-// Sets <html lang/dir>, highlights the active FR / ع button, and re-runs onChange when the language changes.
+// Language menu: every <div class="lang"></div> becomes a button that opens the list of languages.
+// Also sets <html lang/dir> and re-runs onChange when the language changes.
 function initLang(onChange = () => {}) {
-  const apply = () => {
+  const globe = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>';
+  const menus = [...document.querySelectorAll(".lang")];
+  const closeAll = () => menus.forEach((m) => { m.classList.remove("open"); m.querySelector(".lang-btn")?.setAttribute("aria-expanded", "false"); });
+
+  menus.forEach((m) => {
+    m.innerHTML =
+      `<button type="button" class="lang-btn" aria-haspopup="true" aria-expanded="false">${globe}<span class="lang-cur"></span></button>` +
+      `<div class="lang-list" role="menu">` +
+      LANGS.map((l) => `<button type="button" role="menuitemradio" data-set-lang="${l.code}" lang="${l.code}"${l.code === "ar" ? ' dir="rtl"' : ""}>${l.name}</button>`).join("") +
+      `</div>`;
+    const btn = m.querySelector(".lang-btn");
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const open = !m.classList.contains("open");
+      closeAll();
+      m.classList.toggle("open", open);
+      btn.setAttribute("aria-expanded", String(open));
+      if (open) m.querySelector(`[data-set-lang="${LANG}"]`)?.focus();
+    };
+    m.querySelectorAll("[data-set-lang]").forEach((b) => (b.onclick = () => {
+      closeAll();
+      if (b.dataset.setLang !== LANG) { setLang(b.dataset.setLang); apply(); onChange(); }
+      btn.focus();
+    }));
+  });
+  document.addEventListener("click", closeAll);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
+
+  function apply() {
     document.documentElement.lang = LANG;
     document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
-    document.querySelectorAll("[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
+    const name = LANGS.find((l) => l.code === LANG).name;
+    menus.forEach((m) => {
+      m.querySelector(".lang-cur").textContent = name;
+      m.querySelector(".lang-btn").setAttribute("aria-label", `Langue / Language / اللغة : ${name}`);
+      m.querySelectorAll("[data-set-lang]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.setLang === LANG)));
+    });
     applyStatic();
-  };
-  document.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = () => { setLang(b.dataset.lang); apply(); onChange(); }));
+  }
   apply();
 }

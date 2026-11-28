@@ -1,6 +1,7 @@
 /* chouflyAd · privacy policy and terms. Needs base.css. */
 .legal{max-width:760px;margin:20px auto 90px;padding:0 22px;line-height:1.7}
-html[lang=fr] .legal [data-lang=ar],html[lang=ar] .legal [data-lang=fr]{display:none}
+.legal article[data-lang]{display:none}
+html[lang=fr] .legal article[data-lang=fr],html[lang=en] .legal article[data-lang=en],html[lang=ar] .legal article[data-lang=ar]{display:block}
 .legal h1{font-size:clamp(32px,4.5vw,46px);margin-bottom:6px}
 .legal .meta{color:var(--muted);font-size:14px;margin-bottom:28px}
 .legal h2{font-size:21px;font-weight:400;margin:34px 0 10px}

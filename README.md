@@ -12,7 +12,7 @@ Makes a 9:16 video ad in Tunisian Derja from product photos:
 6. **Final video**: everything joined with voice, on-screen text and optional music, then download the MP4
 
 The site has a public homepage (`/`), log in / sign up (`/login`, `/signup`) and the app itself (`/app`), which
-works one step at a time (Retour / Continuer). Everything is in **French or Arabic** (switch FR / ع in the top corner).
+works one step at a time (Retour / Continuer). Everything is in **French, English or Arabic** (language menu in the top corner).
 Each user only sees their own ads; each step can be redone on its own, and the app logs the cost of every ad.
 
 ---
@@ -140,7 +140,7 @@ Other admin commands: `python -m app.cli list-users`, `create-user --email …`,
 - **Download my data:** account menu › *Mon compte* › *Télécharger mes données*: a zip with the account, each ad's progress and all its files.
 - **Delete my account:** same window; needs the password, removes the account, every ad and every file from your server.
   Copies already sent to fal.ai / ElevenLabs / Anthropic follow those companies' own retention rules.
-- **Legal pages:** `/privacy` and `/terms`, in French and Arabic. They are **drafts**: fill in every highlighted
+- **Legal pages:** `/privacy` and `/terms`, in French, English and Arabic. They are **drafts**: fill in every highlighted
   `[à compléter]` (legal name, address, contact email, host, retention times, prices…), remove the red "provisional" note,
   and have a Tunisian lawyer review them before opening to the public (Organic Law 2004-63, INPDP).
 - **Logs** contain IP addresses; the Docker setup keeps at most 3 × 10 MB of app logs.
