@@ -35,11 +35,14 @@
     <label><span data-i18n="f_password"></span><input name="password" type="password" required minlength="8" dir="ltr">
       <small class="hint signup-only" data-i18n="f_password_hint"></small></label>
 
+    <label class="check signup-only"><input type="checkbox" name="accept_terms">
+      <span><span data-i18n="accept_a"></span> <a href="/terms" target="_blank" data-i18n="terms_link"></a>
+      <span data-i18n="accept_and"></span> <a href="/privacy" target="_blank" data-i18n="privacy_link"></a></span></label>
     <p class="form-err" id="err" role="alert" hidden></p>
     <button class="pill dark wide" id="submit" type="submit"></button>
     <p class="switch"><span id="switchText"></span> <a id="switchLink"></a></p>
   </form>
-  <a class="back" href="/" data-i18n="back_home"></a>
+  <p class="legal-foot"><a href="/privacy" data-i18n="privacy_link"></a> · <a href="/terms" data-i18n="terms_link"></a> · <a href="/" data-i18n="back_home"></a></p>
 </main>
 
 <script src="/static/js/i18n.js"></script>

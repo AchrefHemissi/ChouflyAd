@@ -181,3 +181,17 @@ audio{height:38px;width:250px;max-width:100%}
   .card-foot{flex-wrap:wrap}
   .foot-hint{order:-1;flex-basis:100%}
 }
+
+/* ---------------------------------------------------------------- account and consent dialogs */
+.wide-dlg{width:min(560px,94vw)}
+.acc-email{font-size:17px;color:var(--ink)!important;margin-top:6px!important}
+.acc-box{border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:16px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.acc-box h3{font-size:17px;font-weight:500}
+.acc-box p{margin:0!important;font-size:14px}
+.acc-box label{width:100%}
+.danger-box{border-color:#F0C9C1;background:#FFF8F6}
+.acc-legal{font-size:13.5px;margin-top:16px!important}
+.acc-legal a{color:var(--ink-2)}
+.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14.5px;color:var(--ink);margin-top:14px;line-height:1.5}
+.check input{width:18px;height:18px;margin-top:2px;accent-color:var(--ink);flex:none}
+.form-err{color:var(--bad);background:var(--bad-bg);border-radius:12px;padding:9px 13px;font-size:14px;width:100%}

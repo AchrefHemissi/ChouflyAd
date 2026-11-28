@@ -3,7 +3,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-let CFG = {}, P = null, draft = null, dirty = false, timer = null, step = 0;
+let CFG = {}, ME = null, P = null, draft = null, dirty = false, timer = null, step = 0;
 let recorder = null, recLine = null, recStart = 0, recTick = null;
 
 const STEP_KEYS = ["product", "script", "voice", "actor", "scenes", "video"];
@@ -70,7 +70,7 @@ function onLangChange() {
 
 // ------------------------------------------------------------------ account menu
 async function loadUser() {
-  const me = await api("/api/auth/me");
+  const me = ME = await api("/api/auth/me");
   const label = me.name || me.email.split("@")[0];
   $("#userName").textContent = label;
   $("#avatar").textContent = label.trim()[0]?.toUpperCase() || "?";
@@ -80,7 +80,64 @@ async function loadUser() {
   btn.onclick = (e) => { e.stopPropagation(); const open = !menu.classList.toggle("hidden"); btn.setAttribute("aria-expanded", String(open)); };
   document.addEventListener("click", (e) => { if (!e.target.closest("#user")) close(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
-  $("#logout").onclick = async () => { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/"; };
+  $("#logout").onclick = logout;
+  $("#openAccount").onclick = () => { close(); openAccount(); };
+}
+
+async function logout() { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/"; }
+
+// ------------------------------------------------------------------ consent and account
+// Accounts created before the terms existed (or by an admin) accept them once here.
+function askTerms() {
+  if (ME.terms_accepted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const d = $("#termsDlg");
+    $("#termsLogout").onclick = logout;
+    d.oncancel = (e) => e.preventDefault();           // Escape doesn't skip it
+    d.onclose = async () => {
+      if (d.returnValue !== "ok") { d.showModal(); return; }
+      ME = await api("/api/account/consent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "terms" }) });
+      resolve();
+    };
+    d.returnValue = ""; d.showModal();
+  });
+}
+
+// Asked once, before the first recording or audio upload.
+function ensureVoiceConsent() {
+  if (ME.voice_consent) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const d = $("#voiceDlg"), box = $("#voiceCheck");
+    box.checked = false; $("#voiceOk").disabled = true;
+    box.onchange = () => { $("#voiceOk").disabled = !box.checked; };
+    d.onclose = async () => {
+      if (d.returnValue !== "ok" || !box.checked) return resolve(false);
+      try {
+        ME = await api("/api/account/consent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "voice" }) });
+        resolve(true);
+      } catch (_) { resolve(false); }
+    };
+    d.returnValue = ""; d.showModal();
+  });
+}
+
+function openAccount() {
+  const d = $("#accountDlg");
+  $("#accEmail").textContent = ME.email;
+  $("#accSince").textContent = t("account_since", { d: new Date(ME.created_at * 1000).toLocaleDateString(LANG === "ar" ? "ar-TN" : "fr-FR") });
+  $("#delPw").value = ""; $("#delErr").classList.add("hidden");
+  $("#delAccount").onclick = async () => {
+    const err = (code) => { const k = "err_" + code; $("#delErr").textContent = t(k) === k ? t("err_generic") : t(k); $("#delErr").classList.remove("hidden"); };
+    if (!$("#delPw").value) return err("bad_password");
+    $("#delAccount").disabled = true;
+    try {
+      const r = await fetch("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: $("#delPw").value }) });
+      if (r.ok) { location.href = "/"; return; }
+      let code = "generic"; try { code = (await r.json()).detail || code; } catch (_) {}
+      err(code);
+    } finally { $("#delAccount").disabled = false; }
+  };
+  d.showModal();
 }
 
 // ------------------------------------------------------------------ routing
@@ -105,6 +162,7 @@ function goStep(i) { location.hash = `${P.id}/${i + 1}`; }
 async function boot() {
   initLang(onLangChange);
   await loadUser();
+  await askTerms();
   CFG = await api("/api/config");
   route();
 }
@@ -404,7 +462,10 @@ async function renderVoice() {
       ${l.err ? `<div class="err">${esc(l.err)}</div>` : ""}</div>`).join("")}</div>`;
   $$("[data-rec]").forEach((b) => (b.onclick = () => toggleRecord(+b.dataset.rec)));
   $$("[data-conv]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/lines/${b.dataset.conv}/convert`))));
-  $$("[data-up-audio]").forEach((inp) => (inp.onchange = () => inp.files[0] && sendAudio(+inp.dataset.upAudio, inp.files[0], inp.files[0].name)));
+  $$("[data-up-audio]").forEach((inp) => (inp.onchange = async () => {
+    const f = inp.files[0]; inp.value = "";
+    if (f && (await ensureVoiceConsent())) sendAudio(+inp.dataset.upAudio, f, f.name);
+  }));
   try {
     const voices = window.VOICES || (window.VOICES = await api("/api/voices"));
     const sel = $("#voiceSel"); if (!sel) return;
@@ -418,6 +479,10 @@ async function renderVoice() {
 
 async function toggleRecord(i) {
   if (recorder) { recorder.stop(); return; }
+  if (!ME.voice_consent) {           // first time: ask, then let the person press record when ready
+    if (await ensureVoiceConsent()) toast(t("voice_ready"));
+    return;
+  }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
   catch (e) { toast(t("no_mic"), true); return; }

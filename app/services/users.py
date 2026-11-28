@@ -12,14 +12,22 @@ class EmailTaken(Exception):
     pass
 
 
+CONSENTS = {"terms": "terms_accepted_at", "voice": "voice_consent_at"}
+
+
 def _public(u: User | None) -> dict | None:
-    return {"id": u.id, "email": u.email, "name": u.name} if u else None
+    if not u:
+        return None
+    return {"id": u.id, "email": u.email, "name": u.name, "created_at": u.created_at,
+            "terms_accepted": u.terms_accepted_at is not None, "voice_consent": u.voice_consent_at is not None}
 
 
-def create(email: str, name: str, password_hash: str) -> dict:
+def create(email: str, name: str, password_hash: str, terms_accepted: bool = False) -> dict:
     try:
         with db.session() as s:
-            u = User(email=email.strip().lower(), name=name, password_hash=password_hash, created_at=time.time())
+            now = time.time()
+            u = User(email=email.strip().lower(), name=name, password_hash=password_hash, created_at=now,
+                     terms_accepted_at=now if terms_accepted else None)
             s.add(u)
             s.flush()
             return _public(u)
@@ -65,3 +73,26 @@ def list_with_counts() -> list[dict]:
 def owns(uid: int, pid: str) -> bool:
     with db.session() as s:
         return s.scalar(select(func.count()).select_from(Project).where(Project.id == pid, Project.owner_id == uid)) == 1
+
+
+def record_consent(uid: int, kind: str) -> dict:
+    with db.session() as s:
+        u = s.get(User, uid)
+        setattr(u, CONSENTS[kind], time.time())
+        return _public(u)
+
+
+def export_record(uid: int) -> dict:
+    """Everything stored about the account itself (no password hash)."""
+    with db.session() as s:
+        u = s.get(User, uid)
+        return {"id": u.id, "email": u.email, "name": u.name, "created_at": u.created_at,
+                "terms_accepted_at": u.terms_accepted_at, "voice_consent_at": u.voice_consent_at}
+
+
+def delete(uid: int) -> None:
+    """Deletes the account row. Its ads must be deleted first (store.delete_project) to remove their files."""
+    with db.session() as s:
+        u = s.get(User, uid)
+        if u is not None:
+            s.delete(u)

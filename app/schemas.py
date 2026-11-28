@@ -11,6 +11,14 @@ class SignupIn(BaseModel):
     name: str = Field("", max_length=80)
     email: str = Field(..., max_length=254)
     password: str = Field(..., max_length=200)
+    accept_terms: bool = Field(False, validate_default=True)
+
+    @field_validator("accept_terms")
+    @classmethod
+    def _terms(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("terms_required")
+        return v
 
     @field_validator("email")
     @classmethod
@@ -41,6 +49,14 @@ class LoginIn(BaseModel):
     @classmethod
     def _email(cls, v: str) -> str:
         return v.strip().lower()
+
+
+class ConsentIn(BaseModel):
+    kind: Literal["terms", "voice"]
+
+
+class DeleteAccountIn(BaseModel):
+    password: str = Field(..., max_length=200)
 
 
 class ProjectUpdate(BaseModel):

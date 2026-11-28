@@ -1,6 +1,6 @@
 """Database tables.
 
-users     one row per account
+users     one row per account, with when they accepted the terms and confirmed voice consent
 projects  one row per ad: owner, name, timestamps, and `state` (the ad's full progress as JSON:
           script lines, scenes, statuses, media paths, costs). `version` goes up on every save.
 """
@@ -24,6 +24,9 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(80), default="")
     password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
+    # Consent timestamps (None = not given yet)
+    terms_accepted_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    voice_consent_at: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class Project(Base):

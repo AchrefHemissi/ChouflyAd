@@ -15,5 +15,9 @@
 .wide{width:100%;padding:13px 22px;font-size:16px;margin-top:4px}
 .switch{text-align:center;font-size:14px;color:var(--ink-2)}
 .switch a{color:var(--ink);font-weight:500}
-.back{color:var(--muted);font-size:14px}
+.check{flex-direction:row!important;align-items:flex-start;gap:10px!important;font-weight:400!important;line-height:1.5}
+.check input{width:18px;height:18px;margin-top:2px;accent-color:var(--ink);flex:none}
+.check a{color:var(--ink)}
+.legal-foot{color:var(--muted);font-size:13.5px}
+.legal-foot a{color:var(--muted)}
 .auth[data-mode=login] .signup-only{display:none}

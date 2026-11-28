@@ -132,6 +132,19 @@ python -m app.cli import-legacy --email you@example.com
 
 Other admin commands: `python -m app.cli list-users`, `create-user --email …`, `reset-password --email …`.
 
+### Users' data and privacy
+
+- **Consent:** sign-up requires accepting the terms and privacy policy; the first recording asks the user to confirm the voice
+  is theirs (or that they have written permission). Both are saved with a date. The server refuses recordings without it.
+  Accounts created before this (or with `create-user` / `import-legacy`) are asked to accept the terms once when they open the app.
+- **Download my data:** account menu › *Mon compte* › *Télécharger mes données*: a zip with the account, each ad's progress and all its files.
+- **Delete my account:** same window; needs the password, removes the account, every ad and every file from your server.
+  Copies already sent to fal.ai / ElevenLabs / Anthropic follow those companies' own retention rules.
+- **Legal pages:** `/privacy` and `/terms`, in French and Arabic. They are **drafts**: fill in every highlighted
+  `[à compléter]` (legal name, address, contact email, host, retention times, prices…), remove the red "provisional" note,
+  and have a Tunisian lawyer review them before opening to the public (Organic Law 2004-63, INPDP).
+- **Logs** contain IP addresses; the Docker setup keeps at most 3 × 10 MB of app logs.
+
 ## 9. Problems
 
 | Problem | Fix |
@@ -166,9 +179,10 @@ app/
   deps.py          "who is logged in" and "may they open this ad" (used by every protected route)
   schemas.py       validated request bodies (sign-up, login, script, ad update)
   routers/         HTTP routes, one file per area
-    pages.py         /  /login  /signup  /app
+    pages.py         /  /login  /signup  /app  /privacy  /terms
     auth.py          /api/auth/signup, login, logout, me
     projects.py      /api/projects/...  (the 6 steps)
+    account.py       /api/account: consent, download my data, delete my account
     files.py         /files/<ad>/...  (media, owner only)
     system.py        /api/config, /api/voices
     health.py        /healthz (for the server / monitoring)
@@ -181,11 +195,11 @@ app/
     media.py         FFmpeg helpers, placeholder media
     jobs.py          runs the slow steps in background threads
 web/               the frontend (plain HTML/CSS/JS, no build step)
-  index.html  auth.html  app.html
-  css/base.css (shared design)  landing.css  auth.css  app.css
+  index.html  auth.html  app.html  privacy.html  terms.html
+  css/base.css (shared design)  landing.css  auth.css  app.css  legal.css
   js/i18n.js (French/Arabic texts)  auth.js  app.js
 migrations/        database schema versions (Alembic)
-tests/             pytest: accounts, ownership, ads, parallel updates, restart recovery, import
+tests/             pytest: accounts, consent, export, account deletion, ownership, ads, parallel updates, recovery, import
 Dockerfile, docker-compose.yml   deployment (app + PostgreSQL)
 ```
 
@@ -235,4 +249,4 @@ storage (S3 / Cloudflare R2). The database part is already ready for that (Postg
 ### Not built yet
 
 Payment (Konnect / Flouci credit packs), email verification and password reset by email, usage limits per account,
-a library of consenting Tunisian voice actors, and terms of use / privacy pages.
+a library of consenting Tunisian voice actors, and the final (lawyer-reviewed) version of the legal pages.

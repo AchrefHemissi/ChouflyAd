@@ -52,7 +52,7 @@ def test_script_is_validated(client, user):
 def test_users_cannot_see_each_others_ads(client, user):
     ad = new_ad(client, "Private ad")
     other = TestClient(app)
-    other.post("/api/auth/signup", json={"email": f"other-{ad['id']}@example.com", "password": "secret123"})
+    other.post("/api/auth/signup", json={"email": f"other-{ad['id']}@example.com", "password": "secret123", "accept_terms": True})
     assert other.get("/api/projects").json() == []
     assert other.get(f"/api/projects/{ad['id']}").status_code == 404
     assert other.get(f"/files/{ad['id']}/{ad['photos'][0]}").status_code == 404

@@ -138,6 +138,20 @@ def delete_project(pid: str) -> None:
     shutil.rmtree(pdir(pid), ignore_errors=True)
 
 
+def is_busy(p: dict) -> bool:
+    """True while any step of the ad is generating."""
+    if "running" in (p["script_st"], p["actor"]["st"], p["final"]["st"]):
+        return True
+    sc = p.get("script") or {}
+    return any(l["st"] == "running" for l in sc.get("lines", [])) or \
+        any("running" in (s["st_image"], s["st_clip"]) for s in sc.get("scenes", []))
+
+
+def ids_for(owner_id: int) -> list[str]:
+    with db.session() as s:
+        return list(s.scalars(select(Project.id).where(Project.owner_id == owner_id)))
+
+
 def _summary(p: dict) -> dict:
     sc = p.get("script") or {}
     lines, scenes = sc.get("lines", []), sc.get("scenes", [])

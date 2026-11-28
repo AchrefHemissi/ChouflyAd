@@ -31,6 +31,6 @@ def user(client):
     global _n
     _n += 1
     email = f"user{_n}@example.com"
-    r = client.post("/api/auth/signup", json={"name": f"User {_n}", "email": email, "password": "secret123"})
+    r = client.post("/api/auth/signup", json={"name": f"User {_n}", "email": email, "password": "secret123", "accept_terms": True})
     assert r.status_code == 201, r.text
     return {**r.json(), "password": "secret123"}

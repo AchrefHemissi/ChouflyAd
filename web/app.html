@@ -24,6 +24,7 @@
       <button class="pill ghost sm" id="userBtn" aria-haspopup="true" aria-expanded="false"><span class="avatar" id="avatar"></span><span id="userName"></span></button>
       <div class="user-menu hidden" id="userMenu" role="menu">
         <p class="muted" id="userEmail"></p>
+        <button type="button" role="menuitem" id="openAccount" data-i18n="my_account"></button>
         <a href="/" role="menuitem" data-i18n="back_home"></a>
         <button type="button" role="menuitem" id="logout" data-i18n="logout"></button>
       </div>
@@ -44,6 +45,45 @@
       <button class="pill ghost" value="cancel" id="confirmCancel"></button>
       <button class="pill danger" value="ok" id="confirmOk"></button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="accountDlg" class="dlg wide-dlg">
+  <form method="dialog">
+    <h2 data-i18n="my_account"></h2>
+    <p id="accEmail" class="acc-email"></p><p id="accSince" class="muted"></p>
+    <section class="acc-box">
+      <h3 data-i18n="export_title"></h3><p data-i18n="export_sub"></p>
+      <a class="pill ghost sm" href="/api/account/export" download data-i18n="export_btn"></a>
+    </section>
+    <section class="acc-box danger-box">
+      <h3 data-i18n="delete_title"></h3><p data-i18n="delete_sub"></p>
+      <label><span data-i18n="delete_pw"></span><input type="password" id="delPw" autocomplete="current-password" dir="ltr"></label>
+      <p class="form-err hidden" id="delErr"></p>
+      <button type="button" class="pill danger sm" id="delAccount" data-i18n="delete_btn"></button>
+    </section>
+    <p class="acc-legal"><a href="/privacy" target="_blank" data-i18n="privacy_link"></a> · <a href="/terms" target="_blank" data-i18n="terms_link"></a></p>
+    <div class="dlg-actions"><button class="pill ghost" value="close" data-i18n="close"></button></div>
+  </form>
+</dialog>
+
+<dialog id="termsDlg" class="dlg">
+  <form method="dialog">
+    <h2 data-i18n="terms_q_title"></h2>
+    <p data-i18n="terms_q_text"></p>
+    <p class="acc-legal"><a href="/terms" target="_blank" data-i18n="terms_link"></a> · <a href="/privacy" target="_blank" data-i18n="privacy_link"></a></p>
+    <div class="dlg-actions"><button class="pill ghost" type="button" id="termsLogout" data-i18n="logout"></button>
+      <button class="pill dark" value="ok" data-i18n="accept_continue"></button></div>
+  </form>
+</dialog>
+
+<dialog id="voiceDlg" class="dlg">
+  <form method="dialog">
+    <h2 data-i18n="voice_q_title"></h2>
+    <p data-i18n="voice_q_text"></p>
+    <label class="check"><input type="checkbox" id="voiceCheck"><span data-i18n="voice_q_check"></span></label>
+    <div class="dlg-actions"><button class="pill ghost" value="cancel" data-i18n="cancel"></button>
+      <button class="pill dark" value="ok" id="voiceOk" disabled data-i18n="confirm"></button></div>
   </form>
 </dialog>
 

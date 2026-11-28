@@ -10,12 +10,12 @@ def test_signup_logs_in(client, user):
 
 
 def test_signup_rejects_bad_input(client):
-    assert client.post("/api/auth/signup", json={"email": "nope", "password": "secret123"}).json()["detail"] == "bad_email"
-    assert client.post("/api/auth/signup", json={"email": "a@b.co", "password": "short"}).json()["detail"] == "weak_password"
+    assert client.post("/api/auth/signup", json={"email": "nope", "password": "secret123", "accept_terms": True}).json()["detail"] == "bad_email"
+    assert client.post("/api/auth/signup", json={"email": "a@b.co", "password": "short", "accept_terms": True}).json()["detail"] == "weak_password"
 
 
 def test_email_is_unique_and_case_insensitive(client, user):
-    r = client.post("/api/auth/signup", json={"email": user["email"].upper(), "password": "another123"})
+    r = client.post("/api/auth/signup", json={"email": user["email"].upper(), "password": "another123", "accept_terms": True})
     assert r.status_code == 409 and r.json()["detail"] == "email_taken"
 
 

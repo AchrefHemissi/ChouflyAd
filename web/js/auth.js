@@ -33,9 +33,10 @@
     e.preventDefault();
     $("#err").hidden = true;
     const body = { email: form.email.value, password: form.password.value };
-    if (mode === "signup") body.name = form.name.value;
+    if (mode === "signup") { body.name = form.name.value; body.accept_terms = form.accept_terms.checked; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email.trim())) return showError("bad_email");
     if (mode === "signup" && body.password.length < 8) return showError("weak_password");
+    if (mode === "signup" && !body.accept_terms) return showError("terms_required");
     const btn = $("#submit");
     btn.disabled = true;
     try {

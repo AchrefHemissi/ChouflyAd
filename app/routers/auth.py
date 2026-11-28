@@ -18,7 +18,7 @@ def _start_session(request: Request, user: dict) -> dict:
 @router.post("/signup", status_code=201)
 def signup(body: SignupIn, request: Request):
     try:
-        user = users.create(body.email, body.name, security.hash_password(body.password))
+        user = users.create(body.email, body.name, security.hash_password(body.password), terms_accepted=body.accept_terms)
     except users.EmailTaken:
         raise HTTPException(409, "email_taken")
     return _start_session(request, user)

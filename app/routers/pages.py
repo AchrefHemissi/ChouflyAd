@@ -22,6 +22,16 @@ def home():
     return _page("index.html")
 
 
+@router.get("/privacy")
+def privacy():
+    return _page("privacy.html")
+
+
+@router.get("/terms")
+def terms():
+    return _page("terms.html")
+
+
 @router.get("/login")
 @router.get("/signup")
 def auth_page(request: Request):

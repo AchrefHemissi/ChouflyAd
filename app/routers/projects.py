@@ -18,18 +18,10 @@ MAX_AUDIO = 30 * 1024 * 1024
 
 
 # ---------------------------------------------------------------- helpers
-def is_busy(p: dict) -> bool:
-    if "running" in (p["script_st"], p["actor"]["st"], p["final"]["st"]):
-        return True
-    sc = p.get("script") or {}
-    return any(l["st"] == "running" for l in sc.get("lines", [])) or \
-        any("running" in (s["st_image"], s["st_clip"]) for s in sc.get("scenes", []))
-
-
 def present(pid: str) -> dict:
     """The project as the UI sees it (fresh from disk, internals removed)."""
     p = store.load(pid)
-    p["busy"] = is_busy(p)
+    p["busy"] = store.is_busy(p)
     p["total_usd"] = round(sum(c["usd"] for c in p["costs"]), 3)
     p["total_tnd"] = round(p["total_usd"] * config.USD_TO_TND, 2)
     p.pop("fal_urls", None)
@@ -110,7 +102,7 @@ def update_project(body: ProjectUpdate, p: dict = Depends(owned_project)):
 
 @router.delete("/{pid}")
 def delete_project(p: dict = Depends(owned_project)):
-    if is_busy(p):
+    if store.is_busy(p):
         raise HTTPException(409, "This ad is still generating. Wait for it to finish, then delete it.")
     store.delete_project(p["id"])
     return {"ok": True}
@@ -155,7 +147,10 @@ def save_script(body: ScriptIn, p: dict = Depends(owned_project)):
 
 # ---------------------------------------------------------------- voice
 @router.post("/{pid}/lines/{i}/recording", status_code=202)
-async def upload_recording(i: int, audio: UploadFile = File(...), p: dict = Depends(owned_project)):
+async def upload_recording(i: int, audio: UploadFile = File(...), p: dict = Depends(owned_project),
+                           user: dict = Depends(current_user)):
+    if not user["voice_consent"]:
+        raise HTTPException(403, "voice_consent_required")
     check_index(need_script(p)["lines"], i, "Line")
     d = store.pdir(p["id"])
     dst = d / "audio" / f"line{i}_rec{audio_ext(audio, '.webm')}"
