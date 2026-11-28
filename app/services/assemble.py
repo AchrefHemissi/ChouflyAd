@@ -1,5 +1,6 @@
 """Builds the final 9:16 ad: every scene clip + its voice + on-screen text, then music."""
 import math
+import re
 from pathlib import Path
 
 import arabic_reshaper
@@ -40,26 +41,35 @@ def watermark_png(dst: Path) -> Path:
     return dst
 
 
-def overlay_png(text: str, dst: Path) -> Path:
-    """Transparent full-frame PNG with a bold label in the lower third."""
+def _is_arabic(t: str) -> bool:
+    return any("؀" <= c <= "ۿ" for c in t)
+
+
+def _fit(d: ImageDraw.ImageDraw, text: str, size: int, max_w: int, min_size: int = 40):
+    f = media.font(size)
+    kw = {"direction": "rtl"} if HAS_RAQM and _is_arabic(text) else {}
+    box = d.textbbox((0, 0), text, font=f, **kw)
+    while box[2] - box[0] > max_w and f.size > min_size:
+        f = media.font(f.size - 4)
+        box = d.textbbox((0, 0), text, font=f, **kw)
+    return f, box, kw
+
+
+def overlay_png(text: str, dst: Path, y_frac: float = 0.13) -> Path:
+    """Transparent full-frame PNG with a bold label (a price, "Commandi tawa") near the top,
+    out of the way of the subtitles and the face."""
     W, H = config.WIDTH, config.HEIGHT
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     if text.strip():
-        f = media.font(92)
         t = _shape(text.strip())
         d = ImageDraw.Draw(img)
-        kw = {"direction": "rtl"} if HAS_RAQM and any("؀" <= c <= "ۿ" for c in t) else {}
-        box = d.textbbox((0, 0), t, font=f, **kw)
+        f, box, kw = _fit(d, t, 84, W - 160)
         tw, th = box[2] - box[0], box[3] - box[1]
-        while tw > W - 120 and f.size > 40:
-            f = media.font(f.size - 6)
-            box = d.textbbox((0, 0), t, font=f, **kw)
-            tw, th = box[2] - box[0], box[3] - box[1]
-        x, y = (W - tw) // 2, int(H * 0.70)
-        pad = 34
+        x, y = (W - tw) // 2, int(H * y_frac)
+        pad = 30
         shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         ImageDraw.Draw(shadow).rounded_rectangle(
-            (x - pad, y - pad + box[1], x + tw + pad, y + th + pad + box[1]), 28, fill=(0, 0, 0, 170))
+            (x - pad, y - pad + box[1], x + tw + pad, y + th + pad + box[1]), 26, fill=(0, 0, 0, 165))
         img = Image.alpha_composite(img, shadow.filter(ImageFilter.GaussianBlur(2)))
         d = ImageDraw.Draw(img)
         d.text((x - box[0], y), t, font=f, fill=(255, 255, 255, 255), **kw)
@@ -67,7 +77,98 @@ def overlay_png(text: str, dst: Path) -> Path:
     return dst
 
 
-def _segment(d: Path, j: int, scene: dict, line: dict | None) -> Path:
+# ---------------------------------------------------------------- subtitles
+def caption_chunks(text: str, secs: float, max_words: int = 4, max_chars: int = 21) -> list[tuple[str, float, float]]:
+    """A line cut into short subtitles, each shown for its share of the line (by its length in letters):
+    [(text, start, end), …]. Short pieces read at a glance, as on TikTok and Reels."""
+    words = []
+    for w in text.split():      # a price stays in one piece: "49 DT", "99 dt"
+        if words and re.fullmatch(r"(dt|tnd|dinars?|د\.?ت|دينار)[.,!?]*", w, re.I) and re.fullmatch(r"\d+([.,]\d+)?", words[-1]):
+            words[-1] = f"{words[-1]} {w}"
+        else:
+            words.append(w)
+    chunks, cur = [], []
+    for w in words:
+        ends = w[-1:] in ".!?؟,،:;"
+        # a word that ends a phrase may make a subtitle one word longer rather than start a new one
+        if cur and (len(cur) >= max_words + (1 if ends else 0) or len(" ".join(cur + [w])) > max_chars + (8 if ends else 0)):
+            chunks.append(" ".join(cur))
+            cur = []
+        cur.append(w)
+        if ends and len(cur) >= 2:                      # a pause in the sentence ends a subtitle too
+            chunks.append(" ".join(cur))
+            cur = []
+    if cur:
+        chunks.append(" ".join(cur))
+    total = sum(len(c) for c in chunks) or 1
+    out, t = [], 0.0
+    for c in chunks:
+        dur = secs * len(c) / total
+        out.append((c.strip(" ,،.;:"), round(t, 3), round(t + dur, 3)))   # no trailing comma or full stop
+        t += dur
+    return [c for c in out if c[0]]
+
+
+def caption_png(text: str, dst: Path, y_frac: float = 0.70) -> Path:
+    """One subtitle: large bold white letters with a dark outline, readable on any picture."""
+    W, H = config.WIDTH, config.HEIGHT
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    t = _shape(text.strip())
+    d = ImageDraw.Draw(img)
+    f, box, kw = _fit(d, t, 76, W - 120, 64)      # one size for every subtitle; shrinks only if it must
+    tw = box[2] - box[0]
+    x, y = (W - tw) // 2 - box[0], int(H * y_frac)
+    d.text((x, y), t, font=f, fill=(255, 255, 255, 255), stroke_width=max(5, f.size // 11),
+           stroke_fill=(15, 13, 12, 235), **kw)
+    img.save(dst)
+    return dst
+
+
+# ---------------------------------------------------------------- end card
+END_CARD_SECS = 1.6
+
+
+def end_card_png(still: Path, brand: str, cta: str, dst: Path, offer: str = "") -> Path:
+    """The last picture of the ad, blurred and darkened: the brand, the last offer shown (a price) and
+    the call to action."""
+    W, H = config.WIDTH, config.HEIGHT
+    base = Image.open(still).convert("RGB").resize((W, H)).filter(ImageFilter.GaussianBlur(28))
+    img = Image.alpha_composite(base.convert("RGBA"), Image.new("RGBA", (W, H), (12, 10, 9, 150)))
+    d = ImageDraw.Draw(img)
+    if brand.strip():
+        b = _shape(brand.strip())
+        f, box, kw = _fit(d, b, 150, W - 160, 70)
+        d.text(((W - (box[2] - box[0])) // 2 - box[0], int(H * 0.38)), b, font=f, fill=(255, 255, 255, 255), **kw)
+    if offer.strip():
+        o = _shape(offer.strip())
+        f, box, kw = _fit(d, o, 72, W - 200, 40)
+        d.text(((W - (box[2] - box[0])) // 2 - box[0], int(H * 0.48)), o, font=f, fill=(255, 255, 255, 235), **kw)
+    if cta.strip():
+        c = _shape(cta.strip())
+        f, box, kw = _fit(d, c, 64, W - 260, 40)
+        tw, th = box[2] - box[0], box[3] - box[1]
+        x, y = (W - tw) // 2, int(H * 0.57)
+        d.rounded_rectangle((x - 46, y - 30 + box[1], x + tw + 46, y + th + 30 + box[1]), 60, fill=(249, 205, 168, 255))
+        d.text((x - box[0], y), c, font=f, fill=(30, 27, 24, 255), **kw)
+    img.convert("RGB").save(dst)
+    return dst
+
+
+# ---------------------------------------------------------------- one scene
+CLOSE_UP = 1.22         # the "close" framing of a talking scene: a 22 % punch-in on the face
+PUSH_IN = 0.04          # a slow 4 % push-in during every talking shot, so no shot is frozen
+MAX_SLOW = 1.5          # a product shot may be slowed down this much to cover its line (else it loops)
+
+
+def _frames(secs: float) -> float:
+    """A whole number of frames: picture and voice stay in step through every join."""
+    return math.ceil(secs * config.FPS - 1e-6) / config.FPS
+
+
+def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | None = None,
+             captions: bool = True) -> Path:
+    """One scene: its clip (framed, pushed in or slowed down), its voice, its price label and its subtitles.
+    framing: 1.0 wide or CLOSE_UP for talking scenes; None for product shots."""
     clip = d / scene["clip"]
     audio = d / line["converted"] if line and line.get("converted") else None
     if audio:
@@ -77,29 +178,74 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None) -> Path:
         secs = line["duration"] + (0.0 if from_take else 0.15)
     else:
         secs = float(scene.get("duration") or 3)
-    # a whole number of frames: picture and voice stay in step through every join
-    secs = math.ceil(secs * config.FPS - 1e-6) / config.FPS
-    ov = overlay_png(scene.get("overlay", ""), d / "tmp" / f"ov{j}.png")
+    secs = _frames(secs)
+    W, H, F = config.WIDTH, config.HEIGHT, config.FPS
     out = d / "tmp" / f"seg{j}.mov"     # .mov: holds the uncompressed voice, cut to the sample
 
     clip_len = media.duration(clip)
+    slow = 1.0
     cmd = ["ffmpeg", "-y"]
     if clip_len and clip_len < secs - 0.05:
-        cmd += ["-stream_loop", "-1"]          # b-roll shorter than the voice line -> loop it
+        if secs / clip_len <= MAX_SLOW:
+            slow = secs / clip_len             # a slow camera move, slowed a little more: no repeat to see
+        else:
+            cmd += ["-stream_loop", "-1"]      # far too short: loop it
     cmd += ["-i", str(clip)]
-    if audio:
-        cmd += ["-i", str(audio)]
-    else:
-        cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
-    cmd += ["-loop", "1", "-i", str(ov)]
-    W, H, F = config.WIDTH, config.HEIGHT, config.FPS
-    fc = (f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},fps={F},setsar=1,format=yuv420p[v0];"
-          f"[v0][2:v]overlay=0:0:format=auto,format=yuv420p[v];"
-          f"[1:a]aresample=44100,aformat=channel_layouts=stereo,apad[a]")
-    cmd += ["-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{secs:.3f}",
+    cmd += ["-i", str(audio)] if audio else ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
+    layers = [overlay_png(scene.get("overlay", ""), d / "tmp" / f"ov{j}.png")]
+    timed = [(0.0, secs)]
+    if captions and line and line.get("text", "").strip():
+        for k, (txt, a, b) in enumerate(caption_chunks(line["text"], secs)):
+            layers.append(caption_png(txt, d / "tmp" / f"cap{j}_{k}.png"))
+            timed.append((a, b))
+    for png in layers:
+        cmd += ["-loop", "1", "-i", str(png)]
+
+    fit = f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1"
+    chain = f"[0:v]{'setpts=PTS*%.4f,' % slow if slow > 1.0 else ''}fps={F},{fit}"
+    if framing:
+        # talking scene: its framing, plus a slow push-in; the face sits in the upper third
+        n = max(1, round(secs * F))
+        z0, z1 = framing, framing * (1 + PUSH_IN)
+        chain += (f",zoompan=z='{z0}+({z1 - z0:.4f})*on/{n}':x='iw/2-(iw/zoom/2)':y='(ih-ih/zoom)*0.30'"
+                  f":d=1:s={W}x{H}:fps={F}")
+    parts = [f"{chain},format=yuv420p[v0]"]
+    last = "v0"
+    for k, (a, b) in enumerate(timed):
+        en = "" if k == 0 else f":enable='between(t,{a:.3f},{b:.3f})'"
+        parts.append(f"[{last}][{k + 2}:v]overlay=0:0:format=auto{en}[o{k}]")
+        last = f"o{k}"
+    parts.append(f"[{last}]format=yuv420p[v]")
+    parts.append("[1:a]aresample=44100,aformat=channel_layouts=stereo,apad[a]")
+    cmd += ["-filter_complex", ";".join(parts), "-map", "[v]", "-map", "[a]", "-t", f"{secs:.3f}",
             *config.X264_WORK, "-r", str(F),
             "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "2", str(out)]
     media.run(cmd)
+    return out
+
+
+def _end_segment(d: Path, last_seg: Path, brand: str, cta: str, offer: str = "") -> Path:
+    still = d / "tmp" / "last_frame.png"
+    media.run(["ffmpeg", "-y", "-sseof", "-0.05", "-i", str(last_seg), "-frames:v", "1", str(still)])
+    card = end_card_png(still, brand, cta, d / "tmp" / "end_card.png", offer)
+    out = d / "tmp" / "seg_end.mov"
+    secs = _frames(END_CARD_SECS)
+    media.run(["ffmpeg", "-y", "-loop", "1", "-i", str(card), "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+               "-vf", f"fps={config.FPS},format=yuv420p", "-t", f"{secs:.3f}", *config.X264_WORK, "-r", str(config.FPS),
+               "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "2", str(out)])
+    return out
+
+
+def framings(scenes: list[dict]) -> list[float | None]:
+    """Talking scenes alternate wide and close-up, so a cut between two of them reads as an edit and not
+    as a jump; product shots keep their own framing."""
+    out, k = [], 0
+    for s in scenes:
+        if s["type"] == "talking":
+            out.append(1.0 if k % 2 == 0 else CLOSE_UP)
+            k += 1
+        else:
+            out.append(None)
     return out
 
 
@@ -116,22 +262,33 @@ def build(pid: str) -> str:
         if s["line"] is not None and not sc["lines"][s["line"]].get("converted"):
             raise AppError("voice_first", n=s["line"] + 1)
 
-    segs = [_segment(d, j, s, sc["lines"][s["line"]] if s["line"] is not None else None)
-            for j, s in enumerate(sc["scenes"])]
+    caps = p.get("captions", True)
+    segs = [_segment(d, j, s, sc["lines"][s["line"]] if s["line"] is not None else None, fr, caps)
+            for j, (s, fr) in enumerate(zip(sc["scenes"], framings(sc["scenes"])))]
+    fades = [0.0] * (len(segs) - 1)
+    if p.get("end_card", True):
+        shown = [s["overlay"].strip() for s in sc["scenes"] if s.get("overlay", "").strip()]
+        cta = next((o for o in reversed(shown) if not re.search(r"\d", o)), "") or config.END_CARD_CTA
+        offer = next((o for o in reversed(shown) if re.search(r"\d", o)), "")       # the last price shown
+        segs.append(_end_segment(d, segs[-1], p.get("brand", ""), cta, offer))
+        fades.append(0.35)                      # the one soft transition: into the end card
     music = d / p["music"] if p.get("music") else (config.DEFAULT_MUSIC if config.DEFAULT_MUSIC.is_file() else None)
     mark = watermark_png(d / "tmp" / "watermark.png") if p.get("watermark") else None   # made with trial credits
 
     n = len(list((d / "out").glob("ad_*.mp4")))
     final = d / "out" / f"ad_{n + 1}.mp4"
-    media.run(join_command(segs, [media.duration(s) for s in segs], final, music, mark))
+    media.run(join_command(segs, [media.duration(s) for s in segs], final, music, mark, fades))
     return str(final.relative_to(d))
 
 
-def join_command(segs: list[Path], lens: list[float], out: Path, music: Path | None, mark: Path | None) -> list[str]:
-    """One FFmpeg pass: scenes cross-fade into each other, the voice pieces follow each other with no
-    gap (so a one-take recording plays exactly as it was said), music runs under the whole ad."""
-    fade = config.SCENE_FADE if len(segs) > 1 else 0.0
-    fade = min(fade, min(lens) / 3) if fade else 0.0
+def join_command(segs: list[Path], lens: list[float], out: Path, music: Path | None, mark: Path | None,
+                 fades: list[float] | None = None) -> list[str]:
+    """One FFmpeg pass: clean cuts between scenes (a fade only where `fades` asks for one, e.g. into the
+    end card), the voice pieces follow each other with no gap (so a one-take recording plays exactly as
+    it was said), music runs under the whole ad."""
+    if fades is None:
+        fades = [config.SCENE_FADE] * (len(segs) - 1)
+    fades = [min(f, lens[i] / 3, lens[i + 1] / 3) if f else 0.0 for i, f in enumerate(fades)]
     cmd = ["ffmpeg", "-y"]
     for s in segs:
         cmd += ["-i", str(s)]
@@ -146,13 +303,15 @@ def join_command(segs: list[Path], lens: list[float], out: Path, music: Path | N
     F = config.FPS
     parts = []
     for i in range(len(segs)):
-        # each scene's picture holds its last frame for the length of the fade, so the ad keeps its length
-        pad = f"tpad=stop_mode=clone:stop_duration={fade:.3f}," if fade and i < len(segs) - 1 else ""
+        # a scene followed by a fade holds its last frame for the length of the fade, so the ad keeps its length
+        fade = fades[i] if i < len(segs) - 1 else 0.0
+        pad = f"tpad=stop_mode=clone:stop_duration={fade:.3f}," if fade else ""
         parts.append(f"[{i}:v]{pad}fps={F},settb=AVTB,setpts=PTS-STARTPTS[v{i}]")
     last = "v0"
     t = 0.0
     for i in range(1, len(segs)):
         t += lens[i - 1]
+        fade = fades[i - 1]
         if fade:
             parts.append(f"[{last}][v{i}]xfade=transition=fade:duration={fade:.3f}:offset={t:.3f}[x{i}]")
         else:

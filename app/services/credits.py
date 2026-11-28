@@ -43,9 +43,10 @@ CREDITS_PER_AD = 160
 
 # ---------------------------------------------------------------- prices
 def broll_seconds(scene: dict, line: dict | None) -> int:
-    """A product shot is made 5 or 10 seconds long, depending on the line it covers."""
+    """A product shot is made 5 or 10 seconds long, depending on the line it covers. A 5-second clip
+    covers a line up to 7 seconds: it is played a little slower, which a slow camera move hides."""
     need = line["duration"] if line and line.get("converted") else scene.get("duration", 3)
-    return 10 if need > 5.2 else 5
+    return 10 if need > 7.0 else 5
 
 
 # The longest recordings we convert: a talking clip takes at most 30 s of voice, and a whole ad in one take
@@ -56,6 +57,22 @@ MAX_LINE_SECS, MAX_TAKE_SECS = 30, 120
 def voice_price(secs: float) -> int:
     """ElevenLabs bills by the minute, so a long recording costs more than a short one."""
     return max(PRICE["voice_line"], math.ceil(max(secs, 0) / 10) * PRICE["voice_line"])
+
+
+def anchor(scenes: list[dict]) -> int:
+    """The scene that sets the place, the light and the clothes for the whole ad: the first talking scene."""
+    return next((k for k, s in enumerate(scenes) if s.get("type") == "talking"), 0)
+
+
+def shares_anchor(scenes: list[dict], j: int) -> bool:
+    """A talking scene with no picture of its own shows the actor exactly as in the anchor scene:
+    same pose, place and clothes, so the cuts between talking scenes feel like one take."""
+    s = scenes[j]
+    return s.get("type") == "talking" and j != anchor(scenes) and not (s.get("image_prompt") or "").strip()
+
+
+def image_price(script: dict, j: int) -> int:
+    return 0 if shares_anchor(script["scenes"], j) else PRICE["image"]
 
 
 def clip_price(script: dict, j: int) -> int:

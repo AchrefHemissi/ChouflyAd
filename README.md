@@ -116,7 +116,13 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
 - **Music:** only use music you have the right to use in ads. Music runs under the whole ad, which is a big part
   of what makes the scenes feel like one video. Put a track you have the rights to at
   `web/assets/music/default.mp3` (or set `DEFAULT_MUSIC` in `.env`): every ad without its own music uses it.
-- **Scene joins:** scenes cross-fade in 0.2 s (`SCENE_FADE`, 0 for hard cuts). The voice is never cross-faded.
+- **One place for the whole ad:** the first talking scene sets the place, the light and the clothes. *Make all
+  images* makes it first, then every other scene from it. The other talking scenes reuse its picture (free), so
+  the actor is the same at every cut; give a talking scene its own "What we see" to change that.
+- **The edit:** clean cuts (no fades, `SCENE_FADE`), talking scenes alternate wide and close-up with a slow
+  push-in, product shots up to 7 s use a 5-second clip played a little slower. Derja subtitles from your text,
+  prices at the top, and an end card (brand, last price, *Commandi tawa*). Subtitles and end card can be switched
+  off in the Video step; changing them is free (make the video again).
 - **Before posting:** have a Tunisian listen, and tick the *AI-generated* label on Meta/TikTok.
 
 ## 8. Where things are saved

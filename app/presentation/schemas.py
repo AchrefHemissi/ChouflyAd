@@ -64,6 +64,8 @@ class ProjectUpdate(BaseModel):
     brand: str | None = Field(None, max_length=120)
     info: str | None = Field(None, max_length=5000)
     voice_id: str | None = Field(None, max_length=100)
+    captions: bool | None = None
+    end_card: bool | None = None
 
 
 class LineIn(BaseModel):

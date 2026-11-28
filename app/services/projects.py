@@ -100,10 +100,10 @@ def new_media_file(pid: str, folder: str, ext: str, stem: str | None = None) -> 
 
 
 def update_details(pid: str, fields: dict) -> None:
-    allowed = {"name", "brand", "info", "voice_id"}
+    allowed = {"name", "brand", "info", "voice_id", "captions", "end_card"}
     with edit(pid) as p:
         for k, v in fields.items():
-            if k in allowed:
+            if k in allowed and v is not None:
                 p[k] = v
         if "name" in fields:
             p["name_auto"] = fields["name"].strip() in DEFAULT_NAMES

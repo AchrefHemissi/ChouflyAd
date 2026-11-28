@@ -42,7 +42,8 @@ _SAME_PRODUCT = ("Any clothing or product shown must match the product reference
                  "no text, no logos.")
 _MOTION_STYLE = ", photorealistic, smooth motion, keep the clothes exactly as in the image"
 _SAME_PLACE = ("Keep exactly the same place, background, light and time of day as the last reference image, "
-               "so this shot belongs to the same video. ")
+               "and the person wears exactly the same clothes as in that image, so this shot belongs to the same "
+               "video. ")
 _ACTING_STYLE = (". Expressive face that matches the tone of his voice, natural head and shoulder movement, "
                  "never frozen, keeps eye contact with the camera, stable camera, realistic")
 

@@ -116,11 +116,14 @@ def test_interrupted_steps_get_their_credits_back_at_startup(client, user):
 
 
 def test_clip_prices_follow_the_voice_length():
-    script = {"lines": [{"duration": 2.6, "converted": "a.mp3"}, {"duration": 7.0, "converted": "b.mp3"}],
-              "scenes": [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}, {"type": "broll", "line": None, "duration": 3}]}
+    script = {"lines": [{"duration": 2.6, "converted": "a.mp3"}, {"duration": 7.0, "converted": "b.mp3"},
+                        {"duration": 7.5, "converted": "c.mp3"}],
+              "scenes": [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}, {"type": "broll", "line": None, "duration": 3},
+                         {"type": "broll", "line": 2}]}
     assert credits.clip_price(script, 0) == 19       # ceil(2.6 × 7)
-    assert credits.clip_price(script, 1) == 35       # covers 7 s -> a 10-second shot
+    assert credits.clip_price(script, 1) == 18       # covers 7 s: a 5-second shot, played a little slower
     assert credits.clip_price(script, 2) == 18
+    assert credits.clip_price(script, 3) == 35       # over 7 s: a 10-second shot
 
 
 def test_admins_can_give_a_pack(client, user, monkeypatch):

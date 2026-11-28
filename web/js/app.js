@@ -62,7 +62,7 @@ function clipPrice(j) {
   const s = P.script.scenes[j], line = s.line !== null ? P.script.lines[s.line] : null, p = PRICE();
   if (s.type === "talking") return Math.max(p.talking_per_sec, Math.ceil(((line && line.duration) || 3) * p.talking_per_sec));
   const need = line && line.converted ? line.duration : s.duration;
-  return need > 5.2 ? p.broll_10 : p.broll_5;
+  return need > 7.0 ? p.broll_10 : p.broll_5;
 }
 // Settings › Usage: loaded when the page opens, and again when a step finishes while it is open.
 let USAGE = null;
@@ -776,7 +776,11 @@ function renderScenes() {
   const missingImg = S.filter((s) => !s.image && s.st_image !== "running").length;
   const missingClip = S.filter((s) => s.image && !s.clip && s.st_clip !== "running").length;
   const phase = S.every((s) => s.image) ? 2 : 1;
-  const imgCost = missingImg * PRICE().image;
+  // same rules as the server (credits.anchor / shares_anchor)
+  const A = Math.max(0, S.findIndex((s) => s.type === "talking"));
+  const shares = (j) => S[j].type === "talking" && j !== A && !(S[j].image_prompt || "").trim();
+  const imgPrice = (j) => (shares(j) ? 0 : PRICE().image);
+  const imgCost = S.reduce((n, s, j) => n + (!s.image && s.st_image !== "running" ? imgPrice(j) : 0), 0);
   const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? clipPrice(j) : 0), 0);
   $("#body").innerHTML = `
     <div class="phases">
@@ -790,14 +794,17 @@ function renderScenes() {
       const line = s.line !== null ? L[s.line] : null;
       const needVoice = s.type === "talking" && !(line && line.converted);
       return `<article class="scene">
-        <div class="sc-top"><b>${t("scene")} ${j + 1}</b><span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span></div>
-        <p class="said" dir="rtl">${line ? esc(line.text) : `<span class="muted">${t("no_voice")} · ${s.duration} s</span>`}</p>
+        <div class="sc-top"><b>${t("scene")} ${j + 1}</b><span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span>
+          ${j === A ? `<span class="anchor-tag">${t("anchor_tag")}</span>` : ""}</div>
+        <p class="said" dir="auto">${line ? esc(line.text) : `<span class="muted">${t("no_voice")} · ${s.duration} s</span>`}</p>
         <div class="media">
           <div class="frame">${s.image ? `<img src="${file(s.image)}" alt="${t("scene")} ${j + 1}">` : `<span>${s.st_image === "running" ? t("working") + "…" : t("image")}</span>`}</div>
           <div class="frame">${s.clip ? `<video src="${file(s.clip)}" controls muted playsinline preload="metadata"></video>` : `<span>${s.st_clip === "running" ? t("working") + "…" : t("clip")}</span>`}</div>
         </div>
         <div class="sc-acts">
-          <span><button class="link" data-img="${j}" ${s.st_image === "running" ? "disabled" : ""}>${s.image ? t("redo_image") : t("make_image")} · ${cr(PRICE().image)}</button>${badge(s.st_image)}</span>
+          <span>${shares(j) && s.image ? `<span class="muted">${t("same_as_anchor", { n: A + 1 })}</span>` :
+            `<button class="link" data-img="${j}" ${s.st_image === "running" || (j !== A && !S[A].image) ? "disabled" : ""}
+              title="${j !== A && !S[A].image ? esc(t("err_anchor_first", { n: A + 1 })) : ""}">${shares(j) ? t("use_anchor", { n: A + 1 }) : (s.image ? t("redo_image") : t("make_image")) + " · " + cr(PRICE().image)}</button>`}${badge(s.st_image)}</span>
           <span><button class="link" data-clip="${j}" ${!s.image || s.st_clip === "running" || needVoice ? "disabled" : ""}
             title="${!s.image ? t("need_image") : needVoice ? t("need_voice") : ""}">${s.clip ? t("redo_clip") : t("make_clip")} · ${cr(clipPrice(j))}</button>${badge(s.st_clip)}</span>
         </div>
@@ -820,12 +827,19 @@ function renderVideo() {
         ${f.video ? `<a class="pill ghost" href="${file(f.video)}" download="${esc(P.name || "ad")}.mp4">${t("download")}</a>` : ""}
         ${badge(f.st)}</div>
       ${f.err ? `<div class="err" role="alert">${esc(errText(f.err))}</div>` : ""}
+      <div class="opts">
+        <label class="check"><input type="checkbox" data-opt="captions" ${P.captions !== false ? "checked" : ""}> ${t("opt_captions")}</label>
+        <label class="check"><input type="checkbox" data-opt="end_card" ${P.end_card !== false ? "checked" : ""}> ${t("opt_end_card", { brand: esc(P.brand || "") })}</label>
+        <small class="muted">${t("opt_rebuild")}</small></div>
       <div class="music">${P.music ? `<span>♪ ${esc(P.music.split("/").pop())}</span><button class="link" id="noMusic">${t("remove")}</button>`
         : `<label class="link file-link">+ ${t("add_music")}<input type="file" id="music" accept="audio/*"></label>`}
         <small class="muted">${t("music_rights")}</small></div>
       <p class="muted">${t("label_ai")}</p>
     </div></div>`;
   $("#build").onclick = act(() => post(`/api/projects/${P.id}/final`));
+  $$("[data-opt]").forEach((x) => (x.onchange = quiet(async () => {
+    P = await putJSON(`/api/projects/${P.id}`, { [x.dataset.opt]: x.checked });
+  })));
   if ($("#music")) $("#music").onchange = quiet(async (e) => {
     if (!e.target.files[0]) return;
     const fd = new FormData(); fd.append("audio", e.target.files[0]);

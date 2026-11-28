@@ -185,7 +185,13 @@ def actor(pid):
 
 
 # ---- scene image / clip
-def scene_image(pid, j):
+def scene_image(pid, j, then=None):
+    script = projects.load(pid)["script"]
+    a = credits.anchor(script["scenes"])
+    if j != a and not script["scenes"][a].get("image"):
+        raise AppError("anchor_first", n=a + 1)        # refused before anything is set aside
+    price = credits.image_price(script, j)
+
     def st(s, e):
         with projects.edit(pid) as p:
             p["script"]["scenes"][j]["st_image"], p["script"]["scenes"][j]["err"] = s, e
@@ -193,10 +199,20 @@ def scene_image(pid, j):
     def work():
         rel = generators.make_scene_image(pid, j)
         with projects.edit(pid) as p:
-            sc = p["script"]["scenes"][j]
-            sc.update(image=rel, st_image="done", err="", clip="", st_clip="idle")
+            scenes = p["script"]["scenes"]
+            scenes[j].update(image=rel, st_image="done", err="", clip="", st_clip="idle")
+            if j == credits.anchor(scenes):      # a new anchor: the talking scenes that share it follow
+                for k, sc in enumerate(scenes):
+                    if credits.shares_anchor(scenes, k) and sc.get("image") and sc["image"] != rel:
+                        sc.update(image=rel, clip="", st_clip="idle", err=status("image_changed"))
+        if then:
+            try:
+                then()          # e.g. start the other scenes: its failure must not undo this image
+            except Exception:  # noqa: BLE001
+                log.exception("follow-up after scene image failed ad=%s", pid)
 
-    _start(pid, f"scene image={j + 1}", st, work, lambda: credits.hold(pid, f"scene {j + 1} image", credits.PRICE["image"]))
+    _start(pid, f"scene image={j + 1}", st, work,
+           (lambda: credits.hold(pid, f"scene {j + 1} image", price)) if price else None)
 
 
 def scene_clip(pid, j):
@@ -228,9 +244,17 @@ def final(pid):
 
 
 def all_missing_images(pid):
-    todo = [j for j, s in enumerate((projects.load(pid)["script"] or {}).get("scenes", []))
+    """The anchor scene first (it sets the place and the clothes), then all the others from it."""
+    script = projects.load(pid)["script"] or {}
+    scenes = script.get("scenes", [])
+    todo = [j for j, s in enumerate(scenes)
             if not s["image"] and s["st_image"] != "running" and not is_running(pid, f"scene image={j + 1}")]
-    credits.ensure(pid, len(todo) * credits.PRICE["image"])   # all or nothing
+    credits.ensure(pid, sum(credits.image_price(script, j) for j in todo))   # all or nothing
+    a = credits.anchor(scenes)
+    if not scenes[a].get("image"):
+        if a in todo:
+            scene_image(pid, a, then=lambda: all_missing_images(pid))
+        return                      # the anchor is on its way: the others start when it is done
     for j in todo:
         if not is_running(pid, f"scene image={j + 1}"):   # a second "make all" while the first one runs
             scene_image(pid, j)

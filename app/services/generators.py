@@ -333,6 +333,12 @@ def make_scene_image(pid: str, j: int) -> str:
     p = projects.load(pid)
     d = projects.pdir(pid)
     scene = p["script"]["scenes"][j]
+    scenes = p["script"]["scenes"]
+    a = credits.anchor(scenes)
+    if j != a and not scenes[a].get("image"):
+        raise AppError("anchor_first", n=a + 1)       # every scene copies scene 1's place: it comes first
+    if credits.shares_anchor(scenes, j):
+        return scenes[a]["image"]                      # the same picture: free, and identical by design
     n = len(list((d / "images").glob(f"scene{j}_*.jpg")))
     out = d / "images" / f"scene{j}_{n}.jpg"
     if config.MOCK_MODE:
@@ -360,13 +366,11 @@ def make_scene_image(pid: str, j: int) -> str:
 
 
 def _place_reference(p: dict, j: int) -> str:
-    """The image that sets the place for scene j: the first talking scene's image (else the first image)
-    made before it. Scene 1 itself has none: it sets the place for the others."""
+    """The image that sets the place and the clothes for scene j: the anchor scene's (the first talking
+    scene). The anchor itself has none: it sets them for the others."""
     scenes = p["script"]["scenes"]
-    before = [s for s in scenes[:j] if s.get("image")]
-    talking = [s for s in before if s["type"] == "talking"]
-    pick = (talking or before or [None])[0]
-    return pick["image"] if pick else ""
+    a = credits.anchor(scenes)
+    return "" if j == a else (scenes[a].get("image") or "")
 
 
 def _position(scenes: list[dict], j: int) -> str:

@@ -125,8 +125,9 @@ VIDEO_PRESET = os.getenv("VIDEO_PRESET", "medium")
 X264 = ["-c:v", "libx264", "-preset", VIDEO_PRESET, "-crf", VIDEO_CRF, "-pix_fmt", "yuv420p", "-profile:v", "high"]
 # scenes are encoded once more when joined, so the in-between files are kept near-lossless
 X264_WORK = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p"]
-# a short cross-fade between scenes (seconds); 0 = hard cuts. The voice is never cross-faded.
-SCENE_FADE = float(os.getenv("SCENE_FADE", "0.2"))
+# a cross-fade between scenes (seconds). 0 = clean cuts, as real ads are edited; the voice is never cross-faded.
+SCENE_FADE = float(os.getenv("SCENE_FADE", "0"))
+END_CARD_CTA = os.getenv("END_CARD_CTA", "Commandi tawa")   # used when no scene shows a call to action
 # Music under every ad that has none of its own: put a track you have the rights to at this path.
 DEFAULT_MUSIC = Path(os.getenv("DEFAULT_MUSIC", str(WEB_DIR / "assets" / "music" / "default.mp3")))
 MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.12"))

@@ -28,9 +28,10 @@ def test_join_keeps_the_ad_length(tmp_path):
     from pathlib import Path
     from app.services import assemble
     cmd = assemble.join_command([Path("a.mov"), Path("b.mov"), Path("c.mov")], [2.4, 3.6, 2.0],
-                                tmp_path / "o.mp4", Path("m.mp3"), None)
+                                tmp_path / "o.mp4", Path("m.mp3"), None, fades=[0.0, 0.35])
     graph = cmd[cmd.index("-filter_complex") + 1]
-    assert "offset=2.400" in graph and "offset=6.000" in graph        # scene 2 starts with its voice
+    assert "xfade" not in graph.split("[x1]")[0] + "[x1]"             # a clean cut between scenes 1 and 2
+    assert "offset=6.000" in graph                                   # the fade into the last one starts on time
     assert "concat=n=3:v=0:a=1[voice]" in graph and "atrim=duration=8.000" in graph
 
 
