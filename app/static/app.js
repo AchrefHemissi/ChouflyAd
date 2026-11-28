@@ -1,12 +1,13 @@
-// Derja Ad Studio – UI (plain JavaScript, no build step)
+// ad-studio – UI (plain JavaScript, no build step). Texts live in i18n.js.
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-let CFG = {}, P = null, draft = null, dirty = false, timer = null;
+let CFG = {}, P = null, draft = null, dirty = false, timer = null, step = 0;
 let recorder = null, recLine = null, recStart = 0, recTick = null;
 
-// Starting point for "Write my own script".
+const STEP_KEYS = ["product", "script", "voice", "actor", "scenes", "video"];
+const STEP_TINT = ["sand", "lavender", "peach", "mint", "sky", "rose"];
 const DEFAULT_SCENE = "The same person wearing the product from the photos, sunny street in Tunis, natural light, medium shot, looking at the camera";
 const OWN_TEMPLATE = {
   actor_prompt: "Photorealistic young Tunisian man, 25, athletic build, short dark hair, light beard, friendly confident expression, natural skin, shot on iPhone, natural daylight",
@@ -18,18 +19,14 @@ const OWN_TEMPLATE = {
   ],
 };
 const LINE_HINTS = ["الـhook: جملة توقّف الناس من أول 3 ثواني…", "شنوّة المنتوج وعلاش هو باهي…", "السوم والعرض… واعمل commande توّا!"];
-const STEPS = [
-  ["s-products", "Products"], ["s-script", "Script"], ["s-voice", "Voice"],
-  ["s-actor", "Actor"], ["s-scenes", "Scenes"], ["s-final", "Video"],
-];
 
 // ------------------------------------------------------------------ helpers
 function toast(msg, bad = false) {
-  const t = document.createElement("div");
-  t.className = "toast" + (bad ? " bad" : "");
-  t.textContent = msg;
-  $("#toasts").append(t);
-  setTimeout(() => t.remove(), bad ? 6000 : 2800);
+  const el = document.createElement("div");
+  el.className = "toast" + (bad ? " bad" : "");
+  el.textContent = msg;
+  $("#toasts").append(el);
+  setTimeout(() => el.remove(), bad ? 6500 : 2800);
 }
 async function api(path, opts = {}) {
   const r = await fetch(path, opts);
@@ -44,110 +41,123 @@ async function api(path, opts = {}) {
 const post = (path) => api(path, { method: "POST" });
 const del = (path) => api(path, { method: "DELETE" });
 const putJSON = (path, body) => api(path, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-const file = (rel) => (rel ? `/files/${P.id}/${rel}` : "");
-const badge = (s) => s === "running" ? `<span class="badge running">Working</span>` :
-  s === "done" ? `<span class="badge done">Done</span>` : s === "error" ? `<span class="badge error">Failed</span>` : "";
-const quiet = (fn) => (...a) => fn(...a).catch(() => {}); // errors already shown as a toast
+const fileOf = (pid, rel) => (rel ? `/files/${pid}/${rel}` : "");
+const file = (rel) => fileOf(P.id, rel);
+const quiet = (fn) => (...a) => fn(...a).catch(() => {});
+const tnd = (usd) => (usd * (CFG.usd_to_tnd || 3)).toFixed(2);
+const badge = (s) => s === "running" ? `<span class="badge running">${t("working")}</span>` :
+  s === "done" ? `<span class="badge done">${t("done")}</span>` : s === "error" ? `<span class="badge error">${t("failed")}</span>` : "";
 
-function confirmDelete(title, text) {
+function confirmBox(title, text, okLabel) {
   return new Promise((resolve) => {
     const d = $("#confirmDlg");
     $("#confirmTitle").textContent = title;
     $("#confirmText").textContent = text;
+    $("#confirmOk").textContent = okLabel || t("delete");
+    $("#confirmCancel").textContent = t("cancel");
     d.returnValue = "";
     d.onclose = () => resolve(d.returnValue === "ok");
     d.showModal();
   });
 }
 
-// ------------------------------------------------------------------ boot
+// ------------------------------------------------------------------ language
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
+  $$("[data-lang]").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
+}
+$$("[data-lang]").forEach((b) => (b.onclick = () => {
+  setLang(b.dataset.lang); applyLang();
+  if (P) { $("#main").dataset.pid = ""; $("#barMid").innerHTML = ""; }
+  route(true);
+}));
+
+// ------------------------------------------------------------------ routing
+// #            -> home (list of ads)
+// #<id>/<n>    -> ad <id>, step n (1-6)
+function route(keep = false) {
+  const [id, n] = location.hash.slice(1).split("/");
+  if (!id) { P = null; clearTimeout(timer); renderHome(); return; }
+  if (P && P.id === id) {
+    if (keep) { renderAd(); return; }
+    const want = n ? +n - 1 : step;
+    if (want !== step && reachable(want)) { step = want; renderAd(); return; }
+    if (want === step) { renderAd(); return; }
+  }
+  quiet(openAd)(id, n ? +n - 1 : null);
+}
+window.addEventListener("hashchange", () => route());
+$("#logo").onclick = (e) => { e.preventDefault(); goHome(); };
+function goHome() { if (recorder) recorder.stop(); location.hash = ""; }
+function goStep(i) { location.hash = `${P.id}/${i + 1}`; }
+
 async function boot() {
+  applyLang();
   CFG = await api("/api/config");
-  $("#mode").textContent = CFG.mock ? "Test mode · no API costs" : "Real mode · uses your API credit";
-  const k = CFG.keys;
-  $("#keys").innerHTML = [["fal", "fal.ai"], ["elevenlabs", "ElevenLabs"], ["anthropic", "Claude (optional)"]]
-    .map(([n, label]) => `<span class="key ${k[n] ? "on" : n === "anthropic" ? "" : "off"}" title="${k[n] ? "Key found" : "No key in .env"}">${label}</span>`).join("") +
-    `<span class="key ${CFG.ffmpeg ? "on" : "off"}">FFmpeg</span>`;
-  setupNewDialog();
-  await loadList();
-  const last = location.hash.slice(1);
-  if (last) open(last).catch(() => { location.hash = ""; });
+  route();
 }
 
-function setupNewDialog() {
-  const dlg = $("#newDlg"), form = $("#newForm"), drop = $("#drop"), inp = $("#newPhotos");
-  $("#newBtn").onclick = () => { form.reset(); $("#dropThumbs").innerHTML = ""; dlg.showModal(); form.name.focus(); };
-  const showThumbs = () => {
-    $("#dropThumbs").innerHTML = "";
-    [...inp.files].forEach((f) => { const im = document.createElement("img"); im.src = URL.createObjectURL(f); $("#dropThumbs").append(im); });
-  };
-  inp.onchange = showThumbs;
-  ["dragenter", "dragover"].forEach((e) => drop.addEventListener(e, () => drop.classList.add("over")));
-  ["dragleave", "drop"].forEach((e) => drop.addEventListener(e, () => drop.classList.remove("over")));
-  drop.addEventListener("drop", () => setTimeout(showThumbs, 0));
-  form.onsubmit = async (e) => {
-    if (e.submitter && e.submitter.value === "cancel") return;
-    e.preventDefault();
-    const btn = $("#createBtn"); btn.disabled = true;
-    try {
-      const p = await api("/api/projects", { method: "POST", body: new FormData(form) });
-      dlg.close(); await loadList(); await open(p.id); toast("Ad created");
-    } catch (_) {} finally { btn.disabled = false; }
-  };
-}
-
-async function loadList() {
+// ------------------------------------------------------------------ home
+async function renderHome() {
+  $("#barMid").innerHTML = "";
+  const m = $("#main");
+  m.className = "home"; m.dataset.pid = "";
+  m.innerHTML = `<section class="hero">
+      <h1>${t("home_title")}</h1>
+      <p>${t("home_sub")}</p>
+      <div class="hero-actions"><button class="pill dark" id="newAd"><span class="dot"></span>${t("new_ad")}</button></div>
+      <div class="status">${statusLine()}</div>
+    </section>
+    <section class="ads"><h2>${t("your_ads")}</h2><div class="ad-grid" id="adGrid"></div></section>`;
+  $("#newAd").onclick = quiet(newAd);
   const list = await api("/api/projects");
-  $("#projects").innerHTML = list.map((p) => `
-    <div class="proj ${P && P.id === p.id ? "active" : ""}" data-id="${p.id}" tabindex="0">
-      <div class="t"><b>${esc(p.name)}</b><small>${esc(p.brand || "No brand")} · ${new Date(p.created * 1000).toLocaleDateString()}</small></div>
-      <button class="btn ghost warn icon del" data-del="${p.id}" title="Delete this ad" aria-label="Delete ${esc(p.name)}">✕</button>
-    </div>`).join("") || `<div class="empty-list">No ads yet. Click “New ad” to start.</div>`;
-  $$(".proj").forEach((el) => {
-    el.onclick = (e) => { if (!e.target.closest("[data-del]")) quiet(open)(el.dataset.id); };
-    el.onkeydown = (e) => { if (e.key === "Enter") quiet(open)(el.dataset.id); };
+  if (P || !$("#adGrid")) return; // the person opened an ad meanwhile
+  $("#adGrid").innerHTML = list.length ? list.map((a, k) => {
+    const n = a.done.filter(Boolean).length;
+    const next = a.done.findIndex((d) => !d);
+    return `<article class="ad-card tint-${STEP_TINT[k % 6]}" data-open="${a.id}" tabindex="0">
+      <div class="ad-thumb">${a.video ? `<video src="${fileOf(a.id, a.video)}#t=0.5" muted playsinline preload="metadata"></video>`
+        : a.thumb ? `<img src="${fileOf(a.id, a.thumb)}" alt="">` : `<span>${t("no_preview")}</span>`}</div>
+      <div class="ad-info">
+        <h3>${esc(a.name)}</h3>
+        <p class="muted">${esc(a.brand || "")}${a.brand ? " · " : ""}${new Date(a.created * 1000).toLocaleDateString(LANG === "ar" ? "ar-TN" : "fr-FR")}</p>
+        <div class="mini-steps" title="${n}/6">${a.done.map((d) => `<i class="${d ? "on" : ""}"></i>`).join("")}</div>
+        <p class="next">${next === -1 ? t("ad_ready") : `${t("next_step")} ${t("step_" + STEP_KEYS[next])}`}</p>
+      </div>
+      <button class="icon-btn del" data-del="${a.id}" data-name="${esc(a.name)}" title="${t("delete_ad")}" aria-label="${t("delete_ad")}">✕</button>
+    </article>`;
+  }).join("") : `<div class="empty">${t("no_ads")}</div>`;
+  $$("[data-open]").forEach((c) => {
+    c.onclick = (e) => { if (!e.target.closest("[data-del]")) location.hash = c.dataset.open; };
+    c.onkeydown = (e) => { if (e.key === "Enter" && e.target === c) location.hash = c.dataset.open; };
   });
-  $$("[data-del]").forEach((b) => (b.onclick = () => deleteAd(b.dataset.del, b.closest(".proj").querySelector("b").textContent)));
+  $$("[data-del]").forEach((b) => (b.onclick = () => deleteAd(b.dataset.del, b.dataset.name)));
+}
+
+function statusLine() {
+  const k = CFG.keys || {};
+  const item = (ok, label, optional) => `<span class="${ok ? "ok" : optional ? "" : "bad"}">${label}</span>`;
+  return `<span class="mode">${CFG.mock ? t("mode_test") : t("mode_real")}</span>` +
+    item(k.fal, "fal.ai") + item(k.elevenlabs, "ElevenLabs") + item(k.anthropic, "Claude", true) + item(CFG.ffmpeg, "FFmpeg");
+}
+
+async function newAd() {
+  const fd = new FormData(); fd.append("name", t("new_ad_name"));
+  const p = await api("/api/projects", { method: "POST", body: fd });
+  location.hash = `${p.id}/1`;
 }
 
 async function deleteAd(id, name) {
-  const ok = await confirmDelete(`Delete “${name}”?`, "Its photos, recordings, images, clips and videos are deleted from your computer. This can't be undone.");
-  if (!ok) return;
+  if (!(await confirmBox(t("delete_ad_q", { name }), t("delete_ad_text")))) return;
   try {
     await del(`/api/projects/${id}`);
-    if (P && P.id === id) { P = null; draft = null; location.hash = ""; clearTimeout(timer); renderWelcome(); }
-    await loadList(); toast("Ad deleted");
+    toast(t("ad_deleted"));
+    if (P && P.id === id) goHome(); else renderHome();
   } catch (_) {}
 }
 
-function renderWelcome() {
-  const m = $("#main"); delete m.dataset.pid;
-  m.innerHTML = `<div class="welcome"><h1>Make a video ad in Tunisian Derja</h1><p>Start a new ad, or open one from the list.</p></div>`;
-}
-
-async function open(id) {
-  if (recorder) recorder.stop();
-  P = await api(`/api/projects/${id}`);
-  location.hash = id;
-  draft = P.script ? JSON.parse(JSON.stringify(P.script)) : null;
-  dirty = false;
-  renderAll(); loadList(); poll();
-}
-
-async function refresh() {
-  if (!P) return;
-  const wasScriptRunning = P.script_st === "running";
-  const pid = P.id;
-  const fresh = await api(`/api/projects/${pid}`);
-  if (!P || P.id !== pid) return;
-  P = fresh;
-  if ((wasScriptRunning && P.script_st !== "running") || !dirty) draft = P.script ? JSON.parse(JSON.stringify(P.script)) : null;
-  renderAll(true); poll();
-}
-function poll() { clearTimeout(timer); if (P && P.busy) timer = setTimeout(quiet(refresh), 2500); }
-const act = (fn) => quiet(async () => { await fn(); await refresh(); });
-
-// ------------------------------------------------------------------ progress
+// ------------------------------------------------------------------ ad
 function progress() {
   const sc = P.script;
   const done = [
@@ -158,194 +168,247 @@ function progress() {
     !!sc && sc.scenes.length > 0 && sc.scenes.every((s) => s.clip),
     !!P.final.video,
   ];
-  const busy = [
-    false, P.script_st === "running",
-    !!sc && sc.lines.some((l) => l.st === "running"),
-    P.actor.st === "running",
-    !!sc && sc.scenes.some((s) => s.st_image === "running" || s.st_clip === "running"),
-    P.final.st === "running",
-  ];
-  return { done, busy, now: done.findIndex((d) => !d) };
+  const busy = [false, P.script_st === "running", !!sc && sc.lines.some((l) => l.st === "running"), P.actor.st === "running",
+    !!sc && sc.scenes.some((s) => s.st_image === "running" || s.st_clip === "running"), P.final.st === "running"];
+  return { done, busy, first: done.findIndex((d) => !d) };
+}
+const reachable = (i) => progress().done.slice(0, i).every(Boolean);
+
+async function openAd(id, n) {
+  if (recorder) recorder.stop();
+  P = await api(`/api/projects/${id}`);
+  draft = P.script ? JSON.parse(JSON.stringify(P.script)) : null;
+  dirty = false;
+  const { first } = progress();
+  const last = first === -1 ? 5 : first;
+  step = n ?? last;
+  if (step < 0 || step > 5 || !reachable(step)) step = last;
+  if (location.hash !== `#${P.id}/${step + 1}`) history.replaceState(null, "", `#${P.id}/${step + 1}`);
+  $("#main").dataset.pid = ""; $("#barMid").innerHTML = "";
+  renderAd(); poll();
 }
 
-// ------------------------------------------------------------------ render
-function renderAll(fromPoll = false) {
+async function refresh() {
+  if (!P) return;
+  const pid = P.id, wasScript = P.script_st === "running";
+  const fresh = await api(`/api/projects/${pid}`);
+  if (!P || P.id !== pid) return;
+  P = fresh;
+  if ((wasScript && P.script_st !== "running") || !dirty) draft = P.script ? JSON.parse(JSON.stringify(P.script)) : null;
+  renderAd(true); poll();
+}
+function poll() { clearTimeout(timer); if (P && P.busy) timer = setTimeout(quiet(refresh), 2500); }
+const act = (fn) => quiet(async () => { await fn(); await refresh(); });
+
+function renderAd(fromPoll = false) {
   const m = $("#main");
-  if (m.dataset.pid !== P.id) {
-    m.dataset.pid = P.id;
-    m.innerHTML = `<div class="ad-head"><input id="adName" aria-label="Ad name"><div class="cost" id="costHead"></div>
-      <button class="btn ghost warn" id="delAd">Delete ad</button></div>
-      <nav class="steps" id="steps" aria-label="Steps"></nav>
-      ${STEPS.map(([id]) => `<section class="panel" id="${id}"></section>`).join("")}`;
-    $("#adName").onchange = quiet(async (e) => { P = await putJSON(`/api/projects/${P.id}`, { name: e.target.value }); loadList(); toast("Name saved"); });
-    $("#delAd").onclick = () => deleteAd(P.id, P.name);
-    fromPoll = false;
+  m.className = "ad";
+  const { done, busy } = progress();
+  if (!$("#adName")) {
+    $("#barMid").innerHTML = `<button class="pill ghost sm" id="backHome">${t("my_ads")}</button>
+      <input id="adName" class="ad-name" aria-label="${t("ad_name")}">
+      <span class="cost-pill" id="costPill"></span>`;
+    $("#backHome").onclick = goHome;
+    $("#adName").onchange = quiet(async (e) => { P = await putJSON(`/api/projects/${P.id}`, { name: e.target.value }); toast(t("name_saved")); });
   }
   if (document.activeElement !== $("#adName")) $("#adName").value = P.name;
-  $("#costHead").innerHTML = `<b>${P.total_tnd.toFixed(2)} TND</b>${CFG.mock ? "test mode" : `$${P.total_usd.toFixed(2)} spent on this ad`}`;
-  renderSteps();
-  if (!fromPoll) renderProducts();
-  if (!fromPoll || !dirty) renderScript();
-  if (!recorder) renderVoice();
-  renderActor(); renderScenes(); renderFinal();
+  $("#costPill").textContent = `${tnd(P.total_usd)} ${t("cur")}`;
+  $("#costPill").title = CFG.mock ? t("mode_test") : `$${P.total_usd.toFixed(2)}`;
+
+  if (m.dataset.pid !== P.id || m.dataset.step !== String(step)) {
+    if (recorder) recorder.stop();
+    m.dataset.pid = P.id; m.dataset.step = String(step);
+    m.innerHTML = `<nav class="steps" id="steps" aria-label="${t("steps")}"></nav>
+      <section class="card tint-${STEP_TINT[step]}" id="card">
+        <div class="card-head"><span class="kicker">${t("step_of", { n: step + 1 })}</span>
+          <h1>${t("title_" + STEP_KEYS[step])}</h1><p>${t("intro_" + STEP_KEYS[step])}</p></div>
+        <div class="card-body" id="body"></div>
+        <div class="card-foot" id="foot"></div>
+      </section>`;
+    fromPoll = false;
+    window.scrollTo({ top: 0 });
+  }
+  $("#steps").innerHTML = STEP_KEYS.map((k, i) =>
+    `<button class="st ${done[i] ? "done" : ""} ${i === step ? "now" : ""} ${busy[i] ? "busy" : ""}" data-go="${i}" ${reachable(i) ? "" : "disabled"}>
+      <span class="n">${done[i] ? "✓" : i + 1}</span><span class="l">${t("step_" + k)}</span></button>`).join("");
+  $$("[data-go]").forEach((b) => (b.onclick = () => goStep(+b.dataset.go)));
+
+  const renderers = [renderProduct, renderScript, renderVoice, renderActor, renderScenes, renderVideo];
+  const skip = (step === 0 && fromPoll) || (step === 1 && fromPoll && dirty) || (step === 2 && recorder);
+  if (!skip) renderers[step]();
+  renderFoot();
 }
 
-function renderSteps() {
-  const { done, busy, now } = progress();
-  $("#steps").innerHTML = STEPS.map(([id, name], i) =>
-    `<button class="step ${done[i] ? "done" : i === now ? "now" : ""} ${busy[i] ? "busy" : ""}" data-go="${id}">
-      <span class="n">${done[i] ? "✓" : i + 1}</span>${name}</button>`).join("");
-  $$("[data-go]").forEach((b) => (b.onclick = () => document.getElementById(b.dataset.go).scrollIntoView({ behavior: "smooth" })));
-}
-
-function head(n, title, text, extra = "") {
-  return `<div class="panel-head"><div class="grow"><h2>${n}. ${title}</h2><p>${text}</p></div>${extra}</div>`;
-}
-const locked = (why) => `<div class="locked">${why}</div>`;
-
-// 1 · products
-function renderProducts() {
-  const el = $("#s-products");
-  el.innerHTML = head(1, "Products", "Clear photos on a plain background work best. The AI copies them into every scene.") + `
-    <div class="photos">
-      ${P.photos.map((ph, k) => `<div class="photo"><img src="${file(ph)}" alt="Product photo ${k + 1}">
-        <button class="x" data-delphoto="${k}" title="Remove photo" aria-label="Remove photo ${k + 1}">✕</button></div>`).join("")}
-      <label class="add-photo">Add photos<input type="file" id="morePhotos" accept="image/*" multiple></label>
-    </div>
-    <div class="two" style="margin-top:18px">
-      <label>Brand<input id="brand" value="${esc(P.brand)}"></label>
-      <div></div>
-    </div>
-    <label>Products, prices and offer<textarea id="info" rows="4" placeholder="baggy wa7dou b 49dt, compression b 39dt…">${esc(P.info)}</textarea></label>
-    <button class="btn" id="saveInfo">Save details</button>`;
-  $("#saveInfo").onclick = quiet(async () => {
-    P = await putJSON(`/api/projects/${P.id}`, { brand: $("#brand").value, info: $("#info").value }); loadList(); toast("Details saved");
+function renderFoot() {
+  if (!$("#foot")) return;
+  const { done } = progress();
+  const isScript = step === 1;
+  const canNext = isScript ? !!(draft && draft.lines.length) : done[step];
+  const last = step === 5;
+  $("#foot").innerHTML = `${step > 0 ? `<button class="pill ghost" id="prev">${t("back")}</button>` : "<span></span>"}
+    <span class="foot-hint">${!canNext && !last ? t("hint_" + STEP_KEYS[step]) : ""}</span>
+    ${last ? `<button class="pill ghost" id="toHome">${t("my_ads")}</button>`
+      : `<button class="pill dark" id="next" ${canNext ? "" : "disabled"}>${isScript && dirty ? t("save_continue") : t("continue")}</button>`}`;
+  if ($("#prev")) $("#prev").onclick = () => goStep(step - 1);
+  if ($("#toHome")) $("#toHome").onclick = goHome;
+  if ($("#next")) $("#next").onclick = quiet(async () => {
+    if (isScript && dirty && !(await saveScript())) return;
+    goStep(step + 1);
   });
-  $("#morePhotos").onchange = quiet(async (e) => {
+}
+
+// ------------------------------------------------------------------ 1 · product
+function renderProduct() {
+  $("#body").innerHTML = `
+    <div class="photos">
+      ${P.photos.map((ph, k) => `<figure class="photo"><img src="${file(ph)}" alt="${t("photo")} ${k + 1}">
+        <button class="icon-btn x" data-delphoto="${k}" title="${t("remove_photo")}" aria-label="${t("remove_photo")} ${k + 1}">✕</button></figure>`).join("")}
+      <label class="add-photo" id="dropZone"><input type="file" id="photoIn" accept="image/*" multiple>
+        <span class="plus">+</span><span>${P.photos.length ? t("add_photos") : t("drop_photos")}</span></label>
+    </div>
+    <div class="fields">
+      <label>${t("brand")}<input id="brand" value="${esc(P.brand)}" placeholder="Hares"></label>
+      <label>${t("info")}<textarea id="info" rows="4" dir="auto" placeholder="${t("info_ph")}">${esc(P.info)}</textarea></label>
+    </div>`;
+  let saveTimer = null;
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(quiet(async () => {
+    if (!$("#brand") || ($("#brand").value === P.brand && $("#info").value === P.info)) return;
+    P = await putJSON(`/api/projects/${P.id}`, { brand: $("#brand").value, info: $("#info").value }); toast(t("saved"));
+  }), 400); };
+  $("#brand").oninput = save; $("#info").oninput = save;
+  const dz = $("#dropZone");
+  ["dragenter", "dragover"].forEach((e) => dz.addEventListener(e, () => dz.classList.add("over")));
+  ["dragleave", "drop"].forEach((e) => dz.addEventListener(e, () => dz.classList.remove("over")));
+  $("#photoIn").onchange = quiet(async (e) => {
+    if (!e.target.files.length) return;
     const fd = new FormData(); [...e.target.files].forEach((f) => fd.append("photos", f));
-    P = await api(`/api/projects/${P.id}/photos`, { method: "POST", body: fd }); renderProducts(); renderSteps(); toast("Photos added");
+    P = await api(`/api/projects/${P.id}/photos`, { method: "POST", body: fd }); renderAd(); toast(t("photos_added"));
   });
   $$("[data-delphoto]").forEach((b) => (b.onclick = quiet(async () => {
-    if (!(await confirmDelete("Remove this photo?", "Scenes you already made keep their images. New images won't use this photo."))) return;
-    P = await del(`/api/projects/${P.id}/photos/${b.dataset.delphoto}`); renderProducts(); renderSteps(); toast("Photo removed");
+    if (!(await confirmBox(t("remove_photo_q"), t("remove_photo_text"), t("remove")))) return;
+    P = await del(`/api/projects/${P.id}/photos/${b.dataset.delphoto}`); renderAd(); toast(t("photo_removed"));
   })));
 }
 
-// 2 · script
+// ------------------------------------------------------------------ 2 · script
 function renderScript() {
-  const el = $("#s-script");
   const running = P.script_st === "running";
-  const claudeTitle = CFG.keys.anthropic || CFG.mock ? "" : "Add ANTHROPIC_API_KEY to .env to use this";
-  let html = head(2, "Derja script", "Write the lines the way you'll say them, or let Claude draft them. Check that every word sounds Tunisian.",
-    `<div class="row"><button class="btn primary" id="ownScript" ${running ? "disabled" : ""}>Write my own</button>
-     <button class="btn" id="genScript" ${running || claudeTitle ? "disabled" : ""} title="${claudeTitle}">${P.script ? "Let Claude rewrite it" : "Let Claude write it"}</button></div>`);
-  html += `<div class="row">${badge(P.script_st)}</div>${P.script_err ? `<div class="err">${esc(P.script_err)}</div>` : ""}`;
+  const claudeOff = !(CFG.keys.anthropic || CFG.mock);
+  const body = $("#body");
   if (!draft) {
-    el.innerHTML = html + (running ? `<p class="muted">Claude is writing the script…</p>` : "");
+    body.innerHTML = `<div class="choices">
+      <button class="choice" id="ownScript" ${running ? "disabled" : ""}><b>${t("own_script")}</b><span>${t("own_script_sub")}</span></button>
+      <button class="choice" id="genScript" ${running || claudeOff ? "disabled" : ""}><b>${t("claude_script")}</b>
+        <span>${claudeOff ? t("claude_off") : t("claude_script_sub")}</span></button></div>
+      <div class="row">${badge(P.script_st)}${running ? `<span class="muted">${t("claude_writing")}</span>` : ""}</div>
+      ${P.script_err ? `<div class="err">${esc(P.script_err)}</div>` : ""}`;
   } else {
-    const lineOpts = (sel) => `<option value="">No voice</option>` + draft.lines.map((_, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>Line ${i + 1}</option>`).join("");
-    html += `
-      <h3 style="font-size:15px;margin:6px 0 10px">Voice lines</h3>
+    const lineOpts = (sel) => `<option value="">${t("no_voice")}</option>` + draft.lines.map((_, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${t("line")} ${i + 1}</option>`).join("");
+    body.innerHTML = `
       <div class="lines">${draft.lines.map((l, i) => `<div class="line-edit"><span class="n">${i + 1}</span>
-        <textarea class="rtl" data-line="${i}" rows="2" placeholder="${esc(LINE_HINTS[i] || "اكتب الجملة هنا بالدارجة…")}">${esc(l.text)}</textarea>
-        <button class="btn ghost warn icon" data-del-line="${i}" title="Delete line ${i + 1}" aria-label="Delete line ${i + 1}">✕</button></div>`).join("")}</div>
-      <button class="btn sm" id="addLine">Add line</button>
-      <details style="margin-top:18px" ${draft.scenes.some((s) => !s.image_prompt) ? "open" : ""}>
-        <summary style="cursor:pointer;font-weight:500">Scenes and actor <span class="muted">(${draft.scenes.length} scenes, in play order)</span></summary>
-        <label style="margin-top:12px">Actor, used in every scene<textarea data-k="actor_prompt" rows="2">${esc(draft.actor_prompt)}</textarea></label>
-        <div class="scene-edit-list">${draft.scenes.map((s, j) => `<div class="scene-edit">
-          <div class="top"><b>Scene ${j + 1}</b>
-            <select data-scene="${j}" data-f="type" aria-label="Scene type"><option value="talking" ${s.type === "talking" ? "selected" : ""}>Talking to camera</option><option value="broll" ${s.type === "broll" ? "selected" : ""}>Product shot</option></select>
-            <select data-scene="${j}" data-f="line" aria-label="Voice line">${lineOpts(s.line)}</select>
-            <button class="btn ghost icon" data-up="${j}" title="Move earlier" aria-label="Move scene ${j + 1} earlier" ${j === 0 ? "disabled" : ""}>↑</button>
-            <button class="btn ghost warn icon" data-del-scene="${j}" title="Delete scene" aria-label="Delete scene ${j + 1}">✕</button></div>
-          <label>What we see (English)<textarea data-scene="${j}" data-f="image_prompt" rows="2">${esc(s.image_prompt)}</textarea></label>
-          ${s.type === "broll" ? `<label>How it moves<textarea data-scene="${j}" data-f="motion_prompt" rows="1">${esc(s.motion_prompt)}</textarea></label>` : ""}
-          <div class="two"><label>On-screen text<input data-scene="${j}" data-f="overlay" value="${esc(s.overlay)}" placeholder="131 DT → 99 DT"></label>
-            ${s.type === "broll" && s.line === null ? `<label>Seconds<input data-scene="${j}" data-f="duration" type="number" step="0.5" min="1" max="10" value="${s.duration ?? 3}"></label>` : "<div></div>"}</div>
+        <textarea class="derja" data-line="${i}" rows="2" dir="rtl" placeholder="${esc(LINE_HINTS[i] || "اكتب الجملة هنا بالدارجة…")}">${esc(l.text)}</textarea>
+        <button class="icon-btn" data-del-line="${i}" title="${t("delete_line")}" aria-label="${t("delete_line")} ${i + 1}">✕</button></div>`).join("")}</div>
+      <div class="row"><button class="pill ghost sm" id="addLine">+ ${t("add_line")}</button>
+        <span class="spacer"></span>
+        <button class="link" id="ownScript">${t("restart_empty")}</button>
+        <button class="link" id="genScript" ${running || claudeOff ? "disabled" : ""} title="${claudeOff ? t("claude_off") : ""}">${t("claude_rewrite")}</button>
+        ${badge(P.script_st)}</div>
+      ${P.script_err ? `<div class="err">${esc(P.script_err)}</div>` : ""}
+      <details class="advanced">
+        <summary>${t("advanced")} <span class="muted">${t("advanced_sub", { n: draft.scenes.length })}</span></summary>
+        <label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr">${esc(draft.actor_prompt)}</textarea></label>
+        <div class="scene-edits">${draft.scenes.map((s, j) => `<div class="scene-edit">
+          <div class="se-top"><b>${t("scene")} ${j + 1}</b>
+            <select data-scene="${j}" data-f="type" aria-label="${t("scene_type")}">
+              <option value="talking" ${s.type === "talking" ? "selected" : ""}>${t("talking")}</option>
+              <option value="broll" ${s.type === "broll" ? "selected" : ""}>${t("broll")}</option></select>
+            <select data-scene="${j}" data-f="line" aria-label="${t("line")}">${lineOpts(s.line)}</select>
+            <button class="icon-btn" data-up="${j}" ${j === 0 ? "disabled" : ""} title="${t("move_up")}" aria-label="${t("move_up")}">↑</button>
+            <button class="icon-btn" data-del-scene="${j}" title="${t("delete_scene")}" aria-label="${t("delete_scene")}">✕</button></div>
+          <label>${t("what_we_see")}<textarea data-scene="${j}" data-f="image_prompt" rows="2" dir="ltr">${esc(s.image_prompt)}</textarea></label>
+          ${s.type === "broll" ? `<label>${t("how_moves")}<textarea data-scene="${j}" data-f="motion_prompt" rows="1" dir="ltr">${esc(s.motion_prompt)}</textarea></label>` : ""}
+          <div class="two"><label>${t("on_screen")}<input data-scene="${j}" data-f="overlay" value="${esc(s.overlay)}" placeholder="131 DT → 99 DT" dir="auto"></label>
+            ${s.type === "broll" && s.line === null ? `<label>${t("seconds")}<input data-scene="${j}" data-f="duration" type="number" step="0.5" min="1" max="10" value="${s.duration ?? 3}"></label>` : "<span></span>"}</div>
         </div>`).join("")}</div>
-        <button class="btn sm" id="addScene">Add product shot</button>
-      </details>
-      <div class="save-bar"><button class="btn primary" id="saveScript">Save script</button>
-        <span class="unsaved" id="dirty">${dirty ? "Unsaved changes" : ""}</span></div>`;
-    el.innerHTML = html;
+        <button class="pill ghost sm" id="addScene">+ ${t("add_broll")}</button>
+      </details>`;
   }
+  $("#ownScript").onclick = async () => {
+    if ((P.script || draft) && !(await confirmBox(t("empty_q"), t("empty_text"), t("start_empty")))) return;
+    draft = JSON.parse(JSON.stringify(OWN_TEMPLATE)); dirty = true; renderScript(); renderFoot();
+    const f = $("[data-line='0']"); if (f) f.focus();
+  };
   $("#genScript").onclick = quiet(async () => {
-    if (P.script && !(await confirmDelete("Replace your script?", "Claude writes a new script and your current lines are replaced."))) return;
+    if (P.script && !(await confirmBox(t("replace_q"), t("replace_text"), t("replace")))) return;
     await post(`/api/projects/${P.id}/script/generate`); dirty = false; await refresh();
   });
-  $("#ownScript").onclick = async () => {
-    if ((P.script || draft) && !(await confirmDelete("Start an empty script?", "Your current lines are replaced when you save."))) return;
-    draft = JSON.parse(JSON.stringify(OWN_TEMPLATE)); dirty = true; renderScript();
-    const first = $("[data-line='0']"); if (first) first.focus();
-  };
   if (!draft) return;
-  const mark = () => { dirty = true; $("#dirty").textContent = "Unsaved changes"; };
-  $$("[data-k]", el).forEach((x) => (x.oninput = () => { draft[x.dataset.k] = x.value; mark(); }));
-  $$("[data-line]", el).forEach((x) => (x.oninput = () => { draft.lines[+x.dataset.line].text = x.value; mark(); }));
-  $$("[data-scene]", el).forEach((x) => (x.oninput = x.onchange = (e) => {
+  const mark = () => { if (!dirty) { dirty = true; renderFoot(); } };
+  const rerender = () => { const open = $(".advanced") && $(".advanced").open; dirty = true; renderScript(); renderFoot(); if ($(".advanced")) $(".advanced").open = open; };
+  $$("[data-k]").forEach((x) => (x.oninput = () => { draft[x.dataset.k] = x.value; mark(); }));
+  $$("[data-line]").forEach((x) => (x.oninput = () => { draft.lines[+x.dataset.line].text = x.value; mark(); }));
+  $$("[data-scene]").forEach((x) => (x.oninput = x.onchange = (e) => {
     const s = draft.scenes[+x.dataset.scene], f = x.dataset.f;
     s[f] = f === "line" ? (x.value === "" ? null : +x.value) : f === "duration" ? +x.value : x.value;
     mark();
-    if (e.type === "change" && (f === "type" || f === "line")) renderScript(); // show/hide the matching fields
+    if (e.type === "change" && (f === "type" || f === "line")) rerender();
   }));
-  $$("[data-del-line]", el).forEach((b) => (b.onclick = () => {
+  $$("[data-del-line]").forEach((b) => (b.onclick = () => {
     const i = +b.dataset.delLine; draft.lines.splice(i, 1);
     draft.scenes = draft.scenes.filter((s) => !(s.type === "talking" && s.line === i));
     draft.scenes.forEach((s) => { if (s.line === i) s.line = null; else if (s.line > i) s.line--; });
-    dirty = true; renderScript();
+    rerender();
   }));
-  $$("[data-del-scene]", el).forEach((b) => (b.onclick = () => { draft.scenes.splice(+b.dataset.delScene, 1); dirty = true; renderScript(); }));
-  $$("[data-up]", el).forEach((b) => (b.onclick = () => {
-    const j = +b.dataset.up; [draft.scenes[j - 1], draft.scenes[j]] = [draft.scenes[j], draft.scenes[j - 1]]; dirty = true; renderScript();
-  }));
+  $$("[data-del-scene]").forEach((b) => (b.onclick = () => { draft.scenes.splice(+b.dataset.delScene, 1); rerender(); }));
+  $$("[data-up]").forEach((b) => (b.onclick = () => { const j = +b.dataset.up; [draft.scenes[j - 1], draft.scenes[j]] = [draft.scenes[j], draft.scenes[j - 1]]; rerender(); }));
   $("#addLine").onclick = () => {
     draft.lines.push({ text: "" });
     draft.scenes.push({ type: "talking", line: draft.lines.length - 1, image_prompt: DEFAULT_SCENE, motion_prompt: "", overlay: "", duration: 3 });
-    dirty = true; renderScript();
-    const inp = $(`[data-line='${draft.lines.length - 1}']`); if (inp) inp.focus();
+    rerender(); const inp = $(`[data-line='${draft.lines.length - 1}']`); if (inp) inp.focus();
   };
   $("#addScene").onclick = () => {
     draft.scenes.push({ type: "broll", line: null, image_prompt: "Close-up of the product from the photos, premium lighting", motion_prompt: "slow cinematic push-in", overlay: "", duration: 3 });
-    dirty = true; renderScript();
+    rerender();
   };
-  $("#saveScript").onclick = quiet(async () => {
-    const clean = { actor_prompt: draft.actor_prompt, lines: draft.lines.map((l) => ({ text: l.text })),
-      scenes: draft.scenes.map((s) => ({ type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration })) };
-    P = await putJSON(`/api/projects/${P.id}/script`, clean);
-    draft = JSON.parse(JSON.stringify(P.script)); dirty = false; renderAll(); toast("Script saved");
-  });
 }
 
-// 3 · voice
+async function saveScript() {
+  const clean = { actor_prompt: draft.actor_prompt, lines: draft.lines.map((l) => ({ text: l.text })),
+    scenes: draft.scenes.map((s) => ({ type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration })) };
+  try {
+    P = await putJSON(`/api/projects/${P.id}/script`, clean);
+    draft = JSON.parse(JSON.stringify(P.script)); dirty = false; toast(t("script_saved")); return true;
+  } catch (_) { return false; }
+}
+
+// ------------------------------------------------------------------ 3 · voice
 async function renderVoice() {
-  const el = $("#s-voice");
-  const h = head(3, "Voice", "Read each line out loud like a real ad. The AI changes the voice and keeps your Tunisian accent.");
-  if (!P.script) { el.innerHTML = h + locked("Save a script first. Its lines show up here, ready to record."); return; }
-  el.innerHTML = h + `
-    <label class="voice-picker">AI voice<select id="voiceSel"><option>Loading voices…</option></select></label>
-    <div class="prompts">${P.script.lines.map((l, i) => `<div class="prompt ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
-      <div class="say">${esc(l.text)}</div>
-      <div class="meta"><span class="num">Line ${i + 1}</span>${badge(l.st)}
-        <span class="upload-link">or upload a file<input type="file" accept="audio/*" data-up-audio="${i}" aria-label="Upload audio for line ${i + 1}"></span>
-        ${l.recording && l.st !== "running" ? `<button class="btn ghost sm" data-conv="${i}">Convert again</button>` : ""}</div>
-      <div class="rec-side" style="grid-row:2;grid-column:2"><button class="rec ${recLine === i ? "on" : ""}" data-rec="${i}" aria-label="${recLine === i ? "Stop recording" : `Record line ${i + 1}`}"></button>
-        <span class="${recLine === i ? "timer" : ""}" data-timer="${i}">${recLine === i ? "0:00" : l.recording ? "Record again" : "Record"}</span></div>
-      ${l.recording || l.converted ? `<div class="takes" style="grid-column:1/-1">
-        ${l.recording ? `<div class="take">Your recording<audio controls preload="none" src="${file(l.recording)}"></audio></div>` : ""}
-        ${l.converted ? `<div class="take">AI voice · ${l.duration.toFixed(1)} s<audio controls preload="none" src="${file(l.converted)}"></audio></div>` : ""}
-      </div>` : ""}
-      ${l.err ? `<div class="err" style="grid-column:1/-1">${esc(l.err)}</div>` : ""}</div>`).join("")}</div>`;
-  $$("[data-rec]", el).forEach((b) => (b.onclick = () => toggleRecord(+b.dataset.rec)));
-  $$("[data-conv]", el).forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/lines/${b.dataset.conv}/convert`))));
-  $$("[data-up-audio]", el).forEach((inp) => (inp.onchange = () => sendAudio(+inp.dataset.upAudio, inp.files[0], inp.files[0].name)));
+  const L = P.script.lines;
+  $("#body").innerHTML = `
+    <label class="voice-pick">${t("ai_voice")}<select id="voiceSel"><option>${t("loading")}</option></select></label>
+    <div class="prompts">${L.map((l, i) => `<div class="prompt ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
+      <div class="p-top"><span class="n">${i + 1}</span>${badge(l.st)}</div>
+      <p class="say" dir="rtl">${esc(l.text)}</p>
+      <div class="p-row">
+        <button class="rec" data-rec="${i}" aria-label="${t("record")} ${i + 1}"></button>
+        <span class="rec-label" data-timer="${i}">${l.recording ? t("record_again") : t("record")}</span>
+        <span class="spacer"></span>
+        ${l.recording ? `<div class="take"><small>${t("your_rec")}</small><audio controls preload="none" src="${file(l.recording)}"></audio></div>` : ""}
+        ${l.converted ? `<div class="take"><small>${t("ai_voice")} · ${l.duration.toFixed(1)} s</small><audio controls preload="none" src="${file(l.converted)}"></audio></div>` : ""}
+      </div>
+      <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="${i}"></label>
+        ${l.recording && l.st !== "running" ? `<button class="link" data-conv="${i}">${t("convert_again")}</button>` : ""}</div>
+      ${l.err ? `<div class="err">${esc(l.err)}</div>` : ""}</div>`).join("")}</div>`;
+  $$("[data-rec]").forEach((b) => (b.onclick = () => toggleRecord(+b.dataset.rec)));
+  $$("[data-conv]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/lines/${b.dataset.conv}/convert`))));
+  $$("[data-up-audio]").forEach((inp) => (inp.onchange = () => inp.files[0] && sendAudio(+inp.dataset.upAudio, inp.files[0], inp.files[0].name)));
   try {
     const voices = window.VOICES || (window.VOICES = await api("/api/voices"));
     const sel = $("#voiceSel"); if (!sel) return;
     const cur = P.voice_id || CFG.default_voice;
     sel.innerHTML = voices.map((v) => `<option value="${v.voice_id}" ${v.voice_id === cur ? "selected" : ""}>${esc(v.name)}</option>`).join("");
-    sel.onchange = quiet(async (e) => { P = await putJSON(`/api/projects/${P.id}`, { voice_id: e.target.value }); toast("Voice changed. Convert the lines again to hear it."); });
-    // The saved voice may be gone (for example the fake test-mode voice after switching to real mode): pick the first real one.
+    sel.onchange = quiet(async (e) => { P = await putJSON(`/api/projects/${P.id}`, { voice_id: e.target.value }); toast(t("voice_changed")); });
+    // A saved voice that no longer exists (e.g. the fake test-mode voice after switching to real mode): use the first real one.
     if (voices[0] && !voices.some((v) => v.voice_id === P.voice_id)) P = await putJSON(`/api/projects/${P.id}`, { voice_id: sel.value });
   } catch (_) {}
 }
@@ -354,13 +417,13 @@ async function toggleRecord(i) {
   if (recorder) { recorder.stop(); return; }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-  catch (e) { toast("The microphone isn't available. Allow it in the browser, or upload a file instead.", true); return; }
+  catch (e) { toast(t("no_mic"), true); return; }
   const chunks = [];
   recorder = new MediaRecorder(stream);
   recLine = i; recStart = Date.now();
   recorder.ondataavailable = (e) => chunks.push(e.data);
   recorder.onstop = async () => {
-    stream.getTracks().forEach((t) => t.stop());
+    stream.getTracks().forEach((tr) => tr.stop());
     clearInterval(recTick);
     const type = recorder.mimeType || "audio/webm";
     recorder = null; recLine = null;
@@ -368,100 +431,98 @@ async function toggleRecord(i) {
   };
   recorder.start();
   $$("[data-prompt]").forEach((p) => p.classList.toggle("is-rec", +p.dataset.prompt === i));
-  $$("[data-rec]").forEach((b) => {
-    const on = +b.dataset.rec === i;
-    b.classList.toggle("on", on); b.disabled = !on; b.setAttribute("aria-label", on ? "Stop recording" : "Record");
-  });
-  const t = $(`[data-timer='${i}']`); t.className = "timer";
-  recTick = setInterval(() => { const s = Math.floor((Date.now() - recStart) / 1000); t.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 250);
+  $$("[data-rec]").forEach((b) => { const on = +b.dataset.rec === i; b.classList.toggle("on", on); b.disabled = !on; b.setAttribute("aria-label", on ? t("stop") : t("record")); });
+  const lab = $(`[data-timer='${i}']`); lab.classList.add("timer");
+  const tick = () => { const s = Math.floor((Date.now() - recStart) / 1000); lab.textContent = `${t("stop")} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  tick(); recTick = setInterval(tick, 250);
 }
 async function sendAudio(i, blob, name) {
   const fd = new FormData(); fd.append("audio", blob, name);
-  try { await api(`/api/projects/${P.id}/lines/${i}/recording`, { method: "POST", body: fd }); toast(`Line ${i + 1} saved. Converting the voice…`); } catch (_) {}
+  try { await api(`/api/projects/${P.id}/lines/${i}/recording`, { method: "POST", body: fd }); toast(t("line_saved", { n: i + 1 })); } catch (_) {}
   quiet(refresh)();
 }
 
-// 4 · actor
+// ------------------------------------------------------------------ 4 · actor
 function renderActor() {
-  const el = $("#s-actor");
-  const h = head(4, "Actor", "One person appears in every scene. Make a new one until you like the face, then move on.");
-  if (!P.script) { el.innerHTML = h + locked("Save a script first."); return; }
   const a = P.actor;
-  el.innerHTML = h + `<div class="actor">
-    <div class="frame">${a.image ? `<img src="${file(a.image)}" alt="AI actor">` : "No actor yet"}</div>
-    <div><button class="btn primary" id="mkActor" ${a.st === "running" ? "disabled" : ""}>${a.image ? "Make a new actor" : "Make the actor"}</button>
-      <div style="margin-top:8px">${badge(a.st)}</div>
-      ${a.image ? `<p class="muted" style="max-width:40ch">Changing the actor later means making the scene images again.</p>` : ""}
+  $("#body").innerHTML = `<div class="actor">
+    <div class="frame big">${a.image ? `<img src="${file(a.image)}" alt="${t("step_actor")}">` : `<span>${a.st === "running" ? t("working") + "…" : t("no_actor")}</span>`}</div>
+    <div class="actor-side">
+      <button class="pill dark" id="mkActor" ${a.st === "running" ? "disabled" : ""}>${a.image ? t("new_actor") : t("make_actor")}</button>
+      <div>${badge(a.st)}</div>
+      <p class="muted">${t("actor_cost", { v: tnd(CFG.cost_image || 0.04) })}</p>
+      ${a.image ? `<p class="muted">${t("actor_note")}</p>` : ""}
       ${a.err ? `<div class="err">${esc(a.err)}</div>` : ""}</div></div>`;
   $("#mkActor").onclick = act(() => post(`/api/projects/${P.id}/actor`));
 }
 
-// 5 · scenes
+// ------------------------------------------------------------------ 5 · scenes
 function renderScenes() {
-  const el = $("#s-scenes");
-  const h = head(5, "Scenes", "Make each scene's image first and check the product looks right. Then make the moving clip.");
-  if (!P.script) { el.innerHTML = h + locked("Save a script first."); return; }
   const L = P.script.lines, S = P.script.scenes;
   const missingImg = S.filter((s) => !s.image && s.st_image !== "running").length;
   const missingClip = S.filter((s) => s.image && !s.clip && s.st_clip !== "running").length;
-  el.innerHTML = head(5, "Scenes", "Make each scene's image first and check the product looks right. Then make the moving clip.",
-    `<div class="row"><button class="btn" id="allImg" ${missingImg ? "" : "disabled"}>Make ${missingImg || "all"} missing image${missingImg === 1 ? "" : "s"}</button>
-     <button class="btn primary" id="allClip" ${missingClip ? "" : "disabled"}>Make ${missingClip || "all"} missing clip${missingClip === 1 ? "" : "s"}</button></div>`) +
-    (P.actor.image ? "" : `<div class="locked" style="margin-bottom:14px">Tip: make the actor first, so every scene shows the same person.</div>`) +
-    `<div class="scenes">${S.map((s, j) => {
+  const phase = S.every((s) => s.image) ? 2 : 1;
+  $("#body").innerHTML = `
+    <div class="phases">
+      <div class="phase ${phase === 1 ? "now" : "done"}"><span class="pn">1</span><span class="pt">${t("phase_images")}</span>
+        <button class="pill ${phase === 1 ? "dark" : "ghost"} sm" id="allImg" ${missingImg ? "" : "disabled"}>${missingImg ? t("make_n_images", { n: missingImg }) : t("all_images_done")}</button></div>
+      <div class="phase ${phase === 2 ? "now" : ""}"><span class="pn">2</span><span class="pt">${t("phase_clips")}</span>
+        <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? t("make_n_clips", { n: missingClip }) : t("all_clips_done")}</button></div>
+    </div>
+    <p class="muted">${phase === 1 ? t("check_product") : t("clips_slow")}</p>
+    <div class="scenes">${S.map((s, j) => {
       const line = s.line !== null ? L[s.line] : null;
       const needVoice = s.type === "talking" && !(line && line.converted);
-      return `<div class="scene">
-        <div class="top"><b>Scene ${j + 1}</b><span class="kind ${s.type}">${s.type === "talking" ? "Talking" : "Product shot"}</span></div>
-        <div class="said">${line ? esc(line.text) : `<span class="muted">No voice · ${s.duration} s</span>`}</div>
-        ${s.overlay ? `<div class="muted">On screen: ${esc(s.overlay)}</div>` : ""}
-        <div class="media"><div class="frame">${s.image ? `<img src="${file(s.image)}" alt="Scene ${j + 1} image">` : "Image"}</div>
-          <div class="frame">${s.clip ? `<video src="${file(s.clip)}" controls muted playsinline preload="metadata"></video>` : "Clip"}</div></div>
-        <div class="acts">
-          <div><button class="btn sm" data-img="${j}" ${s.st_image === "running" ? "disabled" : ""}>${s.image ? "Make image again" : "Make image"}</button>${badge(s.st_image)}</div>
-          <div><button class="btn sm" data-clip="${j}" ${!s.image || s.st_clip === "running" || needVoice ? "disabled" : ""}
-            title="${!s.image ? "Make the image first" : needVoice ? "Record and convert this line first" : ""}">${s.clip ? "Make clip again" : "Make clip"}</button>${badge(s.st_clip)}</div>
+      return `<article class="scene">
+        <div class="sc-top"><b>${t("scene")} ${j + 1}</b><span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span></div>
+        <p class="said" dir="rtl">${line ? esc(line.text) : `<span class="muted">${t("no_voice")} · ${s.duration} s</span>`}</p>
+        <div class="media">
+          <div class="frame">${s.image ? `<img src="${file(s.image)}" alt="${t("scene")} ${j + 1}">` : `<span>${s.st_image === "running" ? t("working") + "…" : t("image")}</span>`}</div>
+          <div class="frame">${s.clip ? `<video src="${file(s.clip)}" controls muted playsinline preload="metadata"></video>` : `<span>${s.st_clip === "running" ? t("working") + "…" : t("clip")}</span>`}</div>
         </div>
-        ${s.err ? `<div class="err">${esc(s.err)}</div>` : ""}</div>`;
+        <div class="sc-acts">
+          <span><button class="link" data-img="${j}" ${s.st_image === "running" ? "disabled" : ""}>${s.image ? t("redo_image") : t("make_image")}</button>${badge(s.st_image)}</span>
+          <span><button class="link" data-clip="${j}" ${!s.image || s.st_clip === "running" || needVoice ? "disabled" : ""}
+            title="${!s.image ? t("need_image") : needVoice ? t("need_voice") : ""}">${s.clip ? t("redo_clip") : t("make_clip")}</button>${badge(s.st_clip)}</span>
+        </div>
+        ${s.err ? `<div class="err">${esc(s.err)}</div>` : ""}</article>`;
     }).join("")}</div>`;
-  $$("[data-img]", el).forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.img}/image`))));
-  $$("[data-clip]", el).forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.clip}/clip`))));
+  $$("[data-img]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.img}/image`))));
+  $$("[data-clip]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.clip}/clip`))));
   $("#allImg").onclick = act(() => post(`/api/projects/${P.id}/images/all`));
   $("#allClip").onclick = act(() => post(`/api/projects/${P.id}/clips/all`));
 }
 
-// 6 · final video
-function renderFinal() {
-  const el = $("#s-final");
-  const h = head(6, "Video", "Joins every scene with your voice and the on-screen text. Music is optional; use only music you have the rights to.");
-  if (!P.script) { el.innerHTML = h + locked("Save a script first."); return; }
+// ------------------------------------------------------------------ 6 · video
+function renderVideo() {
   const f = P.final;
-  const ready = P.script.scenes.length && P.script.scenes.every((s) => s.clip);
   const byStep = {};
   P.costs.forEach((c) => { const k = c.step.replace(/\d+/g, "").replace(/\s+/g, " ").trim(); byStep[k] = (byStep[k] || 0) + c.usd; });
-  const rate = CFG.usd_to_tnd || 3;
-  el.innerHTML = h + `<div class="final">
-    <div>${f.video ? `<video src="${file(f.video)}" controls playsinline preload="metadata"></video>` : `<div class="frame" style="width:220px">Your ad shows here</div>`}</div>
-    <div style="flex:1;min-width:260px">
-      <div class="row" style="margin-bottom:14px">
-        ${P.music ? `<span class="muted">Music: ${esc(P.music.split("/").pop())}</span><button class="btn ghost warn sm" id="noMusic">Remove music</button>`
-          : `<span class="upload-link">Add background music<input type="file" id="music" accept="audio/*"></span>`}
-      </div>
-      <div class="row"><button class="btn primary" id="build" ${f.st === "running" || !ready ? "disabled" : ""} title="${ready ? "" : "Make every scene's clip first"}">${f.video ? "Build again" : "Build video"}</button>
-        ${f.video ? `<a class="btn" href="${file(f.video)}" download="${esc(P.name || "ad")}.mp4">Download MP4</a>` : ""}${badge(f.st)}</div>
-      ${!ready ? `<p class="muted">Every scene needs a clip before the video can be built.</p>` : ""}
+  const costName = (k) => { const key = "cost_" + k.replace(/[^a-z]+/gi, "_").toLowerCase(); const v = t(key); return v === key ? k : v; };
+  $("#body").innerHTML = `<div class="final">
+    <div class="player">${f.video ? `<video src="${file(f.video)}" controls playsinline preload="metadata"></video>` : `<div class="frame tall"><span>${f.st === "running" ? t("working") + "…" : t("video_here")}</span></div>`}</div>
+    <div class="final-side">
+      <div class="row">
+        <button class="pill dark" id="build" ${f.st === "running" ? "disabled" : ""}>${f.video ? t("build_again") : t("build")}</button>
+        ${f.video ? `<a class="pill ghost" href="${file(f.video)}" download="${esc(P.name || "ad")}.mp4">${t("download")}</a>` : ""}
+        ${badge(f.st)}</div>
       ${f.err ? `<div class="err">${esc(f.err)}</div>` : ""}
-      <h3 style="font-size:15px;margin:22px 0 6px">What this ad cost</h3>
-      <table class="cost-table">${Object.entries(byStep).map(([k, v]) => `<tr><td>${esc(k[0].toUpperCase() + k.slice(1))}</td><td>${(v * rate).toFixed(2)} TND</td></tr>`).join("")}
-        <tr class="total"><td>Total</td><td>${P.total_tnd.toFixed(2)} TND · $${P.total_usd.toFixed(2)}</td></tr></table>
-      <p class="muted">${CFG.mock ? "Test mode is free." : "Estimated from the rates in .env. Compare with your fal.ai and ElevenLabs bills."}</p>
+      <div class="music">${P.music ? `<span>♪ ${esc(P.music.split("/").pop())}</span><button class="link" id="noMusic">${t("remove")}</button>`
+        : `<label class="link file-link">+ ${t("add_music")}<input type="file" id="music" accept="audio/*"></label>`}
+        <small class="muted">${t("music_rights")}</small></div>
+      <h3>${t("cost_title")}</h3>
+      <table class="costs">${Object.entries(byStep).map(([k, v]) => `<tr><td>${esc(costName(k))}</td><td>${tnd(v)} ${t("cur")}</td></tr>`).join("")}
+        <tr class="total"><td>${t("total")}</td><td>${tnd(P.total_usd)} ${t("cur")} <small>$${P.total_usd.toFixed(2)}</small></td></tr></table>
+      <p class="muted">${CFG.mock ? t("cost_mock") : t("cost_note")}</p>
+      <p class="muted">${t("label_ai")}</p>
     </div></div>`;
   $("#build").onclick = act(() => post(`/api/projects/${P.id}/final`));
   if ($("#music")) $("#music").onchange = quiet(async (e) => {
+    if (!e.target.files[0]) return;
     const fd = new FormData(); fd.append("audio", e.target.files[0]);
-    P = await api(`/api/projects/${P.id}/music`, { method: "POST", body: fd }); renderFinal(); toast("Music added");
+    P = await api(`/api/projects/${P.id}/music`, { method: "POST", body: fd }); renderVideo(); toast(t("music_added"));
   });
-  if ($("#noMusic")) $("#noMusic").onclick = quiet(async () => { P = await del(`/api/projects/${P.id}/music`); renderFinal(); toast("Music removed"); });
+  if ($("#noMusic")) $("#noMusic").onclick = quiet(async () => { P = await del(`/api/projects/${P.id}/music`); renderVideo(); toast(t("music_removed")); });
 }
 
 boot();

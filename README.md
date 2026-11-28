@@ -1,4 +1,4 @@
-# Derja Ad Studio (internal version)
+# ad-studio (internal version)
 
 Makes a 9:16 video ad in Tunisian Derja from product photos:
 
@@ -9,7 +9,8 @@ Makes a 9:16 video ad in Tunisian Derja from product photos:
 5. **Scenes**: image of each scene (actor + the real product), then a lip-synced talking clip or a b-roll clip
 6. **Final video**: everything joined with voice, on-screen text and optional music, then download the MP4
 
-Each step can be redone on its own. The app also logs the cost of every ad.
+The app works one step at a time (Retour / Continuer), in **French or Arabic** (switch FR / ع in the top corner).
+Each step can be redone on its own, and the app logs the cost of every ad.
 
 ---
 
@@ -103,7 +104,7 @@ Click **✍ Write my own script**. You get 3 starter lines (hook → product →
 ## 8. Where things are saved
 
 Each ad is a folder in `projects/` (photos, recordings, voices, images, clips, final videos, `project.json`).
-To delete an ad, use **Delete ad** at the top of the ad, or the ✕ next to it in the list. This removes its whole folder
+To delete an ad, hover over its card on the home page and click the ✕. This removes its whole folder
 (photos, recordings, images, clips, videos) and can't be undone. You can also remove single product photos with the ✕ on each photo.
 
 ## 9. Problems

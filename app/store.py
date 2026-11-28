@@ -78,7 +78,21 @@ def list_projects() -> list[dict]:
     for f in sorted(PROJECTS_DIR.glob("*/project.json"), reverse=True):
         try:
             p = json.loads(f.read_text(encoding="utf-8"))
-            out.append({"id": p["id"], "name": p["name"], "brand": p.get("brand", ""), "created": p["created"]})
+            sc = p.get("script") or {}
+            lines, scenes = sc.get("lines", []), sc.get("scenes", [])
+            done = [
+                bool(p.get("photos")),
+                bool(sc),
+                bool(lines) and all(l.get("converted") for l in lines),
+                bool(p.get("actor", {}).get("image")),
+                bool(scenes) and all(s.get("clip") for s in scenes),
+                bool(p.get("final", {}).get("video")),
+            ]
+            thumb = p.get("actor", {}).get("image") or next((s["image"] for s in scenes if s.get("image")), "") \
+                or (p.get("photos") or [""])[0]
+            out.append({"id": p["id"], "name": p["name"], "brand": p.get("brand", ""), "created": p["created"],
+                        "done": done, "thumb": thumb, "video": p.get("final", {}).get("video", ""),
+                        "cost_usd": round(sum(c["usd"] for c in p.get("costs", [])), 3)})
         except Exception:
             continue
     return out

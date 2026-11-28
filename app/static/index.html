@@ -1,65 +1,48 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Derja Ad Studio</title>
+<title>ad-studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@200;300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="app">
-  <aside class="side">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <div><b>Derja Ad Studio</b><small id="mode"></small></div>
+<div class="glow" aria-hidden="true"></div>
+<header class="bar">
+  <a href="#" class="logo" id="logo" aria-label="ad-studio">
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+      <rect x="2" y="5" width="20" height="22" rx="7" fill="#1E1B18"/>
+      <path d="M10 12.5v7l6-3.5z" fill="#F7F6F3"/>
+      <path d="M25 9.5c2.4 1.8 3.6 4 3.6 6.5s-1.2 4.7-3.6 6.5" stroke="#E9A47A" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    </svg>
+    <span>ad-studio</span>
+  </a>
+  <div class="bar-mid" id="barMid"></div>
+  <div class="bar-end">
+    <div class="lang" role="group" aria-label="Langue / اللغة">
+      <button data-lang="fr" type="button">FR</button><button data-lang="ar" type="button">ع</button>
     </div>
-    <button class="btn primary wide" id="newBtn">New ad</button>
-    <nav id="projects" class="projects" aria-label="Your ads"></nav>
-    <div id="keys" class="keys"></div>
-  </aside>
+  </div>
+</header>
 
-  <main id="main" class="main">
-    <div class="welcome">
-      <h1>Make a video ad in Tunisian Derja</h1>
-      <p>Start a new ad, or open one from the list.</p>
-    </div>
-  </main>
-</div>
+<main id="main"></main>
 
-<dialog id="newDlg" class="dlg">
-  <form method="dialog" id="newForm">
-    <h2>New ad</h2>
-    <label>Ad name<input name="name" placeholder="Hares – baggy + compression pack" required></label>
-    <label>Brand<input name="brand" placeholder="Hares"></label>
-    <label>Products, prices and offer
-      <textarea name="info" rows="5" placeholder="baggy wa7dou b 49dt, compression b 39dt…  (Derja, Arabizi or French)"></textarea></label>
-    <div class="drop" id="drop">
-      <input type="file" name="photos" id="newPhotos" accept="image/*" multiple>
-      <span>Drop product photos here, or <u>browse</u></span>
-      <div class="drop-thumbs" id="dropThumbs"></div>
-    </div>
-    <div class="dlg-actions">
-      <button class="btn" value="cancel" formnovalidate>Cancel</button>
-      <button class="btn primary" value="ok" id="createBtn">Create ad</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="confirmDlg" class="dlg small">
+<dialog id="confirmDlg" class="dlg">
   <form method="dialog">
     <h2 id="confirmTitle"></h2>
     <p id="confirmText"></p>
     <div class="dlg-actions">
-      <button class="btn" value="cancel">Cancel</button>
-      <button class="btn danger" value="ok" id="confirmOk">Delete</button>
+      <button class="pill ghost" value="cancel" id="confirmCancel"></button>
+      <button class="pill danger" value="ok" id="confirmOk"></button>
     </div>
   </form>
 </dialog>
 
 <div id="toasts" class="toasts" aria-live="polite"></div>
+<script src="/i18n.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

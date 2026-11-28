@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config, generators, jobs, media, script_writer, store
 
-app = FastAPI(title="Derja Ad Studio")
+app = FastAPI(title="ad-studio")
 STATIC = Path(__file__).parent / "static"
 ALLOWED_IMG = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_AUDIO = {".webm", ".ogg", ".wav", ".mp3", ".m4a", ".mp4", ".aac"}
@@ -41,7 +41,8 @@ def get_config():
     return {"mock": config.MOCK_MODE, "ffmpeg": media.check_ffmpeg(),
             "keys": {"anthropic": bool(config.ANTHROPIC_API_KEY), "elevenlabs": bool(config.ELEVENLABS_API_KEY),
                      "fal": bool(config.FAL_KEY)},
-            "default_voice": config.ELEVENLABS_VOICE_ID, "usd_to_tnd": config.USD_TO_TND}
+            "default_voice": config.ELEVENLABS_VOICE_ID, "usd_to_tnd": config.USD_TO_TND,
+            "cost_image": config.COST["image"]}
 
 
 @app.get("/api/voices")
