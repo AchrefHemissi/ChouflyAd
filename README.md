@@ -269,6 +269,15 @@ The UI turns the code into a sentence in the person's language (`err_<code>` in 
 - In-progress protection lives in the server process: run **one** app process (one uvicorn worker) until it is moved
   to the database.
 
+### Trying cheaper lip-sync models
+
+`python -m app.cli compare-lipsync --list you@example.com` lists your ads and their ids. Then
+`python -m app.cli compare-lipsync --ad <id>` takes the first talking scene of that ad (its picture and 4–8 s
+of its voice), sends it to OmniHuman v1.5 (1080p and 720p), OmniHuman v2, HeyGen Avatar 6 and Kling Avatar v2
+Pro at the same time, and builds `compare/side_by_side.mp4` in the ad's folder with each model's name and price.
+It shows the cost and asks before sending anything (about $4–5 for all five). `--models v2,heygen` tries only
+some. To switch model afterwards, set `FAL_LIPSYNC_MODEL` (and `FAL_LIPSYNC_EXTRA`) in `.env`.
+
 ## 9. Problems
 
 | Problem | Fix |

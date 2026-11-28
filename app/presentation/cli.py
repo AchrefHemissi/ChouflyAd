@@ -17,7 +17,7 @@ import sys
 import time
 
 from .schemas import EMAIL_RE
-from ..services import accounts, costs, credits, legacy
+from ..services import accounts, costs, credits, legacy, projects
 
 
 def _ask_password() -> str:
@@ -131,6 +131,60 @@ def cmd_confirm_costs(a) -> int:
     return 0
 
 
+def cmd_compare_lipsync(a) -> int:
+    """Same scene, several lip-sync models, one side-by-side video."""
+    from ..services import compare
+    from ..services.errors import AppError
+    if a.list:
+        u = _user(a.list)
+        if not u:
+            print(f"No account with the email {a.list}.")
+            return 1
+        for s in projects.summaries_for(u["id"]):
+            print(f"  {s['id']}  {s['name']}")
+        return 0
+    if not a.ad:
+        print("Give the ad with --ad <id> (see them with --list <your email>).")
+        return 1
+    try:
+        p = projects.load(a.ad)
+    except Exception:  # noqa: BLE001
+        print(f"No ad with the id {a.ad}. See them with --list <your email>.")
+        return 1
+    names = list(compare.MODELS)
+    if a.models:
+        want = [m.strip().lower() for m in a.models.split(",")]
+        names = [n for n in names if any(w in n.lower() for w in want)]
+    try:
+        j = compare.pick_scene(p, a.scene)
+        folder = projects.pdir(a.ad) / "compare"
+        folder.mkdir(exist_ok=True)
+        secs = compare.test_audio(p, j, folder / "voice.mp3")      # local: nothing sent, nothing paid
+    except AppError as e:
+        print(f"Can't test this ad: {e.code} {e.params or ''}")
+        return 1
+    est = compare.estimate(secs, names)
+    print(f"Ad: {p['name']} · scene {j + 1} · {secs:.1f} s of voice\n")
+    for name, usd in est:
+        print(f"  {name:<32} ≈ ${usd:.2f}")
+    print(f"  {'total':<32} ≈ ${sum(u for _, u in est):.2f}  (billed by fal)\n")
+    if not a.yes and input("Go? type yes: ").strip().lower() not in ("yes", "y", "oui"):
+        print("Nothing sent.")
+        return 0
+    print("Sending to every model at once. This can take several minutes…")
+    try:
+        r = compare.run(a.ad, a.scene, names)
+    except AppError as e:
+        print(f"Stopped: {e.code} {e.params or ''}")
+        return 1
+    for name, f, err in r["results"]:
+        print(f"  {'✓' if f else '✗'} {name}" + (f"  ({err})" if err else ""))
+    if r["video"]:
+        print(f"\nSide by side: {r['video']}")
+        print(f"Each clip:    {r['folder']}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m app.cli", description="chouflyAd admin commands")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -157,6 +211,13 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("costs", help="what the AI providers cost us, per user")
     s.add_argument("--days", type=int, default=30)
     s.set_defaults(fn=cmd_costs)
+    s = sub.add_parser("compare-lipsync", help="try several lip-sync models on one scene of an ad, side by side")
+    s.add_argument("--ad", help="the ad's id")
+    s.add_argument("--scene", type=int, help="the talking scene to test (default: the first one)")
+    s.add_argument("--models", help="only these, e.g. 'v2,heygen' (default: all)")
+    s.add_argument("--list", metavar="EMAIL", help="list this account's ads and their ids")
+    s.add_argument("--yes", action="store_true", help="don't ask before sending")
+    s.set_defaults(fn=cmd_compare_lipsync)
     s = sub.add_parser("confirm-costs", help="check our fal costs against fal's billing records")
     s.add_argument("--days", type=int, default=2)
     s.set_defaults(fn=cmd_confirm_costs)
