@@ -1,0 +1,135 @@
+ChouflyAd — Proprietary Software License
+Copyright © 2026 ChouflyAd. All rights reserved.
+
+English version below the French one. Les deux versions ont la même valeur.
+
+====================================================================
+VERSION FRANÇAISE
+====================================================================
+
+1. Propriété
+Ce logiciel, y compris son code source, son code objet, son
+architecture, ses prompts, ses modèles de texte, sa documentation,
+son design, ses textes, ses images, son logo et le nom « chouflyAd »
+(ensemble, le « Logiciel »), est la propriété exclusive de ChouflyAd.
+Il est protégé notamment par la loi tunisienne n° 94-36 du 24 février
+1994 relative à la propriété littéraire et artistique, telle que
+modifiée, et par les conventions internationales.
+
+2. Aucun droit accordé
+Aucune licence ni aucun droit n'est accordé, de façon expresse ou
+implicite, du seul fait que vous avez accès au Logiciel ou à ce dépôt.
+Sans l'accord préalable et écrit de ChouflyAd, il est interdit de :
+  a) copier, reproduire ou télécharger tout ou partie du Logiciel ;
+  b) le modifier, l'adapter, le traduire ou créer des œuvres dérivées ;
+  c) le distribuer, le publier, le vendre, le louer, le prêter, le
+     concéder en sous-licence ou le mettre à disposition d'un tiers ;
+  d) l'utiliser, l'héberger ou l'exploiter, à titre commercial ou non,
+     y compris pour offrir un service à des tiers ;
+  e) l'utiliser pour concevoir, développer ou améliorer un produit ou
+     un service concurrent ;
+  f) le décompiler, le désassembler ou en extraire le fonctionnement,
+     sauf dans les cas où la loi l'autorise expressément ;
+  g) l'utiliser pour entraîner, ajuster ou évaluer un modèle
+     d'intelligence artificielle ;
+  h) supprimer ou modifier les mentions de propriété ou de copyright.
+
+3. Accord écrit
+Toute utilisation exige un accord écrit signé par un représentant
+habilité de ChouflyAd, qui en précise l'étendue, la durée et les
+conditions. Un accès au dépôt, un échange de messages ou une
+contribution ne valent pas accord.
+
+4. Contributions
+Sauf accord écrit contraire, toute contribution au Logiciel (code,
+texte, design, idée) devient la propriété de ChouflyAd, et son auteur
+lui cède à titre exclusif les droits patrimoniaux correspondants, dans
+la mesure permise par la loi.
+
+5. Composants de tiers
+Le Logiciel utilise des bibliothèques et des services de tiers (listés
+notamment dans requirements.txt). Ils restent soumis à leurs propres
+licences et conditions ; la présente licence ne s'applique pas à eux.
+
+6. Absence de garantie
+Lorsqu'un accord écrit autorise son utilisation, et sauf stipulation
+contraire de cet accord, le Logiciel est fourni « en l'état », sans
+garantie d'aucune sorte.
+
+7. Violation
+Toute utilisation non autorisée constitue une contrefaçon et peut
+engager la responsabilité civile et pénale de son auteur. ChouflyAd se
+réserve le droit d'agir pour faire cesser l'atteinte et obtenir
+réparation.
+
+8. Droit applicable
+La présente licence est régie par le droit tunisien. Tout litige
+relève des tribunaux compétents de [ville à compléter], Tunisie.
+
+9. Contact
+Pour toute demande d'autorisation : [e-mail à compléter]
+
+====================================================================
+ENGLISH VERSION
+====================================================================
+
+1. Ownership
+This software, including its source code, object code, architecture,
+prompts, text templates, documentation, design, texts, images, logo
+and the name "chouflyAd" (together, the "Software"), is the exclusive
+property of ChouflyAd. It is protected in particular by Tunisian Law
+No. 94-36 of 24 February 1994 on literary and artistic property, as
+amended, and by international treaties.
+
+2. No rights granted
+No licence or right of any kind is granted, expressly or by
+implication, merely because you have access to the Software or to this
+repository. Without the prior written agreement of ChouflyAd, you may
+not:
+  a) copy, reproduce or download all or part of the Software;
+  b) modify, adapt, translate it or create derivative works;
+  c) distribute, publish, sell, rent, lend, sublicense it or make it
+     available to any third party;
+  d) use, host or operate it, commercially or not, including to offer
+     a service to others;
+  e) use it to design, build or improve a competing product or
+     service;
+  f) decompile, disassemble or reverse engineer it, except where the
+     law expressly allows it;
+  g) use it to train, fine-tune or evaluate an artificial
+     intelligence model;
+  h) remove or change any ownership or copyright notice.
+
+3. Written agreement
+Any use requires a written agreement signed by an authorised
+representative of ChouflyAd, stating its scope, duration and terms.
+Access to the repository, an exchange of messages or a contribution is
+not an agreement.
+
+4. Contributions
+Unless agreed otherwise in writing, any contribution to the Software
+(code, text, design, idea) becomes the property of ChouflyAd, and its
+author assigns to ChouflyAd, exclusively, the corresponding economic
+rights, to the extent the law allows.
+
+5. Third-party components
+The Software uses third-party libraries and services (listed in
+particular in requirements.txt). They remain under their own licences
+and terms; this licence does not apply to them.
+
+6. No warranty
+Where a written agreement allows its use, and unless that agreement
+says otherwise, the Software is provided "as is", without warranty of
+any kind.
+
+7. Infringement
+Any unauthorised use is an infringement and may make its author
+liable under civil and criminal law. ChouflyAd reserves the right to
+act to stop the infringement and to obtain compensation.
+
+8. Governing law
+This licence is governed by Tunisian law. Any dispute falls under the
+competent courts of [city to complete], Tunisia.
+
+9. Contact
+For any permission request: [email to complete]

@@ -311,3 +311,11 @@ storage (S3 / Cloudflare R2). The database part is already ready for that (Postg
 
 Payment (Konnect / Flouci credit packs), email verification and password reset by email, usage limits per account,
 a library of consenting Tunisian voice actors, and the final (lawyer-reviewed) version of the legal pages.
+
+## License
+
+Copyright © 2026 ChouflyAd. All rights reserved.
+
+This code is proprietary. No one may copy, modify, host, distribute or reuse it, in whole or in part,
+without a written agreement from ChouflyAd. See [LICENSE](LICENSE) (French and English).
+Third-party libraries keep their own licenses.

@@ -5,7 +5,7 @@ from pathlib import Path
 import requests
 
 from ..infrastructure import config
-from . import media, projects
+from . import media, projects, prompts
 from .errors import AppError, provider_error
 
 TIMEOUT = 600
@@ -130,11 +130,11 @@ def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
 def make_actor(pid: str) -> str:
     p = projects.load(pid)
     d = projects.pdir(pid)
-    prompt = p["script"]["actor_prompt"] + ", vertical portrait photo, plain background, looking at camera, photorealistic"
+    prompt = prompts.actor_image(p["script"])
     n = len(list((d / "images").glob("actor_*.jpg")))
     out = d / "images" / f"actor_{n}.jpg"
     if config.MOCK_MODE:
-        media.placeholder_image(out, "ACTOR: " + prompt, (40, 30, 60))
+        media.placeholder_image(out, "ACTOR (test mode)", (40, 30, 60))
     else:
         res = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, **config.FAL_IMAGE_EXTRA})
         _download(_first_image_url(res), out)
@@ -149,7 +149,7 @@ def make_scene_image(pid: str, j: int) -> str:
     n = len(list((d / "images").glob(f"scene{j}_*.jpg")))
     out = d / "images" / f"scene{j}_{n}.jpg"
     if config.MOCK_MODE:
-        media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}): {scene['image_prompt']}")
+        media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}, test mode)")
     else:
         refs = []
         if p["actor"]["image"]:
@@ -157,12 +157,7 @@ def make_scene_image(pid: str, j: int) -> str:
         refs += [_fal_url(pid, ph) for ph in p["photos"][:4]]
         if not refs:
             raise AppError("photos_first")
-        prompt = (
-            f"{scene['image_prompt'] or 'The same person wearing the product from the reference photos, Tunis street, natural light, medium shot'}. "
-            + ("The person must be exactly the same person as in the first reference image. " if p["actor"]["image"] else "")
-            + "Any clothing or product shown must match the product reference images exactly "
-              "(same cut, colour, seams, piping and details). Photorealistic, vertical 9:16 phone photo, no text, no logos."
-        )
+        prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]))
         res = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, **config.FAL_EDIT_EXTRA})
         _download(_first_image_url(res), out)
     projects.add_cost(pid, f"scene {j + 1} image", 0 if config.MOCK_MODE else config.COST["image"])
@@ -202,8 +197,7 @@ def make_scene_clip(pid: str, j: int) -> str:
         if config.MOCK_MODE:
             media.placeholder_clip(d / scene["image"], out, gen_secs)
         else:
-            prompt = (scene["motion_prompt"] or "slow cinematic camera push-in") + \
-                ", photorealistic, smooth motion, keep the clothes exactly as in the image"
+            prompt = prompts.scene_motion(scene)
             res = _fal(config.FAL_VIDEO_MODEL, {
                 "prompt": prompt, "image_url": _fal_url(pid, scene["image"]),
                 "duration": str(gen_secs), **config.FAL_VIDEO_EXTRA,

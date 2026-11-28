@@ -8,14 +8,15 @@ let recorder = null, recLine = null, recStart = 0, recTick = null;
 
 const STEP_KEYS = ["product", "script", "voice", "actor", "scenes", "video"];
 const STEP_TINT = ["sand", "lavender", "peach", "mint", "sky", "rose"];
-const DEFAULT_SCENE = "The same person wearing the product from the photos, sunny street in Tunis, natural light, medium shot, looking at the camera";
+// A starting script for "I'll write it myself". Empty prompts mean "use the server's defaults":
+// the prompts themselves stay on the server (app/services/prompts.py).
 const OWN_TEMPLATE = {
-  actor_prompt: "Photorealistic young Tunisian man, 25, athletic build, short dark hair, light beard, friendly confident expression, natural skin, shot on iPhone, natural daylight",
+  actor_prompt: "",
   lines: [{ text: "" }, { text: "" }, { text: "" }],
   scenes: [
-    { type: "talking", line: 0, image_prompt: DEFAULT_SCENE, motion_prompt: "", overlay: "", duration: 3 },
-    { type: "broll", line: 1, image_prompt: "Close-up of the product from the photos, premium lighting, clean background", motion_prompt: "slow cinematic orbit around the product", overlay: "", duration: 3 },
-    { type: "talking", line: 2, image_prompt: DEFAULT_SCENE, motion_prompt: "", overlay: "Commandi tawa", duration: 3 },
+    { type: "talking", line: 0, image_prompt: "", motion_prompt: "", overlay: "", duration: 3 },
+    { type: "broll", line: 1, image_prompt: "", motion_prompt: "", overlay: "", duration: 3 },
+    { type: "talking", line: 2, image_prompt: "", motion_prompt: "", overlay: "Commandi tawa", duration: 3 },
   ],
 };
 const LINE_HINTS = ["الـhook: جملة توقّف الناس من أول 3 ثواني…", "شنوّة المنتوج وعلاش هو باهي…", "السوم والعرض… واعمل commande توّا!"];
@@ -491,7 +492,7 @@ function renderScript() {
       ${P.script_err ? `<div class="err" role="alert">${esc(errText(P.script_err))}</div>` : ""}
       <details class="advanced">
         <summary>${t("advanced")} <span class="muted">${t("advanced_sub", { n: draft.scenes.length })}</span></summary>
-        <label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr">${esc(draft.actor_prompt)}</textarea></label>
+        <label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></label>
         <div class="scene-edits">${draft.scenes.map((s, j) => `<div class="scene-edit">
           <div class="se-top"><b>${t("scene")} ${j + 1}</b>
             <select data-scene="${j}" data-f="type" aria-label="${t("scene_type")}">
@@ -500,8 +501,8 @@ function renderScript() {
             <select data-scene="${j}" data-f="line" aria-label="${t("line")}">${lineOpts(s.line)}</select>
             <button class="icon-btn" data-up="${j}" ${j === 0 ? "disabled" : ""} title="${t("move_up")}" aria-label="${t("move_up")}">↑</button>
             <button class="icon-btn" data-del-scene="${j}" title="${t("delete_scene")}" aria-label="${t("delete_scene")}">✕</button></div>
-          <label>${t("what_we_see")}<textarea data-scene="${j}" data-f="image_prompt" rows="2" dir="ltr">${esc(s.image_prompt)}</textarea></label>
-          ${s.type === "broll" ? `<label>${t("how_moves")}<textarea data-scene="${j}" data-f="motion_prompt" rows="1" dir="ltr">${esc(s.motion_prompt)}</textarea></label>` : ""}
+          <label>${t("what_we_see")}<textarea data-scene="${j}" data-f="image_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(s.image_prompt)}</textarea></label>
+          ${s.type === "broll" ? `<label>${t("how_moves")}<textarea data-scene="${j}" data-f="motion_prompt" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc(s.motion_prompt)}</textarea></label>` : ""}
           <div class="two"><label>${t("on_screen")}<input data-scene="${j}" data-f="overlay" value="${esc(s.overlay)}" placeholder="131 DT → 99 DT" dir="auto"></label>
             ${s.type === "broll" && s.line === null ? `<label>${t("seconds")}<input data-scene="${j}" data-f="duration" type="number" step="0.5" min="1" max="10" value="${s.duration ?? 3}"></label>` : "<span></span>"}</div>
         </div>`).join("")}</div>
@@ -538,11 +539,11 @@ function renderScript() {
   $$("[data-up]").forEach((b) => (b.onclick = () => { const j = +b.dataset.up; [draft.scenes[j - 1], draft.scenes[j]] = [draft.scenes[j], draft.scenes[j - 1]]; rerender(); }));
   $("#addLine").onclick = () => {
     draft.lines.push({ text: "" });
-    draft.scenes.push({ type: "talking", line: draft.lines.length - 1, image_prompt: DEFAULT_SCENE, motion_prompt: "", overlay: "", duration: 3 });
+    draft.scenes.push({ type: "talking", line: draft.lines.length - 1, image_prompt: "", motion_prompt: "", overlay: "", duration: 3 });
     rerender(); const inp = $(`[data-line='${draft.lines.length - 1}']`); if (inp) inp.focus();
   };
   $("#addScene").onclick = () => {
-    draft.scenes.push({ type: "broll", line: null, image_prompt: "Close-up of the product from the photos, premium lighting", motion_prompt: "slow cinematic push-in", overlay: "", duration: 3 });
+    draft.scenes.push({ type: "broll", line: null, image_prompt: "", motion_prompt: "", overlay: "", duration: 3 });
     rerender();
   };
 }

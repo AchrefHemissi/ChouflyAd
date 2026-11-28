@@ -41,7 +41,7 @@ Return ONLY valid JSON, no markdown, with this shape:
 """
 
 MOCK_SCRIPT = {
-    "actor_prompt": "Photorealistic young Tunisian man, 25, athletic build, short dark fade haircut, light beard, confident friendly expression, natural skin texture, shot on iPhone, natural daylight",
+    "actor_prompt": "",
     "lines": [
         {"text": "إذا تحب تكون لابس حاجة موش كيف الناس الكل… ركّز معايا شوية."},
         {"text": "الـbaggy متاع Hares… تحفة فنية بكل معنى الكلمة."},
@@ -51,13 +51,13 @@ MOCK_SCRIPT = {
         {"text": "الكمية محدودة والعباد هابطة على الپاك… اعمل commande توّا!"},
     ],
     "scenes": [
-        {"type": "talking", "line": 0, "image_prompt": "The same man wearing black baggy pants and black short-sleeve compression t-shirt, standing in a sunny street of Tunis medina, white walls and blue doors, medium shot, looking at camera", "motion_prompt": "", "overlay": "", "duration": 3},
-        {"type": "broll", "line": None, "image_prompt": "Close-up of legs walking in black baggy pants with light grey curved contour piping, Tunis medina street, golden hour", "motion_prompt": "slow motion tracking shot of the legs walking, fabric flowing", "overlay": "", "duration": 2.5},
-        {"type": "talking", "line": 1, "image_prompt": "The same man, full body, black baggy pants with light grey piping, Sidi Bou Said background, natural light", "motion_prompt": "", "overlay": "BAGGY – 49 DT", "duration": 3},
-        {"type": "broll", "line": 2, "image_prompt": "Detail of black baggy pants fabric and light grey contour piping, soft studio light", "motion_prompt": "slow orbit around the pants, macro detail", "overlay": "", "duration": 3},
-        {"type": "broll", "line": 3, "image_prompt": "The same man in a dark modern gym wearing a black long-sleeve compression shirt, dramatic side light, slight sweat", "motion_prompt": "he does a slow pull-up, camera slowly pushes in", "overlay": "39 DT / 43 DT", "duration": 3},
-        {"type": "talking", "line": 4, "image_prompt": "The same man in the full outfit, black baggy and black compression shirt, modern Tunis cafe terrace, smiling at camera", "motion_prompt": "", "overlay": "131 DT → 99 DT", "duration": 3},
-        {"type": "talking", "line": 5, "image_prompt": "The same man close to the camera, urban Tunis street at sunset, urgent friendly expression", "motion_prompt": "", "overlay": "Commandi tawa", "duration": 3},
+        {"type": "talking", "line": 0, "image_prompt": "", "motion_prompt": "", "overlay": "", "duration": 3},
+        {"type": "broll", "line": None, "image_prompt": "", "motion_prompt": "", "overlay": "", "duration": 2.5},
+        {"type": "talking", "line": 1, "image_prompt": "", "motion_prompt": "", "overlay": "BAGGY – 49 DT", "duration": 3},
+        {"type": "broll", "line": 2, "image_prompt": "", "motion_prompt": "", "overlay": "", "duration": 3},
+        {"type": "broll", "line": 3, "image_prompt": "", "motion_prompt": "", "overlay": "39 DT / 43 DT", "duration": 3},
+        {"type": "talking", "line": 4, "image_prompt": "", "motion_prompt": "", "overlay": "131 DT → 99 DT", "duration": 3},
+        {"type": "talking", "line": 5, "image_prompt": "", "motion_prompt": "", "overlay": "Commandi tawa", "duration": 3},
     ],
 }
 
