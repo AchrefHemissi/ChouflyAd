@@ -160,7 +160,11 @@ PUSH_IN = 0.04          # a slow 4 % push-in during every talking shot, so no sh
 MAX_SLOW = 1.5          # a product shot may be slowed down this much to cover its line (else it loops)
 
 
-LABEL_H, CAPTION_Y, CAPTION_LOW = 0.075, 0.70, 0.81    # label height; subtitle line, and its lower fallback
+# Heights, in fractions of the 9:16 frame. The label (a price) and a subtitle line, and the places they may go.
+LABEL_H, CAPTION_H = 0.075, 0.05
+CAPTION_Y, CAPTION_LOW = 0.70, 0.78
+TOP_SAFE, BOTTOM_SAFE = 0.07, 0.84      # TikTok / Reels draw their own buttons and captions outside this
+GAP = 0.015
 
 
 def framed(band: tuple[float, float] | None, zoom: float | None) -> tuple[float, float] | None:
@@ -174,20 +178,33 @@ def framed(band: tuple[float, float] | None, zoom: float | None) -> tuple[float,
     return max(0.0, min(out)), min(1.0, max(out))
 
 
+def _clear(y: float, h: float, busy: list[tuple[float, float]]) -> bool:
+    """True if a band from y to y+h stays inside the safe area and touches none of the busy bands."""
+    if y < TOP_SAFE or y + h > BOTTOM_SAFE:
+        return False
+    return all(y + h + GAP <= a or y >= b + GAP for a, b in busy)
+
+
 def places(band: tuple[float, float] | None, talking: bool) -> tuple[float, float]:
-    """Where the label (a price) and the subtitles go so that neither covers the face.
-    The label stays near the top when the face leaves room, otherwise it goes just under the chin;
-    the subtitles go lower if the face reaches them."""
+    """Where the label (a price) and the subtitles go: never on the face, never on each other, never
+    under the app's own buttons. Returns (label top, subtitle top), in fractions of the frame height.
+
+    The subtitles keep their line unless the face reaches it. The label then takes the first free
+    place among: the top, just under the chin, just above the subtitles."""
     if band is None and talking:
         band = (0.08, 0.32)              # no face found in a talking scene: assume the usual place
-    label = 0.10
-    if band and band[0] < label + LABEL_H + 0.02:          # the face is up there
-        under = band[1] + 0.03
-        label = under if under + LABEL_H < CAPTION_Y - 0.02 else 0.10
-    caption = CAPTION_Y
-    if band and band[1] > CAPTION_Y - 0.02 and band[0] < CAPTION_Y + 0.08:
-        caption = CAPTION_LOW
-    return round(label, 3), caption
+    face = [band] if band else []
+    caption = next((y for y in (CAPTION_Y, CAPTION_LOW) if _clear(y, CAPTION_H, face)), CAPTION_LOW)
+    busy = face + [(caption, caption + CAPTION_H)]
+    spots = [0.10]
+    if band:
+        spots += [band[1] + GAP * 2, band[0] - LABEL_H - GAP * 2]    # under the chin, above the head
+    spots += [caption - LABEL_H - GAP * 2]                           # just above the subtitles
+    for y in spots:
+        if _clear(y, LABEL_H, busy):
+            return round(y, 3), caption
+    # nowhere free (a face filling the frame): keep it off the subtitles at least, at the top
+    return 0.10 if _clear(0.10, LABEL_H, [(caption, caption + CAPTION_H)]) else round(TOP_SAFE, 3), caption
 
 
 def _frames(secs: float) -> float:

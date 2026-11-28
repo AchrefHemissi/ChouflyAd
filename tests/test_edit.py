@@ -52,7 +52,25 @@ def test_labels_and_subtitles_never_cover_the_face():
     # a face low in the frame (sitting on a bench): the top is free
     assert assemble.places((0.25, 0.36), talking=True)[0] == 0.10
     # a face reaching the subtitle line: subtitles go lower
-    assert assemble.places((0.50, 0.72), talking=True)[1] == assemble.CAPTION_LOW
+    assert assemble.places((0.50, 0.70), talking=True)[1] == assemble.CAPTION_LOW
     # a close-up moves the face: its band is worked out after the zoom
     top, bottom = assemble.framed((0.13, 0.29), assemble.CLOSE_UP)
     assert top < 0.13 and bottom >= 0.28
+
+
+def test_the_label_never_sits_on_the_subtitles_or_the_face():
+    """Every face position, every kind of scene: the price label and the subtitles never touch,
+    and wherever the frame leaves room, neither touches the face."""
+    over = lambda a, b: a[0] < b[1] and b[0] < a[1]
+    for talking in (True, False):
+        for top in [x / 100 for x in range(0, 80, 2)]:
+            for size in (0.10, 0.16, 0.24):
+                face = (top, min(1.0, top + size))
+                label_y, cap_y = assemble.places(face, talking)
+                label = (label_y, label_y + assemble.LABEL_H)
+                cap = (cap_y, cap_y + assemble.CAPTION_H)
+                assert not over(label, cap), (face, label, cap)
+                assert label[0] >= assemble.TOP_SAFE - 1e-9 and cap[1] <= assemble.BOTTOM_SAFE + 1e-9
+                # the usual faces (in the upper two thirds, a normal size) are always left clear
+                if face[1] <= 0.62:
+                    assert not over(label, face) and not over(cap, face), (face, label, cap)
