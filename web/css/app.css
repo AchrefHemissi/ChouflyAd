@@ -336,3 +336,6 @@ body.pro.folded .side-slot .credit-pill span{display:none}
 .price-list{border-collapse:collapse;font-size:14px;min-width:280px}
 .price-list td{padding:4px 0;border-bottom:1px solid var(--line-2)}
 .price-list td+td{text-align:end;padding-inline-start:16px;white-space:nowrap}
+.buy-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.buy{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:118px;padding:9px 12px;border:1px solid var(--line-2);border-radius:12px;background:#fff}
+.buy b{font-weight:500;font-size:14px}.buy span{font-size:13.5px;font-variant-numeric:tabular-nums}.buy small{color:var(--muted);font-size:12.5px}

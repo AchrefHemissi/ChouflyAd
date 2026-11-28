@@ -222,23 +222,17 @@ function renderSettings() {
   const C = CREDITS || { balance: 0, held: 0, ads_left: 0, grants: [] };
   const packs = (CFG.credits && CFG.credits.packs) || {}, pr = PRICE();
   const until = (ts) => new Date(ts * 1000).toLocaleDateString(LOCALE());
+  const live = C.grants.filter((g) => !g.expired && g.left > 0);
+  const expiry = live.length ? Math.min(...live.map((g) => g.expires_at)) : 0;   // the first credits to expire
+  const trialLeft = live.some((g) => g.pack === "essai");
   m.innerHTML = `
     <h1 class="set-title">${t("settings")}</h1>
     <section class="set-sec" id="credBox" aria-labelledby="secCred">
       <h2 id="secCred">${t("credits_title")}</h2>
-      ${row(t("credits_balance"), C.held ? t("credits_held", { n: C.held }) : "",
+      ${row(t("credits_balance"), [expiry ? t("valid_until", { d: until(expiry) }) : "", trialLeft ? t("trial_mark") : ""].filter(Boolean).join(" · "),
         `<div class="cred-wrap"><span class="cred-big">${cr(C.balance)}</span><span class="set-val">${t("ads_left", { n: C.ads_left })}</span></div>`)}
-      ${row(t("credits_packs"), t("trial_mark"), C.grants.length ? `<ul class="packs">${C.grants.slice().reverse().map((g) => `<li class="${g.expired ? "gone" : ""}">
-          <b>${t("pack_" + g.pack)}</b><span>${g.left} / ${g.credits}</span>
-          <small>${g.expired ? t("expired") : t("valid_until", { d: until(g.expires_at) })}</small></li>`).join("")}</ul>` : `<span class="set-val">${t("no_packs")}</span>`)}
-      ${row(t("credits_prices"), t("credits_refund_note"), `<table class="price-list">
-          <tr><td>${t("price_voice")}</td><td>${cr(pr.voice_line)}</td></tr>
-          <tr><td>${t("price_image")}</td><td>${cr(pr.image)}</td></tr>
-          <tr><td>${t("price_talking")}</td><td>${cr(pr.talking_per_sec)}</td></tr>
-          <tr><td>${t("price_broll")}</td><td>${cr(pr.broll_5)} / ${cr(pr.broll_10)}</td></tr>
-          <tr><td>${t("price_video")}</td><td>${t("free")}</td></tr></table>`)}
-      ${row(t("buy_title"), t("buy_soon"), `<ul class="packs buy">${["starter", "pro", "agence"].filter((k) => packs[k]).map((k) => `<li>
-          <b>${t("pack_" + k)}</b><span>${cr(packs[k].credits)}</span><small>${packs[k].price_tnd} TND · ${t("ads_left", { n: Math.floor(packs[k].credits / (CFG.credits.per_ad || 100)) })}</small></li>`).join("")}</ul>`)}
+      ${row(t("buy_title"), t("buy_soon"), `<div class="buy-row">${["starter", "pro", "agence"].filter((k) => packs[k]).map((k) => `<div class="buy">
+          <b>${t("pack_" + k)}</b><span>${cr(packs[k].credits)}</span><small>${packs[k].price_tnd} TND</small></div>`).join("")}</div>`)}
     </section>
     <section class="set-sec" aria-labelledby="secLook">
       <h2 id="secLook">${t("appearance")}</h2>
@@ -290,6 +284,7 @@ function renderSettings() {
 // #settings    -> settings (appearance and account)
 // #<id>/<n>    -> ad <id>, step n (1-6)
 function route(keep = false) {
+  if (!ME || !CFG.credits) return;        // still starting: boot() calls route() once the user is loaded
   const [id, n] = location.hash.slice(1).split("/");
   if (!id) { P = null; clearTimeout(timer); drawSide(); renderHome(); return; }
   refreshCredits();                       // the balance may have changed (another tab, a step that finished)
