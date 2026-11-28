@@ -26,6 +26,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 .glow{position:fixed;inset:-20vh auto auto -10vw;width:70vw;height:70vh;pointer-events:none;z-index:0;
   background:radial-gradient(closest-side,rgba(249,206,170,.55),rgba(249,206,170,0));filter:blur(30px)}
 [dir=rtl] .glow{inset:-20vh -10vw auto auto}
+.glow.follow{inset:0 auto auto 0;will-change:transform}
 header,main,dialog,.toasts{position:relative;z-index:1}
 
 /* ---------------------------------------------------------------- top bar */
