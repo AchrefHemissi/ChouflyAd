@@ -225,14 +225,16 @@ function renderSettings() {
   const live = C.grants.filter((g) => !g.expired && g.left > 0);
   const expiry = live.length ? Math.min(...live.map((g) => g.expires_at)) : 0;   // the first credits to expire
   const trialLeft = live.some((g) => g.pack === "essai");
+  // the plan shown: the latest pack bought or given, else the trial
+  const plan = live.filter((g) => g.pack !== "essai").sort((a, b) => b.created_at - a.created_at)[0] || live[0];
   m.innerHTML = `
     <h1 class="set-title">${t("settings")}</h1>
     <section class="set-sec" id="credBox" aria-labelledby="secCred">
       <h2 id="secCred">${t("credits_title")}</h2>
-      ${row(t("credits_balance"), [expiry ? t("valid_until", { d: until(expiry) }) : "", trialLeft ? t("trial_mark") : ""].filter(Boolean).join(" · "),
+      ${row(t("credits_balance"), trialLeft ? t("trial_mark") : "",
         `<div class="cred-wrap"><span class="cred-big">${cr(C.balance)}</span><span class="set-val">${t("ads_left", { n: C.ads_left })}</span></div>`)}
-      ${row(t("buy_title"), t("buy_soon"), `<div class="buy-row">${["starter", "pro", "agence"].filter((k) => packs[k]).map((k) => `<div class="buy">
-          <b>${t("pack_" + k)}</b><span>${cr(packs[k].credits)}</span><small>${packs[k].price_tnd} TND</small></div>`).join("")}</div>`)}
+      ${row(t("your_plan"), expiry ? t("valid_until", { d: until(expiry) }) : "",
+        `<div class="cred-wrap"><span class="plan-name">${plan ? t("pack_" + plan.pack) : "—"}</span><a class="link" href="/#pricing">${t("see_plans")}</a></div>`)}
     </section>
     <section class="set-sec" aria-labelledby="secLook">
       <h2 id="secLook">${t("appearance")}</h2>

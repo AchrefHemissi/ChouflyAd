@@ -135,3 +135,17 @@ def test_give_pack_command(client, user, capsys):
     assert cli.main(["give-pack", "--email", user["email"], "--pack", "agence"]) == 0
     assert "2000 credits" in capsys.readouterr().out
     assert balance(client) == 2100
+
+
+def test_homepage_prices_match_the_packs():
+    import re
+    from pathlib import Path
+
+    html = (Path(__file__).resolve().parents[1] / "web" / "index.html").read_text(encoding="utf-8")
+    plan = re.compile(r'data-i18n="pack_(\w+)"></h3>\s*<p class="plan-price">(.*?)</p>\s*<p class="plan-cr"><b>([\d ]+)</b>')
+    shown = {m.group(1): (m.group(2).strip(), int(m.group(3).replace(" ", ""))) for m in plan.finditer(html)}
+    assert set(shown) == set(credits.PACKS)
+    for pack, spec in credits.PACKS.items():
+        price, n = shown[pack]
+        assert n == spec["credits"], pack
+        assert price == f'{spec["price_tnd"]} TND' or (spec["price_tnd"] == 0 and "lp_free" in price), pack
