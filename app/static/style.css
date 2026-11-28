@@ -1,4 +1,4 @@
-/* ad-studio · calm, light, pastel. One soft colour per step; dark pills for the main action. */
+/* chouflyAd · calm, light, pastel. One soft colour per step; dark pills for the main action. */
 :root{
   --canvas:#F7F6F3; --paper:#FFFFFF; --ink:#1E1B18; --ink-2:#4A4540; --muted:#857E76; --line:#E6E1DA; --line-2:#EFEBE5;
   --sand:#F2E9DA; --lavender:#ECE4F4; --peach:#FBE4D2; --mint:#E0EFD8; --sky:#DAE8F4; --rose:#F6E0E2;
@@ -29,6 +29,8 @@ header,main,dialog,.toasts{position:relative;z-index:1}
 /* ---------------------------------------------------------------- top bar */
 .bar{display:flex;align-items:center;gap:16px;padding:18px 28px;max-width:1180px;margin:0 auto}
 .logo{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);font-weight:500;font-size:17px;letter-spacing:-.01em}
+.wordmark{font-weight:400;letter-spacing:-.02em;direction:ltr}
+.wordmark b{font-weight:600}
 .bar-mid{flex:1;display:flex;align-items:center;gap:12px;min-width:0;justify-content:center}
 .ad-name{flex:0 1 380px;min-width:0;text-align:center;font-size:16px;font-weight:500;background:transparent;border:1px solid transparent;border-radius:999px;padding:7px 14px}
 .ad-name:hover{border-color:var(--line)}

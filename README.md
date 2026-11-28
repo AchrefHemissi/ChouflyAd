@@ -1,4 +1,6 @@
-# ad-studio (internal version)
+# chouflyAd (internal version)
+
+Video ads in Tunisian Derja for e-commerce sellers. *Chouf* = look.
 
 Makes a 9:16 video ad in Tunisian Derja from product photos:
 

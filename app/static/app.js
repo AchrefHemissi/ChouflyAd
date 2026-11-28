@@ -1,4 +1,4 @@
-// ad-studio – UI (plain JavaScript, no build step). Texts live in i18n.js.
+// chouflyAd – UI (plain JavaScript, no build step). Texts live in i18n.js.
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

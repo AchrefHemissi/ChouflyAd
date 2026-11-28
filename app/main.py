@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config, generators, jobs, media, script_writer, store
 
-app = FastAPI(title="ad-studio")
+app = FastAPI(title="chouflyAd")
 STATIC = Path(__file__).parent / "static"
 ALLOWED_IMG = {".jpg", ".jpeg", ".png", ".webp"}
 ALLOWED_AUDIO = {".webm", ".ogg", ".wav", ".mp3", ".m4a", ".mp4", ".aac"}
