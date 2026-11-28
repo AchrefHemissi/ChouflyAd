@@ -28,15 +28,29 @@ def _omni(scene, acting, resolution=None):
     return a
 
 
-# name shown in the video -> (fal model, extra inputs from (scene, acting direction), price used when fal
-# can't tell us). Only models that take OUR picture and OUR voice: stock-presenter models can't be used.
+def infinitalk_frames(secs: float) -> int:
+    """InfiniteTalk makes 25 frames a second, in steps of 4 frames (+1), between 41 and 721:
+    enough frames to cover the whole voice."""
+    k = math.ceil((secs * 25 - 1) / 4)
+    return max(41, min(721, 4 * k + 1))
+
+
+# name shown in the video -> (fal model, extra inputs from (scene, acting direction, seconds of voice),
+# price per second used when fal can't tell us). Only models that take OUR picture and OUR voice:
+# stock-presenter models can't be used.
 MODELS = {
-    "OmniHuman v1.5 · 1080p (now)": ("fal-ai/bytedance/omnihuman/v1.5", lambda s, a: _omni(s, a, "1080p"), 0.16),
-    "OmniHuman v1.5 · 720p": ("fal-ai/bytedance/omnihuman/v1.5", lambda s, a: _omni(s, a, "720p"), 0.16),
-    "OmniHuman v2": ("bytedance/omnihuman/v2", lambda s, a: _omni(s, a), 0.105),
-    "HeyGen Avatar 6": ("heygen/avatar-6/image-to-video", lambda s, a: {"resolution": "1080p", "motion_prompt": a}, 0.10),
-    "Kling Avatar v2 Pro": ("fal-ai/kling-video/ai-avatar/v2/pro", lambda s, a: {"prompt": a}, 0.115),
+    "OmniHuman v1.5 · 1080p (now)": ("fal-ai/bytedance/omnihuman/v1.5", lambda s, a, t: _omni(s, a, "1080p"), 0.16),
+    "OmniHuman v1.5 · 720p": ("fal-ai/bytedance/omnihuman/v1.5", lambda s, a, t: _omni(s, a, "720p"), 0.16),
+    "OmniHuman v2": ("bytedance/omnihuman/v2", lambda s, a, t: _omni(s, a), 0.105),
+    "HeyGen Avatar 6": ("heygen/avatar-6/image-to-video", lambda s, a, t: {"resolution": "1080p", "motion_prompt": a}, 0.10),
+    "Kling Avatar v2 Pro": ("fal-ai/kling-video/ai-avatar/v2/pro", lambda s, a, t: {"prompt": a}, 0.115),
+    # open source (Apache 2.0). On fal it costs more than elsewhere (about $0.03-0.06/s at other hosts):
+    # this is only to judge the model; if we keep it, it runs on a cheaper host.
+    "InfiniteTalk · 720p (open source)": ("fal-ai/infinitalk", lambda s, a, t: {
+        "prompt": a, "resolution": "720p", "num_frames": infinitalk_frames(t), "acceleration": "regular"}, 0.40),
 }
+# what the same model costs per second at the cheapest host we know of, when it is not fal
+ELSEWHERE = {"InfiniteTalk · 720p (open source)": 0.06}
 
 
 def pick_scene(p: dict, n: int | None) -> int:
@@ -83,9 +97,11 @@ def estimate(secs: float, names: list[str]) -> list[tuple[str, float]]:
     out = []
     for name in names:
         model, _, fallback = MODELS[name]
-        price, unit, _ = costs.fal_price(model)
+        price, unit, source = costs.fal_price(model)
         if unit != "second" or price <= 0:
             price = fallback
+        elif model == "fal-ai/infinitalk" and "720p" in name:
+            price *= 2          # fal lists the 480p price; 720p is double
         out.append((name, round(price * secs, 3)))
     return out
 
@@ -111,7 +127,7 @@ def run(pid: str, n: int | None = None, names: list[str] | None = None) -> dict:
         model, extra, _ = MODELS[name]
         slot = "compare_" + "".join(c for c in name if c.isalnum())[:40]
         try:
-            res, rid = generators._fal(model, {"image_url": image_url, "audio_url": audio_url, **extra(scene, acting)},
+            res, rid = generators._fal(model, {"image_url": image_url, "audio_url": audio_url, **extra(scene, acting, secs)},
                                        pid, slot)
             out = folder / f"{slot[8:]}.mp4"
             generators._download(generators._video_url(res), out)
@@ -134,7 +150,7 @@ def run(pid: str, n: int | None = None, names: list[str] | None = None) -> dict:
 
 
 # ---------------------------------------------------------------- the side-by-side video
-TILE_W, TILE_H, LABEL = 432, 768, 92
+TILE_W, TILE_H, LABEL = 432, 768, 118
 
 
 def _label(name: str, cost: float, secs: float, dst: Path) -> Path:
@@ -146,6 +162,8 @@ def _label(name: str, cost: float, secs: float, dst: Path) -> Path:
     d.text((16, 12), name, font=media.font(size), fill=(255, 255, 255))
     per_ad = cost / secs * 18 if secs else 0        # ~18 s of talking in a 30-second ad
     d.text((16, 52), f"${cost:.2f} this test · ~${per_ad:.2f} per 30 s ad", font=media.font(20), fill=(249, 205, 168))
+    if name in ELSEWHERE:
+        d.text((16, 80), f"elsewhere: ~${ELSEWHERE[name] * 18:.2f} per 30 s ad", font=media.font(20), fill=(170, 220, 170))
     img.save(dst)
     return dst
 
@@ -168,7 +186,7 @@ def side_by_side(done: list[tuple[str, Path]], audio: Path, out: Path, prices: d
         parts.append(f"[{k}:v]scale={TILE_W}:{TILE_H}:force_original_aspect_ratio=decrease:flags=lanczos,"
                      f"pad={TILE_W}:{TILE_H}:(ow-iw)/2:(oh-ih)/2:color=0x181513,setsar=1,fps=30,"
                      f"tpad=stop_mode=clone:stop_duration=2[t{k}]")
-        parts.append(f"[{n + k}:v]scale={TILE_W}:{LABEL},setsar=1,fps=30[l{k}]")
+        parts.append(f"[{n + k}:v]scale={TILE_W}:{LABEL},setsar=1,fps=30[l{k}]")     # every label the same height
         parts.append(f"[t{k}][l{k}]vstack=inputs=2[c{k}]")
     for k in range(n, rows * cols):              # empty places in the last row
         parts.append(f"color=c=0x181513:s={TILE_W}x{TILE_H + LABEL}:r=30[c{k}]")
