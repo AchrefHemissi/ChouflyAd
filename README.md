@@ -103,7 +103,8 @@ Click **✍ Write my own script**. You get 3 starter lines (hook → product →
 ## 8. Where things are saved
 
 Each ad is a folder in `projects/` (photos, recordings, voices, images, clips, final videos, `project.json`).
-Back it up or delete old ones as you like.
+To delete an ad, use **Delete ad** at the top of the ad, or the ✕ next to it in the list. This removes its whole folder
+(photos, recordings, images, clips, videos) and can't be undone. You can also remove single product photos with the ✕ on each photo.
 
 ## 9. Problems
 

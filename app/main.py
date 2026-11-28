@@ -1,5 +1,7 @@
 """Web server. Run:  python run.py   then open http://127.0.0.1:8000"""
 import re
+import shutil
+import uuid
 from pathlib import Path
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
@@ -66,7 +68,7 @@ async def create(name: str = Form(""), brand: str = Form(""), info: str = Form("
         ext = Path(up.filename or "").suffix.lower()
         if ext not in ALLOWED_IMG:
             continue
-        dst = d / "uploads" / f"product_{k}{ext}"
+        dst = d / "uploads" / f"product_{uuid.uuid4().hex[:8]}{ext}"
         dst.write_bytes(await up.read())
         saved.append(str(dst.relative_to(d)))
     with store.edit(p["id"]) as pp:
@@ -104,12 +106,35 @@ async def add_photos(pid: str, photos: list[UploadFile] = File(...)):
     for k, up in enumerate(photos):
         ext = Path(up.filename or "").suffix.lower()
         if ext in ALLOWED_IMG:
-            dst = d / "uploads" / f"product_{start + k}{ext}"
+            dst = d / "uploads" / f"product_{uuid.uuid4().hex[:8]}{ext}"
             dst.write_bytes(await up.read())
             new.append(str(dst.relative_to(d)))
     with store.edit(pid) as pp:
         pp["photos"] += new
     return get_project(pid)
+
+
+@app.delete("/api/projects/{pid}/photos/{k}")
+def delete_photo(pid: str, k: int):
+    p = _get(pid)
+    if not 0 <= k < len(p["photos"]):
+        raise HTTPException(404, "Photo not found")
+    with store.edit(pid) as pp:
+        rel = pp["photos"].pop(k)
+        pp["fal_urls"].pop(rel, None)
+    f = store.pdir(pid) / rel
+    if f.is_file():
+        f.unlink()
+    return get_project(pid)
+
+
+@app.delete("/api/projects/{pid}")
+def delete_project(pid: str):
+    p = _get(pid)
+    if _busy(p):
+        raise HTTPException(409, "This ad is still generating. Wait for it to finish, then delete it.")
+    shutil.rmtree(store.pdir(pid))
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- script

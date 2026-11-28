@@ -4,34 +4,62 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Derja Ad Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header>
-  <div class="logo">Derja Ad Studio</div>
-  <div id="status" class="status"></div>
-</header>
-
-<div class="layout">
-  <aside>
-    <button class="primary wide" id="newBtn">+ New ad</button>
-    <form id="newForm" class="card hidden">
-      <label>Ad name<input name="name" placeholder="Hares – pack baggy + compression"></label>
-      <label>Brand<input name="brand" placeholder="Hares"></label>
-      <label>Products, prices, offer (Derja / Arabizi / French is fine)
-        <textarea name="info" rows="7" placeholder="baggy wa7dou b 49dt, compression ..."></textarea></label>
-      <label>Product photos<input type="file" name="photos" accept="image/*" multiple></label>
-      <button class="primary" type="submit">Create</button>
-    </form>
-    <h4>Your ads</h4>
-    <div id="projects"></div>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div><b>Derja Ad Studio</b><small id="mode"></small></div>
+    </div>
+    <button class="btn primary wide" id="newBtn">New ad</button>
+    <nav id="projects" class="projects" aria-label="Your ads"></nav>
+    <div id="keys" class="keys"></div>
   </aside>
 
-  <main id="main">
-    <div class="empty">Create a new ad or pick one on the left.</div>
+  <main id="main" class="main">
+    <div class="welcome">
+      <h1>Make a video ad in Tunisian Derja</h1>
+      <p>Start a new ad, or open one from the list.</p>
+    </div>
   </main>
 </div>
 
+<dialog id="newDlg" class="dlg">
+  <form method="dialog" id="newForm">
+    <h2>New ad</h2>
+    <label>Ad name<input name="name" placeholder="Hares – baggy + compression pack" required></label>
+    <label>Brand<input name="brand" placeholder="Hares"></label>
+    <label>Products, prices and offer
+      <textarea name="info" rows="5" placeholder="baggy wa7dou b 49dt, compression b 39dt…  (Derja, Arabizi or French)"></textarea></label>
+    <div class="drop" id="drop">
+      <input type="file" name="photos" id="newPhotos" accept="image/*" multiple>
+      <span>Drop product photos here, or <u>browse</u></span>
+      <div class="drop-thumbs" id="dropThumbs"></div>
+    </div>
+    <div class="dlg-actions">
+      <button class="btn" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn primary" value="ok" id="createBtn">Create ad</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirmDlg" class="dlg small">
+  <form method="dialog">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmText"></p>
+    <div class="dlg-actions">
+      <button class="btn" value="cancel">Cancel</button>
+      <button class="btn danger" value="ok" id="confirmOk">Delete</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
 <script src="/app.js"></script>
 </body>
 </html>
