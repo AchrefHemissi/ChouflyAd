@@ -130,6 +130,7 @@ section h2{font-size:clamp(30px,4vw,46px);margin-bottom:34px}
 
 /* ---------------------------------------------------------------- pricing */
 .lp-pricing{padding:110px 0 40px}
+.lp-pricing .pill{margin-top:30px}
 .lp-pricing-sub{color:var(--ink-2);font-weight:300;font-size:18px;margin:12px 0 34px;max-width:60ch}
 .plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
 .plan{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-card);padding:26px 24px 24px;display:flex;flex-direction:column;gap:6px}
@@ -140,10 +141,5 @@ section h2{font-size:clamp(30px,4vw,46px);margin-bottom:34px}
 .plan-note{color:var(--muted);font-size:13.5px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line-2)}
 .plan.free{background:linear-gradient(160deg,var(--mint),#F0F7EC);border-color:transparent}
 .plan.best{border-color:var(--ink);box-shadow:var(--shadow)}
-.always-free{margin:28px 0 30px;padding:22px 26px;border:1px dashed var(--line);border-radius:var(--r-box);max-width:640px}
-.always-free h3{font-size:18px;font-weight:400;margin-bottom:10px}
-.always-free ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.always-free li{display:flex;justify-content:space-between;gap:16px;font-size:15px;border-bottom:1px solid var(--line-2);padding-bottom:8px}
-.always-free li b{font-weight:500;color:var(--ok);white-space:nowrap}
 @media (max-width:900px){.plans{grid-template-columns:1fr 1fr}}
 @media (max-width:520px){.plans{grid-template-columns:1fr}}
