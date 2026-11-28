@@ -115,6 +115,9 @@ TRIAL_CREDITS = int(os.getenv("TRIAL_CREDITS", "160"))
 ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
 
 # --- Final video -----------------------------------------------------------
+# How long we wait for one fal result before telling the person to come back (fal keeps working;
+# the next click collects the result without paying again). 1080p talking clips can take minutes.
+FAL_WAIT = int(os.getenv("FAL_WAIT", "1500"))
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 # Final video encoding. CRF 17 is visually clean for faces and fabric; "medium" packs it better than "veryfast".
 VIDEO_CRF = os.getenv("VIDEO_CRF", "17")

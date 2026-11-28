@@ -55,6 +55,8 @@ const tnd = (usd) => (usd * (CFG.usd_to_tnd || 3)).toFixed(2);
 // --- credits: what the person spends (our provider cost stays on the admin page)
 const cr = (n) => t(n === 1 ? "credit_one" : "credits_n", { n });
 const PRICE = () => (CFG.credits && CFG.credits.price) || {};
+// same rule as the server: per started 10 seconds of recording, at least the price of one
+const voicePrice = (secs) => Math.max(PRICE().voice_line || 1, Math.ceil((secs || 0) / 10) * (PRICE().voice_line || 1));
 // The same rule as the server (services/credits.py): talking clips by the second, product shots 5 or 10 s.
 function clipPrice(j) {
   const s = P.script.scenes[j], line = s.line !== null ? P.script.lines[s.line] : null, p = PRICE();
@@ -648,7 +650,7 @@ async function renderVoice() {
         ${P.take ? `<div class="take"><small>${t("your_rec")}</small><audio controls preload="none" src="${file(P.take)}"></audio></div>` : ""}
       </div>
       ${P.take_new && takeState(L) !== "running" ? `<div class="confirm-row"><span>${t("listen_first")}</span>
-        <button class="pill dark sm" id="convTake">${t("convert_keep", { n: cr(PRICE().voice_line * L.length) })}</button></div>` : ""}
+        <button class="pill dark sm" id="convTake">${t("convert_keep", { n: cr(voicePrice(P.take_secs)) })}</button></div>` : ""}
       <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="take"></label></div>
     </div>
     <h3 class="or-lines">${t("or_by_line")}</h3>
@@ -665,7 +667,7 @@ async function renderVoice() {
       <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="${i}"></label>
         ${l.recording && l.st !== "running" && l.converted ? `<button class="link" data-conv="${i}">${t("convert_again")}</button>` : ""}</div>
       ${l.recording && !l.converted && l.st !== "running" ? `<div class="confirm-row"><span>${t("listen_first")}</span>
-        <button class="pill dark sm" data-conv="${i}">${t("convert_keep", { n: cr(PRICE().voice_line) })}</button></div>` : ""}
+        <button class="pill dark sm" data-conv="${i}">${t("convert_keep", { n: cr(voicePrice(l.rec_secs)) })}</button></div>` : ""}
       ${l.err ? `<div class="err" role="alert">${esc(errText(l.err))}</div>` : ""}</div>`).join("")}</div>`;
   const key = (v) => (v === "take" ? "take" : +v);
   $$("[data-rec]").forEach((b) => (b.onclick = () => toggleRecord(key(b.dataset.rec))));

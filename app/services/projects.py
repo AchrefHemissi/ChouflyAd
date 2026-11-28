@@ -8,7 +8,7 @@ from ..infrastructure import config
 from ..repositories import media_files
 from ..repositories import projects as repo
 from ..repositories.projects import NotFound  # noqa: F401  (re-exported for callers)
-from . import costs, credits, errors
+from . import costs, credits, errors, media
 from .errors import status as notice
 
 # --- storage access, passed through ---------------------------------------------------------
@@ -25,7 +25,7 @@ ensure_media_dirs = media_files.ensure_dirs
 DEFAULT_NAMES = {"", "Untitled ad", "Nouvelle pub", "New ad", "إعلان جديد"}
 
 # Internal working data that is not the user's content (never exported or shown).
-PRIVATE_KEYS = {"fal_urls", "_version"}
+PRIVATE_KEYS = {"fal_urls", "_version", "pending"}
 
 
 def empty_state(pid: str, owner_id: int, name: str, brand: str, info: str) -> dict:
@@ -164,17 +164,28 @@ def add_photos(pid: str, rels: list[str]) -> None:
         p["photos"] += rels
 
 
+def _secs(pid: str, rel: str) -> float:
+    d = pdir(pid)
+    try:
+        return round(media.duration(media.to_wav(d / rel, d / "tmp" / "measure.wav")), 2)
+    except Exception:  # noqa: BLE001  (unreadable file: the conversion step reports it)
+        return 0.0
+
+
 def attach_recording(pid: str, i: int, rel: str) -> None:
     """A new recording for line i: its old AI voice no longer matches."""
+    secs = _secs(pid, rel)
     with edit(pid) as p:
+        p["script"]["lines"][i]["rec_secs"] = secs
         p["script"]["lines"][i].update(recording=rel, converted="", duration=0.0, st="idle", err="")
 
 
 def attach_take(pid: str, rel: str) -> None:
     """One recording of the whole script, waiting for the person to listen and confirm it.
     The lines keep their current voice until then: nothing is lost if this take is thrown away."""
+    secs = _secs(pid, rel)
     with edit(pid) as p:
-        p["take"], p["take_new"] = rel, True
+        p["take"], p["take_new"], p["take_secs"] = rel, True, secs
 
 
 def set_music(pid: str, rel: str) -> None:
@@ -302,27 +313,52 @@ def fresh_scene(s: dict) -> dict:
 
 
 def set_script(pid: str, script: dict) -> None:
-    """Replace the script. Keeps already-made media when an item did not change."""
+    """Replace the script. Keeps everything already paid for that still fits.
+
+    Lines are matched by their text, not their place: adding, deleting or moving a line keeps the
+    voice of every other line. A line whose words were edited keeps its recording and AI voice
+    (the text is only what the person reads), with a notice to record again if the words changed.
+    Scenes are matched by what they are (type, prompts and the line they show), so their images
+    and clips follow them when lines or scenes move."""
     with edit(pid) as p:
         old = p.get("script") or {"lines": [], "scenes": []}
+        new_texts = [l["text"] if isinstance(l, dict) else str(l) for l in script.get("lines", [])]
+        moved: dict[int, int] = {}                    # old line index -> new line index
+        for i, text in enumerate(new_texts):          # same words: the same line, wherever it is now
+            k = next((k for k, ol in enumerate(old["lines"]) if k not in moved and ol["text"] == text), None)
+            if k is not None:
+                moved[k] = i
+        taken = set(moved.values())
+        for i in range(min(len(new_texts), len(old["lines"]))):   # edited words, same place: still that line
+            if i not in taken and i not in moved:
+                moved[i] = i
+                taken.add(i)
+        back = {v: k for k, v in moved.items()}
         lines = []
-        for i, l in enumerate(script.get("lines", [])):
-            text = l["text"] if isinstance(l, dict) else str(l)
-            prev = old["lines"][i] if i < len(old["lines"]) else None
-            if prev and prev["text"] == text:
+        for i, text in enumerate(new_texts):
+            prev = old["lines"][back[i]] if i in back else None
+            if prev is None:
+                lines.append(fresh_line(text))
+            elif prev["text"] == text:
                 lines.append(prev)
             else:
-                nl = fresh_line(text)
-                if prev and prev.get("recording"):
-                    nl["err"] = notice("text_changed", n=i + 1)
-                lines.append(nl)
-        scenes = []
-        for j, s in enumerate(script.get("scenes", [])):
-            prev = old["scenes"][j] if j < len(old["scenes"]) else None
+                kept = {**prev, "text": text}
+                if prev.get("recording") or prev.get("converted"):
+                    kept["err"] = notice("text_changed", n=i + 1)
+                lines.append(kept)
+        scenes, used = [], set()
+        for s in script.get("scenes", []):
             ns = fresh_scene(s)
-            if prev and all(prev.get(k) == ns[k] for k in ("type", "line", "image_prompt", "motion_prompt")):
-                for k in ("image", "clip", "st_image", "st_clip"):
-                    ns[k] = prev[k]
+            for k, prev in enumerate(old["scenes"]):
+                if k in used:
+                    continue
+                pl = prev.get("line")
+                same_line = (pl is None and ns["line"] is None) or (pl is not None and moved.get(pl) == ns["line"])
+                if same_line and all(prev.get(f) == ns[f] for f in ("type", "image_prompt", "motion_prompt")):
+                    for f in ("image", "clip", "st_image", "st_clip"):
+                        ns[f] = prev[f]
+                    used.add(k)
+                    break
             scenes.append(ns)
         p["script"] = {"actor_prompt": script.get("actor_prompt", ""), "lines": lines, "scenes": scenes}
         if old.get("actor_prompt") and old.get("actor_prompt") != script.get("actor_prompt"):

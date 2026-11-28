@@ -192,7 +192,7 @@ so one ad = 160 credits.
 
 | Action | Credits |
 |---|---|
-| One voice line converted | 1 |
+| Voice conversion, per started 10 s of recording (max 30 s a line, 2 min a whole take) | 1 |
 | One image (actor or scene) | 2 |
 | Talking clip | 7 per second of voice |
 | Product shot | 18 (5 s) / 35 (10 s) |
@@ -251,6 +251,17 @@ The UI turns the code into a sentence in the person's language (`err_<code>` in 
 - `LOG_FORMAT=json` writes one JSON object per line, for log tools.
 - `LOG_FILE=` (empty) logs to the console only, which is what you want in Docker.
 - Logs never contain passwords, API keys, cookies or request bodies.
+
+### Money we never waste
+
+- One click = one job: a second click on the same thing is refused before any credit is set aside.
+- Every fal request id is saved the moment it is sent. If we stop waiting (`FAL_WAIT`), a download fails or the
+  server restarts, the next click on the same thing collects that result: fal is never paid twice for it.
+- Editing the script keeps every voice, image and clip that still fits (lines matched by their words, scenes by
+  what they show). Fixing a typo keeps the voice.
+- A recording is converted only when the person presses *Keep and convert*, priced by its length.
+- In-progress protection lives in the server process: run **one** app process (one uvicorn worker) until it is moved
+  to the database.
 
 ## 9. Problems
 

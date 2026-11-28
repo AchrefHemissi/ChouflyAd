@@ -139,12 +139,17 @@ def voice(pid, i):
                 if sc["type"] == "talking" and sc["line"] == i and sc["clip"]:
                     sc.update(clip="", st_clip="idle", err=status("voice_changed"))
 
-    _start(pid, f"voice line={i + 1}", st, work, lambda: credits.hold(pid, f"voice line {i + 1}", credits.PRICE["voice_line"]))
+    secs = projects.load(pid)["script"]["lines"][i].get("rec_secs") or 0
+    if secs > credits.MAX_LINE_SECS:
+        raise AppError("recording_too_long", max=credits.MAX_LINE_SECS)
+    _start(pid, f"voice line={i + 1}", st, work, lambda: credits.hold(pid, f"voice line {i + 1}", credits.voice_price(secs)))
 
 
 # ---- the whole script in one take
 def take(pid):
-    n = len(projects.load(pid)["script"]["lines"])
+    secs = projects.load(pid).get("take_secs") or 0
+    if secs > credits.MAX_TAKE_SECS:
+        raise AppError("recording_too_long", max=credits.MAX_TAKE_SECS)
 
     def st(s, e):
         with projects.edit(pid) as p:
@@ -156,12 +161,13 @@ def take(pid):
         with projects.edit(pid) as p:
             p["take_new"] = False
             for i, (rec, rel, secs) in enumerate(pieces):
-                p["script"]["lines"][i].update(recording=rec, converted=rel, duration=secs, st="done", err="")
+                p["script"]["lines"][i].update(recording=rec, rec_secs=round(secs, 2), converted=rel,
+                                               duration=secs, st="done", err="")
             for sc in p["script"]["scenes"]:   # new voice -> old lip-sync clips no longer match
                 if sc["type"] == "talking" and sc["clip"]:
                     sc.update(clip="", st_clip="idle", err=status("voice_changed"))
 
-    _start(pid, "voice take", st, work, lambda: credits.hold(pid, "voice (one take)", credits.PRICE["voice_line"] * n))
+    _start(pid, "voice take", st, work, lambda: credits.hold(pid, "voice (one take)", credits.voice_price(secs)))
 
 
 # ---- actor

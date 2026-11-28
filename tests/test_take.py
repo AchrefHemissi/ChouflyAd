@@ -58,3 +58,22 @@ def test_take_upload_fills_every_line(client, user, tmp_path):
             break
         time.sleep(0.1)
     assert all(l["st"] == "done" and l["converted"] and l["duration"] > 0.4 for l in lines), lines
+
+
+def test_voice_is_priced_by_length_and_long_files_are_refused(client, user, tmp_path):
+    import subprocess
+    from app.services import credits
+    from tests.test_projects import new_ad
+    assert credits.voice_price(3) == 1 and credits.voice_price(10) == 1 and credits.voice_price(25) == 3
+    ad = new_ad(client)
+    client.put(f"/api/projects/{ad['id']}/script", json={"actor_prompt": "", "lines": [{"text": "a"}],
+               "scenes": [{"type": "talking", "line": 0}]})
+    client.post("/api/account/consent", json={"kind": "voice"})
+    long = tmp_path / "long.wav"     # 40 s: longer than one line may be
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=300:d=40", str(long)], check=True)
+    r = client.post(f"/api/projects/{ad['id']}/lines/0/recording", files={"audio": ("l.wav", long.read_bytes(), "audio/wav")})
+    assert r.json()["script"]["lines"][0]["rec_secs"] == 40.0
+    before = credits.status(user["id"])
+    r = client.post(f"/api/projects/{ad['id']}/lines/0/convert")
+    assert r.status_code == 400 and r.json()["detail"] == "recording_too_long"
+    assert credits.status(user["id"]) == before                  # nothing set aside, nothing sent

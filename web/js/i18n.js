@@ -169,7 +169,7 @@ const I18N = {
     err_not_found: "Introuvable. Il a peut-être été supprimé.", err_method_not_allowed: "Action non disponible.",
     err_request_failed: "La demande n'a pas abouti. Réessayez.", err_invalid_input: "Certaines informations ne sont pas valides. Vérifiez et réessayez.",
     err_file_too_large: "Fichier trop lourd (maximum {mb} Mo).", err_bad_audio_type: "Format audio non pris en charge. Utilisez MP3, WAV, M4A ou WebM.",
-    err_script_first: "Écrivez d'abord le texte de la pub.", err_ad_busy: "Cette pub est en cours de création. Attendez la fin, puis réessayez.", err_already_running: "C'est déjà en cours. Patientez quelques instants : rien n'est compté deux fois.",
+    err_script_first: "Écrivez d'abord le texte de la pub.", err_ad_busy: "Cette pub est en cours de création. Attendez la fin, puis réessayez.", err_recording_too_long: "Cet enregistrement est trop long (maximum {max} secondes). Raccourcissez-le, puis réessayez.", err_provider_slow: "Le service met plus de temps que prévu. Réessayez dans quelques minutes : le résultat sera récupéré sans payer une deuxième fois.", err_already_running: "C'est déjà en cours. Patientez quelques instants : rien n'est compté deux fois.",
     err_voice_consent_required: "Confirmez d'abord que vous avez le droit d'utiliser cette voix.",
     err_missing_key: "{service} n'est pas configuré : ajoutez la clé {key} dans le fichier .env.",
     err_ffmpeg_missing: "FFmpeg n'est pas installé sur le serveur. Voir le README.",
@@ -189,7 +189,7 @@ const I18N = {
     err_scene_bad_type: "Type de scène inconnu.", err_talking_needs_line: "Une scène face caméra a besoin d'une phrase.",
     err_scene_bad_line: "Une scène utilise la phrase {n}, qui n'existe pas.", err_clips_missing: "Il manque le clip des scènes {scenes}.",
     err_interrupted: "Interrompu par un redémarrage du serveur. Réessayez.",
-    err_voice_changed: "La voix a changé : refaites ce clip.", err_text_changed: "Le texte a changé : réenregistrez la phrase {n}.",
+    err_voice_changed: "La voix a changé : refaites ce clip.", err_text_changed: "Le texte de la phrase {n} a changé. La voix est gardée : réenregistrez-la seulement si vous avez changé les mots.",
   },
   en: {
     cur: "TND", working: "In progress", done: "Ready", failed: "Failed", delete: "Delete", cancel: "Cancel", remove: "Remove",
@@ -360,7 +360,7 @@ const I18N = {
     err_not_found: "Not found. It may have been deleted.", err_method_not_allowed: "This action isn't available.",
     err_request_failed: "The request didn't go through. Try again.", err_invalid_input: "Some details aren't valid. Check them and try again.",
     err_file_too_large: "File too large (maximum {mb} MB).", err_bad_audio_type: "Audio format not supported. Use MP3, WAV, M4A or WebM.",
-    err_script_first: "Write the ad's script first.", err_ad_busy: "This ad is being created. Wait until it's done, then try again.", err_already_running: "This is already in progress. Please wait a moment: nothing is charged twice.",
+    err_script_first: "Write the ad's script first.", err_ad_busy: "This ad is being created. Wait until it's done, then try again.", err_recording_too_long: "This recording is too long (at most {max} seconds). Make it shorter, then try again.", err_provider_slow: "The service is taking longer than usual. Try again in a few minutes: the result will be collected without paying twice.", err_already_running: "This is already in progress. Please wait a moment: nothing is charged twice.",
     err_voice_consent_required: "First confirm you have the right to use this voice.",
     err_missing_key: "{service} isn't set up: add the {key} key to the .env file.",
     err_ffmpeg_missing: "FFmpeg isn't installed on the server. See the README.",
@@ -380,7 +380,7 @@ const I18N = {
     err_scene_bad_type: "Unknown scene type.", err_talking_needs_line: "A talking scene needs a line.",
     err_scene_bad_line: "A scene uses line {n}, which doesn't exist.", err_clips_missing: "Scenes {scenes} have no clip yet.",
     err_interrupted: "Interrupted by a server restart. Try again.",
-    err_voice_changed: "The voice changed: make this clip again.", err_text_changed: "The text changed: record line {n} again.",
+    err_voice_changed: "The voice changed: make this clip again.", err_text_changed: "Line {n}'s text changed. Its voice is kept: record it again only if you changed the words.",
   },
   ar: {
     cur: "د.ت", working: "جارٍ العمل", done: "جاهز", failed: "فشل", delete: "حذف", cancel: "إلغاء", remove: "إزالة",
@@ -550,7 +550,7 @@ const I18N = {
     err_not_found: "غير موجود. ربما تم حذفه.", err_method_not_allowed: "هذا الإجراء غير متاح.",
     err_request_failed: "لم يتم الطلب. أعد المحاولة.", err_invalid_input: "بعض المعلومات غير صالحة. تحقّق منها وأعد المحاولة.",
     err_file_too_large: "الملف كبير جدًا (الحد الأقصى {mb} ميغابايت).", err_bad_audio_type: "صيغة الصوت غير مدعومة. استعمل MP3 أو WAV أو M4A أو WebM.",
-    err_script_first: "اكتب نص الإعلان أولًا.", err_ad_busy: "هذا الإعلان قيد الإنشاء. انتظر حتى ينتهي ثم أعد المحاولة.", err_already_running: "هذا قيد التنفيذ. انتظر قليلًا: لن يُحتسب مرتين.",
+    err_script_first: "اكتب نص الإعلان أولًا.", err_ad_busy: "هذا الإعلان قيد الإنشاء. انتظر حتى ينتهي ثم أعد المحاولة.", err_recording_too_long: "هذا التسجيل طويل جدًا (الحد {max} ثانية). اختصره ثم أعد المحاولة.", err_provider_slow: "الخدمة تأخذ وقتًا أطول من المعتاد. أعد المحاولة بعد بضع دقائق: ستُسترجع النتيجة دون الدفع مرة ثانية.", err_already_running: "هذا قيد التنفيذ. انتظر قليلًا: لن يُحتسب مرتين.",
     err_voice_consent_required: "أكّد أولًا أن لديك الحق في استعمال هذا الصوت.",
     err_missing_key: "{service} غير مُعدّ: أضف المفتاح {key} في ملف ‎.env.",
     err_ffmpeg_missing: "FFmpeg غير مثبّت على الخادم. راجع ملف README.",
@@ -570,7 +570,7 @@ const I18N = {
     err_scene_bad_type: "نوع مشهد غير معروف.", err_talking_needs_line: "مشهد الكلام أمام الكاميرا يحتاج إلى جملة.",
     err_scene_bad_line: "أحد المشاهد يستعمل الجملة {n} وهي غير موجودة.", err_clips_missing: "المشاهد {scenes} ليس لها مقطع بعد.",
     err_interrupted: "توقّف بسبب إعادة تشغيل الخادم. أعد المحاولة.",
-    err_voice_changed: "تغيّر الصوت: أعد إنشاء هذا المقطع.", err_text_changed: "تغيّر النص: أعد تسجيل الجملة {n}.",
+    err_voice_changed: "تغيّر الصوت: أعد إنشاء هذا المقطع.", err_text_changed: "تغيّر نص الجملة {n}. الصوت محفوظ: أعد تسجيلها فقط إذا غيّرت الكلمات.",
   },
 };
 

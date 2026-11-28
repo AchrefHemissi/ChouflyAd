@@ -1,4 +1,11 @@
-"""Calls to the paid AI services (or local fakes in MOCK_MODE)."""
+"""Calls to the paid AI services (or local fakes in MOCK_MODE).
+
+A fal result we are billed for is never thrown away: each request's id is saved in the ad as soon as
+it is sent, so if we stop waiting (too slow), the download fails or the server restarts, the next
+click on the same thing fetches that result instead of paying for a new one.
+"""
+import hashlib
+import json
 import shutil
 import time
 from pathlib import Path
@@ -7,23 +14,37 @@ import requests
 
 from ..infrastructure import config
 from . import costs, credits, media, projects, prompts
-from .errors import AppError, provider_error
+import logging
+
+from .errors import AppError, new_ref, provider_error
+
+log = logging.getLogger("choufly.generators")
 
 TIMEOUT = 600
+KEEP_PENDING = 20 * 3600       # fal keeps results for a day; older ids are not worth asking about
 
 
 # ---------------------------------------------------------------- helpers
-def _download(url: str, dst: Path) -> Path:
-    """Fetches a result file from fal.ai's storage."""
-    try:
-        with requests.get(url, stream=True, timeout=TIMEOUT) as r:
-            if r.status_code != 200:
-                raise provider_error("fal", status=r.status_code, text=f"download {r.status_code}: {r.text[:300]}")
-            with open(dst, "wb") as f:
-                for chunk in r.iter_content(1 << 16):
-                    f.write(chunk)
-    except requests.RequestException as e:
-        raise provider_error("fal", exc=e) from e
+def _download(url: str, dst: Path, tries: int = 3) -> Path:
+    """Fetches a result file from fal.ai's storage, trying again on a network hiccup:
+    the result is already paid for, so it is worth a few seconds."""
+    tmp = dst.with_name(dst.name + ".part")
+    for n in range(1, tries + 1):
+        try:
+            with requests.get(url, stream=True, timeout=TIMEOUT) as r:
+                if r.status_code != 200:
+                    if r.status_code < 500 or n == tries:
+                        raise provider_error("fal", status=r.status_code, text=f"download {r.status_code}: {r.text[:300]}")
+                    raise requests.RequestException(f"download {r.status_code}")
+                with open(tmp, "wb") as f:
+                    for chunk in r.iter_content(1 << 16):
+                        f.write(chunk)
+            tmp.replace(dst)              # never a half-written file under the real name
+            return dst
+        except requests.RequestException as e:
+            if n == tries:
+                raise provider_error("fal", exc=e) from e
+            time.sleep(2 * n)
     return dst
 
 
@@ -43,25 +64,72 @@ def _fal_url(pid: str, rel: str) -> str:
     return url
 
 
-def _fal(model: str, args: dict) -> tuple[dict, str]:
-    """Runs a fal model. Returns (result, fal's request id); the id links our cost line to fal's bill."""
+def _fingerprint(model: str, args: dict) -> str:
+    return hashlib.sha1(json.dumps([model, args], sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def _pending(pid: str, slot: str) -> dict | None:
+    return (projects.load(pid).get("pending") or {}).get(slot)
+
+
+def _set_pending(pid: str, slot: str, value: dict | None) -> None:
+    with projects.edit(pid) as p:
+        pend = p.setdefault("pending", {})
+        if value is None:
+            pend.pop(slot, None)
+        else:
+            pend[slot] = value
+
+
+def _fal(model: str, args: dict, pid: str = "", slot: str = "") -> tuple[dict, str]:
+    """Runs a fal model. Returns (result, fal's request id); the id links our cost line to fal's bill.
+
+    With a slot ("actor", "scene3_clip"…), the request id is saved before waiting. If the same
+    request (same model, same inputs) was already sent and not collected, we collect it instead."""
     if not config.FAL_KEY:
         raise AppError("missing_key", service="fal.ai", key="FAL_KEY")
     import fal_client
-
+    fp = _fingerprint(model, args)
+    old = _pending(pid, slot) if slot else None
+    rid = None
+    if old and old.get("fp") == fp and time.time() - old.get("t", 0) < KEEP_PENDING:
+        try:
+            fal_client.status(model, old["rid"])        # still known to fal: wait for it / collect it
+            rid = old["rid"]
+            log.info("fal request resumed model=%s request=%s ad=%s slot=%s", model, rid, pid, slot)
+        except Exception:  # noqa: BLE001  (expired or unknown: send a new one)
+            rid = None
     try:
-        handle = fal_client.submit(model, arguments=args)
-        deadline = time.monotonic() + TIMEOUT
-        while not isinstance(handle.status(), fal_client.Completed):
+        if rid is None:
+            rid = fal_client.submit(model, arguments=args).request_id
+            if slot:
+                _set_pending(pid, slot, {"fp": fp, "rid": rid, "model": model, "t": time.time(), "costed": False})
+        deadline = time.monotonic() + config.FAL_WAIT
+        while not isinstance(fal_client.status(model, rid), fal_client.Completed):
             if time.monotonic() > deadline:
-                handle.cancel()
-                raise provider_error("fal", text=f"timeout after {TIMEOUT}s request={handle.request_id}")
+                # we stop waiting, fal does not stop working: the next click collects the result for free
+                raise AppError("provider_slow", ref=new_ref())
             time.sleep(2)
-        return handle.get(), handle.request_id
+        return fal_client.result(model, rid), rid
     except AppError:
         raise
     except Exception as e:  # noqa: BLE001
         raise provider_error("fal", exc=e) from e
+
+
+def _cost_once(pid: str, slot: str, step: str, model: str, rid: str | None, **qty) -> None:
+    """Records what fal bills us for this request, once, however many times it is collected."""
+    pend = _pending(pid, slot)
+    if pend and pend.get("rid") == rid and pend.get("costed"):
+        return
+    costs.fal_call(pid, step, model, rid, **qty)
+    if pend and pend.get("rid") == rid:
+        _set_pending(pid, slot, {**pend, "costed": True})
+
+
+def _collected(pid: str, slot: str) -> None:
+    """The result is safely on our disk: nothing left to collect."""
+    _set_pending(pid, slot, None)
 
 
 def _images(result: dict) -> list[dict]:
@@ -251,10 +319,11 @@ def make_actor(pid: str) -> str:
     if config.MOCK_MODE:
         media.placeholder_image(out, "ACTOR (test mode)", (40, 30, 60))
     else:
-        res, rid = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, **config.FAL_IMAGE_EXTRA})
+        res, rid = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, **config.FAL_IMAGE_EXTRA}, pid, "actor")
         imgs = _images(res)
-        costs.fal_call(pid, "actor image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))  # charged even if the download fails
+        _cost_once(pid, "actor", "actor image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))  # billed even if the download fails
         _download(imgs[0]["url"], out)
+        _collected(pid, "actor")
     if config.MOCK_MODE:
         costs.fal_call(pid, "actor image", config.FAL_IMAGE_MODEL, None, images=1)
     return str(out.relative_to(d))
@@ -279,10 +348,12 @@ def make_scene_image(pid: str, j: int) -> str:
         if place:
             refs.append(_fal_url(pid, place))
         prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]), has_place=bool(place))
-        res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, **config.FAL_EDIT_EXTRA})
+        slot = f"scene{j}_image"
+        res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, **config.FAL_EDIT_EXTRA}, pid, slot)
         imgs = _images(res)
-        costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
+        _cost_once(pid, slot, f"scene {j + 1} image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
         _download(imgs[0]["url"], out)
+        _collected(pid, slot)
     if config.MOCK_MODE:
         costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, None, images=1)
     return str(out.relative_to(d))
@@ -327,20 +398,23 @@ def make_scene_clip(pid: str, j: int) -> str:
         rid = None
         if config.MOCK_MODE:
             media.placeholder_clip(d / scene["image"], out, secs, d / line["converted"])
+            costs.fal_call(pid, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, None, seconds=media.duration(out))
         else:
+            slot = f"scene{j}_clip"
             res, rid = _fal(config.FAL_LIPSYNC_MODEL, {
                 "image_url": _fal_url(pid, scene["image"]),
                 "audio_url": _fal_url(pid, line["converted"]),
                 "prompt": prompts.acting(scene, _position(p["script"]["scenes"], j)),
                 **config.FAL_LIPSYNC_EXTRA,
-            })
+            }, pid, slot)
             try:
                 _download(_video_url(res), out)
             except Exception:
-                costs.fal_call(pid, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, rid, seconds=secs)
+                _cost_once(pid, slot, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, rid, seconds=secs)
                 raise
-        # fal bills the seconds of video it returned: measure them from the file
-        costs.fal_call(pid, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, rid, seconds=media.duration(out))
+            # fal bills the seconds of video it returned: measure them from the file
+            _cost_once(pid, slot, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, rid, seconds=media.duration(out))
+            _collected(pid, slot)
     else:
         gen_secs = credits.broll_seconds(scene, line)   # the same rule sets its price in credits
         rid = None
@@ -349,12 +423,14 @@ def make_scene_clip(pid: str, j: int) -> str:
             costs.fal_call(pid, f"scene {j + 1} b-roll", config.FAL_VIDEO_MODEL, None, seconds=float(gen_secs))
         else:
             prompt = prompts.scene_motion(scene)
+            slot = f"scene{j}_clip"
             res, rid = _fal(config.FAL_VIDEO_MODEL, {
                 "prompt": prompt, "image_url": _fal_url(pid, scene["image"]),
                 "duration": str(gen_secs), **config.FAL_VIDEO_EXTRA,
-            })
-            costs.fal_call(pid, f"scene {j + 1} b-roll", config.FAL_VIDEO_MODEL, rid, seconds=float(gen_secs))
+            }, pid, slot)
+            _cost_once(pid, slot, f"scene {j + 1} b-roll", config.FAL_VIDEO_MODEL, rid, seconds=float(gen_secs))
             _download(_video_url(res), out)
+            _collected(pid, slot)
     return str(out.relative_to(d))
 
 

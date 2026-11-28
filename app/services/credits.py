@@ -30,7 +30,7 @@ PACKS = {
 # Credits per action (≈ our provider cost ÷ $0.02, rounded up). Putting the video together is free.
 PRICE = {
     "script": 2,             # Claude writes the script
-    "voice_line": 1,         # one voice line converted
+    "voice_line": 1,         # voice conversion, per started 10 seconds of recording (at least 1)
     "image": 2,              # actor or scene image
     "talking_per_sec": 7,    # talking clip (lip sync), per second of voice
     "broll_5": 18,           # 5-second product shot
@@ -46,6 +46,16 @@ def broll_seconds(scene: dict, line: dict | None) -> int:
     """A product shot is made 5 or 10 seconds long, depending on the line it covers."""
     need = line["duration"] if line and line.get("converted") else scene.get("duration", 3)
     return 10 if need > 5.2 else 5
+
+
+# The longest recordings we convert: a talking clip takes at most 30 s of voice, and a whole ad in one take
+# stays under 2 minutes. Longer files (an uploaded song, a whole podcast) are refused before anything is paid.
+MAX_LINE_SECS, MAX_TAKE_SECS = 30, 120
+
+
+def voice_price(secs: float) -> int:
+    """ElevenLabs bills by the minute, so a long recording costs more than a short one."""
+    return max(PRICE["voice_line"], math.ceil(max(secs, 0) / 10) * PRICE["voice_line"])
 
 
 def clip_price(script: dict, j: int) -> int:
