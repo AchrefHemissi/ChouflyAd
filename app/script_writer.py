@@ -75,6 +75,9 @@ def validate(script: dict) -> dict:
     scenes = script.get("scenes") or []
     if not lines or not scenes:
         raise ValueError("The script has no lines or no scenes.")
+    for i, l in enumerate(lines):
+        if not str(l.get("text", "") if isinstance(l, dict) else l).strip():
+            raise ValueError(f"Line {i + 1} is empty. Write it or delete it.")
     used = [s.get("line") for s in scenes if s.get("line") is not None]
     for i in range(len(lines)):
         if used.count(i) != 1:

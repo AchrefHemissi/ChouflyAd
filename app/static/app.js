@@ -3,6 +3,21 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 let CFG = {}, P = null, draft = null, dirty = false, timer = null, recorder = null, recLine = null;
 
+// Starting point for "Write my own script": replace the Derja lines, keep or edit the scenes.
+const DEFAULT_SCENE = "The same person wearing the product from the photos, sunny street in Tunis, natural light, medium shot, looking at the camera";
+const OWN_TEMPLATE = {
+  actor_prompt: "Photorealistic young Tunisian man, 25, athletic build, short dark hair, light beard, friendly confident expression, natural skin, shot on iPhone, natural daylight",
+  lines: [
+    { text: "" }, { text: "" }, { text: "" },
+  ],
+  scenes: [
+    { type: "talking", line: 0, image_prompt: DEFAULT_SCENE, motion_prompt: "", overlay: "", duration: 3 },
+    { type: "broll", line: 1, image_prompt: "Close-up of the product from the photos, premium lighting, clean background", motion_prompt: "slow cinematic orbit around the product", overlay: "", duration: 3 },
+    { type: "talking", line: 2, image_prompt: DEFAULT_SCENE, motion_prompt: "", overlay: "Commandi tawa", duration: 3 },
+  ],
+};
+const LINE_HINTS = ["الـhook: جملة توقّف الناس من أول 3 ثواني…", "شنوّة المنتوج وعلاش هو باهي…", "السوم والعرض… واعمل commande توّا!"];
+
 async function api(path, opts = {}) {
   const r = await fetch(path, opts);
   if (!r.ok) {
@@ -101,15 +116,16 @@ function renderInfo() {
 function renderScript() {
   const running = P.script_st === "running";
   let html = `<section class="card"><h2>2 · Derja script & shot list</h2>
-    <p class="hint">Claude writes it; you fix any word that doesn't sound Tunisian, then save.</p>
-    <div class="row"><button class="primary" id="genScript" ${running ? "disabled" : ""}>${P.script ? "Rewrite script" : "Write script"}</button>
+    <p class="hint">Write the Derja lines yourself, or let Claude write them (needs the Anthropic key). Either way, check every word sounds Tunisian, then save.</p>
+    <div class="row"><button class="primary" id="ownScript" ${running ? "disabled" : ""}>✍ Write my own script</button>
+    <button id="genScript" ${running ? "disabled" : ""}>${P.script ? "Let Claude rewrite it" : "Let Claude write it"}</button>
     ${st(P.script_st)} ${P.script_err ? `<span class="err">${esc(P.script_err)}</span>` : ""}</div>`;
   if (draft) {
     const lineOpts = (sel) => `<option value="">— none —</option>` + draft.lines.map((_, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>Line ${i + 1}</option>`).join("");
     html += `<label style="margin-top:14px">Actor (used for every scene)<textarea data-k="actor_prompt" rows="2">${esc(draft.actor_prompt)}</textarea></label>
       <h4>Voice lines</h4>
       ${draft.lines.map((l, i) => `<div class="row" style="margin-bottom:6px"><b>${i + 1}</b>
-        <textarea class="rtl" data-line="${i}" rows="2" style="flex:1">${esc(l.text)}</textarea>
+        <textarea class="rtl" data-line="${i}" rows="2" style="flex:1" placeholder="${esc(LINE_HINTS[i] || "اكتب الجملة هنا بالدارجة…")}">${esc(l.text)}</textarea>
         <button data-del-line="${i}" title="Delete line">✕</button></div>`).join("")}
       <button id="addLine">+ line</button>
       <h4>Scenes (in play order)</h4>
@@ -133,6 +149,11 @@ function renderScript() {
     if (P.script && !confirm("Rewrite the whole script? Your edits will be replaced.")) return;
     await post(`/api/projects/${P.id}/script/generate`); dirty = false; refresh();
   };
+  $("#ownScript").onclick = () => {
+    if ((P.script || draft) && !confirm("Start a new empty script? The current one will be replaced when you save.")) return;
+    draft = JSON.parse(JSON.stringify(OWN_TEMPLATE)); dirty = true; renderScript();
+    const first = $("#s-script [data-line='0']"); if (first) first.focus();
+  };
   if (!draft) return;
   const mark = () => { dirty = true; $("#dirty").textContent = "Unsaved changes"; };
   $("#s-script").querySelectorAll("[data-k]").forEach((el) => (el.oninput = () => { draft[el.dataset.k] = el.value; mark(); }));
@@ -143,6 +164,7 @@ function renderScript() {
   }));
   $("#s-script").querySelectorAll("[data-del-line]").forEach((el) => (el.onclick = () => {
     const i = +el.dataset.delLine; draft.lines.splice(i, 1);
+    draft.scenes = draft.scenes.filter((s) => !(s.type === "talking" && s.line === i));
     draft.scenes.forEach((s) => { if (s.line === i) s.line = null; else if (s.line > i) s.line--; });
     dirty = true; renderScript();
   }));
@@ -151,7 +173,12 @@ function renderScript() {
     const j = +el.dataset.up; if (j === 0) return;
     [draft.scenes[j - 1], draft.scenes[j]] = [draft.scenes[j], draft.scenes[j - 1]]; dirty = true; renderScript();
   }));
-  $("#addLine").onclick = () => { draft.lines.push({ text: "" }); dirty = true; renderScript(); };
+  $("#addLine").onclick = () => {  // each new line gets its own talking scene; change it to b-roll if you want
+    draft.lines.push({ text: "" });
+    draft.scenes.push({ type: "talking", line: draft.lines.length - 1, image_prompt: DEFAULT_SCENE, motion_prompt: "", overlay: "", duration: 3 });
+    dirty = true; renderScript();
+    const inp = $(`#s-script [data-line='${draft.lines.length - 1}']`); if (inp) inp.focus();
+  };
   $("#addScene").onclick = () => { draft.scenes.push({ type: "broll", line: null, image_prompt: "", motion_prompt: "", overlay: "", duration: 3 }); dirty = true; renderScript(); };
   $("#saveScript").onclick = async () => {
     const clean = { actor_prompt: draft.actor_prompt, lines: draft.lines.map((l) => ({ text: l.text })),

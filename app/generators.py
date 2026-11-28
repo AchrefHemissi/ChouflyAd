@@ -132,7 +132,7 @@ def make_scene_image(pid: str, j: int) -> str:
         if not refs:
             raise RuntimeError("Upload product photos and make the actor first.")
         prompt = (
-            f"{scene['image_prompt']}. "
+            f"{scene['image_prompt'] or 'The same person wearing the product from the reference photos, Tunis street, natural light, medium shot'}. "
             + ("The person must be exactly the same person as in the first reference image. " if p["actor"]["image"] else "")
             + "Any clothing or product shown must match the product reference images exactly "
               "(same cut, colour, seams, piping and details). Photorealistic, vertical 9:16 phone photo, no text, no logos."

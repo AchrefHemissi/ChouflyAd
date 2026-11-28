@@ -3,7 +3,7 @@
 Makes a 9:16 video ad in Tunisian Derja from product photos:
 
 1. **Products**: upload photos and the seller's text (Arabizi / Derja / French is fine)
-2. **Script**: Claude writes the Derja script + shot list, and you correct it
+2. **Script**: write the Derja lines yourself (**✍ Write my own script**), or let Claude write the script + shot list, and correct it
 3. **Voice**: you record each line in the browser, and ElevenLabs turns it into a pro voice **keeping your Tunisian accent**
 4. **Actor**: one AI person used in every scene
 5. **Scenes**: image of each scene (actor + the real product), then a lip-synced talking clip or a b-roll clip
@@ -54,7 +54,7 @@ Get the keys and put them in `.env`:
 
 | Key | Where | Used for |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | console.anthropic.com | Derja script |
+| `ANTHROPIC_API_KEY` | console.anthropic.com | Derja script (**optional**: not needed if you write your own script) |
 | `ELEVENLABS_API_KEY` | elevenlabs.io → Profile → API keys (**Starter plan or higher**: the free plan is not licensed for ads) | Voice |
 | `ELEVENLABS_VOICE_ID` | optional, you can pick the voice in the app | Default voice |
 | `FAL_KEY` | fal.ai → Dashboard → Keys (add credit) | Images, lip sync, b-roll |
@@ -79,7 +79,16 @@ A ~30 s ad with 4 talking scenes is roughly **$3–6** if each shot works first 
 The cost box at the bottom of each ad is an **estimate** from the rates in `.env`; compare it with your real
 fal.ai and ElevenLabs bills and fix the rates so your numbers are right.
 
-## 6. Tips for good results
+## 6. Writing your own script
+
+Click **✍ Write my own script**. You get 3 starter lines (hook → product → price + call to action) and matching scenes.
+- Type each voice line in Derja, the way you will say it. Keep French words in Latin letters ("اعمل commande توّا").
+- **+ line** adds a line with its own talking scene. Change a scene to **broll** to show the product while your voice plays.
+- Image prompts are in English and describe each scene ("The same man wearing the baggy pants, Sidi Bou Said, sunset").
+  Leave the defaults if you are not sure.
+- Click **Save script**. The Voice step appears below it.
+
+## 7. Tips for good results
 
 - **Voice:** quiet room (a closet full of clothes is perfect), phone/mic ~20 cm away, read like a real ad with energy.
   Keep each line short (4–6 s): lip sync looks better and costs less.
@@ -91,12 +100,12 @@ fal.ai and ElevenLabs bills and fix the rates so your numbers are right.
 - **Music:** only use music you have the right to use in ads.
 - **Before posting:** have a Tunisian listen, and tick the *AI-generated* label on Meta/TikTok.
 
-## 7. Where things are saved
+## 8. Where things are saved
 
 Each ad is a folder in `projects/` (photos, recordings, voices, images, clips, final videos, `project.json`).
 Back it up or delete old ones as you like.
 
-## 8. Problems
+## 9. Problems
 
 | Problem | Fix |
 |---|---|
@@ -107,13 +116,13 @@ Back it up or delete old ones as you like.
 | Lip sync error about length | A line is over 30 s. Split it into two lines. |
 | Arabic letters look wrong on the video | Set `FONT_PATH` in `.env` to a font with Arabic (e.g. `C:/Windows/Fonts/arialbd.ttf`). |
 
-## 9. Rules
+## 10. Rules
 
 - Only clone or convert voices you have **written permission** to use.
 - Don't use real people's faces without permission. The AI actor is generated.
 - Label AI ads as AI-generated where platforms require it.
 
-## 10. Next steps toward the public website
+## 11. Next steps toward the public website
 
 This version is for internal use only (no login, runs on your laptop). To open it to clients later you'll need:
 user accounts, credit packs with Konnect/Flouci payment, a job queue and cloud storage, a server, a voice library
