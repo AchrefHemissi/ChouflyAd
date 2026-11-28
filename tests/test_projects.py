@@ -81,3 +81,35 @@ def test_list_shows_a_status_per_ad(client, user):
         p["actor"]["st"] = "done"
         p["final"]["video"] = "final/ad.mp4"
     assert client.get("/api/projects").json()[0]["status"] == "ready"
+
+
+def test_unnamed_ads_are_named_from_brand_and_product(client, user):
+    ad = new_ad(client, name="Nouvelle pub")
+    r = client.put(f"/api/projects/{ad['id']}", json={"brand": "Hares", "info": "baggy wa7dou b 49dt, compression b 39dt"})
+    assert r.json()["name"] == "Hares · Baggy wa7dou"
+    # still automatic: it follows the details
+    r = client.put(f"/api/projects/{ad['id']}", json={"info": "Compression noire 39 DT"})
+    assert r.json()["name"] == "Hares · Compression noire"
+    # once the person types a name, it stays
+    client.put(f"/api/projects/{ad['id']}", json={"name": "Promo Ramadan"})
+    r = client.put(f"/api/projects/{ad['id']}", json={"brand": "Other"})
+    assert r.json()["name"] == "Promo Ramadan"
+
+
+def test_named_ads_are_never_renamed(client, user):
+    ad = new_ad(client, name="Ma pub")
+    r = client.put(f"/api/projects/{ad['id']}", json={"brand": "Hares", "info": "baggy 49dt"})
+    assert r.json()["name"] == "Ma pub"
+
+
+def test_product_name_stops_at_the_price():
+    from app.services.projects import product_name
+
+    assert product_name("سروال باجي بـ 49 دينار") == "سروال باجي"
+    assert product_name("Pack 3 pièces à 99dt") == "Pack 3 pièces"
+    assert product_name("49dt baggy") == ""
+
+
+def test_list_gives_the_first_product_photo(client, user):
+    ad = new_ad(client)
+    assert client.get("/api/projects").json()[0]["photo"] == ad["photos"][0]

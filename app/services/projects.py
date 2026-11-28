@@ -1,4 +1,5 @@
 """Ads: their life cycle and progress rules (business logic only; storage is in repositories/)."""
+import re
 import time
 import uuid
 from pathlib import Path
@@ -18,6 +19,9 @@ ids_for = repo.ids_for_owner
 pdir = media_files.path  # the ad's media folder
 ensure_media_dirs = media_files.ensure_dirs
 
+# The placeholder names the app gives a new ad, in each interface language.
+DEFAULT_NAMES = {"", "Untitled ad", "Nouvelle pub", "New ad", "إعلان جديد"}
+
 # Internal working data that is not the user's content (never exported or shown).
 PRIVATE_KEYS = {"fal_urls", "_version"}
 
@@ -27,6 +31,7 @@ def empty_state(pid: str, owner_id: int, name: str, brand: str, info: str) -> di
         "id": pid,
         "owner_id": owner_id,
         "name": name or "Untitled ad",
+        "name_auto": (name or "").strip() in DEFAULT_NAMES,   # True until the person picks a name
         "brand": brand,
         "info": info,
         "created": time.time(),
@@ -79,6 +84,58 @@ def update_details(pid: str, fields: dict) -> None:
         for k, v in fields.items():
             if k in allowed:
                 p[k] = v
+        if "name" in fields:
+            p["name_auto"] = fields["name"].strip() in DEFAULT_NAMES
+        _auto_rename(p)
+
+
+# --- automatic names --------------------------------------------------------------------------
+# An ad keeps its placeholder name ("Nouvelle pub") until the person types one. Meanwhile it is
+# named from what they wrote on the product step: "Hares · Baggy wa7dou".
+_CURRENCY = {"dt", "dt.", "tnd", "d", "dinar", "dinars", "millimes", "دينار", "دنانير", "د.ت", "دت"}
+_PRICE = re.compile(r"^\d+([.,]\d+)?(dt|tnd|d|dinars?|د\.?ت)\.?$", re.I)
+_FILLER = {"b", "bi", "à", "a", "de", "du", "la", "le", "les", "w", "et", "and", "with", "avec", "pour", "for", "at", "ب", "و", "بـ", "ب"}
+
+
+def _is_price(words: list[str], i: int) -> bool:
+    w = words[i].lower()
+    nxt = words[i + 1].lower() if i + 1 < len(words) else ""
+    return bool(_PRICE.match(w)) or w in _CURRENCY or (w.replace(",", ".").replace(".", "", 1).isdigit() and nxt in _CURRENCY)
+
+
+def product_name(info: str) -> str:
+    """The first product mentioned in the free text, up to its price: 'baggy wa7dou b 49dt, …' -> 'Baggy wa7dou'."""
+    first = re.split(r"[,;\n!?:()–|/+]+", (info or "").strip(), maxsplit=1)[0]
+    words = first.split()
+    cut = next((i for i in range(len(words)) if _is_price(words, i)), len(words))
+    words = words[:cut]
+    while words and words[-1].lower() in _FILLER:
+        words.pop()
+    while words and words[0].lower() in _FILLER:
+        words.pop(0)
+    text = " ".join(words[:3])[:40]
+    return text[:1].upper() + text[1:]
+
+
+def auto_name(brand: str, info: str) -> str:
+    return " · ".join(x for x in ((brand or "").strip()[:40], product_name(info)) if x)
+
+
+def _auto_rename(p: dict) -> bool:
+    """Gives a still-unnamed ad a name from its brand and product. Returns True if it changed."""
+    if not p.get("name_auto", p.get("name", "").strip() in DEFAULT_NAMES):
+        return False
+    p["name_auto"] = True
+    new = auto_name(p.get("brand", ""), p.get("info", ""))
+    if new and new != p["name"]:
+        p["name"] = new
+        return True
+    return False
+
+
+def name_unnamed_ads() -> int:
+    """At startup: ads created before automatic names get one too."""
+    return repo.update_all(_auto_rename)
 
 
 def add_photos(pid: str, rels: list[str]) -> None:
@@ -165,7 +222,7 @@ def summary(p: dict) -> dict:
     thumb = p.get("actor", {}).get("image") or next((s["image"] for s in scenes if s.get("image")), "") \
         or (p.get("photos") or [""])[0]
     return {"id": p["id"], "name": p["name"], "brand": p.get("brand", ""), "created": p["created"],
-            "done": done, "thumb": thumb, "video": p.get("final", {}).get("video", ""),
+            "done": done, "thumb": thumb, "photo": (p.get("photos") or [""])[0], "video": p.get("final", {}).get("video", ""),
             "status": status(p),
             "cost_usd": round(sum(c["usd"] for c in p.get("costs", [])), 3)}
 

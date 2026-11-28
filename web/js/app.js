@@ -142,8 +142,13 @@ function drawSide() {
   const where = location.hash.slice(1);
   $("#navAds").classList.toggle("on", !where);
   const recent = [...SIDE_LIST].sort((a, b) => b.created - a.created).slice(0, 5);
-  $("#recent").innerHTML = recent.map((a) => `<a href="#${a.id}" class="side-ad${a.id === cur ? " on" : ""}"${a.id === cur ? ' aria-current="page"' : ""} title="${esc(a.name)} · ${t("st_" + a.status)}">
-      <i class="sdot s-${a.status}" aria-hidden="true"></i><span class="lbl">${esc(a.name)}</span><span class="sr">${t("st_" + a.status)}</span></a>`).join("");
+  $("#recent").innerHTML = recent.map((a) => {
+    const on = a.id === cur;
+    const pic = a.photo ? `<img src="${fileOf(a.id, a.photo)}" alt="" loading="lazy">` : `<span>${esc((a.name.trim()[0] || "?").toUpperCase())}</span>`;
+    return `<a href="#${a.id}" class="side-ad${on ? " on" : ""}"${on ? ' aria-current="page"' : ""} title="${esc(a.name)} · ${t("st_" + a.status)}">
+      <span class="side-pic">${pic}<i class="sdot s-${a.status}" aria-hidden="true"></i></span>
+      <span class="lbl">${esc(a.name)}</span><span class="sr">${t("st_" + a.status)}</span></a>`;
+  }).join("");
   $(".side-sec").classList.toggle("hidden", !recent.length);
 }
 
@@ -436,6 +441,9 @@ function renderProduct() {
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(quiet(async () => {
     if (!$("#brand") || ($("#brand").value === P.brand && $("#info").value === P.info)) return;
     P = await putJSON(`/api/projects/${P.id}`, { brand: $("#brand").value, info: $("#info").value }); toast(t("saved"));
+    // an ad without a name of its own is named from these details: show it everywhere
+    if ($("#adName") && document.activeElement !== $("#adName")) $("#adName").value = P.name;
+    refreshSide();
   }), 400); };
   $("#brand").oninput = save; $("#info").oninput = save;
   const dz = $("#dropZone");

@@ -19,6 +19,7 @@ log = logging.getLogger("choufly")
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db.migrate()
+    project_service.name_unnamed_ads()
     n = project_service.recover_interrupted()
     if n:
         log.warning("Marked %d ad(s) with steps interrupted by the last shutdown.", n)
