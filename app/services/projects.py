@@ -8,7 +8,7 @@ from ..infrastructure import config
 from ..repositories import media_files
 from ..repositories import projects as repo
 from ..repositories.projects import NotFound  # noqa: F401  (re-exported for callers)
-from . import costs
+from . import costs, credits
 from .errors import status as notice
 
 # --- storage access, passed through ---------------------------------------------------------
@@ -74,6 +74,7 @@ def view(pid: str) -> dict:
         + costs.for_ad(pid)
     out["total_usd"] = round(sum(c["usd"] for c in out["costs"]), 4)
     out["total_tnd"] = costs.to_tnd(out["total_usd"])
+    out["credits"] = credits.for_ad(pid)           # what the person sees: credits, not our cost
     return out
 
 

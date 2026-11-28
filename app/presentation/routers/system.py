@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 
 from ...infrastructure import config
 from ..deps import current_user
-from ...services import generators, media
+from ...services import credits, generators, media
 
 router = APIRouter(prefix="/api", tags=["system"], dependencies=[Depends(current_user)])
 
@@ -19,6 +19,7 @@ def get_config():
         "default_voice": config.ELEVENLABS_VOICE_ID,
         "usd_to_tnd": config.USD_TO_TND_PAID,
         "cost_image": config.FAL_FALLBACK_PRICES[config.FAL_IMAGE_MODEL][0],
+        "credits": {"price": credits.PRICE, "per_ad": credits.CREDITS_PER_AD, "packs": credits.PACKS},
     }
 
 

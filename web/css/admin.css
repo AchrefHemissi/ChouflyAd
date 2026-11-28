@@ -30,3 +30,4 @@ tr.click.on td{background:#FBF3EA}
 .st-test{background:var(--line-2);color:var(--ink-2)}
 .diff{color:var(--bad)!important}
 @media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}.adm-two{grid-template-columns:1fr}header.bar{flex-wrap:wrap}}
+.give{display:inline-flex;gap:6px;align-items:center}.give select{border:1px solid var(--line);border-radius:10px;padding:5px 8px;background:#fff;font-size:13px}

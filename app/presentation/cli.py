@@ -4,6 +4,8 @@
   create-user   --email you@x.com   create an account (asks for the password)
   reset-password --email you@x.com  set a new password
   list-users                        accounts and how many ads each has
+  give-pack --email you@x.com --pack agence   give an account a pack of credits (essai, starter, pro, agence)
+  credits --email you@x.com         an account's credits and packs
   costs [--days 30]                 what the AI providers cost us, per user
   confirm-costs [--days 2]          check our fal costs against fal's billing records
 
@@ -15,7 +17,7 @@ import sys
 import time
 
 from .schemas import EMAIL_RE
-from ..services import accounts, costs, legacy
+from ..services import accounts, costs, credits, legacy
 
 
 def _ask_password() -> str:
@@ -78,6 +80,36 @@ def cmd_list_users(_) -> int:
     return 0
 
 
+def _user(email: str) -> dict | None:
+    u = accounts.get_by_email(email)
+    if not u:
+        print(f"No account with the email {email}.")
+    return u
+
+
+def cmd_give_pack(a) -> int:
+    u = _user(a.email)
+    if not u:
+        return 1
+    g = credits.give_pack(u["id"], a.pack, source="admin", note=a.note)
+    st = credits.status(u["id"])
+    print(f"Gave the {a.pack} pack ({g['credits']} credits, valid 12 months) to {u['email']}. "
+          f"Balance: {st['balance']} credits ≈ {st['ads_left']} ads.")
+    return 0
+
+
+def cmd_credits(a) -> int:
+    u = _user(a.email)
+    if not u:
+        return 1
+    st = credits.status(u["id"])
+    print(f"{u['email']}: {st['balance']} credits ≈ {st['ads_left']} ads ({st['held']} set aside for running steps)")
+    for g in st["grants"]:
+        until = time.strftime("%Y-%m-%d", time.localtime(g["expires_at"]))
+        print(f"  {g['pack']:<8} {g['left']:>5}/{g['credits']:<5} {'expired' if g['expired'] else 'until ' + until}  ({g['source']})")
+    return 0
+
+
 def cmd_costs(a) -> int:
     sm = costs.summary(a.days)
     print(f"Last {sm['days']} days: ${sm['total_usd']:.2f} = {sm['total_tnd']:.2f} TND "
@@ -114,6 +146,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--email", required=True)
     s.set_defaults(fn=cmd_reset_password)
     sub.add_parser("list-users", help="accounts and their number of ads").set_defaults(fn=cmd_list_users)
+    s = sub.add_parser("give-pack", help="give an account a pack of credits")
+    s.add_argument("--email", required=True)
+    s.add_argument("--pack", required=True, choices=sorted(credits.PACKS))
+    s.add_argument("--note", default="")
+    s.set_defaults(fn=cmd_give_pack)
+    s = sub.add_parser("credits", help="an account's credits and packs")
+    s.add_argument("--email", required=True)
+    s.set_defaults(fn=cmd_credits)
     s = sub.add_parser("costs", help="what the AI providers cost us, per user")
     s.add_argument("--days", type=int, default=30)
     s.set_defaults(fn=cmd_costs)

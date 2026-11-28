@@ -6,7 +6,7 @@ from pathlib import Path
 import requests
 
 from ..infrastructure import config
-from . import costs, media, projects, prompts
+from . import costs, credits, media, projects, prompts
 from .errors import AppError, provider_error
 
 TIMEOUT = 600
@@ -220,8 +220,7 @@ def make_scene_clip(pid: str, j: int) -> str:
         # fal bills the seconds of video it returned: measure them from the file
         costs.fal_call(pid, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, rid, seconds=media.duration(out))
     else:
-        need = line["duration"] if line and line["converted"] else scene["duration"]
-        gen_secs = 10 if need > 5.2 else 5
+        gen_secs = credits.broll_seconds(scene, line)   # the same rule sets its price in credits
         rid = None
         if config.MOCK_MODE:
             media.placeholder_clip(d / scene["image"], out, gen_secs)

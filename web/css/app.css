@@ -317,3 +317,22 @@ main.settings{max-width:860px}
 [dir=rtl] .menu-lang{padding:6px 12px 6px 6px}
 .menu-lang>span{flex:1}
 .menu-lang .seg button{padding:3px 9px;min-width:34px}
+
+/* credits */
+.credit-pill{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink-2);font-size:13.5px;text-decoration:none;white-space:nowrap;font-variant-numeric:tabular-nums}
+.credit-pill:hover{color:var(--ink);border-color:#D8D1C7}
+.credit-pill.low{border-color:#F0C9C1;background:#FFF8F6;color:var(--bad)}
+.side-slot .credit-pill{width:100%;justify-content:flex-start}
+body.pro.folded .side-slot .credit-pill{width:auto;padding:0 10px}
+body.pro.folded .side-slot .credit-pill span{display:none}
+.cred-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.cred-big{font-size:26px;font-weight:400;line-height:1.2}
+.packs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-width:260px}
+.packs li{display:grid;grid-template-columns:1fr auto;gap:0 14px;padding:8px 12px;border:1px solid var(--line-2);border-radius:12px;background:#fff}
+.packs li b{font-weight:500}
+.packs li span{text-align:end;font-variant-numeric:tabular-nums}
+.packs li small{grid-column:1/-1;color:var(--muted);font-size:12.5px}
+.packs li.gone{opacity:.55}
+.price-list{border-collapse:collapse;font-size:14px;min-width:280px}
+.price-list td{padding:4px 0;border-bottom:1px solid var(--line-2)}
+.price-list td+td{text-align:end;padding-inline-start:16px;white-space:nowrap}

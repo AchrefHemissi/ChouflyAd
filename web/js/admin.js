@@ -58,11 +58,25 @@
         || `<tr><td colspan="4" class="muted">No calls in this period.</td></tr>`;
       $("#users").innerHTML = s.users.map((u) => `<tr class="click${picked === u.user_id ? " on" : ""}" data-uid="${u.user_id ?? ""}" tabindex="0">
         <td>${esc(u.name || u.email || "deleted account")}<br><small class="muted">${esc(u.email || "")}</small></td>
-        <td class="n">${u.ads}</td><td class="n">${u.calls}</td><td class="n">${tnd(u.cost_usd)}<br><small>${usd(u.cost_usd)}</small>${testNote(u.test_usd)}</td></tr>`).join("")
-        || `<tr><td colspan="4" class="muted">No users with costs yet.</td></tr>`;
+        <td class="n">${u.ads}</td><td class="n">${u.calls}</td><td class="n">${tnd(u.cost_usd)}<br><small>${usd(u.cost_usd)}</small>${testNote(u.test_usd)}</td>
+        <td class="n">${u.credits_spent ?? 0}</td><td class="n">${u.credits_left ?? 0}</td>
+        <td>${u.user_id ? `<span class="give"><select data-pack="${u.user_id}" aria-label="Pack"><option value="starter">Starter · 300</option><option value="pro">Pro · 800</option><option value="agence">Agence · 2,000</option></select><button class="pill ghost sm" data-give="${u.user_id}" type="button">Give</button></span>` : ""}</td></tr>`).join("")
+        || `<tr><td colspan="7" class="muted">No users with costs yet.</td></tr>`;
       $("#ads").innerHTML = s.ads.map((a) => `<tr><td>${esc(a.ad_name || a.ad_id)}<br><small class="muted">${esc(users[a.user_id] || "")}</small></td>
         <td class="n">${a.calls}</td><td class="n">${tnd(a.cost_usd)}<br><small>${usd(a.cost_usd)}</small>${testNote(a.test_usd)}</td></tr>`).join("")
         || `<tr><td colspan="3" class="muted">No ads with costs yet.</td></tr>`;
+      document.querySelectorAll("[data-give]").forEach((btn) => {
+        btn.onclick = async (e) => {
+          e.stopPropagation();
+          const uid = btn.dataset.give, pack = document.querySelector(`[data-pack="${uid}"]`).value;
+          btn.disabled = true;
+          try {
+            const r = await get(`/api/admin/users/${uid}/packs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pack }) });
+            toast(`Gave ${pack}: balance ${r.balance} credits`); load();
+          } catch (err) { toast(err.message, true); } finally { btn.disabled = false; }
+        };
+      });
+      document.querySelectorAll("[data-pack]").forEach((sel) => (sel.onclick = (e) => e.stopPropagation()));
       document.querySelectorAll("[data-uid]").forEach((tr) => {
         const pick = () => { const id = tr.dataset.uid ? +tr.dataset.uid : null; picked = picked === id ? null : id; load(); };
         tr.onclick = pick; tr.onkeydown = (e) => { if (e.key === "Enter") pick(); };

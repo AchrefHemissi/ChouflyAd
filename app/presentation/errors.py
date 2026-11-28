@@ -29,6 +29,7 @@ STATUS = {
     "not_found": 404, "method_not_allowed": 405,
     "email_taken": 409, "ads_busy": 409, "ad_busy": 409,
     "file_too_large": 413,
+    "not_enough_credits": 402,
     "too_many_attempts": 429,
     "unexpected": 500,
     "missing_key": 503, "ffmpeg_missing": 503,

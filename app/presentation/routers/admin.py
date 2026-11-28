@@ -1,8 +1,10 @@
 """The cost page's data: what the AI providers cost us, per user and per ad. Admins only."""
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 
 from ..deps import admin_user
-from ...services import costs
+from ...services import accounts, costs, credits
+from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/admin", tags=["admin"], dependencies=[Depends(admin_user)])
 
@@ -21,3 +23,17 @@ def user_calls(uid: int):
 def confirm_now():
     """Check our fal lines against fal's billing records right away."""
     return costs.confirm_fal(days=2)
+
+
+class PackIn(BaseModel):
+    pack: str
+    note: str = ""
+
+
+@router.post("/users/{uid}/packs")
+def give_pack(uid: int, body: PackIn):
+    """Give a user a pack of credits (a gift, or a payment received outside the app)."""
+    if not accounts.get(uid):
+        raise AppError("not_found")
+    credits.give_pack(uid, body.pack, source="admin", note=body.note)
+    return credits.status(uid)

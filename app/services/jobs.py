@@ -9,7 +9,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ..infrastructure import config
-from . import assemble, generators, projects, script_writer
+from . import assemble, credits, generators, projects, script_writer
 from .errors import AppError, new_ref, status
 
 log = logging.getLogger("choufly.jobs")
@@ -26,7 +26,17 @@ class _Pool(ThreadPoolExecutor):
 pool = _Pool(max_workers=4)
 
 
-def _run(pid, job, set_status, work):
+def _start(pid, job, set_status, work, hold=None):
+    """Runs a job in the background with the credits already set aside for it (if any)."""
+    try:
+        pool.submit(_run, pid, job, set_status, work, hold)
+    except Exception:
+        credits.release(hold)
+        raise
+
+
+def _run(pid, job, set_status, work, hold=None):
+    """A failed step gives its credits back; a successful one keeps them."""
     t0 = time.monotonic()
     log.info("job started job=%s ad=%s", job, pid)
     set_status("running", "")
@@ -35,12 +45,15 @@ def _run(pid, job, set_status, work):
     except AppError as e:   # expected (missing key, no credit…): the code says it all; provider failures carry a ref
         log.warning("job failed job=%s ad=%s code=%s params=%s ref=%s ms=%d",
                     job, pid, e.code, e.params, e.ref, (time.monotonic() - t0) * 1000)
+        credits.release(hold)
         _safe_set(set_status, e.as_status(), pid, job)
     except Exception:  # noqa: BLE001  (a bug: keep the traceback, tell the person only that it failed)
         ref = new_ref()
         log.exception("job crashed job=%s ad=%s ref=%s", job, pid, ref)
+        credits.release(hold)
         _safe_set(set_status, {"code": "unexpected", "params": {}, "ref": ref}, pid, job)
     else:
+        credits.capture(hold)
         log.info("job done job=%s ad=%s ms=%d", job, pid, (time.monotonic() - t0) * 1000)
 
 
@@ -68,7 +81,7 @@ def script(pid):
         projects.set_script(pid, sc)
         st("done", "")
 
-    pool.submit(_run, pid, "script", st, work)
+    _start(pid, "script", st, work, credits.hold(pid, "script", credits.PRICE["script"]))
 
 
 # ---- voice
@@ -85,7 +98,7 @@ def voice(pid, i):
                 if sc["type"] == "talking" and sc["line"] == i and sc["clip"]:
                     sc.update(clip="", st_clip="idle", err=status("voice_changed"))
 
-    pool.submit(_run, pid, f"voice line={i + 1}", st, work)
+    _start(pid, f"voice line={i + 1}", st, work, credits.hold(pid, f"voice line {i + 1}", credits.PRICE["voice_line"]))
 
 
 # ---- actor
@@ -99,7 +112,7 @@ def actor(pid):
         with projects.edit(pid) as p:
             p["actor"].update(image=rel, st="done", err="")
 
-    pool.submit(_run, pid, "actor", st, work)
+    _start(pid, "actor", st, work, credits.hold(pid, "actor image", credits.PRICE["image"]))
 
 
 # ---- scene image / clip
@@ -114,7 +127,7 @@ def scene_image(pid, j):
             sc = p["script"]["scenes"][j]
             sc.update(image=rel, st_image="done", err="", clip="", st_clip="idle")
 
-    pool.submit(_run, pid, f"scene image={j + 1}", st, work)
+    _start(pid, f"scene image={j + 1}", st, work, credits.hold(pid, f"scene {j + 1} image", credits.PRICE["image"]))
 
 
 def scene_clip(pid, j):
@@ -127,7 +140,8 @@ def scene_clip(pid, j):
         with projects.edit(pid) as p:
             p["script"]["scenes"][j].update(clip=rel, st_clip="done", err="")
 
-    pool.submit(_run, pid, f"scene clip={j + 1}", st, work)
+    price = credits.clip_price(projects.load(pid)["script"], j)
+    _start(pid, f"scene clip={j + 1}", st, work, credits.hold(pid, f"scene {j + 1} clip", price))
 
 
 # ---- final video
@@ -141,16 +155,20 @@ def final(pid):
         with projects.edit(pid) as p:
             p["final"].update(video=rel, st="done", err="")
 
-    pool.submit(_run, pid, "final video", st, work)
+    _start(pid, "final video", st, work)        # putting the video together is free
 
 
 def all_missing_images(pid):
-    for j, s in enumerate((projects.load(pid)["script"] or {}).get("scenes", [])):
-        if not s["image"] and s["st_image"] != "running":
-            scene_image(pid, j)
+    todo = [j for j, s in enumerate((projects.load(pid)["script"] or {}).get("scenes", []))
+            if not s["image"] and s["st_image"] != "running"]
+    credits.ensure(pid, len(todo) * credits.PRICE["image"])   # all or nothing
+    for j in todo:
+        scene_image(pid, j)
 
 
 def all_missing_clips(pid):
-    for j, s in enumerate((projects.load(pid)["script"] or {}).get("scenes", [])):
-        if s["image"] and not s["clip"] and s["st_clip"] != "running":
-            scene_clip(pid, j)
+    script = projects.load(pid)["script"] or {}
+    todo = [j for j, s in enumerate(script.get("scenes", [])) if s["image"] and not s["clip"] and s["st_clip"] != "running"]
+    credits.ensure(pid, sum(credits.clip_price(script, j) for j in todo))
+    for j in todo:
+        scene_clip(pid, j)

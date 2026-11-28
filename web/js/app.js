@@ -52,6 +52,23 @@ const fileOf = (pid, rel) => (rel ? `/files/${pid}/${rel}` : "");
 const file = (rel) => fileOf(P.id, rel);
 const quiet = (fn) => (...a) => fn(...a).catch(() => {});
 const tnd = (usd) => (usd * (CFG.usd_to_tnd || 3)).toFixed(2);
+// --- credits: what the person spends (our provider cost stays on the admin page)
+let CREDITS = null;
+const cr = (n) => t(n === 1 ? "credit_one" : "credits_n", { n });
+const PRICE = () => (CFG.credits && CFG.credits.price) || {};
+// The same rule as the server (services/credits.py): talking clips by the second, product shots 5 or 10 s.
+function clipPrice(j) {
+  const s = P.script.scenes[j], line = s.line !== null ? P.script.lines[s.line] : null, p = PRICE();
+  if (s.type === "talking") return Math.max(p.talking_per_sec, Math.ceil(((line && line.duration) || 3) * p.talking_per_sec));
+  const need = line && line.converted ? line.duration : s.duration;
+  return need > 5.2 ? p.broll_10 : p.broll_5;
+}
+async function refreshCredits() {
+  try { CREDITS = await api("/api/account/credits"); } catch (_) { return; }
+  $("#creditText").textContent = `${cr(CREDITS.balance)} · ${t("ads_left", { n: CREDITS.ads_left })}`;
+  $("#creditPill").classList.toggle("low", CREDITS.balance < (CREDITS.per_ad || 100));
+  if ($("#main").className === "settings" && $("#credBox")) renderSettings();
+}
 const badge = (s) => s === "running" ? `<span class="badge running">${t("working")}</span>` :
   s === "done" ? `<span class="badge done">${t("done")}</span>` : s === "error" ? `<span class="badge error">${t("failed")}</span>` : "";
 
@@ -112,7 +129,7 @@ function applyLayout() {
   document.body.classList.toggle("cool", !pro);
   // folding is for wide screens; on a phone the sidebar is a drawer
   document.body.classList.toggle("folded", pro && store.get("side_folded") === "1" && !NARROW.matches);
-  (pro ? $("#sideSlot") : $(".bar-end")).append($("#user"));
+  (pro ? $("#sideSlot") : $(".bar-end")).append($("#creditPill"), $("#user"));
   $$("[data-layout]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.layout === LAYOUT)));
   const folded = document.body.classList.contains("folded");
   $("#sideFold").setAttribute("aria-label", t(folded ? "unfold_menu" : "fold_menu"));
@@ -202,8 +219,27 @@ function renderSettings() {
   const m = $("#main");
   m.className = "settings"; m.dataset.pid = "";
   const row = (title, sub, right) => `<div class="set-row"><div class="set-label"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div><div class="set-ctl">${right}</div></div>`;
+  const C = CREDITS || { balance: 0, held: 0, ads_left: 0, grants: [] };
+  const packs = (CFG.credits && CFG.credits.packs) || {}, pr = PRICE();
+  const until = (ts) => new Date(ts * 1000).toLocaleDateString(LOCALE());
   m.innerHTML = `
     <h1 class="set-title">${t("settings")}</h1>
+    <section class="set-sec" id="credBox" aria-labelledby="secCred">
+      <h2 id="secCred">${t("credits_title")}</h2>
+      ${row(t("credits_balance"), C.held ? t("credits_held", { n: C.held }) : "",
+        `<div class="cred-wrap"><span class="cred-big">${cr(C.balance)}</span><span class="set-val">${t("ads_left", { n: C.ads_left })}</span></div>`)}
+      ${row(t("credits_packs"), t("trial_mark"), C.grants.length ? `<ul class="packs">${C.grants.slice().reverse().map((g) => `<li class="${g.expired ? "gone" : ""}">
+          <b>${t("pack_" + g.pack)}</b><span>${g.left} / ${g.credits}</span>
+          <small>${g.expired ? t("expired") : t("valid_until", { d: until(g.expires_at) })}</small></li>`).join("")}</ul>` : `<span class="set-val">${t("no_packs")}</span>`)}
+      ${row(t("credits_prices"), t("credits_refund_note"), `<table class="price-list">
+          <tr><td>${t("price_voice")}</td><td>${cr(pr.voice_line)}</td></tr>
+          <tr><td>${t("price_image")}</td><td>${cr(pr.image)}</td></tr>
+          <tr><td>${t("price_talking")}</td><td>${cr(pr.talking_per_sec)}</td></tr>
+          <tr><td>${t("price_broll")}</td><td>${cr(pr.broll_5)} / ${cr(pr.broll_10)}</td></tr>
+          <tr><td>${t("price_video")}</td><td>${t("free")}</td></tr></table>`)}
+      ${row(t("buy_title"), t("buy_soon"), `<ul class="packs buy">${["starter", "pro", "agence"].filter((k) => packs[k]).map((k) => `<li>
+          <b>${t("pack_" + k)}</b><span>${cr(packs[k].credits)}</span><small>${packs[k].price_tnd} TND · ${t("ads_left", { n: Math.floor(packs[k].credits / (CFG.credits.per_ad || 100)) })}</small></li>`).join("")}</ul>`)}
+    </section>
     <section class="set-sec" aria-labelledby="secLook">
       <h2 id="secLook">${t("appearance")}</h2>
       ${row(t("style"), t("style_sub"), `<div class="style-opts" role="radiogroup" aria-label="${t("style")}">${["pro", "cool"].map((k) => `
@@ -256,6 +292,7 @@ function renderSettings() {
 function route(keep = false) {
   const [id, n] = location.hash.slice(1).split("/");
   if (!id) { P = null; clearTimeout(timer); drawSide(); renderHome(); return; }
+  refreshCredits();                       // the balance may have changed (another tab, a step that finished)
   if (id === "settings") { if (recorder) recorder.stop(); P = null; clearTimeout(timer); drawSide(); renderSettings(); return; }
   if (P && P.id === id) {
     if (keep) { renderAd(); return; }
@@ -369,10 +406,10 @@ async function refresh() {
   if (!P || P.id !== pid) return;
   P = fresh;
   if ((wasScript && P.script_st !== "running") || !dirty) draft = P.script ? JSON.parse(JSON.stringify(P.script)) : null;
-  renderAd(true); poll(); refreshSide();
+  renderAd(true); poll(); refreshSide(); refreshCredits();
 }
 function poll() { clearTimeout(timer); if (P && P.busy) timer = setTimeout(quiet(refresh), 2500); }
-const act = (fn) => quiet(async () => { await fn(); await refresh(); });
+const act = (fn) => quiet(async () => { try { await fn(); } finally { await refresh(); } });
 
 function renderAd(fromPoll = false) {
   const m = $("#main");
@@ -386,8 +423,9 @@ function renderAd(fromPoll = false) {
     $("#adName").onchange = quiet(async (e) => { P = await putJSON(`/api/projects/${P.id}`, { name: e.target.value }); toast(t("name_saved")); });
   }
   if (document.activeElement !== $("#adName")) $("#adName").value = P.name;
-  $("#costPill").textContent = `${tnd(P.total_usd)} ${t("cur")}`;
-  $("#costPill").title = CFG.mock ? t("mode_test") : `$${P.total_usd.toFixed(2)}`;
+  const used = P.credits.spent + P.credits.held;
+  $("#costPill").textContent = cr(used);
+  $("#costPill").title = t("credits_used_ad");
 
   if (m.dataset.pid !== P.id || m.dataset.step !== String(step)) {
     if (recorder) recorder.stop();
@@ -636,7 +674,7 @@ function renderActor() {
     <div class="actor-side">
       <button class="pill dark" id="mkActor" ${a.st === "running" ? "disabled" : ""}>${a.image ? t("new_actor") : t("make_actor")}</button>
       <div>${badge(a.st)}</div>
-      <p class="muted">${t("actor_cost", { v: tnd(CFG.cost_image || 0.04) })}</p>
+      <p class="muted">${t("actor_cost_cr", { n: PRICE().image })}</p>
       ${a.image ? `<p class="muted">${t("actor_note")}</p>` : ""}
       ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</div></div>`;
   $("#mkActor").onclick = act(() => post(`/api/projects/${P.id}/actor`));
@@ -648,12 +686,14 @@ function renderScenes() {
   const missingImg = S.filter((s) => !s.image && s.st_image !== "running").length;
   const missingClip = S.filter((s) => s.image && !s.clip && s.st_clip !== "running").length;
   const phase = S.every((s) => s.image) ? 2 : 1;
+  const imgCost = missingImg * PRICE().image;
+  const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? clipPrice(j) : 0), 0);
   $("#body").innerHTML = `
     <div class="phases">
       <div class="phase ${phase === 1 ? "now" : "done"}"><span class="pn">1</span><span class="pt">${t("phase_images")}</span>
-        <button class="pill ${phase === 1 ? "dark" : "ghost"} sm" id="allImg" ${missingImg ? "" : "disabled"}>${missingImg ? t("make_n_images", { n: missingImg }) : t("all_images_done")}</button></div>
+        <button class="pill ${phase === 1 ? "dark" : "ghost"} sm" id="allImg" ${missingImg ? "" : "disabled"}>${missingImg ? `${t("make_n_images", { n: missingImg })} · ${cr(imgCost)}` : t("all_images_done")}</button></div>
       <div class="phase ${phase === 2 ? "now" : ""}"><span class="pn">2</span><span class="pt">${t("phase_clips")}</span>
-        <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? t("make_n_clips", { n: missingClip }) : t("all_clips_done")}</button></div>
+        <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? `${t("make_n_clips", { n: missingClip })} · ${cr(clipCost)}` : t("all_clips_done")}</button></div>
     </div>
     <p class="muted">${phase === 1 ? t("check_product") : t("clips_slow")}</p>
     <div class="scenes">${S.map((s, j) => {
@@ -667,9 +707,9 @@ function renderScenes() {
           <div class="frame">${s.clip ? `<video src="${file(s.clip)}" controls muted playsinline preload="metadata"></video>` : `<span>${s.st_clip === "running" ? t("working") + "…" : t("clip")}</span>`}</div>
         </div>
         <div class="sc-acts">
-          <span><button class="link" data-img="${j}" ${s.st_image === "running" ? "disabled" : ""}>${s.image ? t("redo_image") : t("make_image")}</button>${badge(s.st_image)}</span>
+          <span><button class="link" data-img="${j}" ${s.st_image === "running" ? "disabled" : ""}>${s.image ? t("redo_image") : t("make_image")} · ${cr(PRICE().image)}</button>${badge(s.st_image)}</span>
           <span><button class="link" data-clip="${j}" ${!s.image || s.st_clip === "running" || needVoice ? "disabled" : ""}
-            title="${!s.image ? t("need_image") : needVoice ? t("need_voice") : ""}">${s.clip ? t("redo_clip") : t("make_clip")}</button>${badge(s.st_clip)}</span>
+            title="${!s.image ? t("need_image") : needVoice ? t("need_voice") : ""}">${s.clip ? t("redo_clip") : t("make_clip")} · ${cr(clipPrice(j))}</button>${badge(s.st_clip)}</span>
         </div>
         ${s.err ? `<div class="err" role="alert">${esc(errText(s.err))}</div>` : ""}</article>`;
     }).join("")}</div>`;
@@ -682,9 +722,10 @@ function renderScenes() {
 // ------------------------------------------------------------------ 6 · video
 function renderVideo() {
   const f = P.final;
+  // credits this ad used, grouped by kind of step ("scene 2 clip" -> "scene clip")
   const byStep = {};
-  P.costs.forEach((c) => { const k = c.step.replace(/\d+/g, "").replace(/\s+/g, " ").trim(); byStep[k] = (byStep[k] || 0) + c.usd; });
-  const costName = (k) => { const key = "cost_" + k.replace(/[^a-z]+/gi, "_").toLowerCase(); const v = t(key); return v === key ? k : v; };
+  P.credits.steps.forEach((c) => { const k = c.step.replace(/\d+/g, "").replace(/\s+/g, " ").trim(); byStep[k] = (byStep[k] || 0) + c.credits; });
+  const stepName = (k) => { const key = "cr_" + k.replace(/[^a-z]+/gi, "_").toLowerCase(); const v = t(key); return v === key ? k : v; };
   $("#body").innerHTML = `<div class="final">
     <div class="player">${f.video ? `<video src="${file(f.video)}" controls playsinline preload="metadata"></video>` : `<div class="frame tall"><span>${f.st === "running" ? t("working") + "…" : t("video_here")}</span></div>`}</div>
     <div class="final-side">
@@ -696,10 +737,10 @@ function renderVideo() {
       <div class="music">${P.music ? `<span>♪ ${esc(P.music.split("/").pop())}</span><button class="link" id="noMusic">${t("remove")}</button>`
         : `<label class="link file-link">+ ${t("add_music")}<input type="file" id="music" accept="audio/*"></label>`}
         <small class="muted">${t("music_rights")}</small></div>
-      <h3>${t("cost_title")}</h3>
-      <table class="costs">${Object.entries(byStep).map(([k, v]) => `<tr><td>${esc(costName(k))}</td><td>${tnd(v)} ${t("cur")}</td></tr>`).join("")}
-        <tr class="total"><td>${t("total")}</td><td>${tnd(P.total_usd)} ${t("cur")} <small>$${P.total_usd.toFixed(2)}</small></td></tr></table>
-      <p class="muted">${CFG.mock ? t("cost_mock") : t("cost_note")}</p>
+      <h3>${t("credits_used_ad")}</h3>
+      <table class="costs">${Object.entries(byStep).map(([k, v]) => `<tr><td>${esc(stepName(k))}</td><td>${cr(v)}</td></tr>`).join("")}
+        <tr class="total"><td>${t("total")}</td><td>${cr(P.credits.spent + P.credits.held)}</td></tr></table>
+      <p class="muted">${t("credits_refund_note")}</p>
       <p class="muted">${t("label_ai")}</p>
     </div></div>`;
   $("#build").onclick = act(() => post(`/api/projects/${P.id}/final`));

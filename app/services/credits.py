@@ -1,0 +1,141 @@
+"""Credits: what users buy and spend. One credit is worth about $0.02 of what the providers charge us.
+
+Each paid step sets its credits aside before it starts (hold), keeps them if it succeeds (capture)
+and gives them back if it fails (release), so a failure never costs the user anything. A redo the
+user asks for is a new step and costs credits again. Packs last 12 months; the ones that expire
+first are spent first. Ads made with trial credits get a chouflyAd watermark.
+"""
+import logging
+import math
+import time
+
+from ..infrastructure import config
+from ..repositories import credits as repo
+from ..repositories import projects as ads
+from .errors import AppError
+
+log = logging.getLogger("choufly.credits")
+
+DAY = 86400
+VALID_DAYS = 365
+
+# Prepaid packs (price in TND, VAT included). The trial is given once, at sign-up.
+PACKS = {
+    "essai": {"credits": 100, "price_tnd": 0},
+    "starter": {"credits": 300, "price_tnd": 59},
+    "pro": {"credits": 800, "price_tnd": 129},
+    "agence": {"credits": 2000, "price_tnd": 299},
+}
+
+# Credits per action (≈ our provider cost ÷ $0.02, rounded up). Putting the video together is free.
+PRICE = {
+    "script": 2,             # Claude writes the script
+    "voice_line": 1,         # one voice line converted
+    "image": 2,              # actor or scene image
+    "talking_per_sec": 7,    # talking clip (lip sync), per second of voice
+    "broll_5": 18,           # 5-second product shot
+    "broll_10": 35,          # 10-second product shot
+}
+CREDITS_PER_AD = 100         # a typical ad, redos included: used to show "≈ 3 ads"
+
+
+# ---------------------------------------------------------------- prices
+def broll_seconds(scene: dict, line: dict | None) -> int:
+    """A product shot is made 5 or 10 seconds long, depending on the line it covers."""
+    need = line["duration"] if line and line.get("converted") else scene.get("duration", 3)
+    return 10 if need > 5.2 else 5
+
+
+def clip_price(script: dict, j: int) -> int:
+    scene = script["scenes"][j]
+    line = script["lines"][scene["line"]] if scene.get("line") is not None else None
+    if scene["type"] == "talking":
+        secs = (line or {}).get("duration") or 3
+        return max(PRICE["talking_per_sec"], math.ceil(secs * PRICE["talking_per_sec"]))
+    return PRICE["broll_10"] if broll_seconds(scene, line) == 10 else PRICE["broll_5"]
+
+
+# ---------------------------------------------------------------- holding and settling
+def hold(pid: str, step: str, n: int) -> dict:
+    """Sets n credits aside for one step of an ad. Raises not_enough_credits if the balance is too low."""
+    p = ads.get(pid)
+    h, have = repo.take(p["owner_id"], pid, step, n, time.time())
+    if h is None:
+        log.info("not enough credits user=%s ad=%s step=%r need=%d have=%d", p["owner_id"], pid, step, n, have)
+        raise AppError("not_enough_credits", need=n, have=have)
+    if h["trial"] and not p.get("watermark"):
+        with ads.edit(pid) as st:
+            st["watermark"] = True        # made with trial credits: the final video gets the chouflyAd mark
+    log.info("credits held user=%s ad=%s step=%r credits=%d hold=%s", p["owner_id"], pid, step, n, h["id"])
+    return h
+
+
+def ensure(pid: str, n: int) -> None:
+    """Checks the balance before starting several steps at once (all images, all clips)."""
+    p = ads.get(pid)
+    have = repo.balance(p["owner_id"], time.time())
+    if have < n:
+        raise AppError("not_enough_credits", need=n, have=have)
+
+
+def capture(h: dict | None) -> None:
+    if h and repo.settle(h["id"], "captured"):
+        log.info("credits spent user=%s ad=%s step=%r credits=%d", h["user_id"], h["ad_id"], h["step"], h["credits"])
+
+
+def release(h: dict | None) -> None:
+    if h and repo.settle(h["id"], "released"):
+        log.info("credits given back user=%s ad=%s step=%r credits=%d", h["user_id"], h["ad_id"], h["step"], h["credits"])
+
+
+def release_open() -> int:
+    """At startup: steps that were running when the server stopped never finished, so give their credits back."""
+    n = 0
+    for h in repo.open_holds():
+        if repo.settle(h["id"], "released"):
+            n += 1
+    return n
+
+
+# ---------------------------------------------------------------- packs
+def give_pack(user_id: int, pack: str, source: str = "admin", note: str = "") -> dict:
+    if pack not in PACKS:
+        raise AppError("unknown_pack")
+    spec = PACKS[pack]
+    g = repo.add_grant(user_id, pack, source, spec["credits"], time.time() + VALID_DAYS * DAY,
+                       price_tnd=spec["price_tnd"] if source == "purchase" else 0.0, note=note)
+    log.info("pack given user=%s pack=%s credits=%d source=%s", user_id, pack, spec["credits"], source)
+    return g
+
+
+def give_trial(user_id: int) -> dict | None:
+    if config.TRIAL_CREDITS <= 0:
+        return None
+    g = repo.add_grant(user_id, "essai", "signup", config.TRIAL_CREDITS, time.time() + VALID_DAYS * DAY)
+    log.info("trial given user=%s credits=%d", user_id, config.TRIAL_CREDITS)
+    return g
+
+
+# ---------------------------------------------------------------- reading
+def status(user_id: int) -> dict:
+    now = time.time()
+    bal = repo.balance(user_id, now)
+    grants = [{**g, "expired": g["expires_at"] <= now} for g in repo.grants(user_id)]
+    return {"balance": bal, "held": repo.held(user_id), "ads_left": bal // CREDITS_PER_AD,
+            "per_ad": CREDITS_PER_AD, "grants": grants}
+
+
+def for_ad(pid: str) -> dict:
+    """Credits this ad has used, step by step (spent and currently set aside)."""
+    rows = [h for h in repo.holds_for_ad(pid) if h["status"] in ("captured", "held")]
+    return {"spent": sum(h["credits"] for h in rows if h["status"] == "captured"),
+            "held": sum(h["credits"] for h in rows if h["status"] == "held"),
+            "steps": [{"step": h["step"], "credits": h["credits"], "status": h["status"], "at": h["created_at"]} for h in rows]}
+
+
+def history(user_id: int) -> list[dict]:
+    return repo.holds_for_user(user_id)
+
+
+def spent_by_user(since: float) -> dict[int, int]:
+    return repo.spent_by_user(since)

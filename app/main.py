@@ -9,7 +9,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from .infrastructure import config, db, logs
 from .presentation import errors
 from .presentation.routers import account, admin, auth, files, health, pages, projects, system
-from .services import costs
+from .services import costs, credits
 from .services import projects as project_service
 
 logs.setup()
@@ -21,6 +21,9 @@ async def lifespan(_: FastAPI):
     db.migrate()
     project_service.name_unnamed_ads()
     n = project_service.recover_interrupted()
+    given_back = credits.release_open()
+    if given_back:
+        log.warning("Gave back the credits of %d step(s) interrupted by the last shutdown.", given_back)
     if n:
         log.warning("Marked %d ad(s) with steps interrupted by the last shutdown.", n)
     if config.SECRET_KEY_IS_DEFAULT:

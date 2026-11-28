@@ -3,6 +3,10 @@
 users     one row per account, with when they accepted the terms and confirmed voice consent
 projects  one row per ad: owner, name, timestamps, and `state` (the ad's full progress as JSON:
           script lines, scenes, statuses, media paths). `version` goes up on every save.
+credit_grants  credits a user received: a pack bought, the trial, or a gift. `left` goes down as
+          they are spent; a grant stops counting after `expires_at`.
+credit_holds   credits set aside for one step while it runs: taken (captured) if it succeeds, given
+          back (released) if it fails. `split` says which grants they came from.
 usage_events  one row per call to a paid AI provider: who it was for, what it produced and what it
           cost us. Kept when the ad or the account is deleted (the money was spent); the user link
           then becomes empty.
@@ -64,3 +68,33 @@ class UsageEvent(Base):
     confirmed_cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)  # the provider's own figure
     confirmed_at: Mapped[float | None] = mapped_column(Float, nullable=True)
     detail: Mapped[dict] = mapped_column(JSONType, default=dict)        # tokens in/out, credits, price source…
+
+
+class CreditGrant(Base):
+    __tablename__ = "credit_grants"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    pack: Mapped[str] = mapped_column(String(20))                # essai, starter, pro, agence, gift
+    source: Mapped[str] = mapped_column(String(20))              # signup, purchase, admin
+    credits: Mapped[int] = mapped_column(Integer)
+    left: Mapped[int] = mapped_column(Integer)
+    price_tnd: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+    expires_at: Mapped[float] = mapped_column(Float, index=True)
+    note: Mapped[str] = mapped_column(String(200), default="")
+
+
+class CreditHold(Base):
+    __tablename__ = "credit_holds"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    ad_id: Mapped[str] = mapped_column(String(40), index=True)
+    step: Mapped[str] = mapped_column(String(60))
+    credits: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), index=True)  # held, captured, released
+    split: Mapped[list] = mapped_column(JSONType)                # [{"grant": id, "n": credits}, …]
+    trial: Mapped[int] = mapped_column(Integer, default=0)        # credits taken from the trial pack
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+    settled_at: Mapped[float | None] = mapped_column(Float, nullable=True)

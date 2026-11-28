@@ -9,7 +9,7 @@ from ..infrastructure import config, security
 from ..repositories import media_files
 from ..repositories import users as repo
 from ..repositories.users import EmailTaken  # noqa: F401  (re-exported for callers)
-from . import projects
+from . import credits, projects
 
 CONSENT_COLUMNS = {"terms": "terms_accepted_at", "voice": "voice_consent_at"}
 
@@ -59,8 +59,10 @@ def list_users() -> list[dict]:
 # ---------------------------------------------------------------- sign-up / log-in / password
 def sign_up(email: str, name: str, password: str, accepted_terms: bool) -> dict:
     now = time.time()
-    return public(repo.insert(normalize_email(email), name, security.hash_password(password), now,
+    user = public(repo.insert(normalize_email(email), name, security.hash_password(password), now,
                               now if accepted_terms else None))
+    credits.give_trial(user["id"])      # the free trial: TRIAL_CREDITS credits, watermark on the video
+    return user
 
 
 def create_with_hash(email: str, name: str, password_hash: str) -> dict:
@@ -107,8 +109,11 @@ def export_zip(uid: int) -> Path:
     path = Path(tmp.name)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("account.json", json.dumps(u, ensure_ascii=False, indent=2))
+        z.writestr("credits.json", json.dumps({**credits.status(uid), "history": credits.history(uid)},
+                                              ensure_ascii=False, indent=2))
         z.writestr("README.txt", "chouflyAd data export\n\naccount.json: your account\n"
-                   "ads/<id>/progress.json: each ad (script, scenes, statuses, costs)\n"
+                   "credits.json: your credit packs and the credits each step used\n"
+                   "ads/<id>/progress.json: each ad (script, scenes, statuses)\n"
                    "ads/<id>/...: the ad's photos, recordings, images, clips and videos\n")
         for pid in projects.ids_for(uid):
             state = projects.public_state(projects.load(pid))

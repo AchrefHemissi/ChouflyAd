@@ -7,7 +7,7 @@ from starlette.background import BackgroundTask
 
 from ..deps import current_user
 from ..schemas import ConsentIn, DeleteAccountIn
-from ...services import accounts
+from ...services import accounts, credits
 from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/account", tags=["account"])
@@ -37,3 +37,9 @@ def delete_account(body: DeleteAccountIn, request: Request, user: dict = Depends
         raise AppError("ads_busy")
     request.session.clear()
     return {"ok": True}
+
+
+@router.get("/credits")
+def my_credits(user: dict = Depends(current_user)):
+    """Balance, packs and how many ads that makes, for the sidebar and the settings page."""
+    return credits.status(user["id"])

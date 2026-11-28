@@ -138,9 +138,13 @@ def to_tnd(usd: float) -> float:
 def summary(days: int = 30) -> dict:
     """Everything the cost page shows, for the last `days` days."""
     since = time.time() - days * 86400
+    from . import credits                       # (credits does not import costs: no cycle)
     users = repo.totals_by_user(since)
+    spent = credits.spent_by_user(since)
     for u in users:
         u["cost_tnd"] = to_tnd(u["cost_usd"])
+        u["credits_spent"] = spent.get(u["user_id"], 0)
+        u["credits_left"] = credits.status(u["user_id"])["balance"] if u["user_id"] else 0
     ads = repo.totals_by_ad(since)
     for a in ads:
         a["cost_tnd"] = to_tnd(a["cost_usd"])

@@ -172,6 +172,38 @@ cost = units the provider billed  ×  its price per unit
 Only the emails in `ADMIN_EMAILS` can open it, and they get a "Provider costs" link in the account menu.
 In a terminal: `python -m app.cli costs --days 30`.
 
+### Credits: what users spend
+
+Users never see our provider costs. They see **credits**. One credit is worth about $0.02 of what the providers charge us,
+and a typical ad uses about 100, redos included.
+
+| Action | Credits |
+|---|---|
+| One voice line converted | 1 |
+| One image (actor or scene) | 2 |
+| Talking clip | 7 per second of voice |
+| Product shot | 18 (5 s) / 35 (10 s) |
+| Putting the video together | free |
+
+- **Each step sets its credits aside before it starts.** It keeps them if it succeeds and **gives them back if it fails**,
+  for any reason. A redo the user asks for costs credits again. Steps cut by a server restart get their credits back at startup.
+- If the balance is too low, the step doesn't start, and the user sees how many credits they need and have.
+  "Make all images" and "make all clips" check the total first: all or nothing.
+- **Packs** last 12 months. The ones that expire first are spent first. Every new account gets the **trial**
+  (`TRIAL_CREDITS`, 100 by default), and an ad made with trial credits gets the **chouflyAd watermark** on its video.
+
+| Pack | Credits | Price |
+|---|---|---|
+| Essai (trial) | 100 | free |
+| Starter | 300 | 59 TND |
+| Pro | 800 | 129 TND |
+| Agence | 2,000 | 299 TND |
+
+Payment isn't built yet. Until it is, give packs by hand:
+`python -m app.cli give-pack --email someone@x.com --pack pro`, or the **Give** button on `/admin`.
+See an account's credits with `python -m app.cli credits --email someone@x.com`.
+Prices and packs are in `app/services/credits.py`.
+
 ### Errors and logs
 
 **What people see.** The server never sends a raw error, a traceback or a provider's message to the browser. Every error is a short code with a few values:
@@ -336,7 +368,7 @@ storage (S3 / Cloudflare R2). The database part is already ready for that (Postg
 
 ### Not built yet
 
-Payment (Konnect / Flouci credit packs), email verification and password reset by email, usage limits per account,
+Payment for credit packs (Konnect / Flouci), phone check for the free trial, email verification and password reset by email, usage limits per account,
 a library of consenting Tunisian voice actors, and the final (lawyer-reviewed) version of the legal pages.
 
 ## License

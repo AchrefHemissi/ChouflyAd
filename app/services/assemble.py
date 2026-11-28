@@ -19,6 +19,26 @@ def _shape(text: str) -> str:
     return get_display(arabic_reshaper.reshape(text))
 
 
+def watermark_png(dst: Path) -> Path:
+    """The chouflyAd mark for ads made with trial credits: two eyes and the name, top left, semi-transparent."""
+    W, H = config.WIDTH, config.HEIGHT
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    f = media.font(46)
+    x, y, r = 56, 120, 22
+    box = d.textbbox((0, 0), "chouflyAd", font=f)
+    tw, th = box[2] - box[0], box[3] - box[1]
+    d.rounded_rectangle((x - 22, y - 20, x + 4 * r + 20 + tw + 26, y + 2 * r + 20), 40, fill=(20, 18, 16, 120))
+    for cx, fill in ((x + r, (255, 255, 255, 220)), (x + 3 * r + 6, (249, 205, 168, 220))):
+        d.ellipse((cx - r, y, cx + r, y + 2 * r), fill=fill)
+    d.ellipse((x + r - 2, y + r - 10, x + r + 14, y + r + 6), fill=(30, 27, 24, 230))
+    px = x + 3 * r + 8
+    d.polygon([(px, y + r - 11), (px, y + r + 11), (px + 16, y + r)], fill=(30, 27, 24, 230))
+    d.text((x + 4 * r + 26 - box[0], y + r - th // 2 - box[1]), "chouflyAd", font=f, fill=(255, 255, 255, 230))
+    img.save(dst)
+    return dst
+
+
 def overlay_png(text: str, dst: Path) -> Path:
     """Transparent full-frame PNG with a bold label in the lower third."""
     W, H = config.WIDTH, config.HEIGHT
@@ -105,4 +125,10 @@ def build(pid: str) -> str:
                    "-movflags", "+faststart", str(final)])
     else:
         media.run(["ffmpeg", "-y", "-i", str(joined), "-c", "copy", "-movflags", "+faststart", str(final)])
+    if p.get("watermark"):          # made with trial credits
+        marked = d / "tmp" / "marked.mp4"
+        media.run(["ffmpeg", "-y", "-i", str(final), "-i", str(watermark_png(d / "tmp" / "watermark.png")),
+                   "-filter_complex", "[0:v][1:v]overlay=0:0", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                   "-c:a", "copy", "-movflags", "+faststart", str(marked)])
+        marked.replace(final)
     return str(final.relative_to(d))
