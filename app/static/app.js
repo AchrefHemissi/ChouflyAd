@@ -345,7 +345,8 @@ async function renderVoice() {
     const cur = P.voice_id || CFG.default_voice;
     sel.innerHTML = voices.map((v) => `<option value="${v.voice_id}" ${v.voice_id === cur ? "selected" : ""}>${esc(v.name)}</option>`).join("");
     sel.onchange = quiet(async (e) => { P = await putJSON(`/api/projects/${P.id}`, { voice_id: e.target.value }); toast("Voice changed. Convert the lines again to hear it."); });
-    if (!P.voice_id && voices[0]) P = await putJSON(`/api/projects/${P.id}`, { voice_id: sel.value });
+    // The saved voice may be gone (for example the fake test-mode voice after switching to real mode): pick the first real one.
+    if (voices[0] && !voices.some((v) => v.voice_id === P.voice_id)) P = await putJSON(`/api/projects/${P.id}`, { voice_id: sel.value });
   } catch (_) {}
 }
 

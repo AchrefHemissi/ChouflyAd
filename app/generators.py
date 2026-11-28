@@ -80,9 +80,11 @@ def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
     else:
         if not config.ELEVENLABS_API_KEY:
             raise RuntimeError("ELEVENLABS_API_KEY is missing in .env")
+        if voice_id == "mock":  # left over from test mode
+            voice_id = ""
         voice_id = voice_id or config.ELEVENLABS_VOICE_ID
         if not voice_id:
-            raise RuntimeError("Choose an ElevenLabs voice first.")
+            raise RuntimeError("Choose an AI voice in the list above, then click Convert again.")
         with open(wav, "rb") as f:
             r = requests.post(
                 f"https://api.elevenlabs.io/v1/speech-to-speech/{voice_id}",
