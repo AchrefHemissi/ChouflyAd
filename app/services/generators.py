@@ -6,17 +6,23 @@ import requests
 
 from ..infrastructure import config
 from . import media, projects
+from .errors import AppError, provider_error
 
 TIMEOUT = 600
 
 
 # ---------------------------------------------------------------- helpers
 def _download(url: str, dst: Path) -> Path:
-    with requests.get(url, stream=True, timeout=TIMEOUT) as r:
-        r.raise_for_status()
-        with open(dst, "wb") as f:
-            for chunk in r.iter_content(1 << 16):
-                f.write(chunk)
+    """Fetches a result file from fal.ai's storage."""
+    try:
+        with requests.get(url, stream=True, timeout=TIMEOUT) as r:
+            if r.status_code != 200:
+                raise provider_error("fal", status=r.status_code, text=f"download {r.status_code}: {r.text[:300]}")
+            with open(dst, "wb") as f:
+                for chunk in r.iter_content(1 << 16):
+                    f.write(chunk)
+    except requests.RequestException as e:
+        raise provider_error("fal", exc=e) from e
     return dst
 
 
@@ -27,7 +33,10 @@ def _fal_url(pid: str, rel: str) -> str:
         return p["fal_urls"][rel]
     import fal_client
 
-    url = fal_client.upload_file(projects.pdir(pid) / rel)
+    try:
+        url = fal_client.upload_file(projects.pdir(pid) / rel)
+    except Exception as e:  # noqa: BLE001  (any client failure: network, auth, balance)
+        raise provider_error("fal", exc=e) from e
     with projects.edit(pid) as p:
         p["fal_urls"][rel] = url
     return url
@@ -35,16 +44,19 @@ def _fal_url(pid: str, rel: str) -> str:
 
 def _fal(model: str, args: dict) -> dict:
     if not config.FAL_KEY:
-        raise RuntimeError("FAL_KEY is missing in .env")
+        raise AppError("missing_key", service="fal.ai", key="FAL_KEY")
     import fal_client
 
-    return fal_client.subscribe(model, arguments=args, client_timeout=TIMEOUT)
+    try:
+        return fal_client.subscribe(model, arguments=args, client_timeout=TIMEOUT)
+    except Exception as e:  # noqa: BLE001
+        raise provider_error("fal", exc=e) from e
 
 
 def _first_image_url(result: dict) -> str:
     imgs = result.get("images") or ([result["image"]] if result.get("image") else [])
     if not imgs:
-        raise RuntimeError(f"No image in result: {str(result)[:300]}")
+        raise provider_error("fal", text=f"no image in result: {str(result)[:300]}")
     return imgs[0]["url"]
 
 
@@ -54,17 +66,33 @@ def _video_url(result: dict) -> str:
         return v["url"]
     if isinstance(v, str):
         return v
-    raise RuntimeError(f"No video in result: {str(result)[:300]}")
+    raise provider_error("fal", text=f"no video in result: {str(result)[:300]}")
 
 
 # ---------------------------------------------------------------- voice
 def list_voices() -> list[dict]:
     if config.MOCK_MODE or not config.ELEVENLABS_API_KEY:
         return [{"voice_id": "mock", "name": "Mock voice (your own recording)"}]
-    r = requests.get("https://api.elevenlabs.io/v1/voices",
-                     headers={"xi-api-key": config.ELEVENLABS_API_KEY}, timeout=60)
-    r.raise_for_status()
+    try:
+        r = requests.get("https://api.elevenlabs.io/v1/voices",
+                         headers={"xi-api-key": config.ELEVENLABS_API_KEY}, timeout=60)
+    except requests.RequestException as e:
+        raise provider_error("elevenlabs", exc=e) from e
+    if r.status_code != 200:
+        raise provider_error("elevenlabs", status=r.status_code, text=r.text[:300])
     return [{"voice_id": v["voice_id"], "name": v["name"]} for v in r.json().get("voices", [])]
+
+
+def _elevenlabs_sts(wav: Path, voice_id: str) -> requests.Response:
+    with open(wav, "rb") as f:
+        return requests.post(
+            f"https://api.elevenlabs.io/v1/speech-to-speech/{voice_id}",
+            params={"output_format": "mp3_44100_128"},
+            headers={"xi-api-key": config.ELEVENLABS_API_KEY},
+            files={"audio": ("line.wav", f, "audio/wav")},
+            data={"model_id": config.ELEVENLABS_STS_MODEL, "remove_background_noise": "true"},
+            timeout=TIMEOUT,
+        )
 
 
 def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
@@ -72,7 +100,7 @@ def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
     d = projects.pdir(pid)
     line = projects.load(pid)["script"]["lines"][i]
     if not line["recording"]:
-        raise RuntimeError("Record this line first.")
+        raise AppError("record_first", n=i + 1)
     wav = media.to_wav(d / line["recording"], d / "tmp" / f"line{i}.wav")
     out = d / "audio" / f"line{i}_voice.mp3"
 
@@ -80,23 +108,18 @@ def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
         media.to_mp3(wav, out)
     else:
         if not config.ELEVENLABS_API_KEY:
-            raise RuntimeError("ELEVENLABS_API_KEY is missing in .env")
+            raise AppError("missing_key", service="ElevenLabs", key="ELEVENLABS_API_KEY")
         if voice_id == "mock":  # left over from test mode
             voice_id = ""
         voice_id = voice_id or config.ELEVENLABS_VOICE_ID
         if not voice_id:
-            raise RuntimeError("Choose an AI voice in the list above, then click Convert again.")
-        with open(wav, "rb") as f:
-            r = requests.post(
-                f"https://api.elevenlabs.io/v1/speech-to-speech/{voice_id}",
-                params={"output_format": "mp3_44100_128"},
-                headers={"xi-api-key": config.ELEVENLABS_API_KEY},
-                files={"audio": ("line.wav", f, "audio/wav")},
-                data={"model_id": config.ELEVENLABS_STS_MODEL, "remove_background_noise": "true"},
-                timeout=TIMEOUT,
-            )
+            raise AppError("pick_voice")
+        try:
+            r = _elevenlabs_sts(wav, voice_id)
+        except requests.RequestException as e:
+            raise provider_error("elevenlabs", exc=e) from e
         if r.status_code != 200:
-            raise RuntimeError(f"ElevenLabs error {r.status_code}: {r.text[:300]}")
+            raise provider_error("elevenlabs", status=r.status_code, text=r.text[:300])
         out.write_bytes(r.content)
     secs = media.duration(out)
     projects.add_cost(pid, f"voice line {i + 1}", 0 if config.MOCK_MODE else secs * config.COST["voice_per_sec"])
@@ -133,7 +156,7 @@ def make_scene_image(pid: str, j: int) -> str:
             refs.append(_fal_url(pid, p["actor"]["image"]))
         refs += [_fal_url(pid, ph) for ph in p["photos"][:4]]
         if not refs:
-            raise RuntimeError("Upload product photos and make the actor first.")
+            raise AppError("photos_first")
         prompt = (
             f"{scene['image_prompt'] or 'The same person wearing the product from the reference photos, Tunis street, natural light, medium shot'}. "
             + ("The person must be exactly the same person as in the first reference image. " if p["actor"]["image"] else "")
@@ -152,17 +175,17 @@ def make_scene_clip(pid: str, j: int) -> str:
     d = projects.pdir(pid)
     scene = p["script"]["scenes"][j]
     if not scene["image"]:
-        raise RuntimeError("Make this scene's image first.")
+        raise AppError("image_first", n=j + 1)
     line = p["script"]["lines"][scene["line"]] if scene["line"] is not None else None
     n = len(list((d / "clips").glob(f"scene{j}_*.mp4")))
     out = d / "clips" / f"scene{j}_{n}.mp4"
 
     if scene["type"] == "talking":
         if not line or not line["converted"]:
-            raise RuntimeError("Convert this scene's voice line first.")
+            raise AppError("voice_first", n=(scene["line"] or 0) + 1)
         secs = line["duration"]
         if secs > 29.5:
-            raise RuntimeError("Line is too long for lip sync (max 30 s). Split it.")
+            raise AppError("line_too_long", n=scene["line"] + 1, max=30)
         if config.MOCK_MODE:
             media.placeholder_clip(d / scene["image"], out, secs, d / line["converted"])
         else:

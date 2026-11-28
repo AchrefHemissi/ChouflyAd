@@ -35,7 +35,7 @@ def test_interrupted_steps_are_marked_after_restart(user):
         s["final"]["st"] = "done"
     assert store.recover_interrupted() >= 1
     s = store.load(p["id"])
-    assert s["actor"]["st"] == "error" and "Interrupted" in s["actor"]["err"]
+    assert s["actor"]["st"] == "error" and s["actor"]["err"] == {"code": "interrupted", "params": {}}
     assert s["final"]["st"] == "done"
 
 

@@ -1,20 +1,54 @@
-"""Background jobs: each generation runs in a thread and writes its status into project.json."""
-import traceback
+"""Background jobs: each generation runs in a thread and writes its status into the ad's state.
+
+A failed job stores only a code for the UI ({"code", "params", "ref"}); what went wrong in
+detail goes to the log, under the same ref.
+"""
+import contextvars
+import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ..infrastructure import config
 from . import assemble, generators, projects, script_writer
+from .errors import AppError, new_ref, status
 
-pool = ThreadPoolExecutor(max_workers=4)
+log = logging.getLogger("choufly.jobs")
 
 
-def _run(pid, set_status, work):
+class _Pool(ThreadPoolExecutor):
+    """Runs each job with the context of the request that started it, so its log lines
+    carry the same request id and user."""
+
+    def submit(self, fn, /, *args, **kwargs):
+        return super().submit(contextvars.copy_context().run, fn, *args, **kwargs)
+
+
+pool = _Pool(max_workers=4)
+
+
+def _run(pid, job, set_status, work):
+    t0 = time.monotonic()
+    log.info("job started job=%s ad=%s", job, pid)
     set_status("running", "")
     try:
         work()
-    except Exception as e:  # noqa: BLE001
-        traceback.print_exc()
-        set_status("error", str(e)[:500])
+    except AppError as e:   # expected (missing key, no credit…): the code says it all; provider failures carry a ref
+        log.warning("job failed job=%s ad=%s code=%s params=%s ref=%s ms=%d",
+                    job, pid, e.code, e.params, e.ref, (time.monotonic() - t0) * 1000)
+        _safe_set(set_status, e.as_status(), pid, job)
+    except Exception:  # noqa: BLE001  (a bug: keep the traceback, tell the person only that it failed)
+        ref = new_ref()
+        log.exception("job crashed job=%s ad=%s ref=%s", job, pid, ref)
+        _safe_set(set_status, {"code": "unexpected", "params": {}, "ref": ref}, pid, job)
+    else:
+        log.info("job done job=%s ad=%s ms=%d", job, pid, (time.monotonic() - t0) * 1000)
+
+
+def _safe_set(set_status, err, pid, job):
+    try:
+        set_status("error", err)
+    except Exception:  # noqa: BLE001  (e.g. the ad was deleted meanwhile)
+        log.exception("could not save the failure job=%s ad=%s", job, pid)
 
 
 def _photos(pid):
@@ -35,7 +69,7 @@ def script(pid):
         projects.add_cost(pid, "script", 0 if config.MOCK_MODE else config.COST["script"])
         st("done", "")
 
-    pool.submit(_run, pid, st, work)
+    pool.submit(_run, pid, "script", st, work)
 
 
 # ---- voice
@@ -50,9 +84,9 @@ def voice(pid, i):
             p["script"]["lines"][i].update(converted=rel, duration=secs, st="done", err="")
             for sc in p["script"]["scenes"]:  # new voice -> old lip-sync clip no longer matches
                 if sc["type"] == "talking" and sc["line"] == i and sc["clip"]:
-                    sc.update(clip="", st_clip="idle", err="Voice changed: make this clip again.")
+                    sc.update(clip="", st_clip="idle", err=status("voice_changed"))
 
-    pool.submit(_run, pid, st, work)
+    pool.submit(_run, pid, f"voice line={i + 1}", st, work)
 
 
 # ---- actor
@@ -66,7 +100,7 @@ def actor(pid):
         with projects.edit(pid) as p:
             p["actor"].update(image=rel, st="done", err="")
 
-    pool.submit(_run, pid, st, work)
+    pool.submit(_run, pid, "actor", st, work)
 
 
 # ---- scene image / clip
@@ -81,7 +115,7 @@ def scene_image(pid, j):
             sc = p["script"]["scenes"][j]
             sc.update(image=rel, st_image="done", err="", clip="", st_clip="idle")
 
-    pool.submit(_run, pid, st, work)
+    pool.submit(_run, pid, f"scene image={j + 1}", st, work)
 
 
 def scene_clip(pid, j):
@@ -94,7 +128,7 @@ def scene_clip(pid, j):
         with projects.edit(pid) as p:
             p["script"]["scenes"][j].update(clip=rel, st_clip="done", err="")
 
-    pool.submit(_run, pid, st, work)
+    pool.submit(_run, pid, f"scene clip={j + 1}", st, work)
 
 
 # ---- final video
@@ -108,7 +142,7 @@ def final(pid):
         with projects.edit(pid) as p:
             p["final"].update(video=rel, st="done", err="")
 
-    pool.submit(_run, pid, st, work)
+    pool.submit(_run, pid, "final video", st, work)
 
 
 def all_missing_images(pid):

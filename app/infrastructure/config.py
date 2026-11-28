@@ -29,6 +29,12 @@ for _d in (MEDIA_DIR, DATA_DIR):
 # opening the app to other people: python -c "import secrets; print(secrets.token_urlsafe(48))"
 _DEV_SECRET = "dev-only-change-me"
 SECRET_KEY = os.getenv("SECRET_KEY") or _DEV_SECRET
+
+# --- Logs ---
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+LOG_FORMAT = os.getenv("LOG_FORMAT", "text").lower()     # "text" (readable) or "json" (for log tools)
+# A rotating log file (5 files of 5 MB). Set LOG_FILE= (empty) to log to the console only.
+LOG_FILE = os.getenv("LOG_FILE", str(DATA_DIR / "logs" / "chouflyad.log"))
 SECRET_KEY_IS_DEFAULT = SECRET_KEY == _DEV_SECRET
 SESSION_COOKIE = "choufly_session"
 SESSION_MAX_AGE = int(os.getenv("SESSION_MAX_AGE_DAYS", "30")) * 24 * 3600
@@ -70,7 +76,8 @@ def _json_env(name, default):
     try:
         return json.loads(raw)
     except json.JSONDecodeError:
-        print(f"[config] {name} is not valid JSON, ignoring it")
+        import logging
+        logging.getLogger("choufly.config").warning("%s is not valid JSON, ignoring it", name)
         return default
 
 FAL_IMAGE_EXTRA = _json_env("FAL_IMAGE_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg"})

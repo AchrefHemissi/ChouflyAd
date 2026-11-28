@@ -145,6 +145,33 @@ Other admin commands: `python -m app.cli list-users`, `create-user --email …`,
   and have a Tunisian lawyer review them before opening to the public (Organic Law 2004-63, INPDP).
 - **Logs** contain IP addresses; the Docker setup keeps at most 3 × 10 MB of app logs.
 
+### Errors and logs
+
+**What people see.** The server never sends a raw error, a traceback or a provider's message to the browser. Every error is a short code with a few values:
+
+```json
+{"detail": "provider_quota", "params": {"service": "fal.ai"}, "ref": "3f9a1c2e"}
+```
+
+The UI turns the code into a sentence in the person's language (`err_<code>` in `web/js/i18n.js`), for example *"Crédit épuisé chez fal.ai. Rechargez votre compte, puis réessayez. (réf. 3f9a1c2e)"*. A failed generation step stores the same kind of value in the ad, so it's shown the same way.
+
+- **Expected problems** (an empty line, a missing key, no credit left) are an `AppError` raised in `services/` with a code (`services/errors.py`). `presentation/errors.py` picks the HTTP status.
+- **Provider failures** (fal.ai, ElevenLabs, Claude) go through `provider_error()`. It recognises no credit, a bad key, too many requests, a refused request and the service being down. It logs the provider's raw answer and returns a clean code.
+- **Bugs** become `unexpected`, with a `ref`.
+
+**Finding a problem from a reference.** When someone sends you "réf. 3f9a1c2e", search the logs for it: `grep 3f9a1c2e data/logs/chouflyad.log`. The line has the full detail and, for a bug, the traceback.
+
+**The logs.** They go to the console and to `data/logs/chouflyad.log`, which rotates through 5 files of 5 MB. Every line carries the request id and the user id:
+
+```
+2026-11-28 15:21:58 WARNING choufly.jobs [req=42e277e34b8c user=1] job failed job=actor ad=… code=missing_key ref=…
+```
+
+- `LOG_LEVEL=DEBUG` also shows routine page loads and the UI's polling. INFO keeps changes, refusals and failures.
+- `LOG_FORMAT=json` writes one JSON object per line, for log tools.
+- `LOG_FILE=` (empty) logs to the console only, which is what you want in Docker.
+- Logs never contain passwords, API keys, cookies or request bodies.
+
 ## 9. Problems
 
 | Problem | Fix |

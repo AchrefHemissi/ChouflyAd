@@ -8,6 +8,7 @@ from ..infrastructure import config
 from ..repositories import media_files
 from ..repositories import projects as repo
 from ..repositories.projects import NotFound  # noqa: F401  (re-exported for callers)
+from .errors import status as notice
 
 # --- storage access, passed through ---------------------------------------------------------
 load = repo.get          # load(pid) -> state dict (with "_version")
@@ -232,7 +233,7 @@ def summaries_for(owner_id: int) -> list[dict]:
 
 
 def _interrupt(state: dict) -> bool:
-    msg = "Interrupted (the server restarted). Try again."
+    msg = notice("interrupted")
     changed = False
 
     def fix(item: dict, key: str, err_key: str = "err"):
@@ -291,7 +292,7 @@ def set_script(pid: str, script: dict) -> None:
             else:
                 nl = fresh_line(text)
                 if prev and prev.get("recording"):
-                    nl["err"] = "Text changed: record this line again."
+                    nl["err"] = notice("text_changed", n=i + 1)
                 lines.append(nl)
         scenes = []
         for j, s in enumerate(script.get("scenes", [])):

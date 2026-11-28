@@ -28,14 +28,19 @@ function toast(msg, bad = false) {
   $("#toasts").append(el);
   setTimeout(() => el.remove(), bad ? 6500 : 2800);
 }
+// Calls the API. On failure: shows the server's error as a clear sentence and throws it (err.code).
 async function api(path, opts = {}) {
-  const r = await fetch(path, opts);
-  if (r.status === 401) { location.href = "/login"; throw new Error("not_logged_in"); }
+  let r;
+  try { r = await fetch(path, opts); } catch (_) {   // offline, server stopped…
+    toast(t("err_offline"), true);
+    throw Object.assign(new Error("offline"), { code: "offline" });
+  }
+  if (r.status === 401) { location.href = "/login"; throw Object.assign(new Error("not_logged_in"), { code: "not_logged_in" }); }
   if (!r.ok) {
-    let msg = r.statusText;
-    try { msg = (await r.json()).detail || msg; } catch (_) {}
-    toast(msg, true);
-    throw new Error(msg);
+    let e = { code: r.status >= 500 ? "unexpected" : "request_failed" };
+    try { const b = await r.json(); if (b.detail) e = { code: b.detail, params: b.params, ref: b.ref }; } catch (_) {}
+    toast(errText(e), true);
+    throw Object.assign(new Error(e.code), e);
   }
   return r.json();
 }
@@ -230,14 +235,14 @@ function renderSettings() {
   }));
   $$("[data-pick-lang]", m).forEach((b) => (b.onclick = () => changeLang(b.dataset.pickLang)));
   $("#delAccount").onclick = async () => {
-    const err = (code) => { const k = "err_" + code; $("#delErr").textContent = t(k) === k ? t("err_generic") : t(k); $("#delErr").classList.remove("hidden"); };
+    const err = (code, extra = {}) => { $("#delErr").textContent = errText({ code, ...extra }); $("#delErr").classList.remove("hidden"); };
     if (!$("#delPw").value) return err("bad_password");
     $("#delAccount").disabled = true;
     try {
       const r = await fetch("/api/account", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: $("#delPw").value }) });
       if (r.ok) { location.href = "/"; return; }
-      let code = "generic"; try { code = (await r.json()).detail || code; } catch (_) {}
-      err(code);
+      let b = {}; try { b = await r.json(); } catch (_) {}
+      err(b.detail || "generic", { params: b.params, ref: b.ref });
     } finally { $("#delAccount").disabled = false; }
   };
 }
@@ -471,7 +476,7 @@ function renderScript() {
       <button class="choice" id="genScript" ${running || claudeOff ? "disabled" : ""}><b>${t("claude_script")}</b>
         <span>${claudeOff ? t("claude_off") : t("claude_script_sub")}</span></button></div>
       <div class="row">${badge(P.script_st)}${running ? `<span class="muted">${t("claude_writing")}</span>` : ""}</div>
-      ${P.script_err ? `<div class="err">${esc(P.script_err)}</div>` : ""}`;
+      ${P.script_err ? `<div class="err" role="alert">${esc(errText(P.script_err))}</div>` : ""}`;
   } else {
     const lineOpts = (sel) => `<option value="">${t("no_voice")}</option>` + draft.lines.map((_, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${t("line")} ${i + 1}</option>`).join("");
     body.innerHTML = `
@@ -483,7 +488,7 @@ function renderScript() {
         <button class="link" id="ownScript">${t("restart_empty")}</button>
         <button class="link" id="genScript" ${running || claudeOff ? "disabled" : ""} title="${claudeOff ? t("claude_off") : ""}">${t("claude_rewrite")}</button>
         ${badge(P.script_st)}</div>
-      ${P.script_err ? `<div class="err">${esc(P.script_err)}</div>` : ""}
+      ${P.script_err ? `<div class="err" role="alert">${esc(errText(P.script_err))}</div>` : ""}
       <details class="advanced">
         <summary>${t("advanced")} <span class="muted">${t("advanced_sub", { n: draft.scenes.length })}</span></summary>
         <label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr">${esc(draft.actor_prompt)}</textarea></label>
@@ -568,7 +573,7 @@ async function renderVoice() {
       </div>
       <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="${i}"></label>
         ${l.recording && l.st !== "running" ? `<button class="link" data-conv="${i}">${t("convert_again")}</button>` : ""}</div>
-      ${l.err ? `<div class="err">${esc(l.err)}</div>` : ""}</div>`).join("")}</div>`;
+      ${l.err ? `<div class="err" role="alert">${esc(errText(l.err))}</div>` : ""}</div>`).join("")}</div>`;
   $$("[data-rec]").forEach((b) => (b.onclick = () => toggleRecord(+b.dataset.rec)));
   $$("[data-conv]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/lines/${b.dataset.conv}/convert`))));
   $$("[data-up-audio]").forEach((inp) => (inp.onchange = async () => {
@@ -629,7 +634,7 @@ function renderActor() {
       <div>${badge(a.st)}</div>
       <p class="muted">${t("actor_cost", { v: tnd(CFG.cost_image || 0.04) })}</p>
       ${a.image ? `<p class="muted">${t("actor_note")}</p>` : ""}
-      ${a.err ? `<div class="err">${esc(a.err)}</div>` : ""}</div></div>`;
+      ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</div></div>`;
   $("#mkActor").onclick = act(() => post(`/api/projects/${P.id}/actor`));
 }
 
@@ -662,7 +667,7 @@ function renderScenes() {
           <span><button class="link" data-clip="${j}" ${!s.image || s.st_clip === "running" || needVoice ? "disabled" : ""}
             title="${!s.image ? t("need_image") : needVoice ? t("need_voice") : ""}">${s.clip ? t("redo_clip") : t("make_clip")}</button>${badge(s.st_clip)}</span>
         </div>
-        ${s.err ? `<div class="err">${esc(s.err)}</div>` : ""}</article>`;
+        ${s.err ? `<div class="err" role="alert">${esc(errText(s.err))}</div>` : ""}</article>`;
     }).join("")}</div>`;
   $$("[data-img]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.img}/image`))));
   $$("[data-clip]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.clip}/clip`))));
@@ -683,7 +688,7 @@ function renderVideo() {
         <button class="pill dark" id="build" ${f.st === "running" ? "disabled" : ""}>${f.video ? t("build_again") : t("build")}</button>
         ${f.video ? `<a class="pill ghost" href="${file(f.video)}" download="${esc(P.name || "ad")}.mp4">${t("download")}</a>` : ""}
         ${badge(f.st)}</div>
-      ${f.err ? `<div class="err">${esc(f.err)}</div>` : ""}
+      ${f.err ? `<div class="err" role="alert">${esc(errText(f.err))}</div>` : ""}
       <div class="music">${P.music ? `<span>♪ ${esc(P.music.split("/").pop())}</span><button class="link" id="noMusic">${t("remove")}</button>`
         : `<label class="link file-link">+ ${t("add_music")}<input type="file" id="music" accept="audio/*"></label>`}
         <small class="muted">${t("music_rights")}</small></div>

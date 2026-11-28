@@ -2,11 +2,12 @@
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from ..deps import current_user, owned_project
 from ..schemas import ProjectUpdate, ScriptIn
 from ...services import jobs, projects, script_writer
+from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -25,7 +26,7 @@ async def save_upload(up: UploadFile, dst: Path, max_bytes: int) -> None:
             if size > max_bytes:
                 f.close()
                 dst.unlink(missing_ok=True)
-                raise HTTPException(413, f"File too large (max {max_bytes // (1024 * 1024)} MB)")
+                raise AppError("file_too_large", mb=max_bytes // (1024 * 1024))
             f.write(chunk)
 
 
@@ -44,19 +45,19 @@ async def save_photos(pid: str, photos: list[UploadFile]) -> list[str]:
 def audio_ext(up: UploadFile, default: str = "") -> str:
     ext = Path(up.filename or "").suffix.lower() or default
     if ext not in AUDIO_TYPES:
-        raise HTTPException(400, "Unsupported audio type")
+        raise AppError("bad_audio_type")
     return ext
 
 
 def need_script(p: dict) -> dict:
     if not p["script"]:
-        raise HTTPException(400, "Write the script first")
+        raise AppError("script_first")
     return p["script"]
 
 
 def check_index(items: list, i: int, what: str) -> None:
     if not 0 <= i < len(items):
-        raise HTTPException(404, f"{what} not found")
+        raise AppError("not_found")
 
 
 # ---------------------------------------------------------------- list / create / read / update / delete
@@ -87,7 +88,7 @@ def update_project(body: ProjectUpdate, p: dict = Depends(owned_project)):
 @router.delete("/{pid}")
 def delete_project(p: dict = Depends(owned_project)):
     if projects.is_busy(p):
-        raise HTTPException(409, "This ad is still generating. Wait for it to finish, then delete it.")
+        raise AppError("ad_busy")
     projects.delete_project(p["id"])
     return {"ok": True}
 
@@ -116,10 +117,7 @@ def generate_script(p: dict = Depends(owned_project)):
 @router.put("/{pid}/script")
 def save_script(body: ScriptIn, p: dict = Depends(owned_project)):
     script = body.model_dump()
-    try:
-        script_writer.validate(script)
-    except ValueError as e:
-        raise HTTPException(400, str(e))
+    script_writer.validate(script)   # raises AppError("line_empty", n=2) and so on
     projects.set_script(p["id"], script)
     return projects.view(p["id"])
 
@@ -129,7 +127,7 @@ def save_script(body: ScriptIn, p: dict = Depends(owned_project)):
 async def upload_recording(i: int, audio: UploadFile = File(...), p: dict = Depends(owned_project),
                            user: dict = Depends(current_user)):
     if not user["voice_consent"]:
-        raise HTTPException(403, "voice_consent_required")
+        raise AppError("voice_consent_required")
     check_index(need_script(p)["lines"], i, "Line")
     dst, rel = projects.new_media_file(p["id"], "audio", audio_ext(audio, ".webm"), stem=f"line{i}_rec")
     await save_upload(audio, dst, MAX_AUDIO)

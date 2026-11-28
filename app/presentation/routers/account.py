@@ -1,13 +1,14 @@
 """The user's own data: consent, download everything, delete everything."""
 import time
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from ..deps import current_user
 from ..schemas import ConsentIn, DeleteAccountIn
 from ...services import accounts
+from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/account", tags=["account"])
 
@@ -31,8 +32,8 @@ def delete_account(body: DeleteAccountIn, request: Request, user: dict = Depends
     try:
         accounts.delete_account(user["id"], body.password)
     except accounts.BadPassword:
-        raise HTTPException(403, "bad_password")
+        raise AppError("bad_password")
     except accounts.AdsBusy:
-        raise HTTPException(409, "ads_busy")
+        raise AppError("ads_busy")
     request.session.clear()
     return {"ok": True}

@@ -23,9 +23,8 @@
 
   function showError(code) {
     const el = $("#err");
-    const key = "err_" + code;
     el.dataset.code = code;
-    el.textContent = t(key) === key ? t("err_generic") : t(key);
+    el.textContent = errText(code);
     el.hidden = false;
   }
 
@@ -48,7 +47,7 @@
       try { code = (await r.json()).detail || code; } catch (_) {}
       showError(code);
     } catch (_) {
-      showError("generic");
+      showError("offline");   // the request never reached the server
     } finally {
       btn.disabled = false;
     }

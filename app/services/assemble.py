@@ -8,6 +8,7 @@ from PIL import features
 
 from ..infrastructure import config
 from . import media, projects
+from .errors import AppError
 
 HAS_RAQM = features.check("raqm")  # proper Arabic shaping built into Pillow
 
@@ -75,16 +76,16 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None) -> Path:
 
 def build(pid: str) -> str:
     if not media.check_ffmpeg():
-        raise RuntimeError("FFmpeg is not installed. See README.")
+        raise AppError("ffmpeg_missing")
     p = projects.load(pid)
     d = projects.pdir(pid)
     sc = p["script"]
     missing = [str(j + 1) for j, s in enumerate(sc["scenes"]) if not s.get("clip")]
     if missing:
-        raise RuntimeError("Scenes without a clip: " + ", ".join(missing))
+        raise AppError("clips_missing", scenes=", ".join(missing))
     for s in sc["scenes"]:
         if s["line"] is not None and not sc["lines"][s["line"]].get("converted"):
-            raise RuntimeError(f"Line {s['line'] + 1} has no converted voice yet.")
+            raise AppError("voice_first", n=s["line"] + 1)
 
     segs = [_segment(d, j, s, sc["lines"][s["line"]] if s["line"] is not None else None)
             for j, s in enumerate(sc["scenes"])]

@@ -1,4 +1,5 @@
 """Small FFmpeg helpers and the placeholder media used in MOCK_MODE."""
+import logging
 import shutil
 import subprocess
 from pathlib import Path
@@ -6,12 +7,17 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from ..infrastructure import config
+from .errors import AppError, new_ref
+
+log = logging.getLogger("choufly.media")
 
 
 def run(cmd: list[str]) -> None:
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0:
-        raise RuntimeError("FFmpeg failed:\n" + r.stderr[-1500:])
+        ref = new_ref()
+        log.error("ffmpeg failed ref=%s code=%s cmd=%s stderr=%r", ref, r.returncode, " ".join(cmd[:3]) + " …", r.stderr[-1500:])
+        raise AppError("ffmpeg_failed", ref=ref)
 
 
 def check_ffmpeg() -> bool:

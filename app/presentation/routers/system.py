@@ -1,5 +1,5 @@
 """App status for the UI: mode, which keys are set, available voices."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from ...infrastructure import config
 from ..deps import current_user
@@ -23,7 +23,4 @@ def get_config():
 
 @router.get("/voices")
 def voices():
-    try:
-        return generators.list_voices()
-    except Exception as e:  # noqa: BLE001
-        raise HTTPException(502, f"Could not load voices: {e}")
+    return generators.list_voices()   # a provider failure becomes a clean 502 (see presentation/errors.py)

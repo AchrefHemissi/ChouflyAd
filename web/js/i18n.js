@@ -125,6 +125,35 @@ const I18N = {
     style_pro_d: "Menu à gauche avec vos pubs récentes.", style_cool_d: "Barre en haut et grand titre centré.",
     language: "Langue", language_sub: "La langue de l'interface. Le texte des pubs reste en derja.",
     member_since: "Membre depuis", documents: "Documents",
+    // --- errors sent by the server (codes) ---
+    err_offline: "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+    err_ref: "(réf. {ref})",
+    err_unexpected: "Une erreur inattendue s'est produite. Réessayez ; si ça continue, envoyez-nous la référence.",
+    err_not_logged_in: "Votre session a expiré. Reconnectez-vous.", err_forbidden: "Vous n'avez pas accès à cette page.",
+    err_not_found: "Introuvable. Il a peut-être été supprimé.", err_method_not_allowed: "Action non disponible.",
+    err_request_failed: "La demande n'a pas abouti. Réessayez.", err_invalid_input: "Certaines informations ne sont pas valides. Vérifiez et réessayez.",
+    err_file_too_large: "Fichier trop lourd (maximum {mb} Mo).", err_bad_audio_type: "Format audio non pris en charge. Utilisez MP3, WAV, M4A ou WebM.",
+    err_script_first: "Écrivez d'abord le texte de la pub.", err_ad_busy: "Cette pub est en cours de création. Attendez la fin, puis réessayez.",
+    err_voice_consent_required: "Confirmez d'abord que vous avez le droit d'utiliser cette voix.",
+    err_missing_key: "{service} n'est pas configuré : ajoutez la clé {key} dans le fichier .env.",
+    err_ffmpeg_missing: "FFmpeg n'est pas installé sur le serveur. Voir le README.",
+    err_ffmpeg_failed: "Le montage de la vidéo a échoué. Réessayez.",
+    err_provider_quota: "Crédit épuisé chez {service}. Rechargez votre compte, puis réessayez.",
+    err_provider_auth: "{service} a refusé la clé d'accès. Vérifiez-la dans le fichier .env.",
+    err_provider_busy: "{service} reçoit trop de demandes. Réessayez dans une minute.",
+    err_provider_rejected: "{service} a refusé cette demande. Changez le texte ou l'image, puis réessayez.",
+    err_provider_unavailable: "{service} ne répond pas pour le moment. Réessayez dans quelques minutes.",
+    err_provider_error: "{service} n'a pas pu terminer. Réessayez.",
+    err_voice_not_found: "Cette voix IA n'existe plus chez ElevenLabs. Choisissez-en une autre dans la liste.",
+    err_record_first: "Enregistrez d'abord la phrase {n}.", err_pick_voice: "Choisissez une voix IA dans la liste, puis cliquez sur « Reconvertir ».",
+    err_photos_first: "Ajoutez des photos du produit et créez l'acteur d'abord.", err_image_first: "Créez d'abord l'image de la scène {n}.",
+    err_voice_first: "Convertissez d'abord la voix de la phrase {n}.", err_line_too_long: "La phrase {n} est trop longue pour la synchro des lèvres ({max} s maximum). Coupez-la en deux.",
+    err_script_empty: "Le texte n'a aucune phrase ou aucune scène.", err_line_empty: "La phrase {n} est vide. Écrivez-la ou supprimez-la.",
+    err_line_scene_count: "La phrase {n} doit être utilisée par une seule scène (actuellement {count}).",
+    err_scene_bad_type: "Type de scène inconnu.", err_talking_needs_line: "Une scène face caméra a besoin d'une phrase.",
+    err_scene_bad_line: "Une scène utilise la phrase {n}, qui n'existe pas.", err_clips_missing: "Il manque le clip des scènes {scenes}.",
+    err_interrupted: "Interrompu par un redémarrage du serveur. Réessayez.",
+    err_voice_changed: "La voix a changé : refaites ce clip.", err_text_changed: "Le texte a changé : réenregistrez la phrase {n}.",
   },
   en: {
     cur: "TND", working: "In progress", done: "Ready", failed: "Failed", delete: "Delete", cancel: "Cancel", remove: "Remove",
@@ -251,6 +280,35 @@ const I18N = {
     style_pro_d: "Menu on the left with your recent ads.", style_cool_d: "Top bar and a big centred title.",
     language: "Language", language_sub: "The interface language. Ad scripts stay in Derja.",
     member_since: "Member since", documents: "Documents",
+    // --- errors sent by the server (codes) ---
+    err_offline: "Can't reach the server. Check your connection and try again.",
+    err_ref: "(ref. {ref})",
+    err_unexpected: "Something unexpected went wrong. Try again; if it keeps happening, send us the reference.",
+    err_not_logged_in: "Your session has expired. Log in again.", err_forbidden: "You don't have access to this page.",
+    err_not_found: "Not found. It may have been deleted.", err_method_not_allowed: "This action isn't available.",
+    err_request_failed: "The request didn't go through. Try again.", err_invalid_input: "Some details aren't valid. Check them and try again.",
+    err_file_too_large: "File too large (maximum {mb} MB).", err_bad_audio_type: "Audio format not supported. Use MP3, WAV, M4A or WebM.",
+    err_script_first: "Write the ad's script first.", err_ad_busy: "This ad is being created. Wait until it's done, then try again.",
+    err_voice_consent_required: "First confirm you have the right to use this voice.",
+    err_missing_key: "{service} isn't set up: add the {key} key to the .env file.",
+    err_ffmpeg_missing: "FFmpeg isn't installed on the server. See the README.",
+    err_ffmpeg_failed: "Putting the video together failed. Try again.",
+    err_provider_quota: "No credit left at {service}. Top up your account, then try again.",
+    err_provider_auth: "{service} refused the access key. Check it in the .env file.",
+    err_provider_busy: "{service} is getting too many requests. Try again in a minute.",
+    err_provider_rejected: "{service} refused this request. Change the text or the image, then try again.",
+    err_provider_unavailable: "{service} isn't responding right now. Try again in a few minutes.",
+    err_provider_error: "{service} couldn't finish. Try again.",
+    err_voice_not_found: "This AI voice no longer exists at ElevenLabs. Pick another one in the list.",
+    err_record_first: "Record line {n} first.", err_pick_voice: "Pick an AI voice in the list, then click “Convert again”.",
+    err_photos_first: "Add product photos and create the actor first.", err_image_first: "Create the image for scene {n} first.",
+    err_voice_first: "Convert the voice for line {n} first.", err_line_too_long: "Line {n} is too long for lip sync ({max} s maximum). Split it in two.",
+    err_script_empty: "The script has no lines or no scenes.", err_line_empty: "Line {n} is empty. Write it or delete it.",
+    err_line_scene_count: "Line {n} must be used by exactly one scene (now {count}).",
+    err_scene_bad_type: "Unknown scene type.", err_talking_needs_line: "A talking scene needs a line.",
+    err_scene_bad_line: "A scene uses line {n}, which doesn't exist.", err_clips_missing: "Scenes {scenes} have no clip yet.",
+    err_interrupted: "Interrupted by a server restart. Try again.",
+    err_voice_changed: "The voice changed: make this clip again.", err_text_changed: "The text changed: record line {n} again.",
   },
   ar: {
     cur: "د.ت", working: "جارٍ العمل", done: "جاهز", failed: "فشل", delete: "حذف", cancel: "إلغاء", remove: "إزالة",
@@ -376,6 +434,35 @@ const I18N = {
     style_pro_d: "قائمة جانبية مع إعلاناتك الأخيرة.", style_cool_d: "شريط في الأعلى وعنوان كبير في الوسط.",
     language: "اللغة", language_sub: "لغة الواجهة. نص الإعلانات يبقى بالدارجة.",
     member_since: "عضو منذ", documents: "الوثائق",
+    // --- errors sent by the server (codes) ---
+    err_offline: "تعذّر الاتصال بالخادم. تحقّق من اتصالك وأعد المحاولة.",
+    err_ref: "(المرجع {ref})",
+    err_unexpected: "حدث خطأ غير متوقع. أعد المحاولة؛ وإذا تكرّر، أرسل لنا المرجع.",
+    err_not_logged_in: "انتهت جلستك. سجّل الدخول من جديد.", err_forbidden: "ليس لديك صلاحية الوصول إلى هذه الصفحة.",
+    err_not_found: "غير موجود. ربما تم حذفه.", err_method_not_allowed: "هذا الإجراء غير متاح.",
+    err_request_failed: "لم يتم الطلب. أعد المحاولة.", err_invalid_input: "بعض المعلومات غير صالحة. تحقّق منها وأعد المحاولة.",
+    err_file_too_large: "الملف كبير جدًا (الحد الأقصى {mb} ميغابايت).", err_bad_audio_type: "صيغة الصوت غير مدعومة. استعمل MP3 أو WAV أو M4A أو WebM.",
+    err_script_first: "اكتب نص الإعلان أولًا.", err_ad_busy: "هذا الإعلان قيد الإنشاء. انتظر حتى ينتهي ثم أعد المحاولة.",
+    err_voice_consent_required: "أكّد أولًا أن لديك الحق في استعمال هذا الصوت.",
+    err_missing_key: "{service} غير مُعدّ: أضف المفتاح {key} في ملف ‎.env.",
+    err_ffmpeg_missing: "FFmpeg غير مثبّت على الخادم. راجع ملف README.",
+    err_ffmpeg_failed: "فشل تركيب الفيديو. أعد المحاولة.",
+    err_provider_quota: "نفد رصيدك لدى {service}. اشحن حسابك ثم أعد المحاولة.",
+    err_provider_auth: "رفض {service} مفتاح الوصول. تحقّق منه في ملف ‎.env.",
+    err_provider_busy: "{service} يتلقّى طلبات كثيرة. أعد المحاولة بعد دقيقة.",
+    err_provider_rejected: "رفض {service} هذا الطلب. غيّر النص أو الصورة ثم أعد المحاولة.",
+    err_provider_unavailable: "{service} لا يستجيب حاليًا. أعد المحاولة بعد بضع دقائق.",
+    err_provider_error: "لم يتمكّن {service} من الإنهاء. أعد المحاولة.",
+    err_voice_not_found: "هذا الصوت لم يعد موجودًا في ElevenLabs. اختر صوتًا آخر من القائمة.",
+    err_record_first: "سجّل الجملة {n} أولًا.", err_pick_voice: "اختر صوتًا من القائمة ثم اضغط «إعادة التحويل».",
+    err_photos_first: "أضف صور المنتج وأنشئ الممثل أولًا.", err_image_first: "أنشئ صورة المشهد {n} أولًا.",
+    err_voice_first: "حوّل صوت الجملة {n} أولًا.", err_line_too_long: "الجملة {n} طويلة جدًا لمزامنة الشفاه (الحد الأقصى {max} ثانية). قسّمها إلى جملتين.",
+    err_script_empty: "النص لا يحتوي على جمل أو مشاهد.", err_line_empty: "الجملة {n} فارغة. اكتبها أو احذفها.",
+    err_line_scene_count: "يجب أن تُستعمل الجملة {n} في مشهد واحد فقط (حاليًا {count}).",
+    err_scene_bad_type: "نوع مشهد غير معروف.", err_talking_needs_line: "مشهد الكلام أمام الكاميرا يحتاج إلى جملة.",
+    err_scene_bad_line: "أحد المشاهد يستعمل الجملة {n} وهي غير موجودة.", err_clips_missing: "المشاهد {scenes} ليس لها مقطع بعد.",
+    err_interrupted: "توقّف بسبب إعادة تشغيل الخادم. أعد المحاولة.",
+    err_voice_changed: "تغيّر الصوت: أعد إنشاء هذا المقطع.", err_text_changed: "تغيّر النص: أعد تسجيل الجملة {n}.",
   },
 };
 
@@ -396,8 +483,19 @@ let LANG = detectLang();
 function setLang(l) { LANG = l; try { localStorage.setItem("lang", l); } catch (_) {} }
 function t(key, vars = {}) {
   let s = (I18N[LANG] && I18N[LANG][key]) ?? I18N.fr[key] ?? key;
-  for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+  for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, v);
   return s;
+}
+
+// An error from the server -> one clear sentence. The server sends codes, never raw messages:
+// {code: "file_too_large", params: {mb: 15}, ref: "3f9a1c2e"}  (ref: the id to look for in the logs).
+function errText(e) {
+  if (!e) return "";
+  if (typeof e === "string") e = /^[a-z][a-z0-9_]+$/.test(e) ? { code: e } : { code: "generic" };  // older saved errors
+  const key = "err_" + e.code;
+  let s = t(key, e.params || {});
+  if (s === key) s = t("err_unexpected");
+  return e.ref ? `${s} ${t("err_ref", { ref: e.ref })}` : s;
 }
 
 // Fills elements marked with data-i18n (text), data-i18n-ph (placeholder) and data-i18n-aria (label).

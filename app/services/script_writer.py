@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from ..infrastructure import config
+from .errors import AppError, provider_error
 
 SYSTEM = """You write short video ads for Tunisian e-commerce brands, in authentic Tunisian Derja.
 
@@ -74,21 +75,21 @@ def validate(script: dict) -> dict:
     lines = script.get("lines") or []
     scenes = script.get("scenes") or []
     if not lines or not scenes:
-        raise ValueError("The script has no lines or no scenes.")
+        raise AppError("script_empty")
     for i, l in enumerate(lines):
         if not str(l.get("text", "") if isinstance(l, dict) else l).strip():
-            raise ValueError(f"Line {i + 1} is empty. Write it or delete it.")
+            raise AppError("line_empty", n=i + 1)
     used = [s.get("line") for s in scenes if s.get("line") is not None]
     for i in range(len(lines)):
         if used.count(i) != 1:
-            raise ValueError(f"Line {i + 1} must be used by exactly one scene (used {used.count(i)} times).")
+            raise AppError("line_scene_count", n=i + 1, count=used.count(i))
     for s in scenes:
         if s.get("type") not in ("talking", "broll"):
-            raise ValueError(f"Unknown scene type: {s.get('type')}")
+            raise AppError("scene_bad_type")
         if s["type"] == "talking" and s.get("line") is None:
-            raise ValueError("A talking scene needs a line.")
+            raise AppError("talking_needs_line")
         if s.get("line") is not None and not (0 <= int(s["line"]) < len(lines)):
-            raise ValueError(f"Scene points to line {s['line']} which does not exist.")
+            raise AppError("scene_bad_line", n=int(s["line"]) + 1)
     return script
 
 
@@ -96,7 +97,7 @@ def write_script(brand: str, info: str, photos: list[Path]) -> dict:
     if config.MOCK_MODE:
         return json.loads(json.dumps(MOCK_SCRIPT))
     if not config.ANTHROPIC_API_KEY:
-        raise RuntimeError("ANTHROPIC_API_KEY is missing in .env")
+        raise AppError("missing_key", service="Claude", key="ANTHROPIC_API_KEY")
     import anthropic
 
     client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
@@ -105,10 +106,16 @@ def write_script(brand: str, info: str, photos: list[Path]) -> dict:
         f"Brand: {brand}\n\nSeller's description of the products, prices and offer "
         f"(may be in Arabizi / Derja / French):\n{info}\n\n"
         "The attached images are the product photos. Write the ad.")})
-    msg = client.messages.create(model=config.CLAUDE_MODEL, max_tokens=4000, system=SYSTEM,
-                                 messages=[{"role": "user", "content": content}])
+    try:
+        msg = client.messages.create(model=config.CLAUDE_MODEL, max_tokens=4000, system=SYSTEM,
+                                     messages=[{"role": "user", "content": content}])
+    except anthropic.AnthropicError as e:
+        raise provider_error("anthropic", exc=e) from e
     text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
     m = re.search(r"\{.*\}", text, re.S)
     if not m:
-        raise RuntimeError("Claude did not return JSON. Try again.")
-    return validate(json.loads(m.group(0)))
+        raise provider_error("anthropic", text=f"no JSON in answer: {text[:300]}")
+    try:
+        return validate(json.loads(m.group(0)))
+    except (ValueError, AppError) as e:   # bad JSON, or a script that breaks the rules
+        raise provider_error("anthropic", text=f"unusable script ({e}): {m.group(0)[:300]}") from e

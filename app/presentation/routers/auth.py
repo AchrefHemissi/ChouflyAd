@@ -1,9 +1,10 @@
 """Sign up, log in, log out, who am I."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 
 from ..deps import current_user
 from ..schemas import LoginIn, SignupIn
 from ...services import accounts
+from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -19,7 +20,7 @@ def signup(body: SignupIn, request: Request):
     try:
         user = accounts.sign_up(body.email, body.name, body.password, accepted_terms=body.accept_terms)
     except accounts.EmailTaken:
-        raise HTTPException(409, "email_taken")
+        raise AppError("email_taken")
     return _start_session(request, user)
 
 
@@ -28,9 +29,9 @@ def login(body: LoginIn, request: Request):
     try:
         user = accounts.log_in(body.email, body.password, client_key=request.client.host if request.client else "?")
     except accounts.TooManyAttempts:
-        raise HTTPException(429, "too_many_attempts")
+        raise AppError("too_many_attempts")
     except accounts.BadCredentials:
-        raise HTTPException(401, "bad_credentials")
+        raise AppError("bad_credentials")
     return _start_session(request, user)
 
 
