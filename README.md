@@ -121,7 +121,7 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
   the actor is the same at every cut; give a talking scene its own "What we see" to change that.
 - **The edit:** clean cuts (no fades, `SCENE_FADE`), talking scenes alternate wide and close-up with a slow
   push-in, product shots up to 7 s use a 5-second clip played a little slower. Derja subtitles from your text,
-  prices at the top, and an end card (brand, last price, *Commandi tawa*). Subtitles and end card can be switched
+  prices placed where they never cover the face (the app finds the face in each scene), and an end card (brand, last price, *Commandi tawa*). Subtitles and end card can be switched
   off in the Video step; changing them is free (make the video again).
 - **Before posting:** have a Tunisian listen, and tick the *AI-generated* label on Meta/TikTok.
 

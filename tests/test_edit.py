@@ -41,3 +41,18 @@ def test_subtitles_are_short_and_keep_prices_whole():
     chunks = assemble.caption_chunks("Baggy wa7dou b 49 DT, to7fa fanneya bikamel ma3na el kalima.", 6.0)
     assert chunks[0][0] == "Baggy wa7dou b 49 DT" and chunks[-1][2] == 6.0
     assert all(len(c[0].split()) <= 5 for c in chunks) and not chunks[-1][0].endswith(".")
+
+
+def test_labels_and_subtitles_never_cover_the_face():
+    # the face high in the frame (as in the talking scenes): the label goes under the chin
+    label, caption = assemble.places((0.09, 0.30), talking=True)
+    assert label >= 0.30 and label + assemble.LABEL_H < caption
+    # no face (a product shot): the label stays at the top
+    assert assemble.places(None, talking=False) == (0.10, assemble.CAPTION_Y)
+    # a face low in the frame (sitting on a bench): the top is free
+    assert assemble.places((0.25, 0.36), talking=True)[0] == 0.10
+    # a face reaching the subtitle line: subtitles go lower
+    assert assemble.places((0.50, 0.72), talking=True)[1] == assemble.CAPTION_LOW
+    # a close-up moves the face: its band is worked out after the zoom
+    top, bottom = assemble.framed((0.13, 0.29), assemble.CLOSE_UP)
+    assert top < 0.13 and bottom >= 0.28

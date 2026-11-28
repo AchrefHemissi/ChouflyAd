@@ -55,9 +55,9 @@ def _fit(d: ImageDraw.ImageDraw, text: str, size: int, max_w: int, min_size: int
     return f, box, kw
 
 
-def overlay_png(text: str, dst: Path, y_frac: float = 0.13) -> Path:
-    """Transparent full-frame PNG with a bold label (a price, "Commandi tawa") near the top,
-    out of the way of the subtitles and the face."""
+def overlay_png(text: str, dst: Path, y_frac: float = 0.10) -> Path:
+    """Transparent full-frame PNG with a bold label (a price, "Commandi tawa"); `y_frac` is chosen
+    per scene so that it never covers the face (see places())."""
     W, H = config.WIDTH, config.HEIGHT
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     if text.strip():
@@ -160,6 +160,36 @@ PUSH_IN = 0.04          # a slow 4 % push-in during every talking shot, so no sh
 MAX_SLOW = 1.5          # a product shot may be slowed down this much to cover its line (else it loops)
 
 
+LABEL_H, CAPTION_Y, CAPTION_LOW = 0.075, 0.70, 0.81    # label height; subtitle line, and its lower fallback
+
+
+def framed(band: tuple[float, float] | None, zoom: float | None) -> tuple[float, float] | None:
+    """The face band once a talking scene is framed (zoomed in from the upper third), over the whole push-in."""
+    if not band or not zoom:
+        return band
+    out = []
+    for z in (zoom, zoom * (1 + PUSH_IN)):
+        y0 = (1 - 1 / z) * 0.30
+        out += [(band[0] - y0) * z, (band[1] - y0) * z]
+    return max(0.0, min(out)), min(1.0, max(out))
+
+
+def places(band: tuple[float, float] | None, talking: bool) -> tuple[float, float]:
+    """Where the label (a price) and the subtitles go so that neither covers the face.
+    The label stays near the top when the face leaves room, otherwise it goes just under the chin;
+    the subtitles go lower if the face reaches them."""
+    if band is None and talking:
+        band = (0.08, 0.32)              # no face found in a talking scene: assume the usual place
+    label = 0.10
+    if band and band[0] < label + LABEL_H + 0.02:          # the face is up there
+        under = band[1] + 0.03
+        label = under if under + LABEL_H < CAPTION_Y - 0.02 else 0.10
+    caption = CAPTION_Y
+    if band and band[1] > CAPTION_Y - 0.02 and band[0] < CAPTION_Y + 0.08:
+        caption = CAPTION_LOW
+    return round(label, 3), caption
+
+
 def _frames(secs: float) -> float:
     """A whole number of frames: picture and voice stay in step through every join."""
     return math.ceil(secs * config.FPS - 1e-6) / config.FPS
@@ -192,11 +222,12 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | N
             cmd += ["-stream_loop", "-1"]      # far too short: loop it
     cmd += ["-i", str(clip)]
     cmd += ["-i", str(audio)] if audio else ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
-    layers = [overlay_png(scene.get("overlay", ""), d / "tmp" / f"ov{j}.png")]
+    label_y, caption_y = places(framed(media.face_band(clip, d / "tmp"), framing), scene["type"] == "talking")
+    layers = [overlay_png(scene.get("overlay", ""), d / "tmp" / f"ov{j}.png", label_y)]
     timed = [(0.0, secs)]
     if captions and line and line.get("text", "").strip():
         for k, (txt, a, b) in enumerate(caption_chunks(line["text"], secs)):
-            layers.append(caption_png(txt, d / "tmp" / f"cap{j}_{k}.png"))
+            layers.append(caption_png(txt, d / "tmp" / f"cap{j}_{k}.png", caption_y))
             timed.append((a, b))
     for png in layers:
         cmd += ["-loop", "1", "-i", str(png)]

@@ -76,6 +76,45 @@ def cut(src: Path, dst: Path, start: float, end: float) -> Path:
     return dst
 
 
+def _face_model():
+    """OpenCV's face finder, if installed (opencv-python-headless 4.x); None otherwise."""
+    try:
+        import cv2
+        casc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+        return (cv2, casc) if not casc.empty() else None
+    except Exception:  # noqa: BLE001  (not installed, or a build without the model file)
+        return None
+
+
+def face_band(clip: Path, tmp: Path) -> tuple[float, float] | None:
+    """Where the face is in a clip, as the top and bottom of its band in fractions of the 9:16 frame
+    (0 = top), taken from the start, middle and end of the clip. None: no face found, or no face finder."""
+    model = _face_model()
+    if not model:
+        return None
+    cv2, casc = model
+    W, H = config.WIDTH // 2, config.HEIGHT // 2
+    secs = duration(clip) or 1.0
+    tops, bottoms = [], []
+    for k, at in enumerate((0.1, 0.5, 0.9)):
+        png = tmp / f"face_{clip.stem}_{k}.png"
+        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{secs * at:.2f}", "-i", str(clip), "-frames:v", "1",
+                            "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", str(png)],
+                           capture_output=True)
+        if r.returncode or not png.exists():
+            continue
+        g = cv2.imread(str(png), cv2.IMREAD_GRAYSCALE)
+        faces = casc.detectMultiScale(g, scaleFactor=1.1, minNeighbors=6, minSize=(int(H * 0.04), int(H * 0.04)))
+        if len(faces):
+            x, y, w, h = max(faces, key=lambda f: f[2] * f[3])      # the biggest face: the actor
+            tops.append(y / H)
+            bottoms.append((y + h) / H)
+    if not tops:
+        return None
+    # the face box stops at the chin: the hair above it counts too
+    return max(0.0, min(tops) - 0.04), min(1.0, max(bottoms) + 0.01)
+
+
 def to_mp3(src: Path, dst: Path) -> Path:
     run(["ffmpeg", "-y", "-i", str(src), "-ac", "1", "-ar", "44100", "-b:a", "128k", str(dst)])
     return dst
