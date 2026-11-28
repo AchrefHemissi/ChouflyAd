@@ -195,3 +195,79 @@ audio{height:38px;width:250px;max-width:100%}
 .check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:14.5px;color:var(--ink);margin-top:14px;line-height:1.5}
 .check input{width:18px;height:18px;margin-top:2px;accent-color:var(--ink);flex:none}
 .form-err{color:var(--bad);background:var(--bad-bg);border-radius:12px;padding:9px 13px;font-size:14px;width:100%}
+
+/* ---------------------------------------------------------------- styles: Cool (top bar) and Pro (sidebar) */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.side,.side-scrim,.menu-btn{display:none}
+.menu-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 6px 6px 12px;font-size:14.5px}
+[dir=rtl] .menu-row{padding:6px 12px 6px 6px}
+.seg{display:flex;background:var(--canvas);border:1px solid var(--line);border-radius:999px;padding:2px}
+.seg button{border:0;background:transparent;border-radius:999px;padding:4px 12px;font-size:13px;color:var(--ink-2);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+
+body.pro{--side-w:248px;padding-inline-start:var(--side-w)}
+body.pro.folded{--side-w:76px}
+body.pro .side{position:fixed;top:0;bottom:0;inset-inline-start:0;width:var(--side-w);z-index:30;display:flex;flex-direction:column;gap:18px;
+  padding:18px 14px;background:rgba(255,255,255,.7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-inline-end:1px solid var(--line)}
+body.pro header.bar #logo{display:none}
+body.pro header.bar{padding-block:14px;min-height:68px}
+.side-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 0}
+.side-new{width:100%;padding:11px 16px}
+.side-nav{display:flex;flex-direction:column;gap:2px}
+.side-link{display:flex;align-items:center;gap:11px;width:100%;padding:9px 12px;border:0;border-radius:10px;background:transparent;color:var(--ink-2);text-decoration:none;font-size:14.5px;cursor:pointer;text-align:start}
+.side-link svg{flex:none}
+.side-link:hover{background:rgba(30,27,24,.05);color:var(--ink)}
+.side-link.on{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(30,27,24,.06);font-weight:500}
+.side-link .count{margin-inline-start:auto;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.side-sec{display:flex;flex-direction:column;gap:4px;min-height:0;overflow:auto}
+.side-h{font-size:12.5px;font-weight:500;color:var(--muted);letter-spacing:0;padding:0 12px 4px;line-height:1.4}
+.side-ad{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;text-decoration:none;color:var(--ink-2);font-size:14px;min-width:0}
+.side-ad .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-ad:hover{background:rgba(30,27,24,.05);color:var(--ink)}
+.side-ad.on{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(30,27,24,.06)}
+.sdot{flex:none;width:8px;height:8px;border-radius:50%;background:#C9C1B6}
+.sdot.s-ready{background:var(--ok)}
+.sdot.s-error{background:var(--bad)}
+.sdot.s-working{background:var(--run);animation:pulse 1.2s infinite}
+.side-bottom{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.side-slot{display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px solid var(--line-2)}
+.side-slot .lang-btn{width:100%;justify-content:flex-start}
+.side-slot .user .pill{width:100%;justify-content:flex-start}
+.side-slot .user #userName{overflow:hidden;text-overflow:ellipsis}
+.side-slot .user-menu,.side-slot .lang-list{top:auto;bottom:calc(100% + 8px);inset-inline-start:0;inset-inline-end:auto}
+
+/* folded: icons only */
+body.pro.folded .side .lbl,body.pro.folded .side-sec,body.pro.folded .side-slot .lang-cur,body.pro.folded #userName{display:none}
+body.pro.folded .side-top{flex-direction:column;gap:12px}
+body.pro.folded .side-new{width:46px;height:46px;padding:0;margin:0 auto}
+body.pro.folded .side-link{justify-content:center;padding:10px}
+body.pro.folded .side-slot{align-items:center}
+body.pro.folded .side-slot .lang-btn,body.pro.folded .side-slot .user .pill{width:auto}
+body.pro.folded .side-slot .lang-btn{padding:0 10px}
+body.pro.folded .user .pill{padding:4px}
+
+/* the Pro home: a compact header instead of the big hero */
+body.pro .hero{text-align:start;max-width:none;padding:26px 0 30px;display:grid;grid-template-columns:1fr auto;align-items:end;gap:6px 24px}
+body.pro .hero h1{font-size:clamp(28px,3vw,36px)}
+body.pro .hero p{margin:0;font-size:16px;max-width:60ch}
+body.pro .hero-actions{grid-column:2;grid-row:1/3;margin:0}
+
+/* phones and small tablets: the sidebar becomes a drawer behind ☰ */
+@media (max-width:900px){
+  body.pro{padding-inline-start:0}
+  body.pro .side{width:280px;background:var(--canvas);backdrop-filter:none;-webkit-backdrop-filter:none;transform:translateX(-102%);transition:transform .22s ease;box-shadow:0 20px 60px rgba(30,27,24,.18)}
+  [dir=rtl] body.pro .side{transform:translateX(102%)}
+  body.pro.side-open .side{transform:none}
+  body.pro.side-open .side-scrim{display:block;position:fixed;inset:0;z-index:29;background:rgba(30,27,24,.25)}
+  body.pro .menu-btn{display:inline-grid}
+  body.pro .side-fold{display:none}
+  body.pro .hero{grid-template-columns:1fr}
+  body.pro .hero-actions{grid-column:auto;grid-row:auto;margin-top:12px}
+}
+
+/* help */
+.help-list{margin:14px 0 6px;padding-inline-start:22px;display:flex;flex-direction:column;gap:12px}
+.help-list li{padding-inline-start:4px}
+.help-list b{display:block;font-weight:500}
+.help-list span{color:var(--ink-2);font-size:14.5px}
+body.pro #backHome{display:none}

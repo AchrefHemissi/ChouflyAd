@@ -65,6 +65,7 @@ function confirmBox(title, text, okLabel) {
 // ------------------------------------------------------------------ language
 function onLangChange() {
   if (P) { $("#main").dataset.pid = ""; $("#barMid").innerHTML = ""; }
+  applyLayout(); drawSide();
   route(true);
 }
 
@@ -85,6 +86,66 @@ async function loadUser() {
 }
 
 async function logout() { await fetch("/api/auth/logout", { method: "POST" }); location.href = "/"; }
+
+// ------------------------------------------------------------------ layout: Cool (top bar) or Pro (left sidebar)
+// The choice is kept in this browser. The language and account buttons move between
+// the top bar (Cool) and the bottom of the sidebar (Pro).
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } },
+                set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
+let LAYOUT = store.get("layout") === "cool" ? "cool" : "pro";
+let SIDE_LIST = [];
+const NARROW = matchMedia("(max-width: 900px)");
+
+function applyLayout() {
+  const pro = LAYOUT === "pro";
+  document.body.classList.toggle("pro", pro);
+  document.body.classList.toggle("cool", !pro);
+  // folding is for wide screens; on a phone the sidebar is a drawer
+  document.body.classList.toggle("folded", pro && store.get("side_folded") === "1" && !NARROW.matches);
+  if (pro) $("#sideSlot").append($(".lang"), $("#user"));
+  else $(".bar-end").append($("#user"), $(".lang"));
+  $$("[data-layout]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.layout === LAYOUT)));
+  const folded = document.body.classList.contains("folded");
+  $("#sideFold").setAttribute("aria-label", t(folded ? "unfold_menu" : "fold_menu"));
+  closeSide();
+}
+
+function setupLayout() {
+  $$("[data-layout]").forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    LAYOUT = b.dataset.layout; store.set("layout", LAYOUT); applyLayout();
+  }));
+  $("#sideFold").onclick = () => {
+    store.set("side_folded", document.body.classList.contains("folded") ? "0" : "1"); applyLayout();
+  };
+  $("#sideLogo").onclick = (e) => { e.preventDefault(); goHome(); };
+  $("#navAds").onclick = (e) => { e.preventDefault(); goHome(); };
+  $("#sideNew").onclick = quiet(newAd);
+  $("#openHelp").onclick = () => { closeSide(); $("#helpDlg").showModal(); };
+  // phones: the sidebar slides in over the page
+  $("#menuBtn").onclick = () => document.body.classList.add("side-open");
+  $("#sideScrim").onclick = closeSide;
+  $("#side").addEventListener("click", (e) => { if (e.target.closest("a[href^='#']")) closeSide(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSide(); });
+  NARROW.addEventListener("change", applyLayout);
+  applyLayout();
+}
+function closeSide() { document.body.classList.remove("side-open"); }
+
+// The sidebar's list of ads: a count, and the five most recent with a status dot.
+async function refreshSide(list) {
+  if (!list) { try { list = await api("/api/projects"); } catch (_) { return; } }
+  SIDE_LIST = list; drawSide();
+}
+function drawSide() {
+  const cur = P ? P.id : null;
+  $("#adCount").textContent = SIDE_LIST.length || "";
+  $("#navAds").classList.toggle("on", !location.hash.slice(1));
+  const recent = [...SIDE_LIST].sort((a, b) => b.created - a.created).slice(0, 5);
+  $("#recent").innerHTML = recent.map((a) => `<a href="#${a.id}" class="side-ad${a.id === cur ? " on" : ""}"${a.id === cur ? ' aria-current="page"' : ""} title="${esc(a.name)} · ${t("st_" + a.status)}">
+      <i class="sdot s-${a.status}" aria-hidden="true"></i><span class="lbl">${esc(a.name)}</span><span class="sr">${t("st_" + a.status)}</span></a>`).join("");
+  $(".side-sec").classList.toggle("hidden", !recent.length);
+}
 
 // ------------------------------------------------------------------ consent and account
 // Accounts created before the terms existed (or by an admin) accept them once here.
@@ -145,7 +206,7 @@ function openAccount() {
 // #<id>/<n>    -> ad <id>, step n (1-6)
 function route(keep = false) {
   const [id, n] = location.hash.slice(1).split("/");
-  if (!id) { P = null; clearTimeout(timer); renderHome(); return; }
+  if (!id) { P = null; clearTimeout(timer); drawSide(); renderHome(); return; }
   if (P && P.id === id) {
     if (keep) { renderAd(); return; }
     const want = n ? +n - 1 : step;
@@ -161,6 +222,7 @@ function goStep(i) { location.hash = `${P.id}/${i + 1}`; }
 
 async function boot() {
   initLang(onLangChange);
+  setupLayout();
   await loadUser();
   await askTerms();
   CFG = await api("/api/config");
@@ -180,6 +242,7 @@ async function renderHome() {
     <section class="ads"><h2>${t("your_ads")}</h2><div class="ad-grid" id="adGrid"></div></section>`;
   $("#newAd").onclick = quiet(newAd);
   const list = await api("/api/projects");
+  refreshSide(list);
   if (P || !$("#adGrid")) return; // the person opened an ad meanwhile
   $("#adGrid").innerHTML = list.length ? list.map((a, k) => {
     const n = a.done.filter(Boolean).length;
@@ -214,7 +277,7 @@ async function deleteAd(id, name) {
   try {
     await del(`/api/projects/${id}`);
     toast(t("ad_deleted"));
-    if (P && P.id === id) goHome(); else renderHome();
+    if (P && P.id === id) goHome(); else if (P) refreshSide(); else renderHome();
   } catch (_) {}
 }
 
@@ -246,7 +309,7 @@ async function openAd(id, n) {
   if (step < 0 || step > 5 || !reachable(step)) step = last;
   if (location.hash !== `#${P.id}/${step + 1}`) history.replaceState(null, "", `#${P.id}/${step + 1}`);
   $("#main").dataset.pid = ""; $("#barMid").innerHTML = "";
-  renderAd(); poll();
+  renderAd(); poll(); refreshSide();
 }
 
 async function refresh() {
@@ -256,7 +319,7 @@ async function refresh() {
   if (!P || P.id !== pid) return;
   P = fresh;
   if ((wasScript && P.script_st !== "running") || !dirty) draft = P.script ? JSON.parse(JSON.stringify(P.script)) : null;
-  renderAd(true); poll();
+  renderAd(true); poll(); refreshSide();
 }
 function poll() { clearTimeout(timer); if (P && P.busy) timer = setTimeout(quiet(refresh), 2500); }
 const act = (fn) => quiet(async () => { await fn(); await refresh(); });

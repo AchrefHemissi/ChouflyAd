@@ -128,6 +128,24 @@ def is_busy(p: dict) -> bool:
         any("running" in (s["st_image"], s["st_clip"]) for s in sc.get("scenes", []))
 
 
+def has_error(p: dict) -> bool:
+    """True when a step's last try failed (and hasn't been redone yet)."""
+    if "error" in (p["script_st"], p["actor"]["st"], p["final"]["st"]):
+        return True
+    sc = p.get("script") or {}
+    return any(l["st"] == "error" for l in sc.get("lines", [])) or \
+        any("error" in (s["st_image"], s["st_clip"]) for s in sc.get("scenes", []))
+
+
+def status(p: dict) -> str:
+    """One word for the sidebar dot: working, error, ready or draft."""
+    if is_busy(p):
+        return "working"
+    if has_error(p):
+        return "error"
+    return "ready" if p.get("final", {}).get("video") else "draft"
+
+
 def public_state(p: dict) -> dict:
     return {k: v for k, v in p.items() if k not in PRIVATE_KEYS}
 
@@ -148,6 +166,7 @@ def summary(p: dict) -> dict:
         or (p.get("photos") or [""])[0]
     return {"id": p["id"], "name": p["name"], "brand": p.get("brand", ""), "created": p["created"],
             "done": done, "thumb": thumb, "video": p.get("final", {}).get("video", ""),
+            "status": status(p),
             "cost_usd": round(sum(c["usd"] for c in p.get("costs", [])), 3)}
 
 

@@ -13,7 +13,44 @@
 </head>
 <body>
 <div class="glow" aria-hidden="true"></div>
+<!-- Pro style only: the left sidebar. Hidden in the Cool style. -->
+<aside class="side" id="side" data-i18n-aria="my_ads">
+  <div class="side-top">
+    <a href="#" class="logo" id="sideLogo" aria-label="chouflyAd">
+      <img src="/static/img/logo.svg" width="47" height="26" alt="">
+      <span class="wordmark lbl">choufly<b>Ad</b></span>
+    </a>
+    <button type="button" class="icon-btn side-fold" id="sideFold" data-i18n-aria="fold_menu">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg>
+    </button>
+  </div>
+  <button type="button" class="pill dark side-new" id="sideNew">
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    <span class="lbl" data-i18n="new_ad"></span>
+  </button>
+  <nav class="side-nav">
+    <a href="#" class="side-link" id="navAds">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>
+      <span class="lbl" data-i18n="my_ads"></span><span class="count lbl" id="adCount"></span>
+    </a>
+  </nav>
+  <section class="side-sec">
+    <h2 class="side-h" data-i18n="recent"></h2>
+    <div class="side-recent" id="recent"></div>
+  </section>
+  <div class="side-bottom">
+    <button type="button" class="side-link" id="openHelp">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.4"/><circle cx="12" cy="16.8" r=".6" fill="currentColor"/></svg>
+      <span class="lbl" data-i18n="help"></span>
+    </button>
+    <div class="side-slot" id="sideSlot"></div>
+  </div>
+</aside>
+<div class="side-scrim" id="sideScrim"></div>
 <header class="bar">
+  <button type="button" class="icon-btn menu-btn" id="menuBtn" data-i18n-aria="open_menu">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
   <a href="#" class="logo" id="logo" aria-label="chouflyAd">
     <img src="/static/img/logo.svg" width="47" height="26" alt="">
     <span class="wordmark">choufly<b>Ad</b></span>
@@ -25,6 +62,11 @@
       <div class="user-menu hidden" id="userMenu" role="menu">
         <p class="muted" id="userEmail"></p>
         <button type="button" role="menuitem" id="openAccount" data-i18n="my_account"></button>
+        <div class="menu-row"><span data-i18n="style"></span>
+          <div class="seg" role="group" data-i18n-aria="style">
+            <button type="button" data-layout="cool" data-i18n="style_cool"></button><button type="button" data-layout="pro" data-i18n="style_pro"></button>
+          </div>
+        </div>
         <a href="/" role="menuitem" data-i18n="back_home"></a>
         <button type="button" role="menuitem" id="logout" data-i18n="logout"></button>
       </div>
@@ -83,6 +125,20 @@
     <label class="check"><input type="checkbox" id="voiceCheck"><span data-i18n="voice_q_check"></span></label>
     <div class="dlg-actions"><button class="pill ghost" value="cancel" data-i18n="cancel"></button>
       <button class="pill dark" value="ok" id="voiceOk" disabled data-i18n="confirm"></button></div>
+  </form>
+</dialog>
+
+<dialog id="helpDlg" class="dlg wide-dlg">
+  <form method="dialog">
+    <h2 data-i18n="help_title"></h2>
+    <ol class="help-list">
+      <li><b data-i18n="help_t1"></b><span data-i18n="help_d1"></span></li>
+      <li><b data-i18n="help_t2"></b><span data-i18n="help_d2"></span></li>
+      <li><b data-i18n="help_t3"></b><span data-i18n="help_d3"></span></li>
+      <li><b data-i18n="help_t4"></b><span data-i18n="help_d4"></span></li>
+      <li><b data-i18n="help_t5"></b><span data-i18n="help_d5"></span></li>
+    </ol>
+    <div class="dlg-actions"><button class="pill dark" value="ok" data-i18n="close"></button></div>
   </form>
 </dialog>
 

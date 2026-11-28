@@ -12,7 +12,7 @@ Makes a 9:16 video ad in Tunisian Derja from product photos:
 6. **Final video**: everything joined with voice, on-screen text and optional music, then download the MP4
 
 The site has a public homepage (`/`), log in / sign up (`/login`, `/signup`) and the app itself (`/app`), which
-works one step at a time (Retour / Continuer). Everything is in **French, English or Arabic** (language menu in the top corner).
+works one step at a time (Retour / Continuer). Everything is in **French, English or Arabic** (language menu in the top corner). The app has two styles, picked in the account menu: **Pro** (a left sidebar with your recent ads and help) and **Cool** (the original top bar).
 Each user only sees their own ads; each step can be redone on its own, and the app logs the cost of every ad.
 
 ---

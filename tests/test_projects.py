@@ -64,3 +64,20 @@ def test_project_json_is_never_served(client, user):
     ad = new_ad(client)
     assert client.get(f"/files/{ad['id']}/project.json").status_code == 404
     assert client.get(f"/files/{ad['id']}/../../data/choufly.db").status_code == 404
+
+
+def test_list_shows_a_status_per_ad(client, user):
+    from app.services import projects
+
+    ad = new_ad(client)
+    assert client.get("/api/projects").json()[0]["status"] == "draft"
+    with projects.edit(ad["id"]) as p:
+        p["actor"]["st"] = "error"
+    assert client.get("/api/projects").json()[0]["status"] == "error"
+    with projects.edit(ad["id"]) as p:
+        p["actor"]["st"] = "running"
+    assert client.get("/api/projects").json()[0]["status"] == "working"
+    with projects.edit(ad["id"]) as p:
+        p["actor"]["st"] = "done"
+        p["final"]["video"] = "final/ad.mp4"
+    assert client.get("/api/projects").json()[0]["status"] == "ready"

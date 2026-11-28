@@ -111,6 +111,16 @@ const I18N = {
     voice_q_title: "Avant d'enregistrer", voice_q_text: "Votre enregistrement est envoyé à ElevenLabs pour produire la voix de la pub.",
     voice_q_check: "Je confirme que c'est ma voix, ou que la personne enregistrée m'a donné son accord écrit.",
     confirm: "Confirmer", voice_ready: "Merci. Appuyez sur le bouton rouge quand vous êtes prêt.",
+    // --- sidebar, styles, help
+    recent: "Récentes", help: "Aide", fold_menu: "Réduire le menu", unfold_menu: "Agrandir le menu", open_menu: "Ouvrir le menu",
+    style: "Style", style_cool: "Cool", style_pro: "Pro",
+    st_draft: "En préparation", st_working: "Création en cours", st_ready: "Vidéo prête", st_error: "Une étape a échoué",
+    help_title: "Réussir sa pub",
+    help_t1: "Les photos", help_d1: "Le produit de face, à la lumière du jour, sur un fond uni. Deux ou trois photos nettes suffisent.",
+    help_t2: "Le texte", help_d2: "Une phrase courte par scène. La première doit arrêter le scroll dans les 3 premières secondes.",
+    help_t3: "La voix", help_d3: "Une pièce calme, le micro à 20 cm. Parlez avec énergie, comme à un client devant vous.",
+    help_t4: "Les images", help_d4: "Avant de créer les clips, vérifiez le produit dans chaque image. Refaire une image coûte bien moins cher qu'un clip.",
+    help_t5: "La publication", help_d5: "Sur Meta et TikTok, activez l'étiquette « contenu généré par l'IA ».",
   },
   en: {
     cur: "TND", working: "In progress", done: "Ready", failed: "Failed", delete: "Delete", cancel: "Cancel", remove: "Remove",
@@ -223,6 +233,16 @@ const I18N = {
     voice_q_title: "Before you record", voice_q_text: "Your recording is sent to ElevenLabs to produce the ad's voice.",
     voice_q_check: "I confirm this is my voice, or that the person recorded gave me their written consent.",
     confirm: "Confirm", voice_ready: "Thanks. Press the red button when you're ready.",
+    // --- sidebar, styles, help
+    recent: "Recent", help: "Help", fold_menu: "Collapse menu", unfold_menu: "Expand menu", open_menu: "Open menu",
+    style: "Style", style_cool: "Cool", style_pro: "Pro",
+    st_draft: "In preparation", st_working: "Being created", st_ready: "Video ready", st_error: "A step failed",
+    help_title: "Making a good ad",
+    help_t1: "Photos", help_d1: "The product from the front, in daylight, on a plain background. Two or three sharp photos are enough.",
+    help_t2: "Script", help_d2: "One short line per scene. The first one has to stop the scroll in the first 3 seconds.",
+    help_t3: "Voice", help_d3: "A quiet room, the mic about 20 cm away. Talk with energy, as if a customer were in front of you.",
+    help_t4: "Images", help_d4: "Before creating the clips, check the product in every image. Redoing an image costs far less than a clip.",
+    help_t5: "Publishing", help_d5: "On Meta and TikTok, turn on the “AI-generated content” label.",
   },
   ar: {
     cur: "د.ت", working: "جارٍ العمل", done: "جاهز", failed: "فشل", delete: "حذف", cancel: "إلغاء", remove: "إزالة",
@@ -334,6 +354,16 @@ const I18N = {
     voice_q_title: "قبل التسجيل", voice_q_text: "يُرسَل تسجيلك إلى ElevenLabs لإنتاج صوت الإعلان.",
     voice_q_check: "أؤكد أن هذا صوتي، أو أن الشخص المسجَّل أعطاني موافقته كتابيًا.",
     confirm: "تأكيد", voice_ready: "شكرًا. اضغط على الزر الأحمر عندما تكون جاهزًا.",
+    // --- sidebar, styles, help
+    recent: "الأخيرة", help: "مساعدة", fold_menu: "تصغير القائمة", unfold_menu: "توسيع القائمة", open_menu: "فتح القائمة",
+    style: "النمط", style_cool: "Cool", style_pro: "Pro",
+    st_draft: "قيد التحضير", st_working: "جارٍ الإنشاء", st_ready: "الفيديو جاهز", st_error: "فشلت إحدى الخطوات",
+    help_title: "كيف تنجح إعلانك",
+    help_t1: "الصور", help_d1: "المنتج من الأمام، في ضوء النهار، على خلفية بسيطة. صورتان أو ثلاث صور واضحة تكفي.",
+    help_t2: "النص", help_d2: "جملة قصيرة لكل مشهد. الجملة الأولى يجب أن توقف التمرير في الثواني الثلاث الأولى.",
+    help_t3: "الصوت", help_d3: "غرفة هادئة، والميكروفون على بعد 20 سم تقريبًا. تكلّم بحماس، كأن الحريف أمامك.",
+    help_t4: "الصور المولّدة", help_d4: "قبل إنشاء المقاطع، تحقّق من المنتج في كل صورة. إعادة صورة أرخص بكثير من إعادة مقطع.",
+    help_t5: "النشر", help_d5: "على Meta وTikTok، فعّل علامة «محتوى مُنشأ بالذكاء الاصطناعي».",
   },
 };
 
