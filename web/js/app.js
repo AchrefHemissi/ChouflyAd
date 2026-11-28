@@ -817,6 +817,18 @@ function renderScenes() {
 }
 
 // ------------------------------------------------------------------ 6 · video
+// Video options: a row with an icon, a title, one line about it, and a switch.
+const ICON_CC = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11.5h4M13 11.5h4M7 15h7"/></svg>`;
+const ICON_END = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 10h6M8 14.5h8"/></svg>`;
+function optRow(key, icon, title, sub) {
+  const on = P[key] !== false;
+  return `<label class="opt-row">
+    <span class="opt-ic">${icon}</span>
+    <span class="opt-txt"><b>${title}</b><small>${sub}</small></span>
+    <input type="checkbox" class="sw" role="switch" data-opt="${key}" ${on ? "checked" : ""}>
+  </label>`;
+}
+
 function renderVideo() {
   const f = P.final;
   $("#body").innerHTML = `<div class="final">
@@ -827,10 +839,11 @@ function renderVideo() {
         ${f.video ? `<a class="pill ghost" href="${file(f.video)}" download="${esc(P.name || "ad")}.mp4">${t("download")}</a>` : ""}
         ${badge(f.st)}</div>
       ${f.err ? `<div class="err" role="alert">${esc(errText(f.err))}</div>` : ""}
-      <div class="opts">
-        <label class="check"><input type="checkbox" data-opt="captions" ${P.captions !== false ? "checked" : ""}> ${t("opt_captions")}</label>
-        <label class="check"><input type="checkbox" data-opt="end_card" ${P.end_card !== false ? "checked" : ""}> ${t("opt_end_card", { brand: esc(P.brand || "") })}</label>
-        <small class="muted">${t("opt_rebuild")}</small></div>
+      <div class="opt-list" role="group" aria-label="${t("opt_title")}">
+        ${optRow("captions", ICON_CC, t("opt_captions"), t("opt_captions_sub"))}
+        ${optRow("end_card", ICON_END, t("opt_end_card"), t("opt_end_card_sub", { brand: esc(P.brand || t("opt_your_brand")) }))}
+      </div>
+      <p class="muted opt-note">${t("opt_rebuild")}</p>
       <div class="music">${P.music ? `<span>♪ ${esc(P.music.split("/").pop())}</span><button class="link" id="noMusic">${t("remove")}</button>`
         : `<label class="link file-link">+ ${t("add_music")}<input type="file" id="music" accept="audio/*"></label>`}
         <small class="muted">${t("music_rights")}</small></div>
@@ -838,7 +851,10 @@ function renderVideo() {
     </div></div>`;
   $("#build").onclick = act(() => post(`/api/projects/${P.id}/final`));
   $$("[data-opt]").forEach((x) => (x.onchange = quiet(async () => {
-    P = await putJSON(`/api/projects/${P.id}`, { [x.dataset.opt]: x.checked });
+    x.disabled = true;
+    try { P = await putJSON(`/api/projects/${P.id}`, { [x.dataset.opt]: x.checked }); toast(t("opt_saved")); }
+    catch (_) { x.checked = !x.checked; }        // not saved: show the real state
+    finally { x.disabled = false; }
   })));
   if ($("#music")) $("#music").onchange = quiet(async (e) => {
     if (!e.target.files[0]) return;
