@@ -973,9 +973,9 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 
 /* ---------------------------------------------------------------- the ad's actions in the top bar */
 @media (min-width:901px){
-  #barMid.with-ad{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,380px) minmax(0,1fr);gap:12px}
-  #barMid.with-ad > #backHome{grid-column:1;justify-self:start}
-  #barMid.with-ad > .ad-name{grid-column:2;width:100%}
+  #barMid.with-ad{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr);gap:16px;align-items:center}
+  #barMid.with-ad > .ad-title{grid-column:1;justify-self:start}
+  #barMid.with-ad > .steps{grid-column:2}
   #barMid.with-ad > .adbar{grid-column:3;justify-self:end}
 }
 #barMid .adbar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:0;margin:0;border:0;min-width:0}
@@ -1051,3 +1051,14 @@ html[data-motion=off] .tk-play i{animation:none}
 .tk .tl-seg.tk-video.old{border:1px solid #BA7517;box-shadow:inset 0 0 0 999px rgba(58,42,16,.45)}
 .tk-old{position:absolute;bottom:5px;inset-inline-end:5px;z-index:1;width:18px;height:18px;border-radius:50%;background:#EF9F27;color:#2A1A04;font-weight:700;font-size:12px;display:grid;place-items:center}
 .pipe-old{grid-column:1 / -1;margin:0;font-size:12.5px;color:#FAC775;background:rgba(239,159,39,.1);border:1px solid rgba(239,159,39,.35);border-radius:8px;padding:6px 10px}
+
+/* ---------------------------------------------------------------- one top line for an ad: name, steps, actions */
+#barMid .ad-title{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
+#barMid .ad-title .ad-name{text-align:start;flex:1 1 auto;min-width:80px;max-width:300px;padding-inline:10px}
+#barMid .steps{margin:0;flex-wrap:nowrap;gap:2px}
+#barMid .steps .st{padding-block:5px}
+.studio{height:calc(100vh - 92px)}
+@media (max-width:900px){#barMid .steps{order:2;flex-basis:100%;overflow-x:auto;justify-content:flex-start}}
+#barMid.tight .steps .st:not(.now) .l{display:none}
+#barMid.tight .steps .st:not(.now){padding-inline:5px}
+#barMid .adbar .phase .pn{display:none}

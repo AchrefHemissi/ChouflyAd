@@ -837,8 +837,9 @@ function renderAd(fromPoll = false) {
   m.className = "ad";
   const { done, busy } = progress();
   if (!$("#adName")) {
-    $("#barMid").innerHTML = `<button class="pill ghost sm" id="backHome">${t("my_ads")}</button>
-      <input id="adName" class="ad-name" aria-label="${t("ad_name")}">
+    $("#barMid").innerHTML = `<div class="ad-title"><button class="pill ghost sm" id="backHome">${t("my_ads")}</button>
+      <input id="adName" class="ad-name" aria-label="${t("ad_name")}"></div>
+      <nav class="steps" id="steps" aria-label="${t("steps")}"></nav>
       <div class="adbar" id="adbar" role="toolbar" aria-label="${t("whole_ad")}"></div>`;
     $("#barMid").classList.add("with-ad");
     $("#backHome").onclick = goHome;
@@ -853,13 +854,13 @@ function renderAd(fromPoll = false) {
     if (recorder) recorder.stop();
     m.dataset.pid = P.id; m.dataset.step = String(step); m.dataset.studio = String(studio);
     if (studio) {
-      m.innerHTML = `<nav class="steps" id="steps" aria-label="${t("steps")}"></nav><div class="studio">
+      m.innerHTML = `<div class="studio">
         <section class="stage" id="stage" aria-live="polite"></section>
         <aside class="insp" id="card"><div class="insp-head"><h1>${t("title_" + STEP_KEYS[step])}</h1><p>${t("intro_" + STEP_KEYS[step])}</p></div>
           <div class="insp-body" id="body"></div><div class="insp-foot card-foot" id="foot"></div></aside>
         <div class="tlbar" id="tlbar"><div id="tlwrap"></div></div>
       </div>`;
-    } else m.innerHTML = `<nav class="steps" id="steps" aria-label="${t("steps")}"></nav>
+    } else m.innerHTML = `
       <section class="card tint-${STEP_TINT[step]}" id="card">
         <div class="card-head">
           <h1>${t("title_" + STEP_KEYS[step])}</h1><p>${t("intro_" + STEP_KEYS[step])}</p></div>
@@ -873,6 +874,7 @@ function renderAd(fromPoll = false) {
     `<button class="st ${done[i] ? "done" : ""} ${i === step ? "now" : ""} ${busy[i] ? "busy" : ""}" data-go="${i}" ${reachable(i) ? "" : "disabled"}>
       <span class="n">${done[i] ? "✓" : i + 1}</span><span class="l">${t("step_" + k)}</span></button>`).join("");
   $$("[data-go]").forEach((b) => (b.onclick = () => leaveTo(+b.dataset.go)));
+  requestAnimationFrame(fitTopLine);
 
   const renderers = [renderProduct, renderScript, renderVoice, renderActor, renderPlace, renderScenes, renderVideo];
   const skip = (step === 0 && fromPoll) || (step === 1 && fromPoll && dirty) || (step === 2 && recorder);
@@ -886,7 +888,18 @@ function renderAd(fromPoll = false) {
 // In the studio the right panel only shows the chosen scene. What concerns the whole ad (a new script, the
 // voice, recording in one take, the actor, the places, "create all") sits in a bar above the timeline;
 // the bigger choices open in a window from there.
-const adbar = (html) => { const b = $("#adbar"); if (b) b.innerHTML = html; return !!b; };
+const adbar = (html) => { const b = $("#adbar"); if (b) b.innerHTML = html; requestAnimationFrame(fitTopLine); return !!b; };
+// The ad's top line (name, steps, actions): when it does not fit, the other steps show their number only
+// (their name on hover), the current one keeps its name.
+function fitTopLine() {
+  const bar = $("#barMid"), st = $("#steps");
+  if (!bar || !st) return;
+  $$(".st", st).forEach((b) => { b.title = b.querySelector(".l") ? b.querySelector(".l").textContent : ""; });
+  bar.classList.remove("tight");
+  const over = () => bar.scrollWidth > bar.clientWidth + 1 || [...bar.children].some((c) => c.scrollWidth > c.clientWidth + 1);
+  if (over()) bar.classList.add("tight");
+}
+addEventListener("resize", () => requestAnimationFrame(fitTopLine));
 let SHEET = null;
 function openSheet(title, draw, wide = true) {
   const d = $("#sheet");
