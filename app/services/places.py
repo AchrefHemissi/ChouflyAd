@@ -80,3 +80,26 @@ def remove(user_id: int, place_id: int) -> None:
         raise AppError("not_found")
     repo.delete(place_id)
     _path(p).unlink(missing_ok=True)
+
+
+def set_for_scene(pid: str, user_id: int, j: int, place_id: int) -> None:
+    """One place per scene, picked from the person's places: the place joins the ad if it is not in it yet,
+    scene j moves to it, and places no scene uses any more leave the ad. So the ad's places are always
+    exactly the places its scenes are filmed in."""
+    use(pid, user_id, place_id)
+    with projects.edit(pid) as st:
+        pls = list(projects.ad_places(st))
+    k = next(i for i, x in enumerate(pls) if x.get("from_place") == place_id)
+    projects.scene_place(pid, j, k or None)
+    prune(pid)
+
+
+def prune(pid: str) -> None:
+    """Takes out of the ad the places no scene is filmed in (a scene without a place uses the first one)."""
+    with projects.edit(pid) as st:
+        scenes = (st.get("script") or {}).get("scenes", [])
+        n = len(projects.ad_places(st))
+        used = {sc["place"] if isinstance(sc.get("place"), int) else 0 for sc in scenes}
+    for k in sorted(set(range(n)) - used, reverse=True):
+        if scenes:                                     # with no scenes yet there is nothing to prune against
+            projects.remove_place(pid, k)

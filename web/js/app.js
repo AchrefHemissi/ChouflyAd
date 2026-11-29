@@ -1113,7 +1113,6 @@ function renderScript() {
           <button role="radio" aria-checked="${c.s.type === "talking"}" data-type="${j}" data-v="talking">${t("blk_talking")}</button>
           <button role="radio" aria-checked="${c.s.type === "broll"}" data-type="${j}" data-v="broll">${t("blk_broll")}</button></div>
         <span class="spacer"></span>
-        <span class="muted secs ${long ? "warn" : ""}">${silent ? "" : secs ? `≈ ${secs} s` : ""}</span>
         <button class="icon-btn" data-mv="${j}" data-d="-1" ${j === 0 ? "disabled" : ""} title="${t("move_up")}" aria-label="${t("move_up")}">↑</button>
         <button class="icon-btn" data-mv="${j}" data-d="1" ${j === cards.length - 1 ? "disabled" : ""} title="${t("move_down")}" aria-label="${t("move_down")}">↓</button>
         <button class="icon-btn" data-del="${j}" title="${t("delete_scene")}" aria-label="${t("delete_scene")} ${j + 1}">✕</button></div>
@@ -1193,8 +1192,6 @@ function renderScript() {
 
   $$("[data-say]").forEach((x) => (x.oninput = () => {
     cards[+x.dataset.say].text = x.value; commit(cards, false);
-    const n = secsOf(x.value), sp = x.closest(".scene-card").querySelector(".secs");
-    if (sp) sp.textContent = n ? `≈ ${n} s` : "";
   }));
   $$("[data-ov]").forEach((x) => (x.oninput = () => { cards[+x.dataset.ov].s.overlay = x.value; commit(cards, false); }));
   $$("[data-dur]").forEach((x) => (x.oninput = () => { cards[+x.dataset.dur].s.duration = +x.value || 3; commit(cards, false); }));
@@ -1480,23 +1477,31 @@ async function renderPlace(root) {
   const S = (P.script && P.script.scenes) || [];
   const L = (P.script && P.script.lines) || [];
   if (!inSheet && inStudio()) {
-    // the scene: where it is filmed, among the ad's places; picking the ad's places is for the whole ad
+    // the scene: exactly one place, picked from the person's places. The ad's places follow by themselves:
+    // a place joins the ad when a scene uses it and leaves it when none does.
     const j = studioCur(S.length), sc = S[j];
     const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
+    const here = pls.length ? pls[k].from_place : null;
     adbar(`${pls.map((x) => `<img class="adbar-pic" src="${file(x.image)}" alt="" title="${esc(castName(meta(x), "places"))}">`).join("")}
-      <button class="pill ghost sm" id="mgPlaces">${t(pls.length ? "manage_places" : "pick_places")}</button><button class="pill ghost sm" id="newPlace">+ ${t("libp_new_place")}</button>`);
+      ${here ? `<button class="pill ghost sm" id="allHere">${t("place_all_scenes")}</button>` : ""}
+      <button class="pill ghost sm" id="newPlace">+ ${t("libp_new_place")}</button>`);
     $("#body").innerHTML = `<section class="cast-sec"><h3>${t("pl_this_scene", { n: j + 1 })}</h3>
-      ${pls.length ? `<div class="place-pick" role="radiogroup" aria-label="${t("pl_this_scene", { n: j + 1 })}">${pls.map((x, i) => `<button class="place-opt ${i === k ? "on" : ""}" role="radio" aria-checked="${i === k}" data-sp="${j}" data-k="${i}">
-          <img src="${file(x.image)}" alt=""><span>${esc(castName(meta(x), "places"))}</span></button>`).join("")}</div>`
-        : `<p class="muted">${t("no_place_scene")}</p>`}</section>`;
-    $("#mgPlaces").onclick = () => openSheet(t("pl_choose"), (r) => renderPlace(r));
+      ${list.length ? `<div class="place-pick" role="radiogroup" aria-label="${t("pl_this_scene", { n: j + 1 })}">${list.map((x) => `<button class="place-opt ${x.id === here ? "on" : ""}" role="radio" aria-checked="${x.id === here}" data-lp="${x.id}">
+          <img src="${castImg(x, "places")}" alt="" loading="lazy"><span>${esc(castName(x, "places"))}</span></button>`).join("")}</div>`
+        : `<p class="muted">${t("pick_empty_place")}</p>`}</section>`;
+    const setHere = async (scene, id) => putJSON(`/api/projects/${P.id}/scenes/${scene}/place-from-library`, { place_id: id });
     $("#newPlace").onclick = () => libCreateFromAd("places");
-    $$("[data-sp]").forEach((b) => (b.onclick = quiet(async () => {
+    $$("[data-lp]").forEach((b) => (b.onclick = quiet(async () => {
       if (b.getAttribute("aria-checked") === "true") return;
-      P = await putJSON(`/api/projects/${P.id}/scenes/${+b.dataset.sp}/place`, { place: +b.dataset.k || null });
-      if (P.script.scenes[+b.dataset.sp].image) toast(t("place_changed_redo"));
-      renderAd();
+      const had = !!sc.image;
+      P = await setHere(j, +b.dataset.lp);
+      if (had) toast(t("place_changed_redo"));
+      renderAd(); refreshSide();
     })));
+    if ($("#allHere")) $("#allHere").onclick = quiet(async () => {
+      for (let x = 0; x < S.length; x++) if (x !== j) P = await setHere(x, here);
+      toast(t("place_all_done")); renderAd();
+    });
     return;
   }
   const body = () => root || $("#body");

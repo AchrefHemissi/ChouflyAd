@@ -111,6 +111,10 @@ class UsePlaceIn(BaseModel):
     place_id: int
 
 
+class SceneLibPlaceIn(BaseModel):
+    place_id: int
+
+
 class UseActorIn(BaseModel):
     actor_id: int
 

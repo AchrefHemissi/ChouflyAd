@@ -112,3 +112,27 @@ def test_only_the_owner_renames(client, user, second_user):
     _wait(client, lambda v: v["place"].get("st") == "done")
     pid = client.get("/api/places").json()[0]["id"]
     assert second_user().patch(f"/api/places/{pid}", json={"name": "x"}).status_code == 404
+
+
+def test_each_scene_picks_one_place_and_the_ad_keeps_only_the_places_in_use(client, user):
+    for d in ("a sunny street in La Marsa", "a small clothing shop in Tunis", "a café terrace"):
+        client.post("/api/library/place", json={"description": d})
+        _wait(client, lambda v: v["place"].get("st") == "done")
+    street, shop, cafe = sorted(client.get("/api/places").json(), key=lambda x: x["id"])
+    ad = new_ad(client)
+    script = {"actor_prompt": "", "lines": [{"text": f"l{i}"} for i in range(3)],
+              "scenes": [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}, {"type": "talking", "line": 2}]}
+    client.put(f"/api/projects/{ad['id']}/script", json=script)
+    url = f"/api/projects/{ad['id']}/scenes/{{}}/place-from-library"
+    v = client.put(url.format(0), json={"place_id": street["id"]}).json()
+    assert [p["from_place"] for p in v["places"]] == [street["id"]]                 # every scene uses the first
+    v = client.put(url.format(2), json={"place_id": shop["id"]}).json()
+    assert [p["from_place"] for p in v["places"]] == [street["id"], shop["id"]]
+    assert [s["place"] for s in v["script"]["scenes"]] == [None, None, 1]
+    v = client.put(url.format(2), json={"place_id": cafe["id"]}).json()               # the shop is no longer used
+    assert [p["from_place"] for p in v["places"]] == [street["id"], cafe["id"]]
+    assert [s["place"] for s in v["script"]["scenes"]] == [None, None, 1]
+    for j in range(3):                                                               # one place for every scene
+        v = client.put(url.format(j), json={"place_id": cafe["id"]}).json()
+    assert [p["from_place"] for p in v["places"]] == [cafe["id"]]
+    assert all(s["place"] is None for s in v["script"]["scenes"])
