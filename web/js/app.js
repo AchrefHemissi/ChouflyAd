@@ -371,15 +371,16 @@ const castDate = (x) => x.created ? new Date(x.created * 1000).toLocaleDateStrin
 const castName = (x, kind) => x.name || `${t(kind === "places" ? "cast_place_default" : "cast_actor_default")}${castDate(x) ? " · " + castDate(x) : ""}`;
 const castTags = (x, kind) => (kind === "actors" && x.gender ? [t("cast_" + x.gender)] : []);
 const castImg = (x, kind) => `/api/${kind}/${x.id}/image`;
+const CHECK = `<span class="cast-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
 function castCard(x, kind, { sel = false, attrs = "", bare = false } = {}) {
   const tags = castTags(x, kind);
-  if (bare) return `<button class="cast bare" ${attrs} aria-label="${esc(castName(x, kind))}"><span class="cast-pic"><img src="${castImg(x, kind)}" alt="" loading="lazy"></span></button>`;
+  if (bare) return `<button class="cast bare ${sel ? "sel" : ""}" ${attrs} aria-label="${esc(castName(x, kind))}" aria-pressed="${sel}"><span class="cast-pic"><img src="${x.src || castImg(x, kind)}" alt="" loading="lazy">${sel ? CHECK : ""}</span></button>`;
   return `<button class="cast ${sel ? "sel" : ""}" ${attrs} aria-pressed="${sel}">
     <span class="cast-pic"><img src="${castImg(x, kind)}" alt="" loading="lazy">${sel ? `<span class="cast-check"><i class="ti-check-mark" aria-hidden="true">✓</i></span>` : ""}
       ${kind === "actors" && x.shared ? `<span class="gal-tag">${t("lib_ready")}</span>` : ""}</span>
     <span class="cast-meta"><b>${esc(castName(x, kind))}</b>${tags.length ? `<span>${esc(tags.join(" · "))}</span>` : ""}</span></button>`;
 }
-const newCard = (label, id) => `<button class="cast new" id="${id}"><span class="cast-pic"><span class="plus">+</span><span>${label}</span></span></button>`;
+const newCard = (label, id) => `<button class="cast new bare" id="${id}"><span class="cast-pic"><span class="plus">+</span><span>${label}</span></span></button>`;
 // the filters that have something behind them
 function castFilters(kind, list) {
   const f = [["all", () => true]];
@@ -1268,20 +1269,16 @@ async function renderActor() {
   const cur = list.find((x) => x.id === a.from_actor);
   const draw = () => {
     const ch = chips("actors", list, draw);
+    // the actor of an ad that is no longer in the library still shows, chosen
+    const gone = a.image && !cur ? [{ id: 0, src: file(a.image) }] : [];
     $("#body").innerHTML = `
-      <section class="cast-sec"><h3>${t("in_this_ad")}</h3>
-        ${a.image ? leadCard(file(a.image), cur ? castName(cur, "actors") : t("lib_mine"), cur ? castTags(cur, "actors") : [],
-          `<button class="pill ghost sm" data-lead-zoom>${t("cast_full")}</button><button class="pill ghost sm" id="toGallery">${t("cast_change_actor")}</button>`)
-          : `<div class="lead empty">${t("actor_pick_below")}</div>`}
-        ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</section>
+      ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}
       <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("cast_who")}</h3>${ch.html}</div>
-        <div class="cast-grid">${newCard(t("libp_new_actor"), "newItem")}${list.filter(ch.keep).map((x) => castCard(x, "actors", { sel: x.id === a.from_actor, attrs: `data-use="${x.id}"` })).join("")}</div></section>`;
+        <div class="cast-grid">${newCard(t("libp_new_actor"), "newItem")}${gone.map((x) => castCard(x, "actors", { bare: true, sel: true, attrs: `data-use="0"` })).join("")}${list.filter(ch.keep).map((x) => castCard(x, "actors", { bare: true, sel: x.id === a.from_actor, attrs: `data-use="${x.id}"` })).join("")}</div></section>`;
     ch.wire();
     $("#newItem").onclick = () => libCreateFromAd("actors");
-    if ($("#toGallery")) $("#toGallery").onclick = () => $("#gallery").scrollIntoView({ behavior: "smooth" });
-    $$("[data-lead-zoom]").forEach((b) => (b.onclick = () => openViewer([{ src: file(a.image), title: cur ? castName(cur, "actors") : t("lib_mine"), lines: [cur ? castTags(cur, "actors").join(" · ") : ""] }])));
     $$("[data-use]").forEach((b) => (b.onclick = act(async () => {
-      if (+b.dataset.use === a.from_actor) return;
+      if (!+b.dataset.use || +b.dataset.use === a.from_actor) return;
       const had = P.script && P.script.scenes.some((sc) => sc.image);
       P = await api(`/api/projects/${P.id}/actor/use`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor_id: +b.dataset.use }) });
       toast(t(had ? "face_changed_redo" : "lib_used"));
@@ -1301,17 +1298,15 @@ async function renderPlace() {
   const S = (P.script && P.script.scenes) || [];
   const L = (P.script && P.script.lines) || [];
   const draw = () => {
-    const free = list.filter((x) => !pls.some((y) => y.from_place === x.id));
-    const ch = chips("places", free, draw);
+    const inAd = (x) => pls.findIndex((y) => y.from_place === x.id);
+    const gone = pls.map((x, k) => [x, k]).filter(([x]) => !list.some((y) => y.id === x.from_place));
+    const ch = chips("places", list, draw);
     $("#body").innerHTML = `
-      <section class="cast-sec"><h3>${t("in_this_ad")}</h3>
-        ${pls.length ? `<div class="lead-list">${pls.map((x, k) => {
-          const m = meta(x);
-          return leadCard(file(x.image), castName(m, "places"), (k === 0 && pls.length > 1 ? [t("pl_main")] : []),
-            `<button class="pill ghost sm" data-zoom-place="${k}">${t("cast_full")}</button><button class="pill ghost sm" data-rm-place="${k}">${t("pl_remove")}</button>`);
-        }).join("")}</div>` : `<div class="lead empty">${t("pl_pick_below")}</div>`}</section>
-      <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("pl_lib_title")}</h3>${ch.html}</div>
-        <div class="cast-grid">${newCard(t("libp_new_place"), "newItem")}${free.filter(ch.keep).map((x) => castCard(x, "places", { attrs: `data-use-place="${x.id}"` })).join("")}</div></section>
+      <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("pl_choose")}</h3>${ch.html}</div>
+        <div class="cast-grid">${newCard(t("libp_new_place"), "newItem")}${gone.map(([x, k]) => castCard({ id: 0, src: file(x.image) }, "places", { bare: true, sel: true, attrs: `data-rm-place="${k}"` })).join("")}${list.filter(ch.keep).map((x) => {
+          const k = inAd(x);
+          return castCard(x, "places", { bare: true, sel: k >= 0, attrs: k >= 0 ? `data-rm-place="${k}"` : `data-use-place="${x.id}"` });
+        }).join("")}</div></section>
       ${pls.length && S.length ? `<section class="cast-sec"><h3>${t("pl_per_scene")}</h3><p class="muted small">${t(pls.length > 1 ? "pl_per_scene_sub" : "pl_per_scene_one")}</p>
         <div class="board-strip">${S.map((sc, j) => {
           const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
@@ -1323,8 +1318,6 @@ async function renderPlace() {
         }).join("")}</div></section>` : ""}`;
     ch.wire();
     $("#newItem").onclick = () => libCreateFromAd("places");
-    $$("[data-zoom-place]").forEach((b) => (b.onclick = () => openViewer(pls.map((x) => ({ src: file(x.image), title: castName(meta(x), "places"), lines: [] })), +b.dataset.zoomPlace)));
-    $$("[data-lead-zoom]").forEach((b, k) => (b.onclick = () => openViewer(pls.map((x) => ({ src: file(x.image), title: castName(meta(x), "places") })), k)));
     $$("[data-rm-place]").forEach((b) => (b.onclick = quiet(async () => { P = await del(`/api/projects/${P.id}/places/${b.dataset.rmPlace}`); renderAd(); })));
     $$("[data-sp]").forEach((b) => (b.onclick = quiet(async () => {
       if (b.getAttribute("aria-checked") === "true") return;

@@ -574,9 +574,9 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .choose{margin:0;display:flex;flex-direction:column;gap:10px}
 .choose-pic{border:2px solid transparent;padding:0;border-radius:var(--r-box);overflow:hidden;cursor:pointer;background:none}
 .choose-pic img{width:100%;height:auto;display:block}
-.choose.kept .choose-pic{border-color:var(--ok);box-shadow:0 0 0 3px rgba(60,140,90,.18)}
+.choose.kept .choose-pic{border-color:var(--ink);box-shadow:0 0 0 3px rgb(var(--ink-rgb) / .12)}
 .choose figcaption{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:var(--ink-2)}
-.kept-tag{color:var(--ok);font-weight:500}
+.kept-tag{color:var(--ink);font-weight:500}
 .vw-nav [hidden]{display:none!important}
 
 /* ---------------------------------------------------------------- casting (Actors / Places steps, libraries) */
@@ -591,10 +591,10 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .cast-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;width:100%}
 .cast{display:flex;flex-direction:column;padding:0;border:1px solid var(--line);border-radius:var(--r-box);background:var(--paper);overflow:hidden;cursor:pointer;text-align:start;font:inherit;color:var(--ink)}
 .cast:hover{border-color:var(--ink-2)}
-.cast.sel{border:2px solid var(--ok)}
+.cast.sel{border:2px solid var(--ink)}
 .cast-pic{position:relative;display:block;aspect-ratio:9/16;background:var(--line-2)}
 .cast-pic img{width:100%;height:100%;object-fit:cover;display:block}
-.cast-check{position:absolute;top:8px;inset-inline-end:8px;width:26px;height:26px;border-radius:50%;background:var(--ok);color:var(--on-ink);display:grid;place-items:center;font-size:14px;font-style:normal}
+.cast-check{position:absolute;top:8px;inset-inline-end:8px;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--on-ink);display:grid;place-items:center;font-size:14px;font-style:normal}
 .cast-check i{font-style:normal}
 .cast-meta{display:flex;flex-direction:column;gap:2px;padding:9px 11px 11px}
 .cast-meta b{font-weight:500;font-size:14.5px}
@@ -628,13 +628,13 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .cast.bare .cast-pic{border-radius:16px;overflow:hidden}
 .cast.bare:hover .cast-pic img{filter:brightness(.94)}
 .cast.bare:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
-.ad-grid.tall{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:20px}
-.ad-card.tall{flex-direction:column;gap:12px;padding:12px}
+.ad-grid.tall{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.ad-card.tall{flex-direction:column;gap:10px;padding:0;border:0;background:none!important}
 .ad-card.tall:hover{transform:none}
-.ad-card.tall .ad-thumb{width:100%;border-radius:14px;font-size:13px}
+.ad-card.tall .ad-thumb{width:100%;border-radius:16px;font-size:13px;background:var(--paper);border:1px solid var(--line)}
 .ad-card.tall .ad-thumb video{object-fit:contain;background:#000;cursor:auto}
-.ad-card.tall .ad-info{padding:0 4px 4px}
-.ad-card.tall .del{top:18px;inset-inline-end:18px;background:rgb(var(--glass) / .9);z-index:2}
+.ad-card.tall .ad-info{padding:0 2px 4px}
+.ad-card.tall .del{top:8px;inset-inline-end:8px;background:rgb(var(--glass) / .9);z-index:2}
 .brand-box{display:flex;flex-direction:column;gap:8px}
 .brand-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
 .brand-tile{display:flex;flex-direction:column;gap:7px;padding:0;border:0;background:none;cursor:pointer;font:inherit;color:var(--ink);text-align:center}
@@ -642,7 +642,13 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .brand-logo img{width:78%;height:78%;object-fit:contain}
 .brand-logo b{font-size:34px;font-weight:400;color:var(--ink-2)}
 .brand-tile:hover .brand-logo{border-color:var(--ink-2)}
-.brand-tile.sel .brand-logo{border:2px solid var(--ok)}
+.brand-tile.sel .brand-logo{border:2px solid var(--ink)}
 .brand-tile.new .brand-logo{border:1.5px dashed var(--dash);background:rgb(var(--glass) / .45)}
 .brand-tile.new .plus{font-size:32px;font-weight:200;color:var(--ink-2)}
 .brand-name{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cast.bare{overflow:visible}
+.cast.bare .cast-check{top:9px;inset-inline-end:9px;width:28px;height:28px}
+.cast.bare.sel .cast-pic{box-shadow:0 0 0 3px var(--ink)}
+.cast.bare.new{border:1.5px dashed var(--dash);border-radius:16px;overflow:hidden}
+.cast.bare.new .cast-pic{box-shadow:none}
+.ads .chips{margin-bottom:16px}
