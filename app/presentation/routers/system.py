@@ -21,7 +21,8 @@ def get_config():
         "usd_to_tnd": config.USD_TO_TND_PAID,
         "cost_image": config.FAL_FALLBACK_PRICES[config.FAL_IMAGE_MODEL][0],
         "credits": {"price": credits.PRICE, "per_ad": credits.CREDITS_PER_AD, "packs": credits.PACKS,
-                    "talking_min_secs": config.FAL_LIPSYNC_MIN_SECS, "image_options": config.SCENE_IMAGE_OPTIONS},
+                    "talking_min_secs": config.FAL_LIPSYNC_MIN_SECS, "image_options": config.SCENE_IMAGE_OPTIONS,
+                    "scene_image": config.CREDITS_PER_SCENE_IMAGE},
     }
 
 

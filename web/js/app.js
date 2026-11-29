@@ -898,7 +898,7 @@ function renderScenes() {
   const A = Math.max(0, S.findIndex((s) => s.type === "talking"));
   const shares = (j) => S[j].type === "talking" && j !== A && !(S[j].image_prompt || "").trim();
   const nOpt = (CFG.credits && CFG.credits.image_options) || 1;
-  const imgPrice = (j) => (shares(j) ? 0 : PRICE().image * nOpt);
+  const imgPrice = (j) => (shares(j) ? 0 : ((CFG.credits && CFG.credits.scene_image) || PRICE().image) * nOpt);
   const imgCost = S.reduce((n, s, j) => n + (!s.image && s.st_image !== "running" && !waits(j) ? imgPrice(j) : 0), 0);
   const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? clipPrice(j) : waits(j) ? imgPrice(j) + clipPrice(j) : 0), 0);
   $("#body").innerHTML = `
