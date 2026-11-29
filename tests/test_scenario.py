@@ -137,6 +137,11 @@ def test_mock_mode_is_on_for_tests():
     assert config.MOCK_MODE
 
 
+def credits_waits(v, j):
+    from app.services import credits as cr
+    return cr.waits_for_clip(v["script"]["scenes"], j)
+
+
 def _wait(client, pid, done, tries=300):
     import time
     for _ in range(tries):
@@ -165,7 +170,7 @@ def test_a_planned_ad_recorded_block_by_block_builds(client, user, tmp_path):
     client.post(f"/api/projects/{pid}/actor")
     _wait(client, pid, lambda v: v["actor"]["image"])
     client.post(f"/api/projects/{pid}/images/all")
-    _wait(client, pid, lambda v: all(s["image"] for s in v["script"]["scenes"]))
+    _wait(client, pid, lambda v: all(s["image"] or credits_waits(v, j) for j, s in enumerate(v["script"]["scenes"])))
     client.post(f"/api/projects/{pid}/clips/all")
     _wait(client, pid, lambda v: all(s["clip"] for s in v["script"]["scenes"]))
     assert client.post(f"/api/projects/{pid}/final").status_code == 202
@@ -254,3 +259,31 @@ def test_the_sound_of_the_place_is_made_once_and_mixed_under_the_voice(client, u
 def test_sheet_keeps_only_known_places():
     assert scenario.clean_sheet({"ambience": "Cafe"})["ambience"] == "cafe"
     assert scenario.clean_sheet({"ambience": "spaceship"})["ambience"] == ""
+
+
+def test_a_product_shot_after_a_talking_scene_starts_from_the_end_of_its_video(client, user, tmp_path):
+    """Images first (the product shot waits), then the videos: the talking clip is made, the product shot's
+    picture is made from its last frame, then its video."""
+    import subprocess
+    from app.services import credits as cr
+    pid = new_ad(client)["id"]
+    client.post("/api/account/consent", json={"kind": "voice"})
+    ws, blocks = _blocks()
+    sc = scenario.to_script(ws, blocks)
+    client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
+    for i in range(3):
+        wav = tmp_path / f"b{i}.wav"
+        subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "sine=f=220:d=4.5", str(wav)], capture_output=True, check=True)
+        with open(wav, "rb") as f:
+            client.post(f"/api/projects/{pid}/lines/{i}/recording", files={"audio": ("b.wav", f, "audio/wav")})
+        client.post(f"/api/projects/{pid}/lines/{i}/convert")
+        _wait(client, pid, lambda v: v["script"]["lines"][i]["st"] == "done")
+    client.post(f"/api/projects/{pid}/actor")
+    _wait(client, pid, lambda v: v["actor"]["image"])
+    client.post(f"/api/projects/{pid}/images/all")
+    v = _wait(client, pid, lambda v: v["script"]["scenes"][0]["image"] and v["script"]["scenes"][2]["image"])
+    assert not v["script"]["scenes"][1]["image"] and cr.waits_for_clip(v["script"]["scenes"], 1)
+    client.post(f"/api/projects/{pid}/clips/all")
+    v = _wait(client, pid, lambda v: all(s["clip"] for s in v["script"]["scenes"]))
+    from app.services import projects as pj
+    assert list((pj.pdir(pid) / "images").glob("scene1_from_scene0_*.jpg"))        # the last frame it started from

@@ -96,6 +96,9 @@ FAL_EDIT_EXTRA = _json_env("FAL_EDIT_EXTRA", {"aspect_ratio": "9:16", "output_fo
 # Starting pictures made per scene (1 to 4), the person picks the best before paying for its video:
 # a bad first picture is the main cause of a bad clip. Each picture is one image price.
 SCENE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("SCENE_IMAGE_OPTIONS", "3"))))
+# A product shot right after a talking scene starts from that clip's last frame (same moment, light and pose),
+# so its picture is made once that video is ready. CHAIN_PRODUCT_SHOTS=0 makes it from scene 1's picture at once.
+CHAIN_PRODUCT_SHOTS = os.getenv("CHAIN_PRODUCT_SHOTS", "1") == "1"
 FAL_LIPSYNC_EXTRA = _json_env("FAL_LIPSYNC_EXTRA", {} if "omnihuman/v2" in FAL_LIPSYNC_MODEL else {"resolution": "1080p"})
 FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distort, low quality, extra fingers, deformed clothes, text, logo"})
 

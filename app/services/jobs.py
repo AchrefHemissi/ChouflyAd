@@ -276,7 +276,9 @@ def scene_image(pid, j, then=None):
            (lambda: credits.hold(pid, f"scene {j + 1} image", price)) if price else None)
 
 
-def scene_clip(pid, j):
+def scene_clip(pid, j, and_next_clip: bool = False):
+    """One scene's video. A product shot right after it that waits for it gets its picture then
+    (from this clip's last frame), and its video too when all the videos were asked for."""
     def st(s, e):
         with projects.edit(pid) as p:
             p["script"]["scenes"][j]["st_clip"], p["script"]["scenes"][j]["err"] = s, e
@@ -285,9 +287,23 @@ def scene_clip(pid, j):
         rel = generators.make_scene_clip(pid, j)
         with projects.edit(pid) as p:
             p["script"]["scenes"][j].update(clip=rel, st_clip="done", err="")
+        _after_clip(pid, j, and_next_clip)
 
     price = credits.clip_price(projects.load(pid)["script"], j)
     _start(pid, f"scene clip={j + 1}", st, work, lambda: credits.hold(pid, f"scene {j + 1} clip", price))
+
+
+def _after_clip(pid: str, j: int, and_next_clip: bool) -> None:
+    scenes = projects.load(pid)["script"]["scenes"]
+    k = j + 1
+    if not (credits.follows_talking(scenes, k) and not scenes[k].get("image")
+            and not is_running(pid, f"scene image={k + 1}")):
+        return
+    then = (lambda: scene_clip(pid, k)) if and_next_clip else None
+    try:
+        scene_image(pid, k, then=then)
+    except Exception:  # noqa: BLE001  (e.g. no credit left: the scene shows its button, nothing is lost)
+        log.warning("product shot after scene %d not started ad=%s", j + 1, pid, exc_info=True)
 
 
 # ---- final video
@@ -313,7 +329,8 @@ def all_missing_images(pid):
     script = projects.load(pid)["script"] or {}
     scenes = script.get("scenes", [])
     todo = [j for j, s in enumerate(scenes)
-            if not s["image"] and s["st_image"] != "running" and not is_running(pid, f"scene image={j + 1}")]
+            if not s["image"] and s["st_image"] != "running" and not is_running(pid, f"scene image={j + 1}")
+            and not credits.waits_for_clip(scenes, j)]     # made from the end of the video before it, later
     credits.ensure(pid, sum(credits.image_price(script, j) for j in todo))   # all or nothing
     a = credits.anchor(scenes)
     if not scenes[a].get("image"):
@@ -327,9 +344,12 @@ def all_missing_images(pid):
 
 def all_missing_clips(pid):
     script = projects.load(pid)["script"] or {}
-    todo = [j for j, s in enumerate(script.get("scenes", []))
+    scenes = script.get("scenes", [])
+    todo = [j for j, s in enumerate(scenes)
             if s["image"] and not s["clip"] and s["st_clip"] != "running" and not is_running(pid, f"scene clip={j + 1}")]
-    credits.ensure(pid, sum(credits.clip_price(script, j) for j in todo))
+    later = [k for k in range(len(scenes)) if credits.waits_for_clip(scenes, k)]   # picture + video once their turn comes
+    credits.ensure(pid, sum(credits.clip_price(script, j) for j in todo)
+                   + sum(credits.image_price(script, k) + credits.clip_price(script, k) for k in later))
     for j in todo:
         if not is_running(pid, f"scene clip={j + 1}"):
-            scene_clip(pid, j)
+            scene_clip(pid, j, and_next_clip=True)

@@ -72,6 +72,17 @@ def shares_anchor(scenes: list[dict], j: int) -> bool:
     return s.get("type") == "talking" and j != anchor(scenes) and not (s.get("image_prompt") or "").strip()
 
 
+def follows_talking(scenes: list[dict], j: int) -> bool:
+    """A product shot right after a talking scene: its picture continues from that scene's last frame."""
+    return (config.CHAIN_PRODUCT_SHOTS and 0 < j < len(scenes) and scenes[j].get("type") == "broll"
+            and scenes[j - 1].get("type") == "talking")
+
+
+def waits_for_clip(scenes: list[dict], j: int) -> bool:
+    """Its picture is made once the talking clip before it is ready (it starts by itself then)."""
+    return follows_talking(scenes, j) and not scenes[j].get("image") and not scenes[j - 1].get("clip")
+
+
 def image_price(script: dict, j: int) -> int:
     """A scene's starting pictures: one image price each (config.SCENE_IMAGE_OPTIONS of them)."""
     return 0 if shares_anchor(script["scenes"], j) else PRICE["image"] * config.SCENE_IMAGE_OPTIONS

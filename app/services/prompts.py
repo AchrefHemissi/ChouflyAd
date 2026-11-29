@@ -75,7 +75,11 @@ def actor_image(script: dict) -> str:
     return actor(script) + _ACTOR_STYLE
 
 
-def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: str = "") -> str:
+_FOLLOWS = ("This shot comes right after the last reference image, a frame of the video: the same moment, the same "
+            "person, clothes, place and light, now framed on the product. ")
+
+
+def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: str = "", follows: bool = False) -> str:
     """Prompt for a scene still: the sheet + what we see + same person + same product (+ same place as scene 1)."""
     what = (scene.get("image_prompt") or "").strip() or SCENE.get(scene.get("type"), SCENE["talking"])
     setting = (scene.get("setting") or "").strip().rstrip(".")
@@ -84,7 +88,8 @@ def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: st
     shot = SHOT.get(scene.get("shot") or "")
     if shot:
         what = f"{what.rstrip('. ')}, {shot}"
-    return (sheet + f"{what}. " + (_SAME_PERSON if has_actor else "") + (_SAME_PLACE if has_place else "")
+    return (sheet + f"{what}. " + (_SAME_PERSON if has_actor else "")
+            + (_FOLLOWS if follows else _SAME_PLACE if has_place else "")
             + _SAME_PRODUCT)
 
 

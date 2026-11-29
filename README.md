@@ -106,6 +106,14 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
   *Product shot*, move, split, merge, add or delete scenes, set the on-screen text.
   How each scene is directed (English meaning, tone, gesture, pose, framing) is not shown to customers;
   admins see it under *Direction (admin)* on each card.
+- **What makes the scenes look like one shoot** (the workflow Higgsfield recommends, built in):
+  - one **character and place sheet** (exact clothes, one place, one light) is pasted into every image and video prompt;
+  - each scene gets a **camera move** and an exact spot from the scenario;
+  - pick a **kind of ad** (Try-on, Review, Unboxing, Offer) before planning: the scenario follows that structure;
+  - each scene gets **3 starting pictures** (`SCENE_IMAGE_OPTIONS`): pick the best one before paying for its video;
+  - a product shot right after a talking scene is made **from the last frame of that video** (`CHAIN_PRODUCT_SHOTS`),
+    so its picture comes by itself once that video is ready;
+  - a soft **sound of the place** (street, shop, café…) plays under the voice (switch on the Video step).
 - **Choose the voice by ear:** the Voice step lists every voice with its free ElevenLabs sample (▶). Listening costs
   nothing. Recording is free too: a take is converted (and paid) only when you press *Keep and convert*.
 - **Record block by block.** Same place, same phone distance, same energy: press *Hear the end of the block before*

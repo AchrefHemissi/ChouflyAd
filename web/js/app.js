@@ -887,16 +887,20 @@ async function drawLibrary(running) {
 // ------------------------------------------------------------------ 5 · scenes
 function renderScenes() {
   const L = P.script.lines, S = P.script.scenes;
-  const missingImg = S.filter((s) => !s.image && s.st_image !== "running").length;
+  // same rule as the server (credits.waits_for_clip): a product shot after a talking scene starts from the
+  // end of that scene's video, so its picture comes by itself once that video is made
+  const chain = CFG.chain_product_shots !== false;
+  const waits = (j) => chain && j > 0 && S[j].type === "broll" && S[j - 1].type === "talking" && !S[j].image && !S[j - 1].clip;
+  const missingImg = S.filter((s, j) => !s.image && s.st_image !== "running" && !waits(j)).length;
   const missingClip = S.filter((s) => s.image && !s.clip && s.st_clip !== "running").length;
-  const phase = S.every((s) => s.image) ? 2 : 1;
+  const phase = S.every((s, j) => s.image || waits(j)) ? 2 : 1;
   // same rules as the server (credits.anchor / shares_anchor)
   const A = Math.max(0, S.findIndex((s) => s.type === "talking"));
   const shares = (j) => S[j].type === "talking" && j !== A && !(S[j].image_prompt || "").trim();
   const nOpt = (CFG.credits && CFG.credits.image_options) || 1;
   const imgPrice = (j) => (shares(j) ? 0 : PRICE().image * nOpt);
-  const imgCost = S.reduce((n, s, j) => n + (!s.image && s.st_image !== "running" ? imgPrice(j) : 0), 0);
-  const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? clipPrice(j) : 0), 0);
+  const imgCost = S.reduce((n, s, j) => n + (!s.image && s.st_image !== "running" && !waits(j) ? imgPrice(j) : 0), 0);
+  const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? clipPrice(j) : waits(j) ? imgPrice(j) + clipPrice(j) : 0), 0);
   $("#body").innerHTML = `
     <div class="phases">
       <div class="phase ${phase === 1 ? "now" : "done"}"><span class="pn">1</span><span class="pt">${t("phase_images")}</span>
@@ -913,12 +917,12 @@ function renderScenes() {
           ${j === A ? `<span class="anchor-tag">${t("anchor_tag")}</span>` : ""}</div>
         <p class="said" dir="auto">${line ? esc(line.text) : `<span class="muted">${t("no_voice")} · ${s.duration} s</span>`}</p>
         <div class="media">
-          <div class="frame">${s.image ? `<img src="${file(s.image)}" alt="${t("scene")} ${j + 1}">` : `<span>${s.st_image === "running" ? t("working") + "…" : t("image")}</span>`}</div>
+          <div class="frame">${s.image ? `<img src="${file(s.image)}" alt="${t("scene")} ${j + 1}">` : `<span>${s.st_image === "running" ? t("working") + "…" : waits(j) ? t("waits_clip", { n: j }) : t("image")}</span>`}</div>
           <div class="frame">${s.clip ? `<video src="${file(s.clip)}" controls muted playsinline preload="metadata"></video>` : `<span>${s.st_clip === "running" ? t("working") + "…" : t("clip")}</span>`}</div>
         </div>
-        ${(s.options || []).length > 1 ? `<div class="options" role="radiogroup" aria-label="${t("pick_image")}">
-          <span class="muted">${t("pick_image")}</span>
-          ${s.options.map((o, k) => `<button role="radio" class="opt" aria-checked="${o === s.image}" data-pick="${j}" data-k="${k}"
+        ${(s.options || []).length > 1 ? `<div class="pick-row" role="radiogroup" aria-label="${t("pick_image")}">
+          <span class="muted pick-label">${t("pick_image")}</span>
+          ${s.options.map((o, k) => `<button role="radio" class="pick-opt" aria-checked="${o === s.image}" data-pick="${j}" data-k="${k}"
             ${s.st_image === "running" || s.st_clip === "running" ? "disabled" : ""} aria-label="${t("option_n", { n: k + 1 })}">
             <img src="${file(o)}" alt=""></button>`).join("")}</div>` : ""}
         <div class="sc-acts">

@@ -17,6 +17,7 @@ def get_config():
         "keys": {"llm": bool(config.OPENROUTER_API_KEY), "elevenlabs": bool(config.ELEVENLABS_API_KEY),
                  "fal": bool(config.FAL_KEY)},
         "default_voice": config.ELEVENLABS_VOICE_ID,
+        "chain_product_shots": config.CHAIN_PRODUCT_SHOTS,
         "usd_to_tnd": config.USD_TO_TND_PAID,
         "cost_image": config.FAL_FALLBACK_PRICES[config.FAL_IMAGE_MODEL][0],
         "credits": {"price": credits.PRICE, "per_ad": credits.CREDITS_PER_AD, "packs": credits.PACKS,

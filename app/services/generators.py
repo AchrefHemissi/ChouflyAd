@@ -384,9 +384,11 @@ def make_scene_image(pid: str, j: int) -> list[str]:
     n = len(list((d / "images").glob(f"scene{j}_*.jpg")))
     want = config.SCENE_IMAGE_OPTIONS
     outs = [d / "images" / f"scene{j}_{n + k}.jpg" for k in range(want)]
+    follow = _last_frame_before(pid, p, j)   # a product shot after a talking clip: continue from its end
     if config.MOCK_MODE:
         for k, out in enumerate(outs):
-            media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}, test mode) option {k + 1}",
+            media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}, test mode) option {k + 1}"
+                                    + (" from the previous video" if follow else ""),
                                     (30 + 25 * k, 30, 38 + 10 * k))
         costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, None, images=want)
         return [str(o.relative_to(d)) for o in outs]
@@ -396,11 +398,11 @@ def make_scene_image(pid: str, j: int) -> list[str]:
     refs += [_fal_url(pid, ph) for ph in p["photos"][:3]]
     if not refs:
         raise AppError("photos_first")
-    place = _place_reference(p, j)       # every scene in the same street as the first one
+    place = follow or _place_reference(p, j)  # else every scene in the same street as the first one
     if place:
         refs.append(_fal_url(pid, place))
     prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]), has_place=bool(place),
-                                 sheet=prompts.sheet_text(p["script"]))
+                                 sheet=prompts.sheet_text(p["script"]), follows=bool(follow))
     slot = f"scene{j}_image"
     res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, "num_images": want,
                                             **config.FAL_EDIT_EXTRA}, pid, slot)
@@ -412,6 +414,20 @@ def make_scene_image(pid: str, j: int) -> list[str]:
         got.append(str(out.relative_to(d)))
     _collected(pid, slot)
     return got
+
+
+def _last_frame_before(pid: str, p: dict, j: int) -> str:
+    """The last frame of the talking clip right before scene j (a product shot), saved as a picture: its
+    starting point, so the cut keeps the moment, the light and the pose. "" if there is none."""
+    scenes = p["script"]["scenes"]
+    if not credits.follows_talking(scenes, j) or not scenes[j - 1].get("clip"):
+        return ""
+    d = projects.pdir(pid)
+    clip = d / scenes[j - 1]["clip"]
+    out = d / "images" / f"scene{j}_from_{Path(clip).stem}.jpg"
+    if not out.is_file():
+        media.run(["ffmpeg", "-y", "-sseof", "-0.12", "-i", str(clip), "-frames:v", "1", "-q:v", "2", str(out)])
+    return str(out.relative_to(d))
 
 
 def _place_reference(p: dict, j: int) -> str:
