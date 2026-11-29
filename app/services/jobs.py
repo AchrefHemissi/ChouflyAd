@@ -136,7 +136,7 @@ def plan(pid: str, text: str) -> dict:
         held = credits.hold(pid, "plan", credits.PRICE["plan"])
         try:
             p = projects.load(pid)
-            out = scenario.plan(text, p.get("brand", ""), p.get("info", ""), _photos(pid), pid)
+            out = scenario.plan(text, p.get("brand", ""), p.get("info", ""), _photos(pid), pid, p.get("format", "auto"))
         except Exception:
             credits.release(held)
             raise

@@ -77,6 +77,21 @@ Return ONLY valid JSON, no markdown:
 """
 
 
+# Ad formats: proven structures the plan follows (Higgsfield ships the same kinds as templates).
+FORMATS = {
+    "try_on": ("TRY-ON. The actor wears the products and shows them on the body: hook to the camera, then each item "
+               "worn (fit, fabric, cut) as product shots, a turn or a walk to show the whole look, then the offer and "
+               "the call to action to the camera."),
+    "review": ("PRODUCT REVIEW. A real person's honest opinion: hook with a strong claim to the camera, mostly talking "
+               "blocks (the experience, why it's worth it), short product shots on each feature, the price, then the "
+               "call to action."),
+    "unboxing": ("UNBOXING. The product is discovered: hook with curiosity, opening/revealing the product (product "
+                 "shots of the reveal and the details), first reaction to the camera, the price, the call to action."),
+    "offer": ("OFFER. Built around the deal: hook on the deal itself, quick product shots of what is in it, the prices "
+              "and the saving shown on screen, urgency (limited stock / today only) and the call to action."),
+}
+
+
 def words(text: str) -> list[str]:
     return (text or "").split()
 
@@ -212,14 +227,15 @@ def _mock_blocks(ws: list[str]) -> list[dict]:
     return blocks
 
 
-def plan(text: str, brand: str = "", info: str = "", photos=None, pid: str = "") -> dict:
+def plan(text: str, brand: str = "", info: str = "", photos=None, pid: str = "", fmt: str = "auto") -> dict:
     ws = words(text)
     if not ws:
         raise AppError("script_empty")
     if config.MOCK_MODE:
         costs.llm_call(pid, "plan", {"prompt_tokens": 3000, "completion_tokens": 1200})   # what it would cost
         return to_script(ws, _mock_blocks(ws))
-    text_in = (f"Brand: {brand}\nWhat the seller says about the products (context only, may be empty):\n{info}\n\n"
+    guide = f"Ad format to follow: {FORMATS[fmt]}\n\n" if fmt in FORMATS else ""
+    text_in = (guide + f"Brand: {brand}\nWhat the seller says about the products (context only, may be empty):\n{info}\n\n"
                f"The attached images are the products.\n\nThe ad's voice text, numbered:\n{numbered(ws)}")
     answer, usage, rid = llm.chat(SYSTEM, text_in, list(photos or [])[:3])
     costs.llm_call(pid, "plan", usage, rid)

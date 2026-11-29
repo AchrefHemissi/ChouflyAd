@@ -66,6 +66,7 @@ class ProjectUpdate(BaseModel):
     voice_id: str | None = Field(None, max_length=100)
     captions: bool | None = None
     end_card: bool | None = None
+    format: Literal["auto", "try_on", "review", "unboxing", "offer"] | None = None
 
 
 class LineIn(BaseModel):

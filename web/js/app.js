@@ -531,7 +531,10 @@ function renderScript() {
   const has = cards.length > 0;
   const admin = !!(ME && ME.is_admin);
   const total = cards.reduce((n, c) => n + (c.text.trim() ? secsOf(c.text) : c.s.type === "broll" ? +c.s.duration || 3 : 0), 0);
+  const fmt = P.format || "auto";
   const planBox = `
+      <div class="formats" role="radiogroup" aria-label="${t("fmt_title")}"><span class="muted">${t("fmt_title")}</span>
+        ${["auto", "try_on", "review", "unboxing", "offer"].map((f) => `<button role="radio" class="fmt" aria-checked="${f === fmt}" data-fmt="${f}" title="${esc(t("fmt_" + f + "_sub"))}">${t("fmt_" + f)}</button>`).join("")}</div>
       <textarea id="pasteText" rows="8" dir="auto" placeholder="${t("paste_ph")}"></textarea>
       <div class="row"><button class="pill dark" id="planText">${t("plan_ai", { n: cr(PRICE().plan || 2) })}</button></div>`;
   // two to-the-camera scenes in a row that fit in one clip: suggest making them one (one take, smoother)
@@ -594,6 +597,12 @@ function renderScript() {
     draft = { actor_prompt: draft.actor_prompt || "", lines: [], scenes: [] }; dirty = true;
     renderScript(); renderFoot(); const f = $("#pasteText"); if (f) f.focus();
   };
+  $$("[data-fmt]").forEach((b) => (b.onclick = quiet(async () => {
+    if (b.dataset.fmt === (P.format || "auto")) return;
+    const typed = $("#pasteText") ? $("#pasteText").value : "";
+    P = await putJSON(`/api/projects/${P.id}`, { format: b.dataset.fmt });
+    renderScript(); if ($("#pasteText")) $("#pasteText").value = typed;
+  })));
   const paste = $("#pasteText");
   if (paste) {
     $("#planText").onclick = act(async () => {

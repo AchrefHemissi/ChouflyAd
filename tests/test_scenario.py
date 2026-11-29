@@ -206,3 +206,16 @@ def test_each_scene_gets_its_camera_move_and_spot():
     assert "by the shop window" in prompts.scene_image(s[1], True)
     assert "camera: handheld" in prompts.acting(s[0], "first") and "stable camera" not in prompts.acting(s[0], "first")
     assert "stable camera" in prompts.acting(s[2], "last")
+
+
+def test_the_ad_format_guides_the_plan(client, user, monkeypatch):
+    pid = new_ad(client)["id"]
+    assert client.put(f"/api/projects/{pid}", json={"format": "try_on"}).json()["format"] == "try_on"
+    assert client.put(f"/api/projects/{pid}", json={"format": "nope"}).status_code == 422
+    seen = {}
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(scenario.llm, "chat", lambda system, text, *a, **k: (
+        seen.update(text=text) or '{"blocks": [{"first": 0, "last": 99, "type": "talking"}]}', {}, "g"))
+    monkeypatch.setattr(scenario.costs, "llm_call", lambda *a, **k: None)
+    jobs.plan(pid, HARES)
+    assert seen["text"].startswith("Ad format to follow: TRY-ON")
