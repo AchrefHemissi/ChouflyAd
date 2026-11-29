@@ -1091,7 +1091,7 @@ function drawStudio() {
   const col = (j) => edit ? 3 + 2 * j : 2 + j;                       // the grid column of scene j
   const cols = `84px ${S.map((_, j) => `${edit ? "18px " : ""}minmax(72px,${secs(j)}fr)`).join(" ")}${edit ? " 56px" : ""}`;
   const own = { text: "script", voice: "voice", actor: "actor", place: "place", video: "scenes" }[mode === "script" ? "text" : mode === "scenes" ? "video" : mode];
-  const TRACKS = [["text", ICON_TEXT, 2], ["video", ICON_FILM, 3], ["actor", ICON_USER, 4], ["place", ICON_PIN, 5], ["voice", ICON_MIC, 6], ["music", ICON_NOTE, 7]];
+  const TRACKS = [["text", ICON_TEXT, 2], ["video", ICON_FILM, 3], ["actor", ICON_USER, 4], ["place", ICON_PIN, 5], ["voice", ICON_MIC, 6], ...(CFG.music ? [["music", ICON_NOTE, 7]] : [])];
   const STEP_OF = { text: 1, video: 5, actor: 3, place: 4, voice: 2, music: 6 };
   const lit = (k) => (k === "text" && mode === "script") || (k === "video" && (mode === "scenes" || mode === "script")) || k === mode;
   const at = (r, c, span) => `grid-row:${r};grid-column:${c}${span ? ` / span ${span}` : ""}`;
@@ -1106,8 +1106,8 @@ function drawStudio() {
   if (ACTORS === null && !drawStudio.loading) { drawStudio.loading = true; loadActors().then(() => { if ($("#tlwrap")) drawStudio(); }); }
   const head = TRACKS.map(([k, ico, r]) => `<button class="tk-h ${lit(k) ? "on" : ""}" style="${at(r, 1)}" data-tk="${k}" title="${t("tk_" + k)}">${ico}<span>${t("tk_" + k)}</span></button>`).join("");
   const ruler = S.map((_, j) => `<span class="tk-t" style="${at(1, col(j))}">${clock(starts[j])}${j === S.length - 1 ? `<em>${clock(total)}</em>` : ""}</span>`).join("");
-  const colOn = `<div class="tk-col" style="grid-row:2 / 8;grid-column:${col(cur)}"></div>`;
-  const playhead = PLAY && PLAY.j != null && PLAY.j < S.length ? `<div class="tk-play" style="grid-row:1 / 8;grid-column:${col(PLAY.j)};--d:${secs(PLAY.j)}"><i></i></div>` : "";
+  const colOn = `<div class="tk-col" style="grid-row:2 / -1;grid-column:${col(cur)}"></div>`;
+  const playhead = PLAY && PLAY.j != null && PLAY.j < S.length ? `<div class="tk-play" style="grid-row:1 / -1;grid-column:${col(PLAY.j)};--d:${secs(PLAY.j)}"><i></i></div>` : "";
   const blk = (track, j, cls, style, inner, label) => `<button class="tk-b tk-${track} ${lit(track) ? "on" : ""} ${cls}" style="${style}" data-go="${track}" data-j="${j}" aria-label="${esc(label)}">${inner}</button>`;
   const tk_text = S.map((x, j) => { const l = lineOf(j);
     const w = l ? l.text : "";
@@ -1131,9 +1131,9 @@ function drawStudio() {
     if (!l.converted) return blk("voice", j, "empty", at(6, col(j)), `<span>${t(l.recording ? "tk_convert" : "tk_record")}</span>`, `${t("tk_voice")} ${j + 1}`);
     return blk("voice", j, "done", at(6, col(j)), wave(file(l.converted)), `${t("tk_voice")} ${j + 1}, ${(l.duration || 0).toFixed(1)} s`);
   }).join("");
-  const tk_music = blk("music", cur, "", `grid-row:7;grid-column:2 / -1`, `<span>${t("tk_music_bar")}</span>`, t("tk_music"));
+  const tk_music = !CFG.music ? "" : blk("music", cur, "", `grid-row:7;grid-column:2 / -1`, `<span>${t("tk_music_bar")}</span>`, t("tk_music"));
   $("#tlwrap").innerHTML = `<div class="tl tk ${edit ? "editing" : ""}" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
-      <div class="tk-grid" style="grid-template-columns:${cols}">
+      <div class="tk-grid" style="grid-template-columns:${cols};grid-template-rows:20px 26px 46px 28px 28px 28px${CFG.music ? " 20px" : ""}">
         ${canPlay ? `<button class="tl-play ${PLAY ? "on" : ""}" id="tlPlay" style="${at(1, 1)}" aria-label="${t(PLAY ? "stop_play" : "play_ad")}" title="${t(PLAY ? "stop_play" : "play_ad")}">${PLAY ? ICON_PAUSE : ICON_PLAY_L}</button>` : ""}
         ${colOn}${ruler}${head}${tk_text}${tk_video}${slots}${tk_actor}${tk_place}${tk_voice}${tk_music}${playhead}</div></div>
       <div class="tl-menu" id="tlMenu" role="menu" hidden>
@@ -1921,9 +1921,9 @@ function renderVideo() {
         ${optRow("ambience", ICON_AMB, t("opt_ambience"), t("opt_ambience_sub"))}
       </div>
       <p class="muted opt-note">${t("opt_rebuild")}</p>
-      <div class="music">${P.music ? `<span>♪ ${esc(P.music.split("/").pop())}</span><button class="link" id="noMusic">${t("remove")}</button>`
+      ${CFG.music ? `<div class="music">${P.music ? `<span>♪ ${esc(P.music.split("/").pop())}</span><button class="link" id="noMusic">${t("remove")}</button>`
         : `<label class="link file-link">+ ${t("add_music")}<input type="file" id="music" accept="audio/*"></label>`}
-        <small class="muted">${t("music_rights")}</small></div>
+        <small class="muted">${t("music_rights")}</small></div>` : ""}
       <p class="muted">${t("label_ai")}</p>
     </div></div>`;
   $("#build").onclick = act(() => post(`/api/projects/${P.id}/final`));

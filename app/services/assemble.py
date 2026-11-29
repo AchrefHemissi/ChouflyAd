@@ -338,7 +338,7 @@ def build(pid: str, ambience: Path | None = None) -> str:
         segs.append(_end_segment(d, segs[-1], (kit or {}).get("name") or p.get("brand", ""), cta, offer,
                                  (kit or {}).get("logo_path")))
         fades.append(0.35)                      # the one soft transition: into the end card
-    music = d / p["music"] if p.get("music") else (config.DEFAULT_MUSIC if config.DEFAULT_MUSIC.is_file() else None)
+    music = None if not config.MUSIC else d / p["music"] if p.get("music") else (config.DEFAULT_MUSIC if config.DEFAULT_MUSIC.is_file() else None)
     mark = watermark_png(d / "tmp" / "watermark.png") if p.get("watermark") else None   # made with trial credits
 
     n = len(list((d / "out").glob("ad_*.mp4")))

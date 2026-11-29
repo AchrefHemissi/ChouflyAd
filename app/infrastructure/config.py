@@ -159,6 +159,8 @@ X264_WORK = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt",
 # a cross-fade between scenes (seconds). 0 = clean cuts, as real ads are edited; the voice is never cross-faded.
 SCENE_FADE = float(os.getenv("SCENE_FADE", "0"))
 END_CARD_CTA = os.getenv("END_CARD_CTA", "Commandi tawa")   # used when no scene shows a call to action
+# Background music: off for now (MUSIC=1 turns it back on: the ad's own track, else the default one).
+MUSIC = os.getenv("MUSIC", "0") == "1"
 # Music under every ad that has none of its own: put a track you have the rights to at this path.
 DEFAULT_MUSIC = Path(os.getenv("DEFAULT_MUSIC", str(WEB_DIR / "assets" / "music" / "default.mp3")))
 MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.12"))
