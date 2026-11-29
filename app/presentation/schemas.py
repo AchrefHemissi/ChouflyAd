@@ -101,6 +101,10 @@ class PlaceIn(BaseModel):
     description: str | None = Field(None, max_length=300)
 
 
+class UsePlaceIn(BaseModel):
+    place_id: int
+
+
 class UseActorIn(BaseModel):
     actor_id: int
 

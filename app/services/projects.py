@@ -269,7 +269,20 @@ def summary(p: dict) -> dict:
 
 
 def summaries_for(owner_id: int) -> list[dict]:
-    return [summary(p) for p in repo.states_for_owner(owner_id)]
+    return [summary(p) for p in repo.states_for_owner(owner_id) if not p.get("workspace")]
+
+
+def workspace(owner_id: int) -> str:
+    """The account's hidden workspace: where actors and places are made from the library pages, with the same
+    steps (credits, costs, resume) as in an ad. Never listed among the ads."""
+    for st in repo.states_for_owner(owner_id):
+        if st.get("workspace"):
+            return st["id"]
+    st = new_project("Library", "", "", owner_id)
+    with edit(st["id"]) as p:
+        p["workspace"] = True
+        p["script"] = {"actor_prompt": "", "sheet": {}, "lines": [], "scenes": []}
+    return st["id"]
 
 
 def _interrupt(state: dict) -> bool:

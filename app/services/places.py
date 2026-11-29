@@ -1,0 +1,66 @@
+"""The places library: a location picture made once (paid once), then reused in any ad for free.
+Every scene picture of an ad is made in its place."""
+import shutil
+from pathlib import Path
+
+from ..infrastructure import config
+from ..repositories import places as repo
+from . import projects
+from .errors import AppError
+
+LIBRARY = config.MEDIA_DIR / "places"
+
+
+def _path(p: dict) -> Path:
+    return LIBRARY / p["file"]
+
+
+def of_user(user_id: int) -> list[dict]:
+    return [{"id": p["id"], "description": p["description"]} for p in repo.of_owner(user_id) if _path(p).exists()]
+
+
+def file_for(user_id: int, place_id: int) -> Path:
+    p = repo.get(place_id)
+    if not p or p["owner_id"] != user_id or not _path(p).exists():
+        raise AppError("not_found")
+    return _path(p)
+
+
+def keep(pid: str, rel: str, owner_id: int, description: str) -> dict:
+    """A place just made goes into the owner's library."""
+    LIBRARY.mkdir(parents=True, exist_ok=True)
+    p = repo.insert(owner_id, description)
+    name = f"place_{p['id']}{Path(rel).suffix or '.jpg'}"
+    shutil.copyfile(projects.pdir(pid) / rel, LIBRARY / name)
+    repo.set_file(p["id"], name)
+    return {**p, "file": name}
+
+
+def replace_picture(pid: str, place_id: int, rel: str) -> None:
+    p = repo.get(place_id)
+    if p and _path(p).exists():
+        shutil.copyfile(projects.pdir(pid) / rel, _path(p))
+
+
+def use(pid: str, user_id: int, place_id: int) -> str:
+    """A library place in an ad: free, nothing is generated."""
+    src = file_for(user_id, place_id)
+    d = projects.pdir(pid)
+    n = len(list((d / "images").glob("place_*.jpg")))
+    dst = d / "images" / f"place_{n}.jpg"
+    shutil.copyfile(src, dst)
+    rel = str(dst.relative_to(d))
+    p = repo.get(place_id)
+    with projects.edit(pid) as st:
+        st.setdefault("place", {"image": "", "options": [], "st": "idle", "err": "", "description": ""})
+        st["place"].update(image=rel, options=[], st="done", err="", description=p["description"], from_place=place_id,
+                           made=None)
+    return rel
+
+
+def remove(user_id: int, place_id: int) -> None:
+    p = repo.get(place_id)
+    if not p or p["owner_id"] != user_id:
+        raise AppError("not_found")
+    repo.delete(place_id)
+    _path(p).unlink(missing_ok=True)

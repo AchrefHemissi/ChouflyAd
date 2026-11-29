@@ -7,6 +7,7 @@ credit_grants  credits a user received: a pack bought, the trial, or a gift. `le
           they are spent; a grant stops counting after `expires_at`.
 credit_holds   credits set aside for one step while it runs: taken (captured) if it succeeds, given
           back (released) if it fails. `split` says which grants they came from.
+places    an account's places: an empty location picture made once and reused in any ad (every scene is made there).
 brands    an account's brands: a name, a short description (what it sells, its tone) and a logo, reused in
           every ad of that brand (the scenario reads the description, the end card shows the logo).
 actors    the actor library: faces made once and reused in any ad for free. `shared` ones (the default actor)
@@ -123,4 +124,14 @@ class Brand(Base):
     name: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(String(1000), default="")
     logo: Mapped[str] = mapped_column(String(200), default="")              # under MEDIA_DIR/brands ("" = none)
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class Place(Base):
+    __tablename__ = "places"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    description: Mapped[str] = mapped_column(String(300), default="")
+    file: Mapped[str] = mapped_column(String(200))                          # under MEDIA_DIR/places
     created_at: Mapped[float] = mapped_column(Float, default=time.time)

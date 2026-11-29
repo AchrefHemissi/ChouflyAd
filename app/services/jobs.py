@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ..infrastructure import config
-from . import actors, assemble, brands, credits, generators, projects, prompts, scenario, script_writer
+from . import actors, assemble, brands, credits, generators, places, projects, prompts, scenario, script_writer
 from .errors import ALERTS, AppError, new_ref, raise_alert, status
 
 log = logging.getLogger("choufly.jobs")
@@ -258,8 +258,16 @@ def place(pid: str, description: str | None = None) -> None:
 
     def work():
         rels = generators.make_place(pid)
+        q0 = projects.load(pid)
+        desc = prompts.place_text(q0.get("script") or {}, q0["place"].get("description", ""))
+        try:     # the first one goes into the library; picking another one replaces it there
+            kept = places.keep(pid, rels[0], q0["owner_id"], desc)["id"]
+        except Exception:  # noqa: BLE001
+            log.exception("place not kept in the library ad=%s", pid)
+            kept = None
         with projects.edit(pid) as q:
-            q["place"].update(image=rels[0], options=rels if len(rels) > 1 else [], st="done", err="")
+            q["place"].update(image=rels[0], options=rels if len(rels) > 1 else [], st="done", err="",
+                              made=kept, from_place=kept)
 
     _start(pid, "place", st, work,
            lambda: credits.hold(pid, "place image", credits.PRICE["image"] * config.PLACE_IMAGE_OPTIONS))
@@ -273,6 +281,12 @@ def pick_place(pid: str, k: int) -> None:
         if not 0 <= k < len(opts):
             raise AppError("not_found")
         p["place"]["image"] = opts[k]
+        made = p["place"].get("made")
+    if made:
+        try:
+            places.replace_picture(pid, made, opts[k])
+        except Exception:  # noqa: BLE001
+            log.exception("library place not replaced ad=%s", pid)
 
 
 def actor_from_photo(pid: str, user_id: int, src_rel: str, improve: bool) -> None:
