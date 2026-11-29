@@ -1,18 +1,47 @@
 /* chouflyAd · shared design system: colours, type, top bar, buttons, pastel tints, dialogs, toasts.
    Used by every page (homepage, login, app). Page-specific styles live in landing.css, auth.css, app.css. */
 :root{
-  --canvas:#F7F6F3; --paper:#FFFFFF; --ink:#1E1B18; --ink-2:#4A4540; --muted:#857E76; --line:#E6E1DA; --line-2:#EFEBE5;
+  /* light, with strong contrast for long hours: dark text and visible lines */
+  --canvas:#F3F1ED; --paper:#FFFFFF; --ink:#15120F; --ink-2:#36312C; --muted:#5C554E; --line:#D5CEC4; --line-2:#E7E2DA;
+  --line-strong:#B4AA9D; --dash:#AFA597; --hover:#F5F3EF; --ink-hover:#2E2A25; --on-ink:#FFFFFF; --glass:255 255 255; --ink-rgb:30 27 24;
   --sand:#F2E9DA; --lavender:#ECE4F4; --peach:#FBE4D2; --mint:#E0EFD8; --sky:#DAE8F4; --rose:#F6E0E2;
-  --ok:#3E7A4C; --ok-bg:#E3F0E2; --bad:#B9442F; --bad-bg:#FBE7E2; --run:#3A64A8; --run-bg:#E3ECF8;
+  --sand-2:#F8F3EA; --lavender-2:#F5F1F9; --peach-2:#FCF0E6; --mint-2:#F0F7EC; --sky-2:#EEF4FA; --rose-2:#FAF0F1;
+  --ok:#2F6B3E; --ok-bg:#E3F0E2; --bad:#A5381F; --bad-bg:#FBE7E2; --run:#2D5598; --run-bg:#E3ECF8;
   --r-card:30px; --r-box:18px; --r-ctl:12px;
   --font:"Readex Pro",system-ui,"Segoe UI",Tahoma,Arial,sans-serif;
-  --shadow:0 1px 2px rgba(30,27,24,.04),0 8px 30px rgba(30,27,24,.05);
+  --shadow:0 1px 2px rgba(30,27,24,.05),0 8px 30px rgba(30,27,24,.06);
+  color-scheme:light;
 }
+/* Display settings (Settings > Appearance), set on <html> by display.js before the page draws */
+html[data-theme=contrast]{
+  --canvas:#FFFFFF; --paper:#FFFFFF; --ink:#000000; --ink-2:#1C1C1C; --muted:#383838; --line:#6E665C; --line-2:#B8B0A5;
+  --line-strong:#3F3A34; --dash:#5E574E; --hover:#F0F0F0; --ink-hover:#262626;
+  --sand:#FFFFFF; --lavender:#FFFFFF; --peach:#FFFFFF; --mint:#FFFFFF; --sky:#FFFFFF; --rose:#FFFFFF;
+  --sand-2:#FFFFFF; --lavender-2:#FFFFFF; --peach-2:#FFFFFF; --mint-2:#FFFFFF; --sky-2:#FFFFFF; --rose-2:#FFFFFF;
+  --ok:#1D5A2C; --bad:#8E2A14; --run:#1C428A;
+}
+html[data-theme=dark]{
+  --canvas:#191816; --paper:#24221F; --ink:#EEEBE6; --ink-2:#D2CCC4; --muted:#ABA49B; --line:#3D3A35; --line-2:#2F2D29;
+  --line-strong:#5E5851; --dash:#5E5851; --hover:#2D2B27; --ink-hover:#D8D3CC; --on-ink:#191816; --glass:44 41 37; --ink-rgb:238 235 230;
+  --sand:#2B2722; --lavender:#29262F; --peach:#2E2620; --mint:#232A22; --sky:#212833; --rose:#2E2426;
+  --sand-2:#24211D; --lavender-2:#232128; --peach-2:#27211C; --mint-2:#1F241E; --sky-2:#1E232B; --rose-2:#272022;
+  --ok:#86C994; --ok-bg:#1F3324; --bad:#F2917C; --bad-bg:#3B2420; --run:#93B4EC; --run-bg:#1F2A3D;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 30px rgba(0,0,0,.25);
+  color-scheme:dark;
+}
+html[data-theme=contrast] .glow,html[data-theme=dark] .glow{display:none}
+html[data-theme=contrast] .tint-sand,html[data-theme=contrast] .tint-lavender,html[data-theme=contrast] .tint-peach,
+html[data-theme=contrast] .tint-mint,html[data-theme=contrast] .tint-sky,html[data-theme=contrast] .tint-rose{box-shadow:inset 0 0 0 1.5px var(--line)}
+html[data-theme=contrast] :focus-visible{outline:3px solid #000;outline-offset:2px}
+html[data-theme=dark] :focus-visible{outline-color:#93B4EC}
+html[data-size=l]{zoom:1.12}
+html[data-size=xl]{zoom:1.25}
+html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation:none!important;transition:none!important}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{font:400 15.5px/1.55 var(--font);background:var(--canvas);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased}
 [dir=rtl] body{font-size:16.5px}
-h1,h2,h3{margin:0;font-weight:300;letter-spacing:-.02em;line-height:1.15}
+h1,h2,h3{margin:0;font-weight:400;letter-spacing:-.02em;line-height:1.15}
 [dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3{letter-spacing:0;line-height:1.35}
 p{margin:0}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -41,7 +70,7 @@ header,main,dialog,.toasts{position:relative;z-index:1}
 .cost-pill{font-size:13px;color:var(--ink-2);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lang{position:relative}
 .lang-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink-2);font:inherit;font-size:14px;cursor:pointer}
-.lang-btn:hover{color:var(--ink);border-color:#D8D1C7}
+.lang-btn:hover{color:var(--ink);border-color:var(--line-strong)}
 .lang-btn:focus-visible,.lang-list button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .lang-list{display:none;position:absolute;top:calc(100% + 6px);inset-inline-end:0;z-index:30;min-width:150px;padding:6px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-ctl);box-shadow:var(--shadow)}
 .lang.open .lang-list{display:flex;flex-direction:column}
@@ -53,22 +82,22 @@ header,main,dialog,.toasts{position:relative;z-index:1}
 /* ---------------------------------------------------------------- buttons */
 .pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:999px;border:1px solid var(--line);background:var(--paper);
   padding:11px 22px;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--ink);transition:background .15s,transform .15s}
-.pill:hover{background:#FBFAF8}
+.pill:hover{background:var(--hover)}
 .pill:active{transform:scale(.98)}
-.pill.dark{background:var(--ink);border-color:var(--ink);color:#fff}
-.pill.dark:hover{background:#34302B}
-.pill.danger{background:var(--bad);border-color:var(--bad);color:#fff}
-.pill.ghost{background:rgba(255,255,255,.7)}
+.pill.dark{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+.pill.dark:hover{background:var(--ink-hover)}
+.pill.danger{background:var(--bad);border-color:var(--bad);color:var(--on-ink)}
+.pill.ghost{background:rgb(var(--glass) / .7)}
 .pill.sm{padding:7px 15px;font-size:14px}
 .pill:disabled{opacity:.4;cursor:not-allowed;transform:none}
-.pill .dot{width:9px;height:9px;border-radius:50%;background:#fff}
-.link{border:0;background:none;padding:0;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:#C8C0B6;cursor:pointer;font-size:14px}
+.pill .dot{width:9px;height:9px;border-radius:50%;background:var(--on-ink)}
+.link{border:0;background:none;padding:0;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line-strong);cursor:pointer;font-size:14px}
 .link:hover{color:var(--ink);text-decoration-color:var(--ink)}
 .link:disabled{opacity:.4;cursor:not-allowed}
 .file-link{position:relative;display:inline-block}
 .file-link input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .icon-btn{border:0;background:transparent;width:32px;height:32px;border-radius:50%;cursor:pointer;color:var(--muted);display:inline-grid;place-items:center;font-size:14px;flex:none}
-.icon-btn:hover{background:rgba(30,27,24,.06);color:var(--ink)}
+.icon-btn:hover{background:rgb(var(--ink-rgb) / .06);color:var(--ink)}
 .icon-btn:disabled{opacity:.3;cursor:not-allowed}
 
 .badge{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;padding:3px 10px;border-radius:999px}
@@ -80,22 +109,22 @@ header,main,dialog,.toasts{position:relative;z-index:1}
 @keyframes pulse{50%{opacity:.3}}
 
 /* ---------------------------------------------------------------- pastel tints */
-.tint-sand{background:linear-gradient(160deg,var(--sand),#F8F3EA)}
-.tint-lavender{background:linear-gradient(160deg,var(--lavender),#F5F1F9)}
-.tint-peach{background:linear-gradient(160deg,var(--peach),#FCF0E6)}
-.tint-mint{background:linear-gradient(160deg,var(--mint),#F0F7EC)}
-.tint-sky{background:linear-gradient(160deg,var(--sky),#EEF4FA)}
-.tint-rose{background:linear-gradient(160deg,var(--rose),#FAF0F1)}
+.tint-sand{background:linear-gradient(160deg,var(--sand),var(--sand-2))}
+.tint-lavender{background:linear-gradient(160deg,var(--lavender),var(--lavender-2))}
+.tint-peach{background:linear-gradient(160deg,var(--peach),var(--peach-2))}
+.tint-mint{background:linear-gradient(160deg,var(--mint),var(--mint-2))}
+.tint-sky{background:linear-gradient(160deg,var(--sky),var(--sky-2))}
+.tint-rose{background:linear-gradient(160deg,var(--rose),var(--rose-2))}
 
 /* ---------------------------------------------------------------- dialog + toasts */
 .dlg{border:0;border-radius:24px;padding:0;width:min(440px,92vw);box-shadow:0 30px 80px rgba(30,27,24,.25);color:var(--ink);background:var(--paper)}
-.dlg::backdrop{background:rgba(30,27,24,.3);backdrop-filter:blur(2px)}
+.dlg::backdrop{background:rgb(var(--ink-rgb) / .3);backdrop-filter:blur(2px)}
 .dlg form{padding:28px}
 .dlg h2{font-size:23px;font-weight:400}
 .dlg p{color:var(--ink-2);margin-top:10px}
 .dlg-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
 .toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:20}
-.toast{background:var(--ink);color:#fff;padding:11px 20px;border-radius:999px;font-size:14px;box-shadow:0 10px 30px rgba(30,27,24,.25);max-width:min(620px,92vw);text-align:center}
+.toast{background:var(--ink);color:var(--on-ink);padding:11px 20px;border-radius:999px;font-size:14px;box-shadow:0 10px 30px rgba(30,27,24,.25);max-width:min(620px,92vw);text-align:center}
 .toast.bad{background:var(--bad);border-radius:16px}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

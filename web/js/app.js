@@ -94,13 +94,20 @@ async function loadUser() {
   $("#openAdmin").classList.toggle("hidden", !me.is_admin);
   const btn = $("#userBtn"), menu = $("#userMenu");
   const close = () => { menu.classList.add("hidden"); btn.setAttribute("aria-expanded", "false"); };
-  btn.onclick = (e) => { e.stopPropagation(); const open = !menu.classList.toggle("hidden"); btn.setAttribute("aria-expanded", String(open)); };
+  btn.onclick = (e) => { e.stopPropagation(); const open = !menu.classList.toggle("hidden"); btn.setAttribute("aria-expanded", String(open)); if (open) syncTheme(); };
   document.addEventListener("click", (e) => { if (!e.target.closest("#user")) close(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   $("#logout").onclick = logout;
   $("#openSettings").onclick = () => close();
   $("#openHelp").onclick = () => { close(); closeSide(); $("#helpDlg").showModal(); };
   $$("[data-pick-lang]", menu).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); changeLang(b.dataset.pickLang); }));
+  const syncTheme = () => $$("[data-menu-theme]", menu).forEach((b) => b.setAttribute("aria-checked", String(window.DISPLAY && DISPLAY.get().theme === b.dataset.menuTheme)));
+  $$("[data-menu-theme]", menu).forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation(); if (!window.DISPLAY) return;
+    DISPLAY.set("theme", b.dataset.menuTheme); syncTheme();
+    if (location.hash === "#settings") renderSettings();
+  }));
+  syncTheme();
   syncLangPick();
 }
 
@@ -219,6 +226,7 @@ function renderSettings() {
   const trialLeft = live.some((g) => g.pack === "essai");
   // the plan shown: the latest pack bought or given, else the trial
   const plan = live.filter((g) => g.pack !== "essai").sort((a, b) => b.created_at - a.created_at)[0] || live[0];
+  const D = window.DISPLAY ? DISPLAY.get() : { theme: "light", size: "m", motion: "on" };
   m.innerHTML = `
     <h1 class="set-title">${t("settings")}</h1>
     <section class="set-sec" id="credBox" aria-labelledby="secUse">
@@ -241,6 +249,9 @@ function renderSettings() {
         </button>`).join("")}</div>`)}
       ${row(t("language"), t("language_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("language")}">${LANGS.map((l) =>
         `<button type="button" role="radio" data-pick-lang="${l.code}" lang="${l.code}" aria-checked="${LANG === l.code}">${l.name}</button>`).join("")}</div>`)}
+      ${row(t("disp_theme"), t("disp_theme_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("disp_theme")}">${["light", "contrast", "dark", "auto"].map((v) => `<button type="button" role="radio" data-disp="theme" data-v="${v}" aria-checked="${D.theme === v}">${t("disp_theme_" + v)}</button>`).join("")}</div>`)}
+      ${row(t("disp_size"), t("disp_size_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("disp_size")}">${["m", "l", "xl"].map((v) => `<button type="button" role="radio" data-disp="size" data-v="${v}" aria-checked="${D.size === v}">${t("disp_size_" + v)}</button>`).join("")}</div>`)}
+      ${row(t("disp_motion"), t("disp_motion_sub"), `<input type="checkbox" class="sw" role="switch" id="dispMotion" ${D.motion === "off" ? "checked" : ""} aria-label="${t("disp_motion")}">`)}
     </section>
     <section class="set-sec" aria-labelledby="secAcc">
       <h2 id="secAcc">${t("account")}</h2>
@@ -264,6 +275,12 @@ function renderSettings() {
     LAYOUT = b.dataset.layout; store.set("layout", LAYOUT); applyLayout();
   }));
   $$("[data-pick-lang]", m).forEach((b) => (b.onclick = () => changeLang(b.dataset.pickLang)));
+  $$("[data-disp]", m).forEach((b) => (b.onclick = () => {
+    if (!window.DISPLAY) return;
+    DISPLAY.set(b.dataset.disp, b.dataset.v);
+    $$(`[data-disp="${b.dataset.disp}"]`, m).forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+  }));
+  $("#dispMotion").onchange = (e) => window.DISPLAY && DISPLAY.set("motion", e.target.checked ? "off" : "on");
   $("#delAccount").onclick = async () => {
     const err = (code, extra = {}) => { $("#delErr").textContent = errText({ code, ...extra }); $("#delErr").classList.remove("hidden"); };
     if (!$("#delPw").value) return err("bad_password");

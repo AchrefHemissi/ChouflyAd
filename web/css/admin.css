@@ -30,7 +30,7 @@ tr.click.on td{background:#FBF3EA}
 .st-test{background:var(--line-2);color:var(--ink-2)}
 .diff{color:var(--bad)!important}
 @media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}.adm-two{grid-template-columns:1fr}header.bar{flex-wrap:wrap}}
-.give{display:inline-flex;gap:6px;align-items:center}.give select{border:1px solid var(--line);border-radius:10px;padding:5px 8px;background:#fff;font-size:13px}
+.give{display:inline-flex;gap:6px;align-items:center}.give select{border:1px solid var(--line);border-radius:10px;padding:5px 8px;background:var(--paper);font-size:13px}
 .alert{background:#FFF1EE;border:1px solid #F0C9C1;color:#8A2A1C;border-radius:var(--r-box);padding:12px 16px;font-size:14.5px}
 .alert small{display:block;color:#8A2A1C;opacity:.8;margin-top:3px}
 #alerts{display:flex;flex-direction:column;gap:8px}
