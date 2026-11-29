@@ -53,6 +53,13 @@ def keep(pid: str, rel: str, owner_id: int, prompt: str) -> dict:
     return {**a, "file": name}
 
 
+def replace_picture(pid: str, actor_id: int, rel: str) -> None:
+    """The face kept in the library from a set of choices becomes the one the person picked."""
+    a = repo.get(actor_id)
+    if a and _path(a).exists():
+        shutil.copyfile(projects.pdir(pid) / rel, _path(a))
+
+
 def use(pid: str, user_id: int, actor_id: int) -> str:
     """Puts a library actor into the ad: free, nothing is generated."""
     src = file_for(user_id, actor_id)
@@ -63,7 +70,7 @@ def use(pid: str, user_id: int, actor_id: int) -> str:
     rel = str(dst.relative_to(d))
     a = repo.get(actor_id)
     with projects.edit(pid) as p:
-        p["actor"].update(image=rel, st="done", err="", from_actor=actor_id)
+        p["actor"].update(image=rel, st="done", err="", from_actor=actor_id, options=[], made=None)
         if p.get("script"):
             p["script"]["actor_prompt"] = "" if a["shared"] else a["prompt"]
     return rel

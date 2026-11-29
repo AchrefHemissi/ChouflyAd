@@ -835,16 +835,20 @@ async function loadActors(force) {
 }
 function renderActor() {
   const a = P.actor;
+  const nFaces = (CFG.credits && CFG.credits.actor_options) || 1;
   const running = a.st === "running";
   $("#body").innerHTML = `<div class="actor">
-    <div class="frame big">${a.image ? `<img src="${file(a.image)}" alt="${t("step_actor")}">` : `<span>${running ? t("working") + "…" : t("no_actor")}</span>`}</div>
+    <div class="actor-main"><div class="frame big">${a.image ? `<img src="${file(a.image)}" alt="${t("step_actor")}">` : `<span>${running ? t("working") + "…" : t("no_actor")}</span>`}</div>
+      ${(a.options || []).length > 1 ? `<div class="pick-row" role="radiogroup" aria-label="${t("pick_face")}"><span class="muted pick-label">${t("pick_face")}</span>
+        ${a.options.map((o, k) => `<button role="radio" class="pick-opt" aria-checked="${o === a.image}" data-face="${k}" ${running ? "disabled" : ""}
+          aria-label="${t("option_n", { n: k + 1 })}"><img src="${file(o)}" alt=""></button>`).join("")}</div>` : ""}</div>
     <div class="actor-side">
       <h3>${t("lib_title")}</h3><p class="muted">${t("lib_sub")}</p>
       <div class="actor-lib" id="actorLib" role="radiogroup" aria-label="${t("lib_title")}"><span class="muted">${t("loading")}</span></div>
       <details class="new-actor" ${a.image ? "" : ""}>
         <summary>${t("new_actor_title")}</summary>
         <textarea id="actorDesc" rows="3" dir="ltr" placeholder="${t("new_actor_ph")}">${esc((P.script && P.script.actor_prompt) || "")}</textarea>
-        <button class="pill dark sm" id="mkActor" ${running ? "disabled" : ""}>${t("new_actor_go", { n: cr(PRICE().image) })}</button>
+        <button class="pill dark sm" id="mkActor" ${running ? "disabled" : ""}>${t(nFaces > 1 ? "new_actor_go_n" : "new_actor_go", { n: cr(PRICE().image * nFaces), k: nFaces })}</button>
         <small class="muted">${t("new_actor_kept")}</small>
       </details>
       <details class="new-actor real-person">
@@ -864,6 +868,12 @@ function renderActor() {
       body: JSON.stringify(description ? { description } : {}) });
     ACTORS = null;                      // the new face joins the library once it is made
   });
+  $$("[data-face]").forEach((b) => (b.onclick = quiet(async () => {
+    if (b.getAttribute("aria-checked") === "true") return;
+    P = await post(`/api/projects/${P.id}/actor/pick/${b.dataset.face}`);
+    ACTORS = null; renderActor();
+    if (P.script && P.script.scenes.some((s) => s.image)) toast(t("face_changed_redo"));
+  })));
   const sendPerson = (improve) => act(async () => {
     const f = $("#rpPhoto").files[0];
     if (!f) { toast(t("rp_pick"), true); return; }
@@ -887,7 +897,7 @@ async function drawLibrary(running) {
       ${x.mine && ME && ME.is_admin ? `<button class="link lib-share" data-share="${x.id}" data-on="${x.shared ? 0 : 1}">${t(x.shared ? "lib_unshare" : "lib_share")}</button>` : ""}</div>`);
   // nothing in the library yet: the default actor is made once, then free for everyone
   if (!list.some((x) => x.shared)) cards.unshift(`<div class="lib-card empty"><button class="lib-pick" id="mkDefault" ${running ? "disabled" : ""}>
-      <span class="ph">${t("lib_make_default")}</span><span>${t("lib_default")} · ${cr(PRICE().image)}</span></button></div>`);
+      <span class="ph">${t("lib_make_default")}</span><span>${t("lib_default")} · ${cr(PRICE().image * ((CFG.credits && CFG.credits.actor_options) || 1))}</span></button></div>`);
   box.innerHTML = cards.join("");
   $$("[data-use]").forEach((b) => (b.onclick = act(async () => {
     P = await api(`/api/projects/${P.id}/actor/use`, { method: "POST", headers: { "Content-Type": "application/json" },

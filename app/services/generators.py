@@ -351,23 +351,28 @@ def ambience(pid: str, kind: str) -> Path | None:
 
 
 # ---------------------------------------------------------------- images
-def make_actor(pid: str) -> str:
+def make_actor(pid: str) -> list[str]:
+    """The actor's face: config.ACTOR_IMAGE_OPTIONS faces in one call, the person picks one."""
     p = projects.load(pid)
     d = projects.pdir(pid)
     prompt = prompts.actor_image(p["script"])
     n = len(list((d / "images").glob("actor_*.jpg")))
-    out = d / "images" / f"actor_{n}.jpg"
+    want = config.ACTOR_IMAGE_OPTIONS
+    outs = [d / "images" / f"actor_{n + k}.jpg" for k in range(want)]
     if config.MOCK_MODE:
-        media.placeholder_image(out, "ACTOR (test mode)", (40, 30, 60))
-    else:
-        res, rid = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, **config.FAL_IMAGE_EXTRA}, pid, "actor")
-        imgs = _images(res)
-        _cost_once(pid, "actor", "actor image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))  # billed even if the download fails
-        _download(imgs[0]["url"], out)
-        _collected(pid, "actor")
-    if config.MOCK_MODE:
-        costs.fal_call(pid, "actor image", config.FAL_IMAGE_MODEL, None, images=1)
-    return str(out.relative_to(d))
+        for k, out in enumerate(outs):
+            media.placeholder_image(out, f"ACTOR (test mode) face {k + 1}", (40 + 20 * k, 30, 60))
+        costs.fal_call(pid, "actor image", config.FAL_IMAGE_MODEL, None, images=want)
+        return [str(o.relative_to(d)) for o in outs]
+    res, rid = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, "num_images": want, **config.FAL_IMAGE_EXTRA}, pid, "actor")
+    imgs = _images(res)
+    _cost_once(pid, "actor", "actor image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))  # billed even if a download fails
+    got = []
+    for img, out in zip(imgs, outs):
+        _download(img["url"], out)
+        got.append(str(out.relative_to(d)))
+    _collected(pid, "actor")
+    return got
 
 
 def actor_photo(pid: str, src: Path) -> str:

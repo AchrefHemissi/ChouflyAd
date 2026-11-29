@@ -466,3 +466,4 @@ main.settings{max-width:860px}
 .rp-consent{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:10px 0}
 .real-person input[type=file]{margin-top:6px}
 .muted.small{font-size:13px}
+.actor-main{display:flex;flex-direction:column;gap:6px}

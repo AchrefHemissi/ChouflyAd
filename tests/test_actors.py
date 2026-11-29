@@ -109,3 +109,22 @@ def test_a_real_persons_photo_improved_by_the_ai_is_paid_once(client, user, tmp_
     assert r.status_code == 202
     _wait(ad["id"])
     assert credits.status(user["id"])["balance"] == before - config.CREDITS_PER_SCENE_IMAGE
+
+
+def test_a_new_actor_comes_with_faces_to_choose_from(client, user):
+    from app.infrastructure import config
+    from app.services import actors as lib
+    ad = new_ad(client)
+    client.put(f"/api/projects/{ad['id']}/script", json=SCRIPT)
+    before = credits.status(user["id"])["balance"]
+    client.post(f"/api/projects/{ad['id']}/actor", json={"description": "Photorealistic woman, 25, short hair"})
+    _wait(ad["id"])
+    a = client.get(f"/api/projects/{ad['id']}").json()["actor"]
+    assert len(a["options"]) == config.ACTOR_IMAGE_OPTIONS and a["image"] == a["options"][0]
+    assert credits.status(user["id"])["balance"] == before - credits.PRICE["image"] * config.ACTOR_IMAGE_OPTIONS
+    r = client.post(f"/api/projects/{ad['id']}/actor/pick/2")
+    assert r.status_code == 200 and r.json()["actor"]["image"] == a["options"][2]
+    from app.services import projects
+    kept = lib.file_for(user["id"], a["made"]).read_bytes()               # the library keeps the picked face
+    assert kept == (projects.pdir(ad["id"]) / a["options"][2]).read_bytes()
+    assert client.post(f"/api/projects/{ad['id']}/actor/pick/7").status_code == 404

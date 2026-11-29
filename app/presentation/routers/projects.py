@@ -191,6 +191,13 @@ def make_actor(body: ActorIn | None = None, p: dict = Depends(owned_project)):
     return {"ok": True}
 
 
+@router.post("/{pid}/actor/pick/{k}")
+def pick_actor(k: int, p: dict = Depends(owned_project)):
+    """Choose one of the faces just made (free)."""
+    jobs.pick_actor(p["id"], k)
+    return projects.view(p["id"])
+
+
 @router.post("/{pid}/actor/photo", status_code=202)
 async def actor_from_photo(photo: UploadFile = File(...), consent: bool = Form(False), improve: bool = Form(True),
                            p: dict = Depends(owned_project), user: dict = Depends(current_user)):

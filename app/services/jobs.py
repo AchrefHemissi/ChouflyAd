@@ -211,16 +211,35 @@ def actor(pid, description: str | None = None):
             q["actor"]["st"], q["actor"]["err"] = s, e
 
     def work():
-        rel = generators.make_actor(pid)
-        try:
-            kept = actors.keep(pid, rel, p["owner_id"], prompt)["id"]
+        rels = generators.make_actor(pid)
+        try:     # the first face goes into the library; picking another one replaces it there
+            kept = actors.keep(pid, rels[0], p["owner_id"], prompt)["id"]
         except Exception:  # noqa: BLE001  (the ad has its actor; the library copy is a bonus)
             log.exception("actor not kept in the library ad=%s", pid)
             kept = None
         with projects.edit(pid) as q:
-            q["actor"].update(image=rel, st="done", err="", from_actor=kept)
+            q["actor"].update(image=rels[0], st="done", err="", from_actor=kept, made=kept,
+                              options=rels if len(rels) > 1 else [])
 
-    _start(pid, "actor", st, work, lambda: credits.hold(pid, "actor image", credits.PRICE["image"]))
+    _start(pid, "actor", st, work,
+           lambda: credits.hold(pid, "actor image", credits.PRICE["image"] * config.ACTOR_IMAGE_OPTIONS))
+
+
+def pick_actor(pid: str, k: int) -> None:
+    """The person picks one of the faces just made (free)."""
+    if is_running(pid, "actor"):
+        raise AppError("already_running")
+    with projects.edit(pid) as p:
+        opts = p["actor"].get("options") or []
+        if not 0 <= k < len(opts):
+            raise AppError("not_found")
+        p["actor"]["image"] = opts[k]
+        made = p["actor"].get("made")
+    if made:
+        try:
+            actors.replace_picture(pid, made, opts[k])
+        except Exception:  # noqa: BLE001
+            log.exception("library face not replaced ad=%s", pid)
 
 
 def actor_from_photo(pid: str, user_id: int, src_rel: str, improve: bool) -> None:

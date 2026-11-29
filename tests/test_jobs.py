@@ -1,3 +1,4 @@
+from app.infrastructure import config
 """Clicking twice never starts (or charges) the same work twice."""
 import threading
 
@@ -17,14 +18,15 @@ def test_a_second_identical_job_is_refused_and_not_charged(client, user, monkeyp
     assert projects.load(ad["id"])["actor"]["st"] == "running"          # shown at once, before the thread starts
     r = client.post(f"/api/projects/{ad['id']}/actor", json={"description": "A new face"})
     assert r.status_code == 409 and r.json()["detail"] == "already_running"
-    assert credits.status(user["id"])["held"] == credits.PRICE["image"]  # set aside once, not twice
+    price = credits.PRICE["image"] * config.ACTOR_IMAGE_OPTIONS        # the faces to choose from
+    assert credits.status(user["id"])["held"] == price                  # set aside once, not twice
     gate.set()
     jobs.pool.submit(lambda: None).result()
     for _ in range(50):
         if not jobs.is_running(ad["id"], "actor"):
             break
         threading.Event().wait(0.05)
-    assert credits.status(user["id"])["balance"] == before - credits.PRICE["image"]
+    assert credits.status(user["id"])["balance"] == before - price
     assert client.post(f"/api/projects/{ad['id']}/actor", json={"description": "A new face"}).status_code == 202   # free again once done
 
 
