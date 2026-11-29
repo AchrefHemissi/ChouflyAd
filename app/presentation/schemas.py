@@ -85,6 +85,8 @@ class SceneIn(BaseModel):
     emotion: str = Field("", max_length=60)
     shot: Literal["", "medium", "full", "close"] = ""
     cue: str = Field("", max_length=60)
+    camera: str = Field("", max_length=40)        # the camera move (static, slow orbit…)
+    setting: str = Field("", max_length=200)      # where in the place the scene happens
 
 
 class ActorIn(BaseModel):

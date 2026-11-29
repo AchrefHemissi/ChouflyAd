@@ -522,7 +522,8 @@ function fromCards(cards) {
   }
   return { actor_prompt: draft ? draft.actor_prompt || "" : "", sheet: draft ? draft.sheet || {} : {}, lines, scenes };
 }
-const blankScene = (type) => ({ type, line: null, image_prompt: "", motion_prompt: "", overlay: "", duration: 3, meaning: "", emotion: "", shot: "", cue: "" });
+const blankScene = (type) => ({ type, line: null, image_prompt: "", motion_prompt: "", overlay: "", duration: 3, meaning: "", emotion: "", shot: "", cue: "", camera: "", setting: "" });
+const CAMERAS = ["", "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking"];
 
 function renderScript() {
   if (!draft) draft = { actor_prompt: "", lines: [], scenes: [] };
@@ -566,7 +567,9 @@ function renderScript() {
         <label>${t("what_we_see")}<textarea data-f="image_prompt" data-c="${j}" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(c.s.image_prompt)}</textarea></label>
         <div class="two"><label>${t("blk_emotion")}<input data-f="emotion" data-c="${j}" value="${esc(c.s.emotion || "")}" dir="ltr"></label>
           <label>${t("blk_shot")}<select data-f="shot" data-c="${j}">${["", "medium", "full", "close"].map((v) => `<option value="${v}" ${(c.s.shot || "") === v ? "selected" : ""}>${v ? t("shot_" + v) : t("shot_auto")}</option>`).join("")}</select></label>
-          <label>${t("blk_cue")}<input data-f="cue" data-c="${j}" value="${esc(c.s.cue || "")}" dir="auto"></label></div></details>` : ""}
+          <label>${t("blk_cue")}<input data-f="cue" data-c="${j}" value="${esc(c.s.cue || "")}" dir="auto"></label></div>
+        <div class="two"><label>${t("blk_camera")}<select data-f="camera" data-c="${j}">${CAMERAS.map((v) => `<option value="${v}" ${(c.s.camera || "") === v ? "selected" : ""}>${v || t("shot_auto")}</option>`).join("")}</select></label>
+          <label>${t("blk_setting")}<input data-f="setting" data-c="${j}" value="${esc(c.s.setting || "")}" dir="ltr"></label></div></details>` : ""}
     </div>`;
   };
   $("#body").innerHTML = has ? `
@@ -657,7 +660,7 @@ async function saveScript() {
   const clean = { actor_prompt: draft.actor_prompt, sheet: { wardrobe: sh.wardrobe || "", place: sh.place || "", light: sh.light || "" },
     lines: draft.lines.map((l) => ({ text: l.text })),
     scenes: draft.scenes.map((s) => ({ type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration,
-      meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "" })) };
+      meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "", camera: s.camera || "", setting: s.setting || "" })) };
   try {
     P = await putJSON(`/api/projects/${P.id}/script`, clean);
     draft = JSON.parse(JSON.stringify(P.script)); dirty = false; toast(t("script_saved")); return true;

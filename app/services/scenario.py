@@ -23,6 +23,8 @@ log = logging.getLogger("choufly.scenario")
 
 TALKING_MAX, BROLL_MAX = 12.0, 10.0      # seconds, at script_writer.WORDS_PER_SEC
 SHOTS = ("medium", "full", "close")
+# camera moves the video models know well (Higgsfield's guides describe the shot the same way)
+CAMERAS = ("static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking")
 
 SYSTEM = f"""You plan short vertical video ads for Tunisian brands. The seller wrote the voice text in Tunisian
 Derja (Arabic script, Latin letters/Arabizi, or mixed with French). You split it into BLOCKS and direct each one
@@ -53,6 +55,10 @@ FOR EACH BLOCK (all in English except overlay/cue):
   same clothes in every block. For broll: which product detail fills the frame.
 - shot: "medium" (waist up, hands visible), "full" (head to shoes) or "close" (face and shoulders, or a product
   detail). Two talking blocks in a row never have the same shot.
+- camera: one of {", ".join(CAMERAS)}. Vary it across the ad; product shots usually "slow orbit", "slow pan" or
+  "slow push-in"; talking blocks "static", "slow push-in" or "handheld".
+- setting: where in the place this block happens, a few words (e.g. "by the shop window", "walking past a blue
+  door"). Same place as the sheet, a different spot is fine.
 - overlay: a short on-screen label in Latin letters/numbers when the block gives a price or an offer
   (e.g. "BAGGY 49 DT", "131 DT → 99 DT", "Commandi tawa"), else "".
 - cue: the exact word from the block where the overlay should appear (e.g. the price number), else "".
@@ -67,7 +73,7 @@ ALSO, ONE SHEET FOR THE WHOLE AD (English), pasted unchanged into every image an
 Return ONLY valid JSON, no markdown:
 {{"sheet": {{"wardrobe": "...", "place": "...", "light": "..."}},
  "blocks": [{{"first": 0, "last": 14, "type": "talking", "meaning": "...", "emotion": "...", "action": "...",
-  "pose": "...", "shot": "medium", "overlay": "", "cue": ""}}]}}
+  "pose": "...", "shot": "medium", "camera": "static", "setting": "...", "overlay": "", "cue": ""}}]}}
 """
 
 
@@ -137,6 +143,8 @@ def to_script(ws: list[str], blocks: list[dict], sheet: dict | None = None) -> d
                 "cue": cue if k == cue_part else "",
                 "meaning": _clean(b.get("meaning"), 500), "emotion": _clean(b.get("emotion"), 60),
                 "shot": shot, "duration": 3,
+                "camera": b.get("camera") if b.get("camera") in CAMERAS else "",
+                "setting": _clean(b.get("setting"), 200),
             })
     # the hook and the call to action are said to the camera
     for j in (0, len(scenes) - 1):

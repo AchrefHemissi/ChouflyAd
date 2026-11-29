@@ -193,3 +193,16 @@ def test_the_sheet_is_saved_with_the_script(client, user):
     body["sheet"] = {"wardrobe": "black tee", "place": "Tunis medina", "light": "soft"}
     saved = client.put(f"/api/projects/{pid}/script", json=body).json()
     assert saved["script"]["sheet"]["place"] == "Tunis medina"
+
+
+def test_each_scene_gets_its_camera_move_and_spot():
+    ws, blocks = _blocks()
+    blocks[1].update(camera="slow orbit", setting="by the shop window")
+    blocks[0].update(camera="handheld")
+    blocks[2].update(camera="zoom like crazy")            # not a move we know: dropped
+    s = scenario.to_script(ws, blocks)["scenes"]
+    assert s[1]["camera"] == "slow orbit" and s[2]["camera"] == ""
+    assert prompts.scene_motion(s[1]).startswith("Camera: slow orbit.")
+    assert "by the shop window" in prompts.scene_image(s[1], True)
+    assert "camera: handheld" in prompts.acting(s[0], "first") and "stable camera" not in prompts.acting(s[0], "first")
+    assert "stable camera" in prompts.acting(s[2], "last")

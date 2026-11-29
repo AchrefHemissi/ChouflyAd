@@ -78,6 +78,9 @@ def actor_image(script: dict) -> str:
 def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: str = "") -> str:
     """Prompt for a scene still: the sheet + what we see + same person + same product (+ same place as scene 1)."""
     what = (scene.get("image_prompt") or "").strip() or SCENE.get(scene.get("type"), SCENE["talking"])
+    setting = (scene.get("setting") or "").strip().rstrip(".")
+    if setting:
+        what = f"{what.rstrip('. ')}, {setting}"
     shot = SHOT.get(scene.get("shot") or "")
     if shot:
         what = f"{what.rstrip('. ')}, {shot}"
@@ -94,10 +97,17 @@ def acting(scene: dict, position: str, sheet: str = "") -> str:
     tone = (scene.get("emotion") or "").strip().rstrip(".")
     said = f'The person says to the camera: "{meaning}". ' if meaning else ""
     feel = f"Tone: {tone}. " if tone else ""
-    return sheet + said + feel + what.rstrip(". ") + _ACTING_STYLE
+    style = _ACTING_STYLE
+    cam = (scene.get("camera") or "").strip()
+    if cam and cam != "static":
+        style = style.replace("stable camera", f"camera: {cam}")
+    return sheet + said + feel + what.rstrip(". ") + style
 
 
 def scene_motion(scene: dict, sheet: str = "") -> str:
     """Prompt for a product-shot clip: the sheet + how the camera and subject move."""
     how = (scene.get("motion_prompt") or "").strip() or MOTION.get(scene.get("type"), MOTION_FALLBACK)
+    cam = (scene.get("camera") or "").strip()
+    if cam and cam.lower() not in how.lower():
+        how = f"Camera: {cam}. {how}"
     return sheet + how + _MOTION_STYLE
