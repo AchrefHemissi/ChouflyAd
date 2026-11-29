@@ -1000,20 +1000,4 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 [dir=rtl] .stage-arrow{transform:scaleX(-1)}
 .stage-view .phone{height:100%;width:auto;max-height:100%}
 
-/* ---------------------------------------------------------------- phone preview: full screen, one scene per screen */
-.pvw{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:#000;color:#F4F5F2}
-.pvw[open]{display:block}
-.pvw::backdrop{background:#000}
-.pv-feed{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;outline:none}
-.pv-feed::-webkit-scrollbar{display:none}
-.pv-slide{height:100vh;scroll-snap-align:start;scroll-snap-stop:always;display:grid;place-items:center}
-.pv-phone{height:min(100vh,100vw * 16 / 9);width:auto;flex:none;border-radius:0;box-shadow:none}
-@media (min-width:600px){.pv-phone{height:calc(100vh - 32px);border-radius:22px}}
-.pv-n{position:absolute;top:14px;inset-inline-end:14px;font-size:12px;background:rgba(15,16,17,.6);padding:3px 8px;border-radius:999px}
-.pv-close{position:fixed;top:16px;inset-inline-start:16px;z-index:2;width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.1);color:#F4F5F2;border:0;font-size:16px}
-.pv-nav{position:fixed;inset-inline-end:24px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:2}
-.pv-nav .stage-arrow{color:#F4F5F2;border-color:rgba(255,255,255,.25);transform:rotate(90deg)}
-@media (max-width:600px){.pv-nav{display:none}}
-.pv-open svg{width:15px;height:15px;margin-inline-end:6px;vertical-align:-2px}
-.pv-phone .phone-words{font-size:2.3vh;bottom:9%;inset-inline:8%}
-.pv-phone .phone-ov{font-size:2.4vh}
+.stage{background:transparent;border-color:transparent}      /* the picture or clip on the page itself, same room around it */

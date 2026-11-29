@@ -1009,51 +1009,6 @@ function playAt(j) {
   } else if (voice) { PLAY.audio = voice; voice.onended = next; voice.play().catch(fail); }
   else PLAY.timer = setTimeout(next, sceneSecs(S, L, j) * 1000);
 }
-// The ad as it will look on a phone: full screen, nothing around it, one scene per screen; flip with a swipe,
-// the wheel or the arrow keys. A clip plays when its scene is on screen, with its voice.
-const ICON_PHONE = ICO('<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>');
-function openPhonePreview(from) {
-  stopPlay();
-  const { scenes: S, lines: L } = studioScenes();
-  let d = $("#pvw");
-  if (!d) { d = document.createElement("dialog"); d.id = "pvw"; d.className = "pvw"; document.body.appendChild(d); }
-  const slide = (x, j) => {
-    const l = x.line != null ? L[x.line] : null, words = l ? l.text : "";
-    const media = x.clip ? `<video data-pv="${j}" src="${file(x.clip)}" playsinline preload="metadata" ${x.type === "talking" ? "" : "muted"} loop></video>`
-      : x.image ? `<img src="${file(x.image)}" alt="">` : `<span class="phone-empty">${t("stage_not_made")}</span>`;
-    return `<section class="pv-slide" data-slide="${j}"><div class="phone pv-phone">${media}
-        ${x.overlay ? `<span class="phone-ov">${esc(x.overlay)}</span>` : ""}
-        ${words && P.captions !== false && x.subtitles !== false ? `<span class="phone-words" dir="auto">${esc(words)}</span>` : ""}
-        <span class="pv-n">${j + 1} / ${S.length}</span></div></section>`;
-  };
-  d.innerHTML = `<button class="pv-close icon-btn" id="pvClose" aria-label="${t("pv_close")}" title="${t("pv_close")}">✕</button>
-    <div class="pv-feed" id="pvFeed" tabindex="0">${S.map(slide).join("")}</div>
-    <div class="pv-nav"><button class="stage-arrow pv-up" id="pvUp" aria-label="${t("prev_scene")}">‹</button><button class="stage-arrow pv-down" id="pvDown" aria-label="${t("next_scene")}">›</button></div>`;
-  const feed = $("#pvFeed", d);
-  let at = from, voice = null;
-  const go = (j) => { j = Math.max(0, Math.min(S.length - 1, j)); feed.children[j].scrollIntoView({ behavior: "smooth", block: "start" }); };
-  const show = (j) => {
-    at = j;
-    if (voice) { voice.pause(); voice = null; }
-    $$("video[data-pv]", d).forEach((v) => { if (+v.dataset.pv !== j) v.pause(); });
-    const x = S[j], l = x.line != null ? L[x.line] : null, v = $(`video[data-pv="${j}"]`, d);
-    if (v) { v.currentTime = 0; v.play().catch(() => {}); }
-    if ((!v || x.type !== "talking") && l && l.converted) { voice = new Audio(file(l.converted)); voice.play().catch(() => {}); }
-  };
-  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && e.intersectionRatio > 0.6) show(+e.target.dataset.slide); }), { root: feed, threshold: [0.6] });
-  [...feed.children].forEach((c) => io.observe(c));
-  $("#pvUp", d).onclick = () => go(at - 1);
-  $("#pvDown", d).onclick = () => go(at + 1);
-  $("#pvClose", d).onclick = () => d.close();
-  d.onkeydown = (e) => {
-    if (["ArrowDown", "ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(at + 1); }
-    if (["ArrowUp", "ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(at - 1); }
-  };
-  d.onclose = () => { io.disconnect(); if (voice) voice.pause(); $$("video", d).forEach((v) => v.pause()); d.innerHTML = ""; };
-  d.showModal();
-  feed.children[from].scrollIntoView({ block: "start" });
-  feed.focus();
-}
 let STAGE_VIEW = "auto";      // what the preview shows: "auto" (the clip when there is one), "img" or "clip"
 function studioGo(j, focus) {
   const S = studioScenes().scenes;
@@ -1105,7 +1060,6 @@ function drawStudio() {
     st.dataset.sig = sig;
     st.innerHTML = `<div class="stage-head"><b>${t("scene_n_of", { n: cur + 1, m: S.length })}</b>
         ${mode === "scenes" ? `<span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span>` : ""}<span class="spacer"></span>
-        ${mode === "scenes" && S.some((x) => x.image || x.clip) ? `<button class="pill ghost sm pv-open" id="pvOpen">${ICON_PHONE}${t("pv_open")}</button>` : ""}
         ${mode === "scenes" && s.image ? `<div class="seg" role="radiogroup" aria-label="${t("view_what")}"><button role="radio" aria-checked="${view === "img"}" data-sv="img">${t("pipe_pic")}</button><button role="radio" aria-checked="${view === "clip"}" data-sv="clip" ${s.clip ? "" : "disabled"}>${t("pipe_clip")}</button></div>` : ""}
 </div>
       <div class="stage-view"><button class="stage-arrow" data-stage-go="-1" ${cur === 0 ? "disabled" : ""} aria-label="${t("prev_scene")}" title="${t("prev_scene")}">‹</button>
@@ -1117,7 +1071,6 @@ function drawStudio() {
       </div>`}
       <button class="stage-arrow" data-stage-go="1" ${cur === S.length - 1 ? "disabled" : ""} aria-label="${t("next_scene")}" title="${t("next_scene")}">›</button></div>`;
     $$("[data-stage-go]").forEach((b) => (b.onclick = () => { stopPlay(); studioGo(cur + +b.dataset.stageGo); }));
-    if ($("#pvOpen")) $("#pvOpen").onclick = () => openPhonePreview(cur);
     $$("[data-sv]").forEach((b) => (b.onclick = () => { STAGE_VIEW = b.dataset.sv; renderAd(); }));
   }
   // the timeline: as wide as the seconds, the open scene marked, what this tool still needs shown as dashed
