@@ -1108,7 +1108,7 @@ function drawStudio() {
   const ruler = S.map((_, j) => `<span class="tk-t" style="${at(1, col(j))}">${clock(starts[j])}${j === S.length - 1 ? `<em>${clock(total)}</em>` : ""}</span>`).join("");
   const colOn = `<div class="tk-col" style="grid-row:2 / -1;grid-column:${col(cur)}"></div>`;
   const playhead = PLAY && PLAY.j != null && PLAY.j < S.length ? `<div class="tk-play" style="grid-row:1 / -1;grid-column:${col(PLAY.j)};--d:${secs(PLAY.j)}"><i></i></div>` : "";
-  const blk = (track, j, cls, style, inner, label) => `<button class="tk-b tk-${track} ${lit(track) ? "on" : ""} ${cls}" style="${style}" data-go="${track}" data-j="${j}" aria-label="${esc(label)}">${inner}</button>`;
+  const blk = (track, j, cls, style, inner, label) => `<button class="tk-b tk-${track} ${lit(track) ? "on" : ""} ${cls}" style="${style}" data-track="${track}" data-j="${j}" aria-label="${esc(label)}">${inner}</button>`;
   const tk_text = S.map((x, j) => { const l = lineOf(j);
     const w = l ? l.text : "";
     return blk("text", j, w || x.overlay ? "" : "empty", at(2, col(j)), `${x.overlay ? `<b>${esc(x.overlay)}</b>` : ""}<span dir="auto">${esc(w.slice(0, 80))}</span>`, `${t("tk_text")} ${j + 1}`); }).join("");
@@ -1150,7 +1150,7 @@ function drawStudio() {
     leaveTo(i);
   };
   $$("[data-seg]").forEach((b) => (b.onclick = () => open("video", +b.dataset.seg)));
-  $$("[data-go]").forEach((b) => (b.onclick = () => open(b.dataset.go, +b.dataset.j)));
+  $$("[data-track]").forEach((b) => (b.onclick = () => open(b.dataset.track, +b.dataset.j)));
   $$("[data-tk]").forEach((b) => (b.onclick = () => open(b.dataset.tk, cur)));
   if ($("#tlPlay")) $("#tlPlay").onclick = () => {
     if (PLAY) { stopPlay(); return; }
