@@ -529,12 +529,10 @@ function renderScript() {
   const cards = cardsOf(draft);
   const has = cards.length > 0;
   const admin = !!(ME && ME.is_admin);
-  const fullText = cards.map((c) => c.text.trim()).filter(Boolean).join("\n");
   const total = cards.reduce((n, c) => n + (c.text.trim() ? secsOf(c.text) : c.s.type === "broll" ? +c.s.duration || 3 : 0), 0);
   const planBox = `
-      <textarea id="pasteText" rows="${has ? 5 : 8}" dir="auto" placeholder="${t("paste_ph")}">${has ? esc(fullText) : ""}</textarea>
-      <div class="row"><button class="pill dark" id="planText">${t(has ? "plan_again" : "plan_ai", { n: cr(PRICE().plan || 2) })}</button>
-        <span class="muted" id="pasteLen"></span></div>`;
+      <textarea id="pasteText" rows="8" dir="auto" placeholder="${t("paste_ph")}"></textarea>
+      <div class="row"><button class="pill dark" id="planText">${t("plan_ai", { n: cr(PRICE().plan || 2) })}</button></div>`;
   const card = (c, j) => {
     const secs = c.text.trim() ? secsOf(c.text) : 0;
     const long = secs > SCENE_SECS[c.s.type];
@@ -573,7 +571,7 @@ function renderScript() {
         <button class="pill ghost sm" data-add="broll">+ ${t("add_broll")}</button>
         <span class="spacer"></span><span class="muted">${t("sc_total", { n: cards.length, s: total })}</span></div>
       ${admin ? `<details class="direction"><summary>${t("actor_desc")}</summary><textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></details>` : ""}
-      <details class="paste replan"><summary><b>${t("replan_title")}</b> <span class="muted">${t("replan_sub")}</span></summary>${planBox}</details>`
+      <div class="row new-script"><button class="link" id="newScript">${t("new_script")}</button></div>`
     : `<div class="paste first">${planBox}</div>`;
 
   // every change goes through the cards, then back into the draft
@@ -581,23 +579,22 @@ function renderScript() {
     draft = fromCards(list); dirty = true;
     if (again) { renderScript(); } renderFoot();
   };
-  const paste = $("#pasteText"), len = $("#pasteLen");
-  const showLen = () => {
-    const n = secsOf(paste.value);
-    len.textContent = n ? t("paste_len", { s: n }) + (n > 35 ? " · " + t("paste_long") : "") : "";
-    len.classList.toggle("warn", n > 35);
+  if ($("#newScript")) $("#newScript").onclick = async () => {
+    if (!(await confirmBox(t("new_script_q"), t("new_script_text"), t("new_script_ok")))) return;
+    draft = { actor_prompt: draft.actor_prompt || "", lines: [], scenes: [] }; dirty = true;
+    renderScript(); renderFoot(); const f = $("#pasteText"); if (f) f.focus();
   };
-  paste.oninput = showLen; showLen();
-  $("#planText").onclick = act(async () => {
-    if (!paste.value.trim()) { paste.focus(); return; }
-    if (has && !(await confirmBox(t("replace_q"), t("paste_replace"), t("replace")))) return;
-    toast(t("plan_wait"));
-    const sc = await api(`/api/projects/${P.id}/script/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value }) });
-    draft = { actor_prompt: draft.actor_prompt || "", lines: sc.lines, scenes: sc.scenes };
-    dirty = true; renderScript(); renderFoot();
-    toast(t("plan_done", { n: sc.scenes.length, s: Math.round(sc.seconds) }));
-  });
-  if (!has) return;
+  const paste = $("#pasteText");
+  if (paste) {
+    $("#planText").onclick = act(async () => {
+      if (!paste.value.trim()) { paste.focus(); return; }
+      toast(t("plan_wait"));
+      const sc = await api(`/api/projects/${P.id}/script/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value }) });
+      draft = { actor_prompt: draft.actor_prompt || "", lines: sc.lines, scenes: sc.scenes };
+      dirty = true; renderScript(); renderFoot();
+      toast(t("plan_done", { n: sc.scenes.length, s: Math.round(sc.seconds) }));
+    });
+  }
 
   $$("[data-say]").forEach((x) => (x.oninput = () => {
     cards[+x.dataset.say].text = x.value; commit(cards, false);
