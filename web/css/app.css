@@ -869,3 +869,30 @@ main.ad.studio-on .steps{margin:4px 0 14px}
 .sheet-body .cast-head h3,.sheet-body .voice-choose>h3,.sheet-body .take-card .p-top strong{display:none}
 .sheet-body .cast-head{justify-content:flex-end}
 .sheet-body .take-card{margin:0}
+
+/* ---------------------------------------------------------------- Scenes: picture, then clip, for the chosen scene */
+.pipe{display:flex;flex-direction:column;gap:6px}
+.pipe-step{display:grid;grid-template-columns:110px minmax(0,1fr);grid-template-areas:"head head" "thumb sub" "thumb btn" "pick pick";column-gap:14px;row-gap:8px;
+  padding:14px;border:1px solid var(--line);border-radius:var(--r-box);background:var(--field)}
+.pipe-step.now{border-color:var(--acc-line)}
+.pipe-step.locked{opacity:.75}
+.pipe-head{grid-area:head;display:flex;align-items:center;gap:10px}
+.pipe-head .pn{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:500;background:var(--line-2);color:var(--muted)}
+.pipe-step.now .pn{background:var(--acc);color:var(--on-acc)}
+.pipe-step.done .pn{background:var(--ink);color:var(--on-ink)}
+.pipe-head .pn svg{width:12px;height:12px}
+.pipe-head b{font-weight:500;font-size:15px}
+.pipe-sub{grid-area:sub;font-size:13px;color:var(--muted);line-height:1.45}
+.pipe-thumb{grid-area:thumb;position:relative;align-self:start;width:110px;aspect-ratio:9/16;padding:0;border:0;border-radius:10px;overflow:hidden;background:var(--paper);
+  box-shadow:0 0 0 1px var(--line);cursor:pointer;color:var(--muted);font:inherit;font-size:11.5px}
+.pipe-thumb:disabled{cursor:default}
+.pipe-thumb img,.pipe-thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.pipe-thumb>span:not(.pipe-play){position:absolute;inset:0;display:grid;place-items:center;padding:8px;text-align:center}
+.pipe-thumb.on{box-shadow:0 0 0 2.5px var(--acc)}
+.pipe-play{position:absolute;inset:0;margin:auto;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(244,245,242,.92);color:#0F1011}
+.pipe-btn{grid-area:btn;align-self:end;justify-self:start}
+.pipe-step>.muted.small{grid-column:2}
+.pipe-step .pick-row{grid-area:pick}
+.pipe-arrow{display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--muted);font-size:12.5px}
+.stage-head .seg button:disabled{opacity:.4;cursor:not-allowed}
+.pipe-btn{max-width:100%;white-space:normal;text-align:start;line-height:1.3}

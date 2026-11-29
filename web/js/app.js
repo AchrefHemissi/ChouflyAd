@@ -910,9 +910,11 @@ function studioCur(n) {
   const v = +(sessionStorage.getItem("scene_open_" + P.id) || 0) || 0;
   return Math.min(Math.max(0, v), Math.max(0, n - 1));
 }
+let STAGE_VIEW = "auto";      // what the preview shows: "auto" (the clip when there is one), "img" or "clip"
 function studioGo(j, focus) {
   const S = studioScenes().scenes;
   if (j < 0 || j >= S.length || j === studioCur(S.length)) return;
+  STAGE_VIEW = "auto";
   sessionStorage.setItem("scene_open_" + P.id, String(j));
   renderAd();
   const seg = $(`[data-seg="${j}"]`);
@@ -933,24 +935,27 @@ function drawStudio() {
   const secs = (j) => { const x = S[j], l = x.line != null ? L[x.line] : null;
     return Math.max(1, Math.round((l && l.duration) || (l && l.text.trim() ? secsOf(l.text) : 0) || x.duration || 3)); };
   // the stage: the clip if there is one, else the picture, else what it will start from
-  const media = s.clip ? { kind: "video", src: file(s.clip) } : s.image ? { kind: "img", src: file(s.image) }
+  const view = STAGE_VIEW === "img" && s.image ? "img" : STAGE_VIEW === "clip" && s.clip ? "clip" : s.clip ? "clip" : "img";
+  const media = view === "clip" ? { kind: "video", src: file(s.clip) } : s.image ? { kind: "img", src: file(s.image) }
     : s.type === "talking" && P.actor.image ? { kind: "img", src: file(P.actor.image), hint: true }
     : P.photos[0] ? { kind: "img", src: file(P.photos[0]), hint: true } : null;
-  const sig = [P.id, cur, media && media.src, s.overlay, words, S.length].join("|");
+  const sig = [P.id, cur, media && media.src, s.overlay, words, S.length, !!s.image, !!s.clip].join("|");
   const st = $("#stage");
   if (st && st.dataset.sig !== sig) {                      // a refresh while a job runs keeps the clip playing
     st.dataset.sig = sig;
     st.innerHTML = `<div class="stage-head"><b>${t("scene_n_of", { n: cur + 1, m: S.length })}</b>
         <span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span><span class="spacer"></span>
+        ${s.image ? `<div class="seg" role="radiogroup" aria-label="${t("view_what")}"><button role="radio" aria-checked="${view === "img"}" data-sv="img">${t("pipe_pic")}</button><button role="radio" aria-checked="${view === "clip"}" data-sv="clip" ${s.clip ? "" : "disabled"}>${t("pipe_clip")}</button></div>` : ""}
         <button class="icon-btn" data-stage-go="-1" ${cur === 0 ? "disabled" : ""} aria-label="${t("prev_scene")}">‹</button>
         <button class="icon-btn" data-stage-go="1" ${cur === S.length - 1 ? "disabled" : ""} aria-label="${t("next_scene")}">›</button></div>
       <div class="phone">
         ${media ? media.kind === "video" ? `<video src="${media.src}" controls playsinline preload="metadata"></video>` : `<img src="${media.src}" alt="" class="${media.hint ? "hint" : ""}">` : `<span class="phone-empty">${t("image")}</span>`}
         ${media && media.hint ? `<span class="phone-note">${t("stage_not_made")}</span>` : ""}
         ${s.overlay ? `<span class="phone-ov">${esc(s.overlay)}</span>` : ""}
-        ${words && !s.clip ? `<span class="phone-words" dir="auto">${esc(words.length > 90 ? words.slice(0, 90) + "…" : words)}</span>` : ""}
+        ${words && view !== "clip" ? `<span class="phone-words" dir="auto">${esc(words.length > 90 ? words.slice(0, 90) + "…" : words)}</span>` : ""}
       </div>`;
     $$("[data-stage-go]").forEach((b) => (b.onclick = () => studioGo(cur + +b.dataset.stageGo)));
+    $$("[data-sv]").forEach((b) => (b.onclick = () => { STAGE_VIEW = b.dataset.sv; renderAd(); }));
   }
   // the timeline: as wide as the seconds, the open scene marked, what this tool still needs shown as dashed
   const todo = (j) => { const x = S[j], l = x.line != null ? L[x.line] : null;
@@ -1596,6 +1601,41 @@ function renderScenes() {
         </div>
         ${s.err ? `<div class="err" role="alert">${esc(errText(s.err))}</div>` : ""}</article>`;
   };
+  // the studio's panel for one scene: the two steps it goes through, in order. 1, its picture (the first
+  // frame: actor, product, place); 2, its clip, made from that picture. Each with what it is, where it is,
+  // and one clear button.
+  const pipeline = (j) => {
+    const s = S[j];
+    const line = s.line !== null ? L[s.line] : null;
+    const needVoice = s.type === "talking" && !(line && line.converted);
+    const imgRun = s.st_image === "running", clipRun = s.st_clip === "running";
+    const anchorFirst = j !== A && !S[A].image && !shares(j);
+    const imgLabel = shares(j) ? t("use_anchor", { n: A + 1 }) : nOpt > 1 ? t(s.image ? "redo_images_n" : "make_images_n", { n: nOpt }) : t(s.image ? "redo_image" : "make_image");
+    const st1 = s.image ? "done" : "now", st2 = s.clip ? "done" : s.image ? "now" : "locked";
+    const why2 = !s.image ? t("pipe_needs_pic") : needVoice ? t("need_voice") : "";
+    return `<div class="pipe">
+      <section class="pipe-step ${st1}">
+        <div class="pipe-head"><span class="pn">${s.image ? CHECK_SM : "1"}</span><b>${t("pipe_pic")}</b>${badge(s.st_image)}</div>
+        <p class="pipe-sub">${t(s.type === "talking" ? "pipe_pic_sub" : "pipe_pic_sub_broll")}</p>
+        <button class="pipe-thumb ${STAGE_VIEW === "img" ? "on" : ""}" data-view="img" ${s.image ? "" : "disabled"} aria-label="${t("view_picture")}">
+          ${s.image ? `<img src="${file(s.image)}" alt="">` : `<span>${imgRun ? t("working") + "…" : waits(j) ? t("waits_clip", { n: j }) : t("pipe_none")}</span>`}</button>
+        ${(s.options || []).length > 1 ? `<div class="pick-row" role="radiogroup" aria-label="${t("pick_image")}"><span class="muted pick-label">${t("pick_image")}</span>
+          ${s.options.map((o, k) => `<button role="radio" class="pick-opt" aria-checked="${o === s.image}" data-pick="${j}" data-k="${k}" ${imgRun || clipRun ? "disabled" : ""} aria-label="${t("option_n", { n: k + 1 })}"><img src="${file(o)}" alt=""></button>`).join("")}</div>` : ""}
+        ${shares(j) && s.image ? `<p class="muted small">${t("same_as_anchor", { n: A + 1 })}</p>`
+          : waits(j) ? "" : `<button class="pill ${s.image ? "ghost" : "dark"} sm pipe-btn" data-img="${j}" ${imgRun || anchorFirst ? "disabled" : ""}>${imgLabel}${imgPrice(j) ? `<span class="btn-price">${cr(imgPrice(j))}</span>` : ""}</button>
+          ${anchorFirst ? `<p class="muted small">${esc(t("err_anchor_first", { n: A + 1 }))}</p>` : ""}`}
+      </section>
+      <div class="pipe-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M6 13l6 6 6-6"/></svg>${t("pipe_then")}</div>
+      <section class="pipe-step ${st2}">
+        <div class="pipe-head"><span class="pn">${s.clip ? CHECK_SM : "2"}</span><b>${t("pipe_clip")}</b>${badge(s.st_clip)}</div>
+        <p class="pipe-sub">${t(s.type === "talking" ? "pipe_clip_sub" : "pipe_clip_sub_broll")}</p>
+        <button class="pipe-thumb ${STAGE_VIEW === "clip" ? "on" : ""}" data-view="clip" ${s.clip ? "" : "disabled"} aria-label="${t("view_clip")}">
+          ${s.clip ? `<video src="${file(s.clip)}" muted playsinline preload="metadata"></video><span class="pipe-play">${ICON_PLAY}</span>` : `<span>${clipRun ? t("working") + "…" : why2 || t("pipe_none")}</span>`}</button>
+        <button class="pill ${s.image && !s.clip ? "dark" : "ghost"} sm pipe-btn" data-clip="${j}" ${!s.image || clipRun || needVoice ? "disabled" : ""}>${t(s.clip ? "redo_clip" : "make_clip")}<span class="btn-price">${cr(clipPrice(j))}</span></button>
+      </section>
+      ${s.err ? `<div class="err" role="alert">${esc(errText(s.err))}</div>` : ""}
+    </div>`;
+  };
   const phasesHTML = `
     <div class="phases">
       <div class="phase ${phase === 1 ? "now" : "done"}"><span class="pn">${phase === 1 ? "1" : CHECK_SM}</span><span class="pt">${t("phase_images")}</span>
@@ -1606,11 +1646,12 @@ function renderScenes() {
 `;
   const studioOn = inStudio();
   if (studioOn) adbar(`${phasesHTML}<span class="adbar-hint muted">${phase === 1 ? t("check_product") : t("clips_slow")}</span>`);
-  $("#body").innerHTML = studioOn ? `<div class="tl-open">${scene(cur)}</div>` : `${phasesHTML}
+  $("#body").innerHTML = studioOn ? pipeline(cur) : `${phasesHTML}
     <p class="muted">${phase === 1 ? t("check_product") : t("clips_slow")}</p>
     ${inStudio() ? "" : `<div class="tlbar" id="tlbar"><div id="tlwrap"></div></div>`}
     <div class="tl-open">${scene(cur)}</div>`;
   $$("[data-img]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.img}/image`))));
+  $$("[data-view]").forEach((b) => (b.onclick = () => { STAGE_VIEW = b.dataset.view; renderAd(); }));
   $$("[data-clip]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.clip}/clip`))));
   $$("[data-pick]").forEach((b) => (b.onclick = quiet(async () => {
     if (b.getAttribute("aria-checked") === "true") return;
