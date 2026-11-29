@@ -469,3 +469,13 @@ main.settings{max-width:860px}
 .actor-main{display:flex;flex-direction:column;gap:6px}
 .place-box{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);width:100%;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .place-box textarea{width:100%}
+.brand-box{display:flex;flex-direction:column;gap:8px}
+.brand-shown{display:flex;gap:12px;align-items:center}
+.brand-shown:empty{display:none}
+.brand-shown img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:12px;padding:6px;border:1px solid var(--line)}
+.brand-shown div{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.new-brand summary{cursor:pointer;font-size:14px}
+.new-brand{display:flex;flex-direction:column;gap:8px}
+.new-brand label{display:flex;flex-direction:column;gap:4px}
+.hidden{display:none!important}
+.brand-shown div .link{align-self:flex-start}

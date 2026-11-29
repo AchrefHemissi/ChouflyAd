@@ -7,6 +7,8 @@ credit_grants  credits a user received: a pack bought, the trial, or a gift. `le
           they are spent; a grant stops counting after `expires_at`.
 credit_holds   credits set aside for one step while it runs: taken (captured) if it succeeds, given
           back (released) if it fails. `split` says which grants they came from.
+brands    an account's brands: a name, a short description (what it sells, its tone) and a logo, reused in
+          every ad of that brand (the scenario reads the description, the end card shows the logo).
 actors    the actor library: faces made once and reused in any ad for free. `shared` ones (the default actor)
           are offered to everyone; the others belong to the account that made them.
 usage_events  one row per call to a paid AI provider: who it was for, what it produced and what it
@@ -110,4 +112,15 @@ class Actor(Base):
     shared: Mapped[int] = mapped_column(Integer, default=0, index=True)    # 1: offered to every account
     prompt: Mapped[str] = mapped_column(String(1000), default="")
     file: Mapped[str] = mapped_column(String(200))                         # under MEDIA_DIR/actors
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)
+
+
+class Brand(Base):
+    __tablename__ = "brands"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(String(1000), default="")
+    logo: Mapped[str] = mapped_column(String(200), default="")              # under MEDIA_DIR/brands ("" = none)
     created_at: Mapped[float] = mapped_column(Float, default=time.time)

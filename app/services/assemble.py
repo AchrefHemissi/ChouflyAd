@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from PIL import features
 
 from ..infrastructure import config
-from . import media, projects
+from . import brands, media, projects
 from .errors import AppError
 
 HAS_RAQM = features.check("raqm")  # proper Arabic shaping built into Pillow
@@ -145,14 +145,29 @@ def caption_png(text: str, dst: Path, y_frac: float = 0.70) -> Path:
 END_CARD_SECS = 1.6
 
 
-def end_card_png(still: Path, brand: str, cta: str, dst: Path, offer: str = "") -> Path:
-    """The last picture of the ad, blurred and darkened: the brand, the last offer shown (a price) and
-    the call to action."""
+def end_card_png(still: Path, brand: str, cta: str, dst: Path, offer: str = "", logo: Path | None = None) -> Path:
+    """The last picture of the ad, blurred and darkened: the brand's logo (else its name), the last offer
+    shown (a price) and the call to action."""
     W, H = BASE_W, BASE_H
     base = Image.open(still).convert("RGB").resize((W, H)).filter(ImageFilter.GaussianBlur(28))
     img = Image.alpha_composite(base.convert("RGBA"), Image.new("RGBA", (W, H), (12, 10, 9, 150)))
     d = ImageDraw.Draw(img)
-    if brand.strip():
+    mark = None
+    if logo:
+        try:
+            mark = Image.open(logo).convert("RGBA")
+        except Exception:  # noqa: BLE001  (an unreadable logo: the name is shown instead)
+            mark = None
+    if mark:
+        mark.thumbnail((600, 330), Image.LANCZOS)           # fits above the offer, whatever its shape
+        # on a light rounded card, so a dark logo stays readable on the dark picture
+        pad = 36
+        cw, ch = mark.width + 2 * pad, mark.height + 2 * pad
+        cx, cy = (W - cw) // 2, int(H * 0.455) - ch
+        d.rounded_rectangle((cx, cy, cx + cw, cy + ch), 34, fill=(255, 255, 255, 235))
+        img.alpha_composite(mark, (cx + pad, cy + pad))
+        d = ImageDraw.Draw(img)
+    elif brand.strip():
         b = _shape(brand.strip())
         f, box, kw = _fit(d, b, 150, W - 160, 70)
         d.text(((W - (box[2] - box[0])) // 2 - box[0], int(H * 0.38)), b, font=f, fill=(255, 255, 255, 255), **kw)
@@ -281,10 +296,10 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | N
     return out
 
 
-def _end_segment(d: Path, last_seg: Path, brand: str, cta: str, offer: str = "") -> Path:
+def _end_segment(d: Path, last_seg: Path, brand: str, cta: str, offer: str = "", logo: Path | None = None) -> Path:
     still = d / "tmp" / "last_frame.png"
     media.run(["ffmpeg", "-y", "-sseof", "-0.05", "-i", str(last_seg), "-frames:v", "1", str(still)])
-    card = end_card_png(still, brand, cta, d / "tmp" / "end_card.png", offer)
+    card = end_card_png(still, brand, cta, d / "tmp" / "end_card.png", offer, logo)
     out = d / "tmp" / "seg_end.mov"
     secs = _frames(END_CARD_SECS)
     media.run(["ffmpeg", "-y", "-loop", "1", "-i", str(card), "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
@@ -319,7 +334,9 @@ def build(pid: str, ambience: Path | None = None) -> str:
         shown = [s["overlay"].strip() for s in sc["scenes"] if s.get("overlay", "").strip()]
         cta = next((o for o in reversed(shown) if not re.search(r"\d", o)), "") or config.END_CARD_CTA
         offer = next((o for o in reversed(shown) if re.search(r"\d", o)), "")       # the last price shown
-        segs.append(_end_segment(d, segs[-1], p.get("brand", ""), cta, offer))
+        kit = brands.for_ad(p)
+        segs.append(_end_segment(d, segs[-1], (kit or {}).get("name") or p.get("brand", ""), cta, offer,
+                                 (kit or {}).get("logo_path")))
         fades.append(0.35)                      # the one soft transition: into the end card
     music = d / p["music"] if p.get("music") else (config.DEFAULT_MUSIC if config.DEFAULT_MUSIC.is_file() else None)
     mark = watermark_png(d / "tmp" / "watermark.png") if p.get("watermark") else None   # made with trial credits

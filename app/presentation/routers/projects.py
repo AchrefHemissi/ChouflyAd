@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from ..deps import current_user, owned_project
 from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, TextIn, UseActorIn
 from ...infrastructure import config
-from ...services import actors, jobs, projects, script_writer
+from ...services import actors, brands, jobs, projects, script_writer
 from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -81,8 +81,11 @@ def get_project(p: dict = Depends(owned_project)):
 
 
 @router.put("/{pid}")
-def update_project(body: ProjectUpdate, p: dict = Depends(owned_project)):
-    projects.update_details(p["id"], body.model_dump(exclude_none=True))
+def update_project(body: ProjectUpdate, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
+    fields = body.model_dump(exclude_none=True)
+    if fields.get("brand_id"):                     # one of the person's own brands: the ad takes its name
+        fields["brand"] = brands.get_for(user["id"], fields["brand_id"])["name"]
+    projects.update_details(p["id"], fields)
     return projects.view(p["id"])
 
 

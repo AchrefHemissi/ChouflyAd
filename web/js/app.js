@@ -475,7 +475,17 @@ function renderProduct() {
         <span class="plus">+</span><span>${P.photos.length ? t("add_photos") : t("drop_photos")}</span></label>
     </div>
     <div class="fields">
-      <label>${t("brand")}<input id="brand" value="${esc(P.brand)}" placeholder="Hares"></label>
+      <div class="brand-box">
+        <label>${t("brand")}<select id="brandPick"><option value="0">${t("br_none")}</option></select></label>
+        <div id="brandShown" class="brand-shown"></div>
+        <label id="brandFree" class="${P.brand_id ? "hidden" : ""}">${t("br_name_only")}<input id="brand" value="${esc(P.brand)}" placeholder="Hares"></label>
+        <details class="new-brand" id="newBrand"><summary>+ ${t("br_new")}</summary>
+          <label>${t("br_name")}<input id="nbName" maxlength="120" placeholder="Hares"></label>
+          <label>${t("br_desc")}<textarea id="nbDesc" rows="3" dir="auto" maxlength="1000" placeholder="${esc(t("br_desc_ph"))}"></textarea></label>
+          <label>${t("br_logo")}<input type="file" id="nbLogo" accept="image/png,image/jpeg,image/webp"></label>
+          <small class="muted">${t("br_logo_tip")}</small>
+          <button class="pill dark sm" id="nbSave">${t("br_save")}</button></details>
+      </div>
       <label>${t("info")}<textarea id="info" rows="4" dir="auto" placeholder="${t("info_ph")}">${esc(P.info)}</textarea></label>
     </div>`;
   let saveTimer = null;
@@ -487,6 +497,7 @@ function renderProduct() {
     refreshSide();
   }), 400); };
   $("#brand").oninput = save; $("#info").oninput = save;
+  drawBrands();
   const dz = $("#dropZone");
   ["dragenter", "dragover"].forEach((e) => dz.addEventListener(e, () => dz.classList.add("over")));
   ["dragleave", "drop"].forEach((e) => dz.addEventListener(e, () => dz.classList.remove("over")));
@@ -499,6 +510,38 @@ function renderProduct() {
     if (!(await confirmBox(t("remove_photo_q"), t("remove_photo_text"), t("remove")))) return;
     P = await del(`/api/projects/${P.id}/photos/${b.dataset.delphoto}`); renderAd(); toast(t("photo_removed"));
   })));
+}
+
+// The account's brands: name, description, logo. Picked once per ad; the end card shows the logo.
+async function drawBrands() {
+  let list = [];
+  try { list = await api("/api/brands"); } catch (_) { return; }
+  const pick = $("#brandPick"); if (!pick) return;
+  pick.innerHTML = `<option value="0">${t("br_none")}</option>` + list.map((b) => `<option value="${b.id}" ${b.id === P.brand_id ? "selected" : ""}>${esc(b.name)}</option>`).join("");
+  const cur = list.find((b) => b.id === P.brand_id);
+  $("#brandShown").innerHTML = cur ? `${cur.has_logo ? `<img src="/api/brands/${cur.id}/logo?v=${Date.now()}" alt="${esc(cur.name)}">` : ""}
+    <div><b>${esc(cur.name)}</b>${cur.description ? `<small class="muted">${esc(cur.description)}</small>` : ""}
+    <button class="link" id="delBrand">${t("br_delete")}</button></div>` : "";
+  $("#brandFree").classList.toggle("hidden", !!cur);
+  pick.onchange = quiet(async () => {
+    P = await putJSON(`/api/projects/${P.id}`, { brand_id: +pick.value, ...(+pick.value ? {} : { brand: $("#brand").value }) });
+    toast(t("saved")); drawBrands(); refreshSide();
+  });
+  if ($("#delBrand")) $("#delBrand").onclick = quiet(async () => {
+    if (!(await confirmBox(t("br_delete_q"), t("br_delete_text"), t("br_delete")))) return;
+    await del(`/api/brands/${cur.id}`);
+    P = await putJSON(`/api/projects/${P.id}`, { brand_id: 0 }); drawBrands();
+  });
+  $("#nbSave").onclick = act(async () => {
+    const name = $("#nbName").value.trim();
+    if (!name) { $("#nbName").focus(); toast(t("err_brand_name_needed"), true); return; }
+    const fd = new FormData(); fd.append("name", name); fd.append("description", $("#nbDesc").value.trim());
+    if ($("#nbLogo").files[0]) fd.append("logo", $("#nbLogo").files[0]);
+    const b = await api("/api/brands", { method: "POST", body: fd });
+    P = await putJSON(`/api/projects/${P.id}`, { brand_id: b.id });
+    $("#newBrand").open = false; $("#nbName").value = ""; $("#nbDesc").value = ""; $("#nbLogo").value = "";
+    toast(t("br_saved")); await drawBrands(); refreshSide();
+  });
 }
 
 // ------------------------------------------------------------------ 2 · script = the scenes

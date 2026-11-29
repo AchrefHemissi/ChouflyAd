@@ -68,6 +68,7 @@ class ProjectUpdate(BaseModel):
     end_card: bool | None = None
     format: Literal["auto", "try_on", "review", "unboxing", "offer"] | None = None
     ambience: bool | None = None
+    brand_id: int | None = Field(None, ge=0)      # one of the account's brands (0: none)
 
 
 class LineIn(BaseModel):

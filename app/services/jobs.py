@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ..infrastructure import config
-from . import actors, assemble, credits, generators, projects, prompts, scenario, script_writer
+from . import actors, assemble, brands, credits, generators, projects, prompts, scenario, script_writer
 from .errors import ALERTS, AppError, new_ref, raise_alert, status
 
 log = logging.getLogger("choufly.jobs")
@@ -136,7 +136,9 @@ def plan(pid: str, text: str) -> dict:
         held = credits.hold(pid, "plan", credits.PRICE["plan"])
         try:
             p = projects.load(pid)
-            out = scenario.plan(text, p.get("brand", ""), p.get("info", ""), _photos(pid), pid, p.get("format", "auto"))
+            kit = brands.for_ad(p)
+            brand = f"{kit['name']}. About the brand: {kit['description']}" if kit and kit["description"] else p.get("brand", "")
+            out = scenario.plan(text, brand, p.get("info", ""), _photos(pid), pid, p.get("format", "auto"))
         except Exception:
             credits.release(held)
             raise
