@@ -722,7 +722,7 @@ async function renderHome() {
     return `<article class="reel ${ready ? "ready" : ""}" data-open="${a.id}" tabindex="0" aria-label="${esc(a.name)}">
       <div class="reel-media">${a.video ? `<video src="${fileOf(a.id, a.video)}#t=0.1" muted loop playsinline preload="metadata"></video>`
         : a.thumb ? `<img src="${fileOf(a.id, a.thumb)}" alt="" loading="lazy">` : `<span class="reel-none">${t("no_preview")}</span>`}</div>
-      <span class="reel-chip">${ready ? `${t("ad_ready_short")}<b class="reel-time"></b>` : t("step_of", { n: next + 1 })}</span>
+      ${ready ? `<span class="reel-chip reel-time" hidden></span>` : `<span class="reel-chip">${t("step_of", { n: next + 1 })}</span>`}
       ${ready ? `<span class="reel-play" aria-hidden="true">${PLAY}</span><button class="reel-btn reel-snd" data-snd aria-label="${t("sound_on")}">${SPK(false)}</button>` : ""}
       <button class="reel-btn reel-del" data-del="${a.id}" data-name="${esc(a.name)}" title="${t("delete_ad")}" aria-label="${t("delete_ad")}">✕</button>
       <div class="reel-foot"><h3>${esc(a.name)}</h3>
@@ -734,7 +734,7 @@ async function renderHome() {
   $$(".reel").forEach((c) => {
     const v = c.querySelector("video");
     if (v) {
-      v.onloadedmetadata = () => { const s = Math.round(v.duration || 0); const tm = c.querySelector(".reel-time"); if (tm && s) tm.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+      v.onloadedmetadata = () => { const s = Math.round(v.duration || 0); const tm = c.querySelector(".reel-time"); if (tm && s) { tm.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; tm.hidden = false; } };
       v.onplaying = () => c.classList.add("playing"); v.onpause = () => c.classList.remove("playing");
     }
     const snd = c.querySelector("[data-snd]");
