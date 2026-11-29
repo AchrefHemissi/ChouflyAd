@@ -72,11 +72,11 @@ ELEVENLABS_STS_MODEL = os.getenv("ELEVENLABS_STS_MODEL", "eleven_multilingual_st
 # $0.039). 1K is enough for a 720p video (and 2K costs the same, if ever wanted).
 FAL_IMAGE_MODEL = os.getenv("FAL_IMAGE_MODEL", "fal-ai/nano-banana-pro")            # text -> image (actor)
 FAL_EDIT_MODEL = os.getenv("FAL_EDIT_MODEL", "fal-ai/nano-banana-pro/edit")         # actor + product photos -> scene image
-# image + audio (+ acting prompt) -> talking video. OmniHuman v2: newer than v1.5, about a third cheaper,
-# expressive; 720p (the app scales it to 1080p). v1.5: "fal-ai/bytedance/omnihuman/v1.5" with
-# FAL_LIPSYNC_EXTRA={"resolution":"1080p"} and FAL_LIPSYNC_MIN_SECS=0.
-FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "bytedance/omnihuman/v2")
-# The shortest voice the lip-sync model takes (v2: 4 s). A shorter line is sent padded with silence,
+# image + audio (+ acting prompt) -> talking video. OmniHuman v1.5: 1080p, takes lines of any length.
+# v2 ("bytedance/omnihuman/v2"): about a third cheaper, 720p (scaled to 1080p), lines under 4 s padded.
+# The resolution, the shortest line and the fallback price below follow whichever model is set.
+FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman/v1.5")
+# The shortest voice the lip-sync model takes (v1.5: no minimum; v2: 4 s). A shorter line is sent padded with silence,
 # and the clip is cut back to the line's real length when the video is put together.
 FAL_LIPSYNC_MIN_SECS = float(os.getenv("FAL_LIPSYNC_MIN_SECS", "4" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0"))
 FAL_VIDEO_MODEL = os.getenv("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")  # image -> b-roll
