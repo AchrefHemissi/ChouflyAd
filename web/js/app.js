@@ -8,19 +8,6 @@ let recorder = null, recLine = null, recStart = 0, recTick = null;
 
 const STEP_KEYS = ["product", "script", "voice", "actor", "scenes", "video"];
 const STEP_TINT = ["sand", "lavender", "peach", "mint", "sky", "rose"];
-// A starting script for "I'll write it myself". Empty prompts mean "use the server's defaults":
-// the prompts themselves stay on the server (app/services/prompts.py).
-const OWN_TEMPLATE = {
-  actor_prompt: "",
-  lines: [{ text: "" }, { text: "" }, { text: "" }],
-  scenes: [
-    { type: "talking", line: 0, image_prompt: "", motion_prompt: "", overlay: "", duration: 3 },
-    { type: "broll", line: 1, image_prompt: "", motion_prompt: "", overlay: "", duration: 3 },
-    { type: "talking", line: 2, image_prompt: "", motion_prompt: "", overlay: "Commandi tawa", duration: 3 },
-  ],
-};
-const LINE_HINTS = ["الـhook: جملة توقّف الناس من أول 3 ثواني…", "شنوّة المنتوج وعلاش هو باهي…", "السوم والعرض… واعمل commande توّا!"];
-
 // ------------------------------------------------------------------ helpers
 function toast(msg, bad = false) {
   const el = document.createElement("div");
@@ -464,7 +451,7 @@ function renderFoot() {
   if (!$("#foot")) return;
   const { done } = progress();
   const isScript = step === 1;
-  const canNext = isScript ? !!(draft && draft.lines.length) : done[step];
+  const canNext = isScript ? !!(draft && draft.scenes.length) : done[step];
   const last = step === 5;
   $("#foot").innerHTML = `${step > 0 ? `<button class="pill ghost" id="prev">${t("back")}</button>` : "<span></span>"}
     <span class="foot-hint">${!canNext && !last ? t("hint_" + STEP_KEYS[step]) : ""}</span>
@@ -514,140 +501,151 @@ function renderProduct() {
   })));
 }
 
-// ------------------------------------------------------------------ 2 · script
-function renderScript() {
-  // Without the AI option there is nothing to choose: open the editor straight away.
-  if (!draft && !CFG.script_ai) { draft = JSON.parse(JSON.stringify(OWN_TEMPLATE)); dirty = true; }
-  const running = P.script_st === "running";
-  const claudeOff = !(CFG.keys.anthropic || CFG.mock);
-  const body = $("#body");
-  if (!draft) {
-    body.innerHTML = `<div class="choices">
-      <button class="choice" id="ownScript" ${running ? "disabled" : ""}><b>${t("own_script")}</b><span>${t("own_script_sub")}</span></button>
-      <button class="choice" id="genScript" ${running || claudeOff ? "disabled" : ""}><b>${t("claude_script")}</b>
-        <span>${claudeOff ? t("claude_off") : t("claude_script_sub")}</span></button></div>
-      <div class="row">${badge(P.script_st)}${running ? `<span class="muted">${t("claude_writing")}</span>` : ""}</div>
-      ${P.script_err ? `<div class="err" role="alert">${esc(errText(P.script_err))}</div>` : ""}`;
-  } else {
-    const lineOpts = (sel) => `<option value="">${t("no_voice")}</option>` + draft.lines.map((_, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${t("line")} ${i + 1}</option>`).join("");
-    const hasText = draft.lines.some((l) => l.text.trim());
-    const aiOn = !claudeOff;
-    // the storyboard: what each block will show, under its words
-    const board = (i) => {
-      const s = draft.scenes.find((x) => x.line === i); if (!s) return "";
-      const kind = s.type === "talking" ? t("blk_talking") : t("blk_broll");
-      const bits = [s.shot ? t("shot_" + s.shot) : "", s.motion_prompt].filter(Boolean).map(esc).join(" · ");
-      return `<div class="board"><span class="chip ${s.type}">${kind}</span>${bits ? `<span class="muted" dir="ltr">${bits}</span>` : ""}
-        ${s.meaning ? `<div class="meaning" dir="ltr">“${esc(s.meaning)}”</div>` : ""}</div>`;
-    };
-    body.innerHTML = `
-      <details class="paste" ${hasText ? "" : "open"}>
-        <summary><b>${t("paste_title")}</b> <span class="muted">${t("paste_sub")}</span></summary>
-        <textarea id="pasteText" rows="6" dir="auto" placeholder="${t("paste_ph")}"></textarea>
-        <div class="row">${aiOn ? `<button class="pill dark sm" id="planText">${t("plan_ai", { n: cr(PRICE().plan || 2) })}</button>` : ""}
-          <span class="muted" id="pasteLen"></span></div>
-        ${aiOn ? `<p class="muted plan-sub">${t("plan_sub")}</p>` : ""}
-        <div class="row free-cut"><label class="size-pick">${t(aiOn ? "or_free_cut" : "paste_size")}
-            <select id="pasteSize"><option value="short">${t("size_short")}</option><option value="long" ${localStorage.getItem("pasteSize") === "long" ? "selected" : ""}>${t("size_long")}</option></select></label>
-          <button class="pill ${aiOn ? "ghost" : "dark"} sm" id="splitText">${t("paste_split")}</button></div>
-      </details>
-      <div class="lines">${draft.lines.map((l, i) => `<div class="line-edit"><span class="n">${i + 1}</span>
-        <textarea class="derja" data-line="${i}" rows="2" dir="auto" placeholder="${esc(LINE_HINTS[i] || "اكتب الجملة هنا بالدارجة…")}">${esc(l.text)}</textarea>
-        <button class="icon-btn" data-del-line="${i}" title="${t("delete_line")}" aria-label="${t("delete_line")} ${i + 1}">✕</button>${board(i)}</div>`).join("")}</div>
-      <div class="row"><button class="pill ghost sm" id="addLine">+ ${t("add_line")}</button>
-        <span class="spacer"></span>
-        <button class="link" id="ownScript">${t("restart_empty")}</button>
-        ${CFG.script_ai ? `<button class="link" id="genScript" ${running || claudeOff ? "disabled" : ""} title="${claudeOff ? t("claude_off") : ""}">${t("claude_rewrite")}</button>` : ""}
-        ${badge(P.script_st)}</div>
-      ${P.script_err ? `<div class="err" role="alert">${esc(errText(P.script_err))}</div>` : ""}
-      <details class="advanced">
-        <summary>${t("advanced")} <span class="muted">${t("advanced_sub", { n: draft.scenes.length })}</span></summary>
-        <label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></label>
-        <div class="scene-edits">${draft.scenes.map((s, j) => `<div class="scene-edit">
-          <div class="se-top"><b>${t("scene")} ${j + 1}</b>
-            <select data-scene="${j}" data-f="type" aria-label="${t("scene_type")}">
-              <option value="talking" ${s.type === "talking" ? "selected" : ""}>${t("talking")}</option>
-              <option value="broll" ${s.type === "broll" ? "selected" : ""}>${t("broll")}</option></select>
-            <select data-scene="${j}" data-f="line" aria-label="${t("line")}">${lineOpts(s.line)}</select>
-            <button class="icon-btn" data-up="${j}" ${j === 0 ? "disabled" : ""} title="${t("move_up")}" aria-label="${t("move_up")}">↑</button>
-            <button class="icon-btn" data-del-scene="${j}" title="${t("delete_scene")}" aria-label="${t("delete_scene")}">✕</button></div>
-          <label>${t("what_we_see")}<textarea data-scene="${j}" data-f="image_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(s.image_prompt)}</textarea></label>
-          <label>${t(s.type === "broll" ? "how_moves" : "how_acts")}<textarea data-scene="${j}" data-f="motion_prompt" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc(s.motion_prompt)}</textarea></label>
-          <label>${t("blk_meaning")}<textarea data-scene="${j}" data-f="meaning" rows="1" dir="ltr" placeholder="${t("blk_meaning_ph")}">${esc(s.meaning || "")}</textarea></label>
-          <div class="two"><label>${t("blk_emotion")}<input data-scene="${j}" data-f="emotion" value="${esc(s.emotion || "")}" placeholder="excited" dir="ltr"></label>
-            <label>${t("blk_shot")}<select data-scene="${j}" data-f="shot">${["", "medium", "full", "close"].map((v) => `<option value="${v}" ${(s.shot || "") === v ? "selected" : ""}>${v ? t("shot_" + v) : t("shot_auto")}</option>`).join("")}</select></label></div>
-          <div class="two"><label>${t("on_screen")}<input data-scene="${j}" data-f="overlay" value="${esc(s.overlay)}" placeholder="131 DT → 99 DT" dir="auto"></label>
-            <label>${t("blk_cue")}<input data-scene="${j}" data-f="cue" value="${esc(s.cue || "")}" placeholder="49" dir="auto"></label></div>
-          <div class="two">
-            ${s.type === "broll" && s.line === null ? `<label>${t("seconds")}<input data-scene="${j}" data-f="duration" type="number" step="0.5" min="1" max="10" value="${s.duration ?? 3}"></label>` : "<span></span>"}</div>
-        </div>`).join("")}</div>
-        <button class="pill ghost sm" id="addScene">+ ${t("add_broll")}</button>
-      </details>`;
+// ------------------------------------------------------------------ 2 · script = the scenes
+// The person pastes their text, the AI plans it into scenes (said to the camera, or a product shot with the
+// voice over it) with the words of each. The person then shapes the flow: words, type, order, split, merge,
+// add, delete. How each scene is directed (pose, gesture, framing, English meaning) stays hidden from
+// customers; admins see it to tune it.
+const SCENE_SECS = { talking: 12, broll: 10 };
+const secsOf = (txt) => Math.round((txt || "").trim().split(/\s+/).filter(Boolean).length / 2.6);
+function cardsOf(d) {
+  return (d.scenes || []).map((s) => ({ s: { ...s }, text: s.line != null && d.lines[s.line] ? d.lines[s.line].text : "" }));
+}
+// cards -> the script the server stores: one line per scene that has words, in the order of the scenes
+function fromCards(cards) {
+  const lines = [], scenes = [];
+  for (const c of cards) {
+    const s = { ...c.s };
+    if (s.type === "talking" || c.text.trim()) { lines.push({ text: c.text }); s.line = lines.length - 1; }
+    else s.line = null;                                   // a silent product shot
+    scenes.push(s);
   }
-  $("#ownScript").onclick = async () => {
-    if ((P.script || draft) && !(await confirmBox(t("empty_q"), t("empty_text"), t("start_empty")))) return;
-    draft = JSON.parse(JSON.stringify(OWN_TEMPLATE)); dirty = true; renderScript(); renderFoot();
-    const f = $("[data-line='0']"); if (f) f.focus();
+  return { actor_prompt: draft ? draft.actor_prompt || "" : "", lines, scenes };
+}
+const blankScene = (type) => ({ type, line: null, image_prompt: "", motion_prompt: "", overlay: "", duration: 3, meaning: "", emotion: "", shot: "", cue: "" });
+
+function renderScript() {
+  if (!draft) draft = { actor_prompt: "", lines: [], scenes: [] };
+  const cards = cardsOf(draft);
+  const has = cards.length > 0;
+  const admin = !!(ME && ME.is_admin);
+  const fullText = cards.map((c) => c.text.trim()).filter(Boolean).join("\n");
+  const total = cards.reduce((n, c) => n + (c.text.trim() ? secsOf(c.text) : c.s.type === "broll" ? +c.s.duration || 3 : 0), 0);
+  const planBox = `
+      <textarea id="pasteText" rows="${has ? 5 : 8}" dir="auto" placeholder="${t("paste_ph")}">${has ? esc(fullText) : ""}</textarea>
+      <div class="row"><button class="pill dark" id="planText">${t(has ? "plan_again" : "plan_ai", { n: cr(PRICE().plan || 2) })}</button>
+        <span class="muted" id="pasteLen"></span></div>
+      <p class="muted plan-sub">${t("plan_sub")}</p>`;
+  const card = (c, j) => {
+    const secs = c.text.trim() ? secsOf(c.text) : 0;
+    const long = secs > SCENE_SECS[c.s.type];
+    const silent = c.s.type === "broll" && !c.text.trim();
+    return `<div class="scene-card ${c.s.type}" data-card="${j}">
+      <div class="sc-top"><span class="n">${j + 1}</span>
+        <div class="seg" role="radiogroup" aria-label="${t("scene_type")}">
+          <button role="radio" aria-checked="${c.s.type === "talking"}" data-type="${j}" data-v="talking">${t("blk_talking")}</button>
+          <button role="radio" aria-checked="${c.s.type === "broll"}" data-type="${j}" data-v="broll">${t("blk_broll")}</button></div>
+        <span class="spacer"></span>
+        <span class="muted secs ${long ? "warn" : ""}">${silent ? "" : secs ? `≈ ${secs} s` : ""}</span>
+        <button class="icon-btn" data-mv="${j}" data-d="-1" ${j === 0 ? "disabled" : ""} title="${t("move_up")}" aria-label="${t("move_up")}">↑</button>
+        <button class="icon-btn" data-mv="${j}" data-d="1" ${j === cards.length - 1 ? "disabled" : ""} title="${t("move_down")}" aria-label="${t("move_down")}">↓</button>
+        <button class="icon-btn" data-del="${j}" title="${t("delete_scene")}" aria-label="${t("delete_scene")} ${j + 1}">✕</button></div>
+      <label class="sr-only" for="say${j}">${t("sc_words")}</label>
+      <textarea id="say${j}" class="derja" data-say="${j}" rows="2" dir="auto" placeholder="${t(c.s.type === "talking" ? "sc_words_ph" : "sc_voiceover_ph")}">${esc(c.text)}</textarea>
+      ${long ? `<p class="warn small">${t("sc_too_long", { n: SCENE_SECS[c.s.type] })}</p>` : ""}
+      <div class="sc-row">
+        <label class="sc-label">${t("on_screen")}<input data-ov="${j}" value="${esc(c.s.overlay)}" placeholder="${t("ov_ph")}" dir="auto"></label>
+        ${silent ? `<label class="sc-label">${t("seconds")}<input data-dur="${j}" type="number" step="0.5" min="1" max="10" value="${c.s.duration ?? 3}"></label>` : ""}
+        <span class="spacer"></span>
+        <button class="link" data-split="${j}" ${c.text.trim().split(/\s+/).length < 4 ? "disabled" : ""}>${t("sc_split")}</button>
+        ${j < cards.length - 1 ? `<button class="link" data-merge="${j}">${t("sc_merge")}</button>` : ""}</div>
+      ${admin ? `<details class="direction"><summary>${t("sc_direction")}</summary>
+        <label>${t("blk_meaning")}<textarea data-f="meaning" data-c="${j}" rows="1" dir="ltr">${esc(c.s.meaning || "")}</textarea></label>
+        <label>${t(c.s.type === "broll" ? "how_moves" : "how_acts")}<textarea data-f="motion_prompt" data-c="${j}" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(c.s.motion_prompt)}</textarea></label>
+        <label>${t("what_we_see")}<textarea data-f="image_prompt" data-c="${j}" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(c.s.image_prompt)}</textarea></label>
+        <div class="two"><label>${t("blk_emotion")}<input data-f="emotion" data-c="${j}" value="${esc(c.s.emotion || "")}" dir="ltr"></label>
+          <label>${t("blk_shot")}<select data-f="shot" data-c="${j}">${["", "medium", "full", "close"].map((v) => `<option value="${v}" ${(c.s.shot || "") === v ? "selected" : ""}>${v ? t("shot_" + v) : t("shot_auto")}</option>`).join("")}</select></label>
+          <label>${t("blk_cue")}<input data-f="cue" data-c="${j}" value="${esc(c.s.cue || "")}" dir="auto"></label></div></details>` : ""}
+    </div>`;
   };
-  if ($("#genScript")) $("#genScript").onclick = quiet(async () => {
-    if (P.script && !(await confirmBox(t("replace_q"), t("replace_text"), t("replace")))) return;
-    await post(`/api/projects/${P.id}/script/generate`); dirty = false; await refresh();
-  });
-  if (!draft) return;
+  $("#body").innerHTML = has ? `
+      <div class="scene-list">${cards.map(card).join("")}</div>
+      <div class="row add-row"><button class="pill ghost sm" data-add="talking">+ ${t("add_talking")}</button>
+        <button class="pill ghost sm" data-add="broll">+ ${t("add_broll")}</button>
+        <span class="spacer"></span><span class="muted">${t("sc_total", { n: cards.length, s: total })}</span></div>
+      ${admin ? `<details class="direction"><summary>${t("actor_desc")}</summary><textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></details>` : ""}
+      <details class="paste replan"><summary><b>${t("replan_title")}</b> <span class="muted">${t("replan_sub")}</span></summary>${planBox}</details>`
+    : `<div class="paste first">${planBox}</div>`;
+
+  // every change goes through the cards, then back into the draft
+  const commit = (list, again = true) => {
+    draft = fromCards(list); dirty = true;
+    if (again) { renderScript(); } renderFoot();
+  };
   const paste = $("#pasteText"), len = $("#pasteLen");
-  // a rough length while typing, the same rule as the server (about 2.6 words a second)
-  paste.oninput = () => {
-    const s = Math.round(paste.value.trim().split(/\s+/).filter(Boolean).length / 2.6);
-    len.textContent = s ? t("paste_len", { s }) + (s > 35 ? " · " + t("paste_long") : "") : "";
-    len.classList.toggle("warn", s > 35);
+  const showLen = () => {
+    const n = secsOf(paste.value);
+    len.textContent = n ? t("paste_len", { s: n }) + (n > 35 ? " · " + t("paste_long") : "") : "";
+    len.classList.toggle("warn", n > 35);
   };
-  $("#pasteSize").onchange = (e) => { try { localStorage.setItem("pasteSize", e.target.value); } catch (_) {} };
-  if ($("#planText")) $("#planText").onclick = act(async () => {
+  paste.oninput = showLen; showLen();
+  $("#planText").onclick = act(async () => {
     if (!paste.value.trim()) { paste.focus(); return; }
-    const written = draft.lines.some((l) => l.text.trim());
-    if (written && !(await confirmBox(t("replace_q"), t("paste_replace"), t("replace")))) return;
+    if (has && !(await confirmBox(t("replace_q"), t("paste_replace"), t("replace")))) return;
     toast(t("plan_wait"));
     const sc = await api(`/api/projects/${P.id}/script/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value }) });
     draft = { actor_prompt: draft.actor_prompt || "", lines: sc.lines, scenes: sc.scenes };
     dirty = true; renderScript(); renderFoot();
-    toast(t("plan_done", { n: sc.lines.length, s: Math.round(sc.seconds) }));
+    toast(t("plan_done", { n: sc.scenes.length, s: Math.round(sc.seconds) }));
   });
-  $("#splitText").onclick = quiet(async () => {
-    if (!paste.value.trim()) { paste.focus(); return; }
-    const written = draft.lines.some((l) => l.text.trim());
-    if (written && !(await confirmBox(t("replace_q"), t("paste_replace"), t("replace")))) return;
-    const sc = await api(`/api/projects/${P.id}/script/split`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value, size: $("#pasteSize").value }) });
-    draft = { actor_prompt: draft.actor_prompt || "", lines: sc.lines, scenes: sc.scenes };
-    dirty = true; renderScript(); renderFoot();
-    toast(t("paste_done", { n: sc.lines.length, s: Math.round(sc.seconds) }));
-  });
-  const mark = () => { if (!dirty) { dirty = true; renderFoot(); } };
-  const rerender = () => { const open = $(".advanced") && $(".advanced").open; dirty = true; renderScript(); renderFoot(); if ($(".advanced")) $(".advanced").open = open; };
-  $$("[data-k]").forEach((x) => (x.oninput = () => { draft[x.dataset.k] = x.value; mark(); }));
-  $$("[data-line]").forEach((x) => (x.oninput = () => { draft.lines[+x.dataset.line].text = x.value; mark(); }));
-  $$("[data-scene]").forEach((x) => (x.oninput = x.onchange = (e) => {
-    const s = draft.scenes[+x.dataset.scene], f = x.dataset.f;
-    s[f] = f === "line" ? (x.value === "" ? null : +x.value) : f === "duration" ? +x.value : x.value;
-    mark();
-    if (e.type === "change" && (f === "type" || f === "line")) rerender();
+  if (!has) return;
+
+  $$("[data-say]").forEach((x) => (x.oninput = () => {
+    cards[+x.dataset.say].text = x.value; commit(cards, false);
+    const n = secsOf(x.value), sp = x.closest(".scene-card").querySelector(".secs");
+    if (sp) sp.textContent = n ? `≈ ${n} s` : "";
   }));
-  $$("[data-del-line]").forEach((b) => (b.onclick = () => {
-    const i = +b.dataset.delLine; draft.lines.splice(i, 1);
-    draft.scenes = draft.scenes.filter((s) => !(s.type === "talking" && s.line === i));
-    draft.scenes.forEach((s) => { if (s.line === i) s.line = null; else if (s.line > i) s.line--; });
-    rerender();
+  $$("[data-ov]").forEach((x) => (x.oninput = () => { cards[+x.dataset.ov].s.overlay = x.value; commit(cards, false); }));
+  $$("[data-dur]").forEach((x) => (x.oninput = () => { cards[+x.dataset.dur].s.duration = +x.value || 3; commit(cards, false); }));
+  $$("[data-f]").forEach((x) => (x.oninput = x.onchange = () => { cards[+x.dataset.c].s[x.dataset.f] = x.value; commit(cards, false); }));
+  $$("[data-k]").forEach((x) => (x.oninput = () => { draft.actor_prompt = x.value; dirty = true; renderFoot(); }));
+  $$("[data-type]").forEach((b) => (b.onclick = () => {
+    const c = cards[+b.dataset.type]; if (c.s.type === b.dataset.v) return;
+    c.s.type = b.dataset.v; c.s.image_prompt = ""; c.s.motion_prompt = ""; c.s.shot = "";   // a new kind of shot: our defaults
+    commit(cards);
   }));
-  $$("[data-del-scene]").forEach((b) => (b.onclick = () => { draft.scenes.splice(+b.dataset.delScene, 1); rerender(); }));
-  $$("[data-up]").forEach((b) => (b.onclick = () => { const j = +b.dataset.up; [draft.scenes[j - 1], draft.scenes[j]] = [draft.scenes[j], draft.scenes[j - 1]]; rerender(); }));
-  $("#addLine").onclick = () => {
-    draft.lines.push({ text: "" });
-    draft.scenes.push({ type: "talking", line: draft.lines.length - 1, image_prompt: "", motion_prompt: "", overlay: "", duration: 3 });
-    rerender(); const inp = $(`[data-line='${draft.lines.length - 1}']`); if (inp) inp.focus();
-  };
-  $("#addScene").onclick = () => {
-    draft.scenes.push({ type: "broll", line: null, image_prompt: "", motion_prompt: "", overlay: "", duration: 3 });
-    rerender();
-  };
+  $$("[data-mv]").forEach((b) => (b.onclick = () => {
+    const j = +b.dataset.mv, k = j + +b.dataset.d;
+    [cards[j], cards[k]] = [cards[k], cards[j]]; commit(cards);
+  }));
+  $$("[data-del]").forEach((b) => (b.onclick = () => { cards.splice(+b.dataset.del, 1); commit(cards); }));
+  $$("[data-add]").forEach((b) => (b.onclick = () => {
+    cards.push({ s: blankScene(b.dataset.add), text: "" }); commit(cards);
+    const f = $(`[data-say='${cards.length - 1}']`); if (f) f.focus();
+  }));
+  // split where the cursor is (or at the sentence nearest the middle), merge with the next scene
+  $$("[data-split]").forEach((b) => (b.onclick = () => {
+    const j = +b.dataset.split, c = cards[j], ta = $(`[data-say='${j}']`), txt = c.text;
+    let at = ta && ta.dataset.cur ? +ta.dataset.cur : -1;
+    if (!(at > 0 && at < txt.length)) {
+      const marks = [...txt.matchAll(/[.!?؟,،;:]\s/g)].map((m) => m.index + 1);
+      const spaces = [...txt.matchAll(/\s/g)].map((m) => m.index);
+      const pool = marks.length ? marks : spaces;
+      at = pool.reduce((best, k) => (Math.abs(k - txt.length / 2) < Math.abs(best - txt.length / 2) ? k : best), pool[0] || 0);
+    }
+    const a = txt.slice(0, at).trim().replace(/[\s,،;:]+$/, ""), z = txt.slice(at).trim();
+    if (!a || !z) return;
+    const second = { ...c.s, image_prompt: "", overlay: "", cue: "" };
+    if (c.s.cue && z.toLowerCase().includes(c.s.cue.toLowerCase())) { second.overlay = c.s.overlay; second.cue = c.s.cue; c.s.overlay = ""; c.s.cue = ""; }
+    c.text = a; cards.splice(j + 1, 0, { s: second, text: z }); commit(cards);
+  }));
+  $$("[data-say]").forEach((ta) => { ta.onkeyup = ta.onclick = ta.onselect = () => { ta.dataset.cur = ta.selectionStart; }; });
+  $$("[data-merge]").forEach((b) => (b.onclick = () => {
+    const j = +b.dataset.merge, c = cards[j], n = cards[j + 1];
+    c.text = [c.text.trim(), n.text.trim()].filter(Boolean).join(" ");
+    if (!c.s.overlay && n.s.overlay) { c.s.overlay = n.s.overlay; c.s.cue = n.s.cue; }
+    cards.splice(j + 1, 1); commit(cards);
+  }));
 }
 
 async function saveScript() {

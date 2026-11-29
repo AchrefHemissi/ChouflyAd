@@ -99,12 +99,13 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
 
 - **Voice:** quiet room (a closet full of clothes is perfect), phone/mic ~20 cm away, read like a real ad with energy.
   The actor's face and body follow the energy of your voice: a flat reading gives a flat actor.
-- **Paste your whole text** at the top of the Script step and press *Plan the scenes with AI* (2 credits). The AI
-  understands the Derja, groups it into **blocks**: consecutive talking sentences stay in one lip-sync clip (up to
-  ~12 s), product details become product shots with the voice over them (no lip-sync, cheaper). For each block it
-  writes in English what is said, the tone, one gesture, the starting pose and the framing, and puts prices on screen
-  on the word they are said. Your words never change. Check the storyboard under each line, then save.
-  *Cut into scenes* (free) still cuts the text without AI.
+- **Paste your whole text** in the Script step and press *Plan the scenes with AI* (2 credits). The AI
+  understands the Derja and cuts it into **scenes**: consecutive talking sentences stay in one lip-sync clip (up to
+  ~12 s), product details become product shots with the voice over them (no lip-sync, cheaper). Your words never
+  change. Then shape the flow on the scene cards: edit the words, switch a scene between *To the camera* and
+  *Product shot*, move, split, merge, add or delete scenes, set the on-screen text.
+  How each scene is directed (English meaning, tone, gesture, pose, framing) is not shown to customers;
+  admins see it under *Direction (admin)* on each card.
 - **Choose the voice by ear:** the Voice step lists every voice with its free ElevenLabs sample (▶). Listening costs
   nothing. Recording is free too: a take is converted (and paid) only when you press *Keep and convert*.
 - **Record block by block.** Same place, same phone distance, same energy: press *Hear the end of the block before*
