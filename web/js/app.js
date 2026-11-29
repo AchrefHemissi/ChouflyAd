@@ -844,8 +844,7 @@ function renderAd(fromPoll = false) {
     if (recorder) recorder.stop();
     m.dataset.pid = P.id; m.dataset.step = String(step); m.dataset.studio = String(studio);
     if (studio) {
-      m.innerHTML = `<div class="studio">
-        <nav class="rail" id="rail" aria-label="${t("steps")}"></nav>
+      m.innerHTML = `<nav class="steps" id="steps" aria-label="${t("steps")}"></nav><div class="studio">
         <section class="stage" id="stage" aria-live="polite"></section>
         <aside class="insp" id="card"><div class="insp-head"><h1>${t("title_" + STEP_KEYS[step])}</h1><p>${t("intro_" + STEP_KEYS[step])}</p></div>
           <div class="insp-body" id="body"></div><div class="insp-foot card-foot" id="foot"></div></aside>
@@ -861,8 +860,7 @@ function renderAd(fromPoll = false) {
     fromPoll = false;
     window.scrollTo({ top: 0 });
   }
-  if (studio) drawRail(done, busy);
-  else $("#steps").innerHTML = STEP_KEYS.map((k, i) =>
+  $("#steps").innerHTML = STEP_KEYS.map((k, i) =>
     `<button class="st ${done[i] ? "done" : ""} ${i === step ? "now" : ""} ${busy[i] ? "busy" : ""}" data-go="${i}" ${reachable(i) ? "" : "disabled"}>
       <span class="n">${done[i] ? "✓" : i + 1}</span><span class="l">${t("step_" + k)}</span></button>`).join("");
   $$("[data-go]").forEach((b) => (b.onclick = () => leaveTo(+b.dataset.go)));
@@ -879,10 +877,6 @@ function renderAd(fromPoll = false) {
 // in the middle, the tool's settings on the right, every scene on a timeline at the bottom. The chosen scene
 // is the same for every tool, so "re-record scene 2" then "redo scene 2's picture" is two clicks.
 const STUDIO_KEYS = ["script", "voice", "actor", "place", "scenes"];
-const RAIL_ICON = { product: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>', script: '<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4M9.5 12h5M9.5 15.5h5"/>',
-  voice: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>', actor: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20.5a7 7 0 0 1 14 0"/>',
-  place: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>', scenes: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17M8 5l2 4M13 5l2 4"/>',
-  video: '<rect x="3.5" y="6" width="12" height="12" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3z"/>' };
 // the scenes the studio shows: the unsaved draft while on Script, the saved ones elsewhere
 const studioScenes = () => (STEP_KEYS[step] === "script" && draft ? draft : P.script) || { lines: [], scenes: [] };
 function inStudio() {
@@ -907,12 +901,6 @@ async function leaveTo(i) {
   if (i === step) return;
   if (STEP_KEYS[step] === "script" && dirty && !(await saveScript())) return;
   goStep(i);
-}
-function drawRail(done, busy) {
-  $("#rail").innerHTML = STEP_KEYS.map((k, i) => `<button class="rail-btn ${i === step ? "now" : ""} ${done[i] ? "done" : ""} ${busy[i] ? "busy" : ""}" data-go="${i}" ${reachable(i) ? "" : "disabled"}
-      ${i === step ? 'aria-current="step"' : ""} title="${t("step_" + k)}">
-      <span class="rail-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RAIL_ICON[k]}</svg>
-        ${done[i] ? `<span class="rail-done">${CHECK_SM}</span>` : ""}</span><span class="rail-l">${t("step_" + k)}</span></button>`).join("");
 }
 function drawStudio() {
   const sc = studioScenes(), S = sc.scenes, L = sc.lines;

@@ -764,8 +764,8 @@ html[data-motion=off] .tl-run{animation:none}
    rail | stage | settings, the timeline under the stage and the settings. Fills the window; only the settings
    panel scrolls. Below 760 px wide the steps go back to plain pages. */
 main.ad.studio-on{max-width:none;padding:0 18px 14px}
-.studio{display:grid;grid-template-columns:78px minmax(280px,1fr) minmax(360px,440px);grid-template-rows:minmax(0,1fr) auto;
-  grid-template-areas:"rail stage insp" "rail tl insp";gap:14px;height:calc(100vh - 64px);min-height:560px}
+.studio{display:grid;grid-template-columns:minmax(280px,1fr) minmax(360px,440px);grid-template-rows:minmax(0,1fr) auto;
+  grid-template-areas:"stage insp" "tl insp";gap:14px;height:calc(100vh - 64px);min-height:560px}
 .rail{grid-area:rail;display:flex;flex-direction:column;gap:4px;padding:8px 6px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-card);overflow-y:auto}
 .rail-btn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px 8px;border:0;border-radius:var(--r-btn);background:transparent;color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer;line-height:1.15;text-align:center}
 .rail-btn:hover:not(:disabled){background:var(--hover);color:var(--ink)}
@@ -820,10 +820,11 @@ main.ad.studio-on{max-width:none;padding:0 18px 14px}
 .insp details.rec-tips summary{cursor:pointer;font-weight:500}
 .insp .formats{flex-wrap:wrap}
 @media (max-width:1100px){
-  .studio{grid-template-columns:70px minmax(0,1fr) minmax(320px,380px)}
+  .studio{grid-template-columns:minmax(0,1fr) minmax(320px,380px)}
 }
 .insp .scene.open .media{display:none}
-.studio{height:calc(100vh - 84px)}
+.studio{height:calc(100vh - 140px)}
+main.ad.studio-on .steps{margin:4px 0 14px}
 .insp .say{font-size:19px;line-height:1.55}
 .insp .scene-card .sc-top{flex-wrap:wrap;row-gap:10px}
 .insp .scene-card .sc-top .seg{order:9;flex:1 1 100%}
