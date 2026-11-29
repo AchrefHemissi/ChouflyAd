@@ -838,10 +838,20 @@ function renderAd(fromPoll = false) {
   }
   if (document.activeElement !== $("#adName")) $("#adName").value = P.name;
 
-  if (m.dataset.pid !== P.id || m.dataset.step !== String(step)) {
+  const studio = inStudio();
+  m.classList.toggle("studio-on", studio);
+  if (m.dataset.pid !== P.id || m.dataset.step !== String(step) || m.dataset.studio !== String(studio)) {
     if (recorder) recorder.stop();
-    m.dataset.pid = P.id; m.dataset.step = String(step);
-    m.innerHTML = `<nav class="steps" id="steps" aria-label="${t("steps")}"></nav>
+    m.dataset.pid = P.id; m.dataset.step = String(step); m.dataset.studio = String(studio);
+    if (studio) {
+      m.innerHTML = `<div class="studio">
+        <nav class="rail" id="rail" aria-label="${t("steps")}"></nav>
+        <section class="stage" id="stage" aria-live="polite"></section>
+        <aside class="insp" id="card"><div class="insp-head"><h1>${t("title_" + STEP_KEYS[step])}</h1><p>${t("intro_" + STEP_KEYS[step])}</p></div>
+          <div class="insp-body" id="body"></div><div class="insp-foot card-foot" id="foot"></div></aside>
+        <div class="tlbar" id="tlbar"></div>
+      </div>`;
+    } else m.innerHTML = `<nav class="steps" id="steps" aria-label="${t("steps")}"></nav>
       <section class="card tint-${STEP_TINT[step]}" id="card">
         <div class="card-head">
           <h1>${t("title_" + STEP_KEYS[step])}</h1><p>${t("intro_" + STEP_KEYS[step])}</p></div>
@@ -851,16 +861,114 @@ function renderAd(fromPoll = false) {
     fromPoll = false;
     window.scrollTo({ top: 0 });
   }
-  $("#steps").innerHTML = STEP_KEYS.map((k, i) =>
+  if (studio) drawRail(done, busy);
+  else $("#steps").innerHTML = STEP_KEYS.map((k, i) =>
     `<button class="st ${done[i] ? "done" : ""} ${i === step ? "now" : ""} ${busy[i] ? "busy" : ""}" data-go="${i}" ${reachable(i) ? "" : "disabled"}>
       <span class="n">${done[i] ? "✓" : i + 1}</span><span class="l">${t("step_" + k)}</span></button>`).join("");
-  $$("[data-go]").forEach((b) => (b.onclick = () => goStep(+b.dataset.go)));
+  $$("[data-go]").forEach((b) => (b.onclick = () => leaveTo(+b.dataset.go)));
 
   const renderers = [renderProduct, renderScript, renderVoice, renderActor, renderPlace, renderScenes, renderVideo];
   const skip = (step === 0 && fromPoll) || (step === 1 && fromPoll && dirty) || (step === 2 && recorder);
   if (!skip) renderers[step]();
   renderFoot();
+  if (studio) drawStudio();
 }
+
+// ------------------------------------------------------------------ the studio
+// Script, Voice, Actors, Places and Scenes share one screen: the tools on the left, the chosen scene playing
+// in the middle, the tool's settings on the right, every scene on a timeline at the bottom. The chosen scene
+// is the same for every tool, so "re-record scene 2" then "redo scene 2's picture" is two clicks.
+const STUDIO_KEYS = ["script", "voice", "actor", "place", "scenes"];
+const RAIL_ICON = { product: '<path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/>', script: '<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4M9.5 12h5M9.5 15.5h5"/>',
+  voice: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>', actor: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20.5a7 7 0 0 1 14 0"/>',
+  place: '<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>', scenes: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17M8 5l2 4M13 5l2 4"/>',
+  video: '<rect x="3.5" y="6" width="12" height="12" rx="2"/><path d="M15.5 10.5l5-3v9l-5-3z"/>' };
+// the scenes the studio shows: the unsaved draft while on Script, the saved ones elsewhere
+const studioScenes = () => (STEP_KEYS[step] === "script" && draft ? draft : P.script) || { lines: [], scenes: [] };
+function inStudio() {
+  if (!P || !STUDIO_KEYS.includes(STEP_KEYS[step]) || innerWidth < 760) return false;
+  return studioScenes().scenes.length > 0;
+}
+function studioCur(n) {
+  const v = +(sessionStorage.getItem("scene_open_" + P.id) || 0) || 0;
+  return Math.min(Math.max(0, v), Math.max(0, n - 1));
+}
+function studioGo(j, focus) {
+  const S = studioScenes().scenes;
+  if (j < 0 || j >= S.length || j === studioCur(S.length)) return;
+  sessionStorage.setItem("scene_open_" + P.id, String(j));
+  renderAd();
+  const seg = $(`[data-seg="${j}"]`);
+  const still = document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (seg) { seg.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "nearest", inline: "nearest" }); if (focus) seg.focus({ preventScroll: true }); }
+}
+// leaving Script with unsaved changes saves them first, so every tool works on the same scenes
+async function leaveTo(i) {
+  if (i === step) return;
+  if (STEP_KEYS[step] === "script" && dirty && !(await saveScript())) return;
+  goStep(i);
+}
+function drawRail(done, busy) {
+  $("#rail").innerHTML = STEP_KEYS.map((k, i) => `<button class="rail-btn ${i === step ? "now" : ""} ${done[i] ? "done" : ""} ${busy[i] ? "busy" : ""}" data-go="${i}" ${reachable(i) ? "" : "disabled"}
+      ${i === step ? 'aria-current="step"' : ""} title="${t("step_" + k)}">
+      <span class="rail-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RAIL_ICON[k]}</svg>
+        ${done[i] ? `<span class="rail-done">${CHECK_SM}</span>` : ""}</span><span class="rail-l">${t("step_" + k)}</span></button>`).join("");
+}
+function drawStudio() {
+  const sc = studioScenes(), S = sc.scenes, L = sc.lines;
+  const cur = studioCur(S.length), s = S[cur];
+  const line = s && s.line != null ? L[s.line] : null;
+  const words = line ? line.text : "";
+  const secs = (j) => { const x = S[j], l = x.line != null ? L[x.line] : null;
+    return Math.max(1, Math.round((l && l.duration) || (l && l.text.trim() ? secsOf(l.text) : 0) || x.duration || 3)); };
+  // the stage: the clip if there is one, else the picture, else what it will start from
+  const media = s.clip ? { kind: "video", src: file(s.clip) } : s.image ? { kind: "img", src: file(s.image) }
+    : s.type === "talking" && P.actor.image ? { kind: "img", src: file(P.actor.image), hint: true }
+    : P.photos[0] ? { kind: "img", src: file(P.photos[0]), hint: true } : null;
+  const sig = [P.id, cur, media && media.src, s.overlay, words, S.length].join("|");
+  const st = $("#stage");
+  if (st && st.dataset.sig !== sig) {                      // a refresh while a job runs keeps the clip playing
+    st.dataset.sig = sig;
+    st.innerHTML = `<div class="stage-head"><b>${t("scene_n_of", { n: cur + 1, m: S.length })}</b>
+        <span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span><span class="spacer"></span>
+        <button class="icon-btn" data-stage-go="-1" ${cur === 0 ? "disabled" : ""} aria-label="${t("prev_scene")}">‹</button>
+        <button class="icon-btn" data-stage-go="1" ${cur === S.length - 1 ? "disabled" : ""} aria-label="${t("next_scene")}">›</button></div>
+      <div class="phone">
+        ${media ? media.kind === "video" ? `<video src="${media.src}" controls playsinline preload="metadata"></video>` : `<img src="${media.src}" alt="" class="${media.hint ? "hint" : ""}">` : `<span class="phone-empty">${t("image")}</span>`}
+        ${media && media.hint ? `<span class="phone-note">${t("stage_not_made")}</span>` : ""}
+        ${s.overlay ? `<span class="phone-ov">${esc(s.overlay)}</span>` : ""}
+        ${words && !s.clip ? `<span class="phone-words" dir="auto">${esc(words.length > 90 ? words.slice(0, 90) + "…" : words)}</span>` : ""}
+      </div>`;
+    $$("[data-stage-go]").forEach((b) => (b.onclick = () => studioGo(cur + +b.dataset.stageGo)));
+  }
+  // the timeline: as wide as the seconds, the open scene marked, what this tool still needs shown as dashed
+  const todo = (j) => { const x = S[j], l = x.line != null ? L[x.line] : null;
+    return STEP_KEYS[step] === "voice" ? !!(l && !l.converted) : STEP_KEYS[step] === "scenes" ? !x.clip : false; };
+  const starts = S.reduce((a, _, j) => (a.push(j ? a[j - 1] + secs(j - 1) : 0), a), []);
+  const total = starts[S.length - 1] + secs(S.length - 1);
+  const clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+  const scroll = $("#tl") ? $("#tl").scrollLeft : 0;
+  $("#tlbar").innerHTML = `<div class="tl" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
+      <div class="tl-track">${S.map((x, j) => {
+        const l = x.line != null ? L[x.line] : null;
+        const bad = x.st_image === "error" || x.st_clip === "error" || x.err || (l && l.st === "error");
+        const run = x.st_image === "running" || x.st_clip === "running" || (l && l.st === "running");
+        return `<button class="tl-seg ${j === cur ? "on" : ""} ${x.image ? "has-pic" : ""} ${bad ? "error" : ""} ${todo(j) ? "todo" : ""}" role="option" aria-selected="${j === cur}" data-seg="${j}"
+            style="--d:${secs(j)};${x.image ? `background-image:url('${file(x.image)}')` : ""}" aria-label="${t("scene")} ${j + 1}, ${x.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s">
+          <span class="tl-n">${j + 1}</span><span class="tl-kind">${x.type === "talking" ? ICON_MIC : ICON_TAG}</span>
+          ${x.image ? "" : `<span class="tl-empty" dir="auto">${esc((l ? l.text : "").slice(0, 46))}</span>`}
+          <span class="tl-foot"><span>${secs(j)} s</span>${run ? `<span class="tl-run" aria-label="${t("working")}"></span>` : x.clip ? `<span class="tl-clip">${ICON_PLAY}</span>` : ""}</span></button>`;
+      }).join("")}</div>
+      <div class="tl-times" aria-hidden="true">${S.map((_, j) => `<span style="--d:${secs(j)}">${clock(starts[j])}${j === S.length - 1 ? `<em class="tl-end">${clock(total)}</em>` : ""}</span>`).join("")}</div></div>`;
+  $("#tl").scrollLeft = scroll;
+  $$("[data-seg]").forEach((b) => (b.onclick = () => studioGo(+b.dataset.seg)));
+  $("#tl").onkeydown = (e) => {
+    const rtl = document.dir === "rtl";
+    if (e.key === "ArrowRight") { e.preventDefault(); studioGo(cur + (rtl ? -1 : 1), true); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); studioGo(cur + (rtl ? 1 : -1), true); }
+  };
+}
+addEventListener("resize", () => { if (P && STUDIO_KEYS.includes(STEP_KEYS[step]) && $("#main").dataset.studio !== String(inStudio())) renderAd(); });
 
 function renderFoot() {
   if (!$("#foot")) return;
@@ -873,7 +981,7 @@ function renderFoot() {
     <span class="foot-hint">${!canNext && !last ? t("hint_" + STEP_KEYS[step]) : ""}</span>
     ${last ? `<button class="pill ghost" id="toHome">${t("my_ads")}</button>`
       : `<button class="pill dark" id="next" ${canNext ? "" : "disabled"}>${isScript && dirty ? t("save_continue") : isPlace && !adPlaces().length ? t("pl_skip") : t("continue")}</button>`}`;
-  if ($("#prev")) $("#prev").onclick = () => goStep(step - 1);
+  if ($("#prev")) $("#prev").onclick = () => leaveTo(step - 1);
   if ($("#toHome")) $("#toHome").onclick = goHome;
   if ($("#next")) $("#next").onclick = quiet(async () => {
     if (isScript && dirty && !(await saveScript())) return;
@@ -970,6 +1078,8 @@ const CAMERAS = ["", "static", "slow push-in", "slow pull-out", "slow orbit", "s
 function renderScript() {
   if (!draft) draft = { actor_prompt: "", lines: [], scenes: [] };
   const cards = cardsOf(draft);
+  const cur = studioCur(cards.length);
+  const pick = (j) => sessionStorage.setItem("scene_open_" + P.id, String(Math.max(0, j)));
   const has = cards.length > 0;
   const admin = !!(ME && ME.is_admin);
   const total = cards.reduce((n, c) => n + (c.text.trim() ? secsOf(c.text) : c.s.type === "broll" ? +c.s.duration || 3 : 0), 0);
@@ -1020,7 +1130,7 @@ function renderScript() {
   };
   $("#body").innerHTML = has ? `
       <div class="new-script"><button class="pill ghost sm" id="newScript">${t("new_script")}</button></div>
-      <div class="scene-list">${cards.map(card).join("")}</div>
+      <div class="scene-list">${inStudio() ? card(cards[cur], cur) : cards.map(card).join("")}</div>
       <div class="row add-row"><button class="pill ghost sm" data-add="talking">+ ${t("add_talking")}</button>
         <button class="pill ghost sm" data-add="broll">+ ${t("add_broll")}</button>
         <span class="spacer"></span><span class="muted">${t("sc_total", { n: cards.length, s: total })}</span></div>
@@ -1034,12 +1144,13 @@ function renderScript() {
   // every change goes through the cards, then back into the draft
   const commit = (list, again = true) => {
     draft = fromCards(list); dirty = true;
-    if (again) { renderScript(); } renderFoot();
+    if (again) { renderAd(); return; }          // the studio redraws the timeline and the preview too
+    renderFoot(); if (inStudio()) drawStudio();
   };
   if ($("#newScript")) $("#newScript").onclick = async () => {
     if (!(await confirmBox(t("new_script_q"), t("new_script_text"), t("new_script_ok")))) return;
     draft = { actor_prompt: draft.actor_prompt || "", lines: [], scenes: [] }; dirty = true;
-    renderScript(); renderFoot(); const f = $("#pasteText"); if (f) f.focus();
+    renderAd(); const f = $("#pasteText"); if (f) f.focus();
   };
   $$("[data-fmt]").forEach((b) => (b.onclick = quiet(async () => {
     if (b.dataset.fmt === (P.format || "auto")) return;
@@ -1054,7 +1165,7 @@ function renderScript() {
       toast(t("plan_wait"));
       const sc = await api(`/api/projects/${P.id}/script/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value }) });
       draft = { actor_prompt: draft.actor_prompt || "", lines: sc.lines, scenes: sc.scenes };
-      dirty = true; renderScript(); renderFoot();
+      dirty = true; pick(0); renderAd();
       toast(t("plan_done", { n: sc.scenes.length, s: Math.round(sc.seconds) }));
     });
   }
@@ -1077,11 +1188,11 @@ function renderScript() {
   }));
   $$("[data-mv]").forEach((b) => (b.onclick = () => {
     const j = +b.dataset.mv, k = j + +b.dataset.d;
-    [cards[j], cards[k]] = [cards[k], cards[j]]; commit(cards);
+    [cards[j], cards[k]] = [cards[k], cards[j]]; pick(k); commit(cards);
   }));
-  $$("[data-del]").forEach((b) => (b.onclick = () => { cards.splice(+b.dataset.del, 1); commit(cards); }));
+  $$("[data-del]").forEach((b) => (b.onclick = () => { const j = +b.dataset.del; cards.splice(j, 1); pick(Math.min(j, cards.length - 1)); commit(cards); }));
   $$("[data-add]").forEach((b) => (b.onclick = () => {
-    cards.push({ s: blankScene(b.dataset.add), text: "" }); commit(cards);
+    cards.push({ s: blankScene(b.dataset.add), text: "" }); pick(cards.length - 1); commit(cards);
     const f = $(`[data-say='${cards.length - 1}']`); if (f) f.focus();
   }));
   // split where the cursor is (or at the sentence nearest the middle), merge with the next scene
@@ -1125,14 +1236,17 @@ async function saveScript() {
 // ------------------------------------------------------------------ 3 · voice
 async function renderVoice() {
   const L = P.script.lines;
+  const studioOn = inStudio();
+  const curLine = studioOn ? P.script.scenes[studioCur(P.script.scenes.length)].line : null;
   $("#body").innerHTML = `
     <section class="voice-choose" aria-labelledby="vcTitle">
       <h3 id="vcTitle">${t("vc_title")}</h3><p class="muted">${t("vc_sub")}</p>
       <div class="voice-grid" id="voiceGrid" role="radiogroup" aria-labelledby="vcTitle"><span class="muted">${t("loading")}</span></div>
     </section>
     <h3 class="rec-title">${t("rec_title")}</h3>
-    <div class="rec-tips"><b>${t("tips_title")}</b><ul><li>${t("tip_place")}</li><li>${t("tip_tone")}</li><li>${t("tip_hands")}</li></ul></div>
-    <div class="prompts">${L.map((l, i) => `<div class="prompt ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
+    ${studioOn ? `<details class="rec-tips"><summary>${t("tips_title")}</summary>` : `<div class="rec-tips"><b>${t("tips_title")}</b>`}<ul><li>${t("tip_place")}</li><li>${t("tip_tone")}</li><li>${t("tip_hands")}</li></ul>${studioOn ? "</details>" : "</div>"}
+    ${studioOn && curLine == null ? `<p class="muted">${t("no_words_scene")}</p>` : ""}
+    <div class="prompts">${L.map((l, i) => studioOn && i !== curLine ? "" : `<div class="prompt ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
       <div class="p-top"><span class="n">${i + 1}</span>${blockKind(i)}${badge(l.st)}</div>
       <p class="say" dir="auto">${esc(l.text)}</p>
       <div class="p-row">
@@ -1322,7 +1436,11 @@ async function renderPlace() {
           const k = inAd(x);
           return castCard(x, "places", { bare: true, sel: k >= 0, attrs: k >= 0 ? `data-rm-place="${k}"` : `data-use-place="${x.id}"` });
         }).join("")}</div>${!list.length && !gone.length ? `<div class="empty">${t("pick_empty_place")}</div>` : ""}</section>
-      ${pls.length && S.length ? `<section class="cast-sec"><h3>${t("pl_per_scene")}</h3><p class="muted small">${t(pls.length > 1 ? "pl_per_scene_sub" : "pl_per_scene_one")}</p>
+      ${pls.length > 1 && S.length && inStudio() ? (() => { const j = studioCur(S.length), sc = S[j];
+        const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
+        return `<section class="cast-sec"><h3>${t("pl_this_scene", { n: j + 1 })}</h3><div class="shot-places" role="radiogroup" aria-label="${t("scene")} ${j + 1}">${pls.map((x, i) =>
+          `<button class="chip ${i === k ? "on" : ""}" role="radio" aria-checked="${i === k}" data-sp="${j}" data-k="${i}">${esc(castName(meta(x), "places"))}</button>`).join("")}</div></section>`; })() : ""}
+      ${pls.length && S.length && !inStudio() ? `<section class="cast-sec"><h3>${t("pl_per_scene")}</h3><p class="muted small">${t(pls.length > 1 ? "pl_per_scene_sub" : "pl_per_scene_one")}</p>
         <div class="board-strip">${S.map((sc, j) => {
           const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
           const words = sc.line != null && L[sc.line] ? L[sc.line].text : "";
@@ -1372,8 +1490,7 @@ function renderScenes() {
   const starts = S.reduce((a, _, j) => (a.push(j ? a[j - 1] + secs(j - 1) : 0), a), []);
   const total = S.length ? starts[S.length - 1] + secs(S.length - 1) : 0;
   const clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
-  const key = "scene_open_" + P.id;
-  let cur = Math.min(Math.max(0, +(sessionStorage.getItem(key) || 0) || 0), Math.max(0, S.length - 1));
+  const cur = studioCur(S.length);
   const scene = (j) => {
       const s = S[j];
       const line = s.line !== null ? L[s.line] : null;
@@ -1408,19 +1525,7 @@ function renderScenes() {
         <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? `${t("make_n_clips", { n: missingClip })}<span class="btn-price">${cr(clipCost)}</span>` : t("all_clips_done")}</button></div>
     </div>
     <p class="muted">${phase === 1 ? t("check_product") : t("clips_slow")}</p>
-    <div class="tl" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
-      <div class="tl-track">${S.map((s, j) => {
-        const st = (s.st_image === "error" || s.st_clip === "error" || s.err) ? "error" : (s.st_image === "running" || s.st_clip === "running") ? "running" : "";
-        const pic = s.image ? `style="--d:${secs(j)};background-image:url('${file(s.image)}')"` : `style="--d:${secs(j)}"`;
-        return `<button class="tl-seg ${j === cur ? "on" : ""} ${s.image ? "has-pic" : ""} ${st}" role="option" aria-selected="${j === cur}" data-seg="${j}" ${pic}
-            aria-label="${t("scene")} ${j + 1}, ${s.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s">
-          <span class="tl-n">${j + 1}</span><span class="tl-kind" title="${s.type === "talking" ? t("talking") : t("broll")}">${s.type === "talking" ? ICON_MIC : ICON_TAG}</span>
-          ${s.image ? "" : `<span class="tl-empty">${waits(j) ? t("waits_clip", { n: j }) : t("image")}</span>`}
-          <span class="tl-foot"><span>${secs(j)} s</span>${st === "running" ? `<span class="tl-run" aria-label="${t("working")}"></span>` : s.clip ? `<span class="tl-clip" title="${t("clip")}">${ICON_PLAY}</span>` : ""}</span>
-        </button>`;
-      }).join("")}</div>
-      <div class="tl-times" aria-hidden="true">${S.map((s, j) => `<span style="--d:${secs(j)}">${clock(starts[j])}</span>`).join("")}<span class="tl-end">${clock(total)}</span></div>
-    </div>
+    ${inStudio() ? "" : `<div class="tlbar" id="tlbar"></div>`}
     <div class="tl-open">${scene(cur)}</div>`;
   $$("[data-img]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.img}/image`))));
   $$("[data-clip]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.clip}/clip`))));
@@ -1430,19 +1535,8 @@ function renderScenes() {
     if (s.clip && !(await confirmBox(t("pick_q"), t("pick_text"), t("pick_ok")))) return;
     await post(`/api/projects/${P.id}/scenes/${b.dataset.pick}/pick/${b.dataset.k}`); await refresh();
   })));
-  const open = (j, focus) => {
-    if (j < 0 || j >= S.length || j === cur) return;
-    sessionStorage.setItem(key, String(j)); renderScenes();
-    const seg = $(`[data-seg="${j}"]`);
-    if (seg) { seg.scrollIntoView({ behavior: (document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth", block: "nearest", inline: "nearest" }); if (focus) seg.focus({ preventScroll: true }); }
-  };
-  $$("[data-seg]").forEach((b) => (b.onclick = () => open(+b.dataset.seg)));
-  $$("[data-scene-go]").forEach((b) => (b.onclick = () => open(cur + +b.dataset.sceneGo)));
-  $("#tl").onkeydown = (e) => {
-    const rtl = document.dir === "rtl";
-    if (e.key === "ArrowRight") { e.preventDefault(); open(cur + (rtl ? -1 : 1), true); }
-    if (e.key === "ArrowLeft") { e.preventDefault(); open(cur + (rtl ? 1 : -1), true); }
-  };
+  $$("[data-scene-go]").forEach((b) => (b.onclick = () => studioGo(cur + +b.dataset.sceneGo)));
+  if (!inStudio()) drawStudio();                  // on a phone: the same timeline, above the open scene
   $("#allImg").onclick = act(() => post(`/api/projects/${P.id}/images/all`));
   $("#allClip").onclick = act(() => post(`/api/projects/${P.id}/clips/all`));
 }
