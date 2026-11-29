@@ -566,12 +566,13 @@ function renderScript() {
     </div>`;
   };
   $("#body").innerHTML = has ? `
+      <div class="new-script"><button class="pill ghost sm" id="newScript">✎ ${t("new_script")}</button></div>
       <div class="scene-list">${cards.map(card).join("")}</div>
       <div class="row add-row"><button class="pill ghost sm" data-add="talking">+ ${t("add_talking")}</button>
         <button class="pill ghost sm" data-add="broll">+ ${t("add_broll")}</button>
         <span class="spacer"></span><span class="muted">${t("sc_total", { n: cards.length, s: total })}</span></div>
       ${admin ? `<details class="direction"><summary>${t("actor_desc")}</summary><textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></details>` : ""}
-      <div class="row new-script"><button class="link" id="newScript">${t("new_script")}</button></div>`
+`
     : `<div class="paste first">${planBox}</div>`;
 
   // every change goes through the cards, then back into the draft
