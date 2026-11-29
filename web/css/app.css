@@ -479,3 +479,24 @@ main.settings{max-width:860px}
 .new-brand label{display:flex;flex-direction:column;gap:4px}
 .hidden{display:none!important}
 .brand-shown div .link{align-self:flex-start}
+
+/* ---------------------------------------------------------------- my actors / places / brands */
+main.library{max-width:1100px}
+.lib-head{padding:6vh 0 3vh}
+.lib-head h1{font-size:clamp(30px,4vw,44px)}
+.lib-make{background:rgba(255,255,255,.6);border-radius:var(--r-box);padding:18px 20px;margin-bottom:28px;display:flex;flex-direction:column;gap:10px}
+.lib-make h2,.library section>h2{font-size:20px;font-weight:500}
+.lib-make textarea{width:100%}
+.lib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,160px));gap:14px;margin-top:12px}
+.lib-item{margin:0;background:#fff;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.lib-item img{width:100%;aspect-ratio:9/16;object-fit:cover;display:block}
+.lib-item figcaption{padding:8px 10px;font-size:12.5px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.pick-opt.big{width:96px;height:170px}
+.brand-list{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.brand-card{display:flex;gap:16px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
+.brand-logo{width:96px;height:96px;flex:none;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;font-size:34px;color:var(--muted)}
+.brand-logo img{width:100%;height:100%;object-fit:contain}
+.brand-fields{flex:1;display:flex;flex-direction:column;gap:8px}
+.brand-fields input,.brand-fields textarea{width:100%}
+.new-brand.open{display:flex;flex-direction:column;gap:8px}
+.new-brand.open .pill{align-self:flex-start}

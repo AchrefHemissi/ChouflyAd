@@ -106,6 +106,9 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
   *Product shot*, move, split, merge, add or delete scenes, set the on-screen text.
   How each scene is directed (English meaning, tone, gesture, pose, framing) is not shown to customers;
   admins see it under *Direction (admin)* on each card.
+- **My actors, My places, My brands** (left menu): make actors (3 faces to choose from, or a real person's photo
+  with their consent), filming places (3 to choose from) and brands (name, description, logo) once, outside any ad.
+  In an ad, each is one click and free: the Actor step lists your actors and places, the Product step your brands.
 - **Brands:** on the Product step, save a brand once (name, what it sells and its tone, logo) and pick it in any ad.
   The scenario reads its description; the end card shows its logo.
 - **Choices made once per ad:** the actor's face (3 to choose from) and the place (3 to choose from, Actor step).
