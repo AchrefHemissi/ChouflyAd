@@ -848,7 +848,7 @@ function renderAd(fromPoll = false) {
         <section class="stage" id="stage" aria-live="polite"></section>
         <aside class="insp" id="card"><div class="insp-head"><h1>${t("title_" + STEP_KEYS[step])}</h1><p>${t("intro_" + STEP_KEYS[step])}</p></div>
           <div class="insp-body" id="body"></div><div class="insp-foot card-foot" id="foot"></div></aside>
-        <div class="tlbar" id="tlbar"></div>
+        <div class="tlbar" id="tlbar"><div class="adbar" id="adbar"></div><div id="tlwrap"></div></div>
       </div>`;
     } else m.innerHTML = `<nav class="steps" id="steps" aria-label="${t("steps")}"></nav>
       <section class="card tint-${STEP_TINT[step]}" id="card">
@@ -870,7 +870,30 @@ function renderAd(fromPoll = false) {
   if (!skip) renderers[step]();
   renderFoot();
   if (studio) drawStudio();
+  if (SHEET && $("#sheet").open && !recorder) SHEET.draw($("#sheetBody"));
 }
+
+// ------------------------------------------------------------------ the whole-ad bar and its window
+// In the studio the right panel only shows the chosen scene. What concerns the whole ad (a new script, the
+// voice, recording in one take, the actor, the places, "create all") sits in a bar above the timeline;
+// the bigger choices open in a window from there.
+const adbar = (html) => { const b = $("#adbar"); if (b) b.innerHTML = `<span class="adbar-l">${t("whole_ad")}</span>${html}`; return !!b; };
+let SHEET = null;
+function openSheet(title, draw, wide = true) {
+  const d = $("#sheet");
+  $("#sheetTitle").textContent = title;
+  d.classList.toggle("wide", wide);
+  SHEET = { draw };
+  draw($("#sheetBody"));
+  if (!d.open) d.showModal();
+}
+function closeSheet() { const d = $("#sheet"); if (d.open) d.close(); }
+document.addEventListener("DOMContentLoaded", () => {
+  const d = $("#sheet"); if (!d) return;
+  $("#sheetClose").onclick = closeSheet;
+  d.addEventListener("close", () => { SHEET = null; if (recorder) recorder.stop(); $("#sheetBody").innerHTML = ""; if (P) renderAd(); });
+  d.addEventListener("click", (e) => { if (e.target === d) closeSheet(); });     // a click outside closes it
+});
 
 // ------------------------------------------------------------------ the studio
 // Script, Voice, Actors, Places and Scenes share one screen: the tools on the left, the chosen scene playing
@@ -936,7 +959,7 @@ function drawStudio() {
   const total = starts[S.length - 1] + secs(S.length - 1);
   const clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
   const scroll = $("#tl") ? $("#tl").scrollLeft : 0;
-  $("#tlbar").innerHTML = `<div class="tl" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
+  $("#tlwrap").innerHTML = `<div class="tl" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
       <div class="tl-track">${S.map((x, j) => {
         const l = x.line != null ? L[x.line] : null;
         const bad = x.st_image === "error" || x.st_clip === "error" || x.err || (l && l.st === "error");
@@ -1116,18 +1139,28 @@ function renderScript() {
         <label class="sw-row"><span>${t("blk_subtitles")}</span><input type="checkbox" class="sw" role="switch" data-subs="${j}" ${c.s.subtitles !== false ? "checked" : ""}></label></details>` : ""}
     </div>`;
   };
-  $("#body").innerHTML = has ? `
-      <div class="new-script"><button class="pill ghost sm" id="newScript">${t("new_script")}</button></div>
-      <div class="scene-list">${inStudio() ? card(cards[cur], cur) : cards.map(card).join("")}</div>
-      <div class="row add-row"><button class="pill ghost sm" data-add="talking">+ ${t("add_talking")}</button>
-        <button class="pill ghost sm" data-add="broll">+ ${t("add_broll")}</button>
-        <span class="spacer"></span><span class="muted">${t("sc_total", { n: cards.length, s: total })}</span></div>
-      ${admin ? `<details class="direction"><summary>${t("sheet_title")}</summary>
-        <label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></label>
+  const studioOn = has && inStudio();
+  const newBtn = `<button class="pill ghost sm" id="newScript">${t("new_script")}</button>`;
+  const addRow = `<button class="pill ghost sm" data-add="talking">+ ${t("add_talking")}</button>
+        <button class="pill ghost sm" data-add="broll">+ ${t("add_broll")}</button>`;
+  const totalTxt = `<span class="muted">${t("sc_total", { n: cards.length, s: total })}</span>`;
+  const sheetFields = `<label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></label>
         ${["wardrobe", "place", "light"].map((k) => `<label>${t("sheet_" + k)}<textarea data-sheet="${k}" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc((draft.sheet || {})[k] || "")}</textarea></label>`).join("")}
-        <label>${t("sheet_ambience")}<select data-sheet="ambience">${["", "street", "market", "shop", "cafe", "gym", "home", "beach", "none"].map((v) => `<option value="${v}" ${((draft.sheet || {}).ambience || "") === v ? "selected" : ""}>${v || t("shot_auto")}</option>`).join("")}</select></label></details>` : ""}
-`
+        <label>${t("sheet_ambience")}<select data-sheet="ambience">${["", "street", "market", "shop", "cafe", "gym", "home", "beach", "none"].map((v) => `<option value="${v}" ${((draft.sheet || {}).ambience || "") === v ? "selected" : ""}>${v || t("shot_auto")}</option>`).join("")}</select></label>`;
+  if (studioOn) adbar(`${newBtn}${addRow}${admin ? `<button class="pill ghost sm" id="sheetBtn">${t("sheet_title")}</button>` : ""}<span class="spacer"></span>${totalTxt}`);
+  $("#body").innerHTML = studioOn ? `<div class="scene-list">${card(cards[cur], cur)}</div>`
+    : has ? `
+      <div class="new-script">${newBtn}</div>
+      <div class="scene-list">${cards.map(card).join("")}</div>
+      <div class="row add-row">${addRow}
+        <span class="spacer"></span>${totalTxt}</div>
+      ${admin ? `<details class="direction"><summary>${t("sheet_title")}</summary>${sheetFields}</details>` : ""}`
     : `<div class="paste first">${planBox}</div>`;
+  const wireSheet = (root) => {
+    $$("[data-k]", root).forEach((x) => (x.oninput = () => { draft.actor_prompt = x.value; dirty = true; renderFoot(); }));
+    $$("[data-sheet]", root).forEach((x) => (x.oninput = x.onchange = () => { draft.sheet = { ...(draft.sheet || {}), [x.dataset.sheet]: x.value }; dirty = true; renderFoot(); }));
+  };
+  if ($("#sheetBtn")) $("#sheetBtn").onclick = () => openSheet(t("sheet_title"), (root) => { root.innerHTML = `<div class="sheet-form">${sheetFields}</div>`; wireSheet(root); }, false);
 
   // every change goes through the cards, then back into the draft
   const commit = (list, again = true) => {
@@ -1166,9 +1199,8 @@ function renderScript() {
   $$("[data-ov]").forEach((x) => (x.oninput = () => { cards[+x.dataset.ov].s.overlay = x.value; commit(cards, false); }));
   $$("[data-dur]").forEach((x) => (x.oninput = () => { cards[+x.dataset.dur].s.duration = +x.value || 3; commit(cards, false); }));
   $$("[data-f]").forEach((x) => (x.oninput = x.onchange = () => { cards[+x.dataset.c].s[x.dataset.f] = x.value; commit(cards, false); }));
-  $$("[data-k]").forEach((x) => (x.oninput = () => { draft.actor_prompt = x.value; dirty = true; renderFoot(); }));
   $$("[data-subs]").forEach((x) => (x.onchange = () => { cards[+x.dataset.subs].s.subtitles = x.checked; commit(cards, false); }));
-  $$("[data-sheet]").forEach((x) => (x.oninput = x.onchange = () => { draft.sheet = { ...(draft.sheet || {}), [x.dataset.sheet]: x.value }; dirty = true; renderFoot(); }));
+  wireSheet(document);
   $$("[data-type]").forEach((b) => (b.onclick = () => {
     const c = cards[+b.dataset.type]; if (c.s.type === b.dataset.v) return;
     c.s.type = b.dataset.v; c.s.image_prompt = ""; c.s.motion_prompt = ""; c.s.shot = "";   // a new kind of shot: our defaults
@@ -1226,15 +1258,12 @@ async function renderVoice() {
   const L = P.script.lines;
   const studioOn = inStudio();
   const curLine = studioOn ? P.script.scenes[studioCur(P.script.scenes.length)].line : null;
-  $("#body").innerHTML = `
-    <section class="voice-choose" aria-labelledby="vcTitle">
+  const chooser = `<section class="voice-choose" aria-labelledby="vcTitle">
       <h3 id="vcTitle">${t("vc_title")}</h3><p class="muted">${t("vc_sub")}</p>
       <div class="voice-grid" id="voiceGrid" role="radiogroup" aria-labelledby="vcTitle"><span class="muted">${t("loading")}</span></div>
-    </section>
-    <h3 class="rec-title">${t("rec_title")}</h3>
-    ${studioOn ? `<details class="rec-tips"><summary>${t("tips_title")}</summary>` : `<div class="rec-tips"><b>${t("tips_title")}</b>`}<ul><li>${t("tip_place")}</li><li>${t("tip_tone")}</li><li>${t("tip_hands")}</li></ul>${studioOn ? "</details>" : "</div>"}
-    ${studioOn && curLine == null ? `<p class="muted">${t("no_words_scene")}</p>` : ""}
-    <div class="prompts">${L.map((l, i) => studioOn && i !== curLine ? "" : `<div class="prompt ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
+    </section>`;
+  const tips = `<ul><li>${t("tip_place")}</li><li>${t("tip_tone")}</li><li>${t("tip_hands")}</li></ul>`;
+  const prompt = (l, i) => `<div class="prompt ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
       <div class="p-top"><span class="n">${i + 1}</span>${blockKind(i)}${badge(l.st)}</div>
       <p class="say" dir="auto">${esc(l.text)}</p>
       <div class="p-row">
@@ -1249,9 +1278,8 @@ async function renderVoice() {
         ${l.recording && l.st !== "running" && l.converted ? `<button class="link" data-conv="${i}">${t("convert_again")}</button>` : ""}</div>
       ${l.recording && !l.converted && l.st !== "running" ? `<div class="confirm-row"><span>${t("listen_first")}</span>
         <button class="pill dark sm" data-conv="${i}">${t("convert_keep", { n: cr(voicePrice(l.rec_secs)) })}</button></div>` : ""}
-      ${l.err ? `<div class="err" role="alert">${esc(errText(l.err))}</div>` : ""}</div>`).join("")}</div>
-    <details class="one-take" ${P.take ? "open" : ""}><summary>${t("or_one_take")}</summary>
-      <div class="prompt take-card ${recLine === "take" ? "is-rec" : ""}" data-prompt="take">
+      ${l.err ? `<div class="err" role="alert">${esc(errText(l.err))}</div>` : ""}</div>`;
+  const takeCard = () => `<div class="prompt take-card ${recLine === "take" ? "is-rec" : ""}" data-prompt="take">
       <div class="p-top"><strong>${t("take_title")}</strong>${badge(takeState(L))}</div>
       <p class="muted">${t("take_hint")}</p>
       <ol class="say-all" dir="auto">${L.map((l) => `<li>${esc(l.text)}</li>`).join("")}</ol>
@@ -1264,17 +1292,38 @@ async function renderVoice() {
       ${P.take_new && takeState(L) !== "running" ? `<div class="confirm-row"><span>${t("listen_first")}</span>
         <button class="pill dark sm" id="convTake">${t("convert_keep", { n: cr(voicePrice(P.take_secs)) })}</button></div>` : ""}
       <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="take"></label></div>
-    </div>
-    </details>`;
+    </div>`;
   const key = (v) => (v === "take" ? "take" : +v);
-  $$("[data-prev]").forEach((b) => (b.onclick = () => playEnd(+b.dataset.prev, b)));
-  $$("[data-rec]").forEach((b) => (b.onclick = () => toggleRecord(key(b.dataset.rec))));
-  $$("[data-conv]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/lines/${b.dataset.conv}/convert`))));
-  if ($("#convTake")) $("#convTake").onclick = act(() => post(`/api/projects/${P.id}/take/convert`));
-  $$("[data-up-audio]").forEach((inp) => (inp.onchange = async () => {
-    const f = inp.files[0]; inp.value = "";
-    if (f && (await ensureVoiceConsent())) sendAudio(key(inp.dataset.upAudio), f, f.name);
-  }));
+  const wire = (root) => {
+    $$("[data-prev]", root).forEach((b) => (b.onclick = () => playEnd(+b.dataset.prev, b)));
+    $$("[data-rec]", root).forEach((b) => (b.onclick = () => toggleRecord(key(b.dataset.rec))));
+    $$("[data-conv]", root).forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/lines/${b.dataset.conv}/convert`))));
+    if ($("#convTake", root)) $("#convTake", root).onclick = act(() => post(`/api/projects/${P.id}/take/convert`));
+    $$("[data-up-audio]", root).forEach((inp) => (inp.onchange = async () => {
+      const f = inp.files[0]; inp.value = "";
+      if (f && (await ensureVoiceConsent())) sendAudio(key(inp.dataset.upAudio), f, f.name);
+    }));
+  };
+  if (studioOn) {
+    // this scene only; the voice, one take and the tips are for the whole ad
+    const vname = (window.VOICES || []).find((v) => v.voice_id === P.voice_id);
+    adbar(`<button class="pill ghost sm" id="pickVoice">${t("vc_title_short")}${vname ? `<span class="btn-price">${esc(vname.name)}</span>` : ""}</button>
+      <button class="pill ghost sm" id="oneTake">${t("or_one_take")}</button>
+      <button class="pill ghost sm" id="recTips">${t("tips_title")}</button>`);
+    $("#body").innerHTML = curLine == null ? `<p class="muted">${t("no_words_scene")}</p>` : prompt(L[curLine], curLine);
+    wire($("#body"));
+    $("#pickVoice").onclick = () => openSheet(t("vc_title"), (root) => { root.innerHTML = chooser; drawVoices(); });
+    $("#oneTake").onclick = () => openSheet(t("take_title"), (root) => { root.innerHTML = takeCard(); wire(root); });
+    $("#recTips").onclick = () => openSheet(t("tips_title"), (root) => { root.innerHTML = `<div class="rec-tips">${tips}</div>`; }, false);
+    if (!window.VOICES) api("/api/voices").then((v) => { window.VOICES = v; if (inStudio() && STEP_KEYS[step] === "voice") renderVoice(); }).catch(() => {});
+    return;
+  }
+  $("#body").innerHTML = `${chooser}
+    <h3 class="rec-title">${t("rec_title")}</h3>
+    <div class="rec-tips"><b>${t("tips_title")}</b>${tips}</div>
+    <div class="prompts">${L.map(prompt).join("")}</div>
+    <details class="one-take" ${P.take ? "open" : ""}><summary>${t("or_one_take")}</summary>${takeCard()}</details>`;
+  wire($("#body"));
   drawVoices();
 }
 
@@ -1379,16 +1428,30 @@ async function loadActors(force) {
   return ACTORS;
 }
 // ------------------------------------------------------------------ 4 · actors
-async function renderActor() {
+async function renderActor(root) {
   const a = P.actor;
   const list = await loadActors();
-  if (STEP_KEYS[step] !== "actor" || !$("#body")) return;
+  const inSheet = !!root;
+  if (!inSheet && (STEP_KEYS[step] !== "actor" || !$("#body"))) return;
   const cur = list.find((x) => x.id === a.from_actor);
+  if (!inSheet && inStudio()) {
+    // the scene: who plays it (the same actor plays every scene); choosing is for the whole ad
+    const S = P.script.scenes, j = studioCur(S.length);
+    adbar(`<button class="pill ghost sm" id="chActor">${t(a.image ? "cast_change_actor" : "pick_actor")}</button><button class="pill ghost sm" id="newActor">+ ${t("libp_new_actor")}</button>`);
+    $("#body").innerHTML = `<section class="cast-sec"><h3>${t("who_plays_scene", { n: j + 1 })}</h3>
+      ${a.image ? `<div class="scene-who"><img src="${file(a.image)}" alt=""><div><b>${esc(cur ? castName(cur, "actors") : t("lib_mine"))}</b><p class="muted">${t(S[j].type === "talking" ? "same_actor_all" : "broll_no_actor")}</p></div></div>`
+        : `<p class="muted">${t("pick_actor_first")}</p>`}
+      ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</section>`;
+    $("#chActor").onclick = () => openSheet(t("cast_who"), (r) => renderActor(r));
+    $("#newActor").onclick = () => libCreateFromAd("actors");
+    return;
+  }
+  const body = () => root || $("#body");
   const draw = () => {
     const ch = chips("actors", list, draw);
     // the actor of an ad that is no longer in the library still shows, chosen
     const gone = a.image && !cur ? [{ id: 0, src: file(a.image) }] : [];
-    $("#body").innerHTML = `
+    body().innerHTML = `
       ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}
       <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("cast_who")}</h3>${ch.html}<button class="pill ghost sm" id="newItem">+ ${t("libp_new_actor")}</button></div>
         <div class="cast-grid">${gone.map((x) => castCard(x, "actors", { bare: true, sel: true, attrs: `data-use="0"` })).join("")}${list.filter(ch.keep).map((x) => castCard(x, "actors", { bare: true, sel: x.id === a.from_actor, attrs: `data-use="${x.id}"` })).join("")}</div>${!list.length && !gone.length ? `<div class="empty">${t("pick_empty_actor")}</div>` : ""}</section>`;
@@ -1399,6 +1462,7 @@ async function renderActor() {
       const had = P.script && P.script.scenes.some((sc) => sc.image);
       P = await api(`/api/projects/${P.id}/actor/use`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor_id: +b.dataset.use }) });
       toast(t(had ? "face_changed_redo" : "lib_used"));
+      if (inSheet) closeSheet();
     })));
   };
   draw();
@@ -1406,25 +1470,47 @@ async function renderActor() {
 
 // ------------------------------------------------------------------ 5 · places (optional)
 const adPlaces = () => P.places || (P.place && P.place.image ? [{ image: P.place.image, description: P.place.description || "", from_place: P.place.from_place }] : []);
-async function renderPlace() {
+async function renderPlace(root) {
   let list = [];
   try { list = await api("/api/places"); } catch (_) {}
-  if (STEP_KEYS[step] !== "place" || !$("#body")) return;
+  const inSheet = !!root;
+  if (!inSheet && (STEP_KEYS[step] !== "place" || !$("#body"))) return;
   const pls = adPlaces();
   const meta = (x) => list.find((y) => y.id === x.from_place) || { name: x.name || "", description: x.description, tags: [] };
   const S = (P.script && P.script.scenes) || [];
   const L = (P.script && P.script.lines) || [];
+  if (!inSheet && inStudio()) {
+    // the scene: where it is filmed, among the ad's places; picking the ad's places is for the whole ad
+    const j = studioCur(S.length), sc = S[j];
+    const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
+    adbar(`${pls.map((x) => `<img class="adbar-pic" src="${file(x.image)}" alt="" title="${esc(castName(meta(x), "places"))}">`).join("")}
+      <button class="pill ghost sm" id="mgPlaces">${t(pls.length ? "manage_places" : "pick_places")}</button><button class="pill ghost sm" id="newPlace">+ ${t("libp_new_place")}</button>`);
+    $("#body").innerHTML = `<section class="cast-sec"><h3>${t("pl_this_scene", { n: j + 1 })}</h3>
+      ${pls.length ? `<div class="place-pick" role="radiogroup" aria-label="${t("pl_this_scene", { n: j + 1 })}">${pls.map((x, i) => `<button class="place-opt ${i === k ? "on" : ""}" role="radio" aria-checked="${i === k}" data-sp="${j}" data-k="${i}">
+          <img src="${file(x.image)}" alt=""><span>${esc(castName(meta(x), "places"))}</span></button>`).join("")}</div>`
+        : `<p class="muted">${t("no_place_scene")}</p>`}</section>`;
+    $("#mgPlaces").onclick = () => openSheet(t("pl_choose"), (r) => renderPlace(r));
+    $("#newPlace").onclick = () => libCreateFromAd("places");
+    $$("[data-sp]").forEach((b) => (b.onclick = quiet(async () => {
+      if (b.getAttribute("aria-checked") === "true") return;
+      P = await putJSON(`/api/projects/${P.id}/scenes/${+b.dataset.sp}/place`, { place: +b.dataset.k || null });
+      if (P.script.scenes[+b.dataset.sp].image) toast(t("place_changed_redo"));
+      renderAd();
+    })));
+    return;
+  }
+  const body = () => root || $("#body");
   const draw = () => {
     const inAd = (x) => pls.findIndex((y) => y.from_place === x.id);
     const gone = pls.map((x, k) => [x, k]).filter(([x]) => !list.some((y) => y.id === x.from_place));
     const ch = chips("places", list, draw);
-    $("#body").innerHTML = `
+    body().innerHTML = `
       <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("pl_choose")}</h3>${ch.html}<button class="pill ghost sm" id="newItem">+ ${t("libp_new_place")}</button></div>
         <div class="cast-grid">${gone.map(([x, k]) => castCard({ id: 0, src: file(x.image) }, "places", { bare: true, sel: true, attrs: `data-rm-place="${k}"` })).join("")}${list.filter(ch.keep).map((x) => {
           const k = inAd(x);
           return castCard(x, "places", { bare: true, sel: k >= 0, attrs: k >= 0 ? `data-rm-place="${k}"` : `data-use-place="${x.id}"` });
         }).join("")}</div>${!list.length && !gone.length ? `<div class="empty">${t("pick_empty_place")}</div>` : ""}</section>
-      ${pls.length > 1 && S.length && inStudio() ? (() => { const j = studioCur(S.length), sc = S[j];
+      ${!inSheet && pls.length > 1 && S.length && inStudio() ? (() => { const j = studioCur(S.length), sc = S[j];
         const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
         return `<section class="cast-sec"><h3>${t("pl_this_scene", { n: j + 1 })}</h3><div class="shot-places" role="radiogroup" aria-label="${t("scene")} ${j + 1}">${pls.map((x, i) =>
           `<button class="chip ${i === k ? "on" : ""}" role="radio" aria-checked="${i === k}" data-sp="${j}" data-k="${i}">${esc(castName(meta(x), "places"))}</button>`).join("")}</div></section>`; })() : ""}
@@ -1505,15 +1591,19 @@ function renderScenes() {
         </div>
         ${s.err ? `<div class="err" role="alert">${esc(errText(s.err))}</div>` : ""}</article>`;
   };
-  $("#body").innerHTML = `
+  const phasesHTML = `
     <div class="phases">
       <div class="phase ${phase === 1 ? "now" : "done"}"><span class="pn">${phase === 1 ? "1" : CHECK_SM}</span><span class="pt">${t("phase_images")}</span>
         <button class="pill ${phase === 1 ? "dark" : "ghost"} sm" id="allImg" ${missingImg ? "" : "disabled"}>${missingImg ? `${t("make_n_images", { n: missingImg })}<span class="btn-price">${cr(imgCost)}</span>` : t("all_images_done")}</button></div>
       <div class="phase ${phase === 2 ? "now" : ""}"><span class="pn">2</span><span class="pt">${t("phase_clips")}</span>
         <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? `${t("make_n_clips", { n: missingClip })}<span class="btn-price">${cr(clipCost)}</span>` : t("all_clips_done")}</button></div>
     </div>
+`;
+  const studioOn = inStudio();
+  if (studioOn) adbar(`${phasesHTML}<span class="adbar-hint muted">${phase === 1 ? t("check_product") : t("clips_slow")}</span>`);
+  $("#body").innerHTML = studioOn ? `<div class="tl-open">${scene(cur)}</div>` : `${phasesHTML}
     <p class="muted">${phase === 1 ? t("check_product") : t("clips_slow")}</p>
-    ${inStudio() ? "" : `<div class="tlbar" id="tlbar"></div>`}
+    ${inStudio() ? "" : `<div class="tlbar" id="tlbar"><div id="tlwrap"></div></div>`}
     <div class="tl-open">${scene(cur)}</div>`;
   $$("[data-img]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.img}/image`))));
   $$("[data-clip]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.clip}/clip`))));
