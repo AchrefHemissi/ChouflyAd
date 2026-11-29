@@ -1,39 +1,39 @@
 /* chouflyAd · shared design system: colours, type, top bar, buttons, pastel tints, dialogs, toasts.
    Used by every page (homepage, login, app). Page-specific styles live in landing.css, auth.css, app.css. */
 :root{
-  /* light, with strong contrast for long hours: dark text and visible lines */
-  --canvas:#F3F1ED; --paper:#FFFFFF; --ink:#15120F; --ink-2:#36312C; --muted:#5C554E; --line:#D5CEC4; --line-2:#E7E2DA;
-  --line-strong:#B4AA9D; --dash:#AFA597; --hover:#F5F3EF; --ink-hover:#2E2A25; --on-ink:#FFFFFF; --glass:255 255 255; --ink-rgb:30 27 24;
-  --sand:#F2E9DA; --lavender:#ECE4F4; --peach:#FBE4D2; --mint:#E0EFD8; --sky:#DAE8F4; --rose:#F6E0E2;
-  --sand-2:#F8F3EA; --lavender-2:#F5F1F9; --peach-2:#FCF0E6; --mint-2:#F0F7EC; --sky-2:#EEF4FA; --rose-2:#FAF0F1;
-  --ok:#2F6B3E; --ok-bg:#E3F0E2; --bad:#A5381F; --bad-bg:#FBE7E2; --run:#2D5598; --run-bg:#E3ECF8;
+  /* chouflyAd colours: three, each with one job.
+       Olive night #121410  the dark base: text and main buttons in light, the page in dark
+       Jasmine     #F6F7F2  the light surface: the page in light, text in dark
+       Zellige     #1FC7B0  the accent: the logo's eye, what is selected, the current step, the main button in dark
+     Greys are shades of olive night. Green and red only say done and error. */
+  --olive:#121410; --jasmine:#F6F7F2; --zellige:#1FC7B0; --zellige-deep:#12917F;
+  --acc:var(--zellige); --acc-line:var(--zellige-deep); --on-acc:#121410;
+  --canvas:#F6F7F2; --work:#F6F7F2; --paper:#FFFFFF; --field:#F1F2EC;
+  --ink:#121410; --ink-2:#2E322A; --muted:#5C6157; --line:#D8DBD1; --line-2:#E7E9E1;
+  --line-strong:#B2B7A9; --dash:#A6AB9C; --hover:#EDEFE7; --ink-hover:#272B23; --on-ink:#F6F7F2; --glass:255 255 255; --ink-rgb:18 20 16;
+  /* the former step tints are plain surfaces now */
+  --sand:var(--paper); --lavender:var(--paper); --peach:var(--paper); --mint:var(--paper); --sky:var(--paper); --rose:var(--paper);
+  --sand-2:var(--paper); --lavender-2:var(--paper); --peach-2:var(--paper); --mint-2:var(--paper); --sky-2:var(--paper); --rose-2:var(--paper);
+  --ok:#2F7D3F; --ok-bg:#E4F1E4; --bad:#B4352A; --bad-bg:#FBE8E5; --run:var(--zellige-deep); --run-bg:#E2F5F1;
   --r-card:30px; --r-box:18px; --r-ctl:12px;
   --font:"Readex Pro",system-ui,"Segoe UI",Tahoma,Arial,sans-serif;
-  --shadow:0 1px 2px rgba(30,27,24,.05),0 8px 30px rgba(30,27,24,.06);
-  /* the working area (app pages): one quiet page tone, white surfaces, light grey fields, step colour as an accent only */
-  --work:#ECEAE6; --field:#F6F5F2;
-  --acc-sand:#C29A5E; --acc-lavender:#9483C2; --acc-peach:#DC8F5C; --acc-mint:#6FA85B; --acc-sky:#5F93C7; --acc-rose:#CB7D88;
+  --shadow:0 1px 2px rgba(18,20,16,.05),0 8px 30px rgba(18,20,16,.06);
   color-scheme:light;
 }
 /* Display settings (Settings > Appearance), set on <html> by display.js before the page draws */
-
 html[data-theme=dark]{
-  /* dark, built for long hours: deep warm greys (never pure black), soft off-white text, clear but quiet edges */
-  --canvas:#161514; --work:#141312; --paper:#1F1E1C; --field:#282624;
-  --ink:#ECE8E2; --ink-2:#D0CAC1; --muted:#A39C92; --line:#36332F; --line-2:#2B2926;
-  --line-strong:#524C46; --dash:#5A544D; --hover:#292724; --ink-hover:#D8D3CC; --on-ink:#161514; --glass:40 38 35; --ink-rgb:236 232 226;
-  --sand:#2B2722; --lavender:#29262F; --peach:#2E2620; --mint:#232A22; --sky:#212833; --rose:#2E2426;
-  --sand-2:#24211D; --lavender-2:#232128; --peach-2:#27211C; --mint-2:#1F241E; --sky-2:#1E232B; --rose-2:#272022;
-  --acc-sand:#D6B27A; --acc-lavender:#AA9BD6; --acc-peach:#E8A578; --acc-mint:#8BC478; --acc-sky:#7FAEDC; --acc-rose:#DC97A1;
-  --ok:#86C994; --ok-bg:#1F3324; --bad:#F2917C; --bad-bg:#3B2420; --run:#93B4EC; --run-bg:#1F2A3D;
+  --acc-line:var(--zellige); --on-ink:#121410;
+  --canvas:#121410; --work:#121410; --paper:#1A1D17; --field:#22261F;
+  --ink:#F6F7F2; --ink-2:#D3D6CC; --muted:#A2A799; --line:#30342B; --line-2:#262A22;
+  --line-strong:#4C5245; --dash:#565C4E; --hover:#252923; --ink-hover:#E2E5DC; --glass:34 38 31; --ink-rgb:246 247 242;
+  --ok:#7DCB8B; --ok-bg:#1E3222; --bad:#F2907F; --bad-bg:#3A221F; --run:var(--zellige); --run-bg:#173530;
   --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 30px rgba(0,0,0,.28);
   color-scheme:dark;
 }
-html[data-theme=dark] .glow{display:none}
+.glow{display:none}   /* no glow: flat surfaces only */
 .logo-d{display:none}
 html[data-theme=dark] .logo-l{display:none}
 html[data-theme=dark] .logo-d{display:inline-block}
-html[data-theme=dark] :focus-visible{outline-color:#93B4EC}
 html[data-size=l]{zoom:1.12}
 html[data-size=xl]{zoom:1.25}
 html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation:none!important;transition:none!important}
@@ -45,7 +45,7 @@ h1,h2,h3{margin:0;font-weight:400;letter-spacing:-.02em;line-height:1.15}
 [dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3{letter-spacing:0;line-height:1.35}
 p{margin:0}
 button,input,textarea,select{font:inherit;color:inherit}
-:focus-visible{outline:2.5px solid #9DB6DD;outline-offset:2px}
+:focus-visible{outline:2.5px solid var(--acc);outline-offset:2px}
 .muted{color:var(--muted);font-size:14px}
 .spacer{flex:1}
 .hidden{display:none!important}
@@ -117,14 +117,18 @@ header,main,dialog,.toasts{position:relative;z-index:1}
 .tint-rose{background:linear-gradient(160deg,var(--rose),var(--rose-2))}
 
 /* ---------------------------------------------------------------- dialog + toasts */
-.dlg{border:0;border-radius:24px;padding:0;width:min(440px,92vw);box-shadow:0 30px 80px rgba(30,27,24,.25);color:var(--ink);background:var(--paper)}
+.dlg{border:0;border-radius:24px;padding:0;width:min(440px,92vw);box-shadow:0 30px 80px rgba(18,20,16,.25);color:var(--ink);background:var(--paper)}
 .dlg::backdrop{background:rgb(var(--ink-rgb) / .3);backdrop-filter:blur(2px)}
 .dlg form{padding:28px}
 .dlg h2{font-size:23px;font-weight:400}
 .dlg p{color:var(--ink-2);margin-top:10px}
 .dlg-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
 .toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:20}
-.toast{background:var(--ink);color:var(--on-ink);padding:11px 20px;border-radius:999px;font-size:14px;box-shadow:0 10px 30px rgba(30,27,24,.25);max-width:min(620px,92vw);text-align:center}
+.toast{background:var(--ink);color:var(--on-ink);padding:11px 20px;border-radius:999px;font-size:14px;box-shadow:0 10px 30px rgba(18,20,16,.25);max-width:min(620px,92vw);text-align:center}
 .toast.bad{background:var(--bad);border-radius:16px}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+html[data-theme=dark] .pill.dark{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+html[data-theme=dark] .pill.dark:hover{background:#3AD6C0}
+html[data-theme=dark] .pill.dark .dot{background:var(--on-acc)}
