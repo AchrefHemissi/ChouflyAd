@@ -933,7 +933,7 @@ main.ad.studio-on .steps{margin:4px 0 14px}
 .board-status{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding:5px 12px;border-radius:999px;border:1px dashed var(--line-strong);color:var(--muted)}
 .board-status.ok{border-style:solid;border-color:var(--acc-line);color:var(--ink)}
 .tl-ok{color:var(--acc);font-size:13px;font-weight:600}
-.tl-empty{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:2.7em}
+.tl-empty{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;max-height:2.6em}
 .prompt.lean{padding-top:16px}
 .tl-times[hidden]{display:flex;visibility:hidden}
 .scene-who:not(:has(img)){display:block}
@@ -952,3 +952,19 @@ main.ad.studio-on .steps{margin:4px 0 14px}
 @keyframes tl-prog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){.tl-seg.playing::before{animation:none}}
 html[data-motion=off] .tl-seg.playing::before{animation:none}
+
+/* ---------------------------------------------------------------- Voice panel: the voice row, icon tools */
+.voice-row{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:14px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-box);background:var(--field);color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.voice-row:hover{border-color:var(--line-strong)}
+.vr-ico{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--paper);color:var(--acc);flex:none}
+.vr-txt{display:flex;flex-direction:column;flex:1;min-width:0}
+.vr-txt small{color:var(--muted);font-size:12.5px}
+.vr-txt b{font-weight:500}
+.vr-go{color:var(--muted);font-size:20px}
+[dir=rtl] .vr-go{transform:scaleX(-1)}
+.icon-btn.tool{width:36px;height:36px;border-radius:var(--r-ctl);border:1px solid var(--line);display:inline-grid;place-items:center;color:var(--ink);cursor:pointer;position:relative}
+.icon-btn.tool:hover{border-color:var(--acc-line);color:var(--acc)}
+.icon-btn.tool input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+.p-links{gap:8px}
+.icon-btn.tool svg{width:18px;height:18px}
+.vr-ico svg{width:16px;height:16px}

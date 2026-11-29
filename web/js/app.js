@@ -68,6 +68,8 @@ const badge = (s) => s === "running" ? `<span class="badge running">${t("working
 const ICO = (d) => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON_MIC = ICO('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>');
 const ICON_TAG = ICO('<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.2 6.2a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.4"/>');
+const ICON_UPLOAD = ICO('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4.5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V15"/>');
+const ICON_REDO = ICO('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>');
 const ICON_PLAY = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>`;
 const CHECK_SM = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
 
@@ -1408,8 +1410,8 @@ async function renderVoice() {
         ${l.recording ? `<div class="take"><small>${t("your_rec")}</small><audio controls preload="none" src="${file(l.recording)}"></audio></div>` : ""}
         ${l.converted ? `<div class="take"><small>${t("ai_voice")} <span class="dim">${l.duration.toFixed(1)} s</span></small><audio controls preload="none" src="${file(l.converted)}"></audio></div>` : ""}
       </div>
-      <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="${i}"></label>
-        ${l.recording && l.st !== "running" && l.converted ? `<button class="link" data-conv="${i}">${t("convert_again")}</button>` : ""}</div>
+      <div class="p-links"><label class="icon-btn tool file-link" title="${t("upload_audio_t")}" aria-label="${t("upload_audio_t")}">${ICON_UPLOAD}<input type="file" accept="audio/*" data-up-audio="${i}"></label>
+        ${l.recording && l.st !== "running" && l.converted ? `<button class="icon-btn tool" data-conv="${i}" title="${t("convert_again")}" aria-label="${t("convert_again")}">${ICON_REDO}</button>` : ""}</div>
       ${l.recording && !l.converted && l.st !== "running" ? `<div class="confirm-row"><span>${t("listen_first")}</span>
         <button class="pill dark sm" data-conv="${i}">${t("convert_keep", { n: cr(voicePrice(l.rec_secs)) })}</button></div>` : ""}
       ${l.err ? `<div class="err" role="alert">${esc(errText(l.err))}</div>` : ""}</div>`;
@@ -1425,7 +1427,7 @@ async function renderVoice() {
       </div>
       ${P.take_new && takeState(L) !== "running" ? `<div class="confirm-row"><span>${t("listen_first")}</span>
         <button class="pill dark sm" id="convTake">${t("convert_keep", { n: cr(voicePrice(P.take_secs)) })}</button></div>` : ""}
-      <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="take"></label></div>
+      <div class="p-links"><label class="icon-btn tool file-link" title="${t("upload_audio_t")}" aria-label="${t("upload_audio_t")}">${ICON_UPLOAD}<input type="file" accept="audio/*" data-up-audio="take"></label></div>
     </div>`;
   const key = (v) => (v === "take" ? "take" : +v);
   const wire = (root) => {
@@ -1441,10 +1443,10 @@ async function renderVoice() {
   if (studioOn) {
     // this scene only; the voice, one take and the tips are for the whole ad
     const vname = (window.VOICES || []).find((v) => v.voice_id === P.voice_id);
-    adbar(`<button class="pill ghost sm" id="pickVoice">${t("vc_title_short")}${vname ? `<span class="btn-price">${esc(vname.name)}</span>` : ""}</button>
-      <button class="pill ghost sm" id="oneTake">${t("or_one_take")}</button>
+    adbar(`<button class="pill ghost sm" id="oneTake">${t("or_one_take")}</button>
       <button class="pill ghost sm" id="recTips">${t("tips_title")}</button>`);
-    $("#body").innerHTML = curLine == null ? `<p class="muted">${t("no_words_scene")}</p>` : prompt(L[curLine], curLine, true);
+    $("#body").innerHTML = `<button class="voice-row" id="pickVoice"><span class="vr-ico">${ICON_MIC}</span><span class="vr-txt"><small>${t("vc_title_short")}</small><b>${vname ? esc(vname.name) : t("vc_pick")}</b></span><span class="vr-go" aria-hidden="true">›</span></button>
+      ${curLine == null ? `<p class="muted">${t("no_words_scene")}</p>` : prompt(L[curLine], curLine, true)}`;
     wire($("#body"));
     $("#pickVoice").onclick = () => openSheet(t("vc_title"), (root) => { root.innerHTML = chooser; drawVoices(); });
     $("#oneTake").onclick = () => openSheet(t("take_title"), (root) => { root.innerHTML = takeCard(); wire(root); });
