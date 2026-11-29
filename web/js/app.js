@@ -989,26 +989,42 @@ function drawStudio() {
   const words = line ? line.text : "";
   const secs = (j) => { const x = S[j], l = x.line != null ? L[x.line] : null;
     return Math.max(1, Math.round((l && l.duration) || (l && l.text.trim() ? secsOf(l.text) : 0) || x.duration || 3)); };
+  // Each tool shows only what it is about: Script the words, Voice the line to read and its recording,
+  // Actors who plays, Places where, Scenes the picture and the clip. The Scenes tool keeps the full view.
+  const mode = STEP_KEYS[step];
+  const pls = adPlaces();
+  const placeOf = (j) => pls.length ? pls[Number.isInteger(S[j].place) && S[j].place < pls.length ? S[j].place : 0] : null;
+  const lineOf = (j) => S[j].line != null ? L[S[j].line] : null;
+  const actorPic = P.actor && P.actor.image ? file(P.actor.image) : "";
   // the stage: the clip if there is one, else the picture, else what it will start from
   const view = STAGE_VIEW === "img" && s.image ? "img" : STAGE_VIEW === "clip" && s.clip ? "clip" : s.clip ? "clip" : "img";
   const media = view === "clip" ? { kind: "video", src: file(s.clip) } : s.image ? { kind: "img", src: file(s.image) }
     : s.type === "talking" && P.actor.image ? { kind: "img", src: file(P.actor.image), hint: true }
     : P.photos[0] ? { kind: "img", src: file(P.photos[0]), hint: true } : null;
-  const sig = [P.id, cur, media && media.src, s.overlay, words, S.length, !!s.image, !!s.clip].join("|");
+  const place = placeOf(cur);
+  const sig = [P.id, mode, cur, media && media.src, s.overlay, words, S.length, !!s.image, !!s.clip, actorPic,
+    place && place.image, line && line.converted, line && line.duration].join("|");
+  const boardWords = words.trim() ? `<p class="board-words" dir="auto">${esc(words)}</p>` : `<p class="board-empty">${t(mode === "voice" ? "no_words_scene" : "st_silent")}</p>`;
+  const phone = mode === "script" ? `<div class="phone board">${s.overlay ? `<span class="phone-ov">${esc(s.overlay)}</span>` : ""}${boardWords}</div>`
+    : mode === "voice" ? `<div class="phone board">${boardWords}
+        ${line ? `<span class="board-status ${line.converted ? "ok" : ""}">${line.converted ? t("st_voice_ok", { s: (line.duration || 0).toFixed(1) }) : t("st_voice_todo")}</span>` : ""}</div>`
+    : mode === "actor" ? `<div class="phone">${actorPic ? `<img src="${actorPic}" alt="">` : `<span class="phone-empty">${t("st_no_actor")}</span>`}</div>`
+    : mode === "place" ? `<div class="phone">${place ? `<img src="${file(place.image)}" alt="">` : `<span class="phone-empty">${t("st_no_place")}</span>`}</div>`
+    : null;
   const st = $("#stage");
   if (st && st.dataset.sig !== sig) {                      // a refresh while a job runs keeps the clip playing
     st.dataset.sig = sig;
     st.innerHTML = `<div class="stage-head"><b>${t("scene_n_of", { n: cur + 1, m: S.length })}</b>
         <span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span><span class="spacer"></span>
-        ${s.image ? `<div class="seg" role="radiogroup" aria-label="${t("view_what")}"><button role="radio" aria-checked="${view === "img"}" data-sv="img">${t("pipe_pic")}</button><button role="radio" aria-checked="${view === "clip"}" data-sv="clip" ${s.clip ? "" : "disabled"}>${t("pipe_clip")}</button></div>` : ""}
+        ${mode === "scenes" && s.image ? `<div class="seg" role="radiogroup" aria-label="${t("view_what")}"><button role="radio" aria-checked="${view === "img"}" data-sv="img">${t("pipe_pic")}</button><button role="radio" aria-checked="${view === "clip"}" data-sv="clip" ${s.clip ? "" : "disabled"}>${t("pipe_clip")}</button></div>` : ""}
         <button class="icon-btn" data-stage-go="-1" ${cur === 0 ? "disabled" : ""} aria-label="${t("prev_scene")}">‹</button>
         <button class="icon-btn" data-stage-go="1" ${cur === S.length - 1 ? "disabled" : ""} aria-label="${t("next_scene")}">›</button></div>
-      <div class="phone">
+      ${phone || `<div class="phone">
         ${media ? media.kind === "video" ? `<video src="${media.src}" controls playsinline preload="metadata"></video>` : `<img src="${media.src}" alt="" class="${media.hint ? "hint" : ""}">` : `<span class="phone-empty">${t("image")}</span>`}
         ${media && media.hint ? `<span class="phone-note">${t("stage_not_made")}</span>` : ""}
         ${s.overlay ? `<span class="phone-ov">${esc(s.overlay)}</span>` : ""}
         ${words && view !== "clip" ? `<span class="phone-words" dir="auto">${esc(words.length > 90 ? words.slice(0, 90) + "…" : words)}</span>` : ""}
-      </div>`;
+      </div>`}`;
     $$("[data-stage-go]").forEach((b) => (b.onclick = () => studioGo(cur + +b.dataset.stageGo)));
     $$("[data-sv]").forEach((b) => (b.onclick = () => { STAGE_VIEW = b.dataset.sv; renderAd(); }));
   }
@@ -1023,14 +1039,21 @@ function drawStudio() {
   const slot = (at) => edit ? `<button class="tl-ins ${at === S.length ? "end" : ""}" data-ins="${at}" aria-label="${t("add_scene_here", { n: at + 1 })}" title="${t("add_scene_here", { n: at + 1 })}"><span>+</span></button>` : "";
   $("#tlwrap").innerHTML = `<div class="tl ${edit ? "editing" : ""}" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
       <div class="tl-track">${edit ? slot(0) : ""}${S.map((x, j) => {
-        const l = x.line != null ? L[x.line] : null;
-        const bad = x.st_image === "error" || x.st_clip === "error" || x.err || (l && l.st === "error");
-        const run = x.st_image === "running" || x.st_clip === "running" || (l && l.st === "running");
-        return `${j ? slot(j) : ""}<button class="tl-seg ${j === cur ? "on" : ""} ${x.image ? "has-pic" : ""} ${bad ? "error" : ""} ${todo(j) ? "todo" : ""}" role="option" aria-selected="${j === cur}" data-seg="${j}" ${edit ? 'draggable="true"' : ""}
-            style="--d:${secs(j)};${x.image ? `background-image:url('${file(x.image)}')` : ""}" aria-label="${t("scene")} ${j + 1}, ${x.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s">
+        const l = lineOf(j);
+        const bad = mode === "voice" ? !!(l && l.st === "error") : mode === "scenes" ? (x.st_image === "error" || x.st_clip === "error" || !!x.err) : false;
+        const run = mode === "voice" ? !!(l && l.st === "running") : mode === "scenes" ? (x.st_image === "running" || x.st_clip === "running") : false;
+        const pl = mode === "place" ? placeOf(j) : null;
+        const pic = mode === "scenes" ? (x.image ? file(x.image) : "") : mode === "actor" ? actorPic
+          : mode === "place" ? (pl ? file(pl.image) : "") : "";
+        const label = mode === "place" && !pl ? t("st_no_place") : (l ? l.text : "").slice(0, 46);
+        const mark = run ? `<span class="tl-run" aria-label="${t("working")}"></span>`
+          : mode === "scenes" && x.clip ? `<span class="tl-clip">${ICON_PLAY}</span>`
+          : mode === "voice" && l && l.converted ? `<span class="tl-ok" aria-label="${t("st_voice_ok", { s: (l.duration || 0).toFixed(1) })}">✓</span>` : "";
+        return `${j ? slot(j) : ""}<button class="tl-seg ${j === cur ? "on" : ""} ${pic ? "has-pic" : ""} ${bad ? "error" : ""} ${todo(j) ? "todo" : ""}" role="option" aria-selected="${j === cur}" data-seg="${j}" ${edit ? 'draggable="true"' : ""}
+            style="--d:${secs(j)};${pic ? `background-image:url('${pic}')` : ""}" aria-label="${t("scene")} ${j + 1}, ${x.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s">
           <span class="tl-n">${j + 1}</span><span class="tl-kind">${x.type === "talking" ? ICON_MIC : ICON_TAG}</span>
-          ${x.image ? "" : `<span class="tl-empty" dir="auto">${esc((l ? l.text : "").slice(0, 46))}</span>`}
-          <span class="tl-foot"><span>${secs(j)} s</span>${run ? `<span class="tl-run" aria-label="${t("working")}"></span>` : x.clip ? `<span class="tl-clip">${ICON_PLAY}</span>` : ""}</span></button>`;
+          ${pic ? "" : `<span class="tl-empty" dir="auto">${esc(label)}</span>`}
+          <span class="tl-foot"><span>${secs(j)} s</span>${mark}</span></button>`;
       }).join("")}${slot(S.length)}</div>
       <div class="tl-times" aria-hidden="true">${edit ? `<i class="tl-gap"></i>` : ""}${S.map((_, j) => `${j && edit ? `<i class="tl-gap"></i>` : ""}<span style="--d:${secs(j)}">${clock(starts[j])}${j === S.length - 1 ? `<em class="tl-end">${clock(total)}</em>` : ""}</span>`).join("")}${edit ? `<i class="tl-gap end"></i>` : ""}</div></div>
       <div class="tl-menu" id="tlMenu" role="menu" hidden>
