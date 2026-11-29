@@ -311,7 +311,7 @@ def fresh_scene(s: dict) -> dict:
         "meaning": s.get("meaning", ""), "emotion": s.get("emotion", ""),
         "shot": s.get("shot", ""), "cue": s.get("cue", ""),
         "camera": s.get("camera", ""), "setting": s.get("setting", ""),
-        "image": "", "clip": "",
+        "image": "", "clip": "", "options": [],          # options: the starting pictures to choose from
         "st_image": "idle", "st_clip": "idle", "err": "",
     }
 
@@ -361,6 +361,7 @@ def set_script(pid: str, script: dict) -> None:
                 if same_line and all(prev.get(f, "") == ns[f] for f in ("type", "image_prompt", "motion_prompt", "shot")):
                     for f in ("image", "clip", "st_image", "st_clip"):
                         ns[f] = prev[f]
+                    ns["options"] = prev.get("options") or []
                     used.add(k)
                     break
             scenes.append(ns)

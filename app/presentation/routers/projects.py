@@ -206,6 +206,14 @@ def make_scene_image(j: int, p: dict = Depends(owned_project)):
     return {"ok": True}
 
 
+@router.post("/{pid}/scenes/{j}/pick/{k}")
+def pick_scene_image(j: int, k: int, p: dict = Depends(owned_project)):
+    """Choose one of the scene's starting pictures (free)."""
+    check_index(need_script(p)["scenes"], j, "Scene")
+    jobs.pick_image(p["id"], j, k)
+    return projects.view(p["id"])
+
+
 @router.post("/{pid}/scenes/{j}/clip", status_code=202)
 def make_scene_clip(j: int, p: dict = Depends(owned_project)):
     check_index(need_script(p)["scenes"], j, "Scene")

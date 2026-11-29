@@ -224,6 +224,30 @@ def actor(pid, description: str | None = None):
 
 
 # ---- scene image / clip
+def _follow_anchor(scenes: list[dict], j: int) -> None:
+    """A new picture on the anchor scene: the talking scenes that share it follow."""
+    if j != credits.anchor(scenes):
+        return
+    rel = scenes[j]["image"]
+    for k, sc in enumerate(scenes):
+        if credits.shares_anchor(scenes, k) and sc.get("image") and sc["image"] != rel:
+            sc.update(image=rel, clip="", st_clip="idle", err=status("image_changed"))
+
+
+def pick_image(pid: str, j: int, k: int) -> None:
+    """The person picks one of the scene's starting pictures (free). Its video, if any, no longer matches."""
+    if is_running(pid, f"scene image={j + 1}") or is_running(pid, f"scene clip={j + 1}"):
+        raise AppError("already_running")
+    with projects.edit(pid) as p:
+        scenes = p["script"]["scenes"]
+        opts = scenes[j].get("options") or []
+        if not 0 <= k < len(opts):
+            raise AppError("not_found")
+        if scenes[j]["image"] != opts[k]:
+            scenes[j].update(image=opts[k], clip="", st_clip="idle", err="")
+            _follow_anchor(scenes, j)
+
+
 def scene_image(pid, j, then=None):
     script = projects.load(pid)["script"]
     a = credits.anchor(script["scenes"])
@@ -236,14 +260,12 @@ def scene_image(pid, j, then=None):
             p["script"]["scenes"][j]["st_image"], p["script"]["scenes"][j]["err"] = s, e
 
     def work():
-        rel = generators.make_scene_image(pid, j)
+        rels = generators.make_scene_image(pid, j)
         with projects.edit(pid) as p:
             scenes = p["script"]["scenes"]
-            scenes[j].update(image=rel, st_image="done", err="", clip="", st_clip="idle")
-            if j == credits.anchor(scenes):      # a new anchor: the talking scenes that share it follow
-                for k, sc in enumerate(scenes):
-                    if credits.shares_anchor(scenes, k) and sc.get("image") and sc["image"] != rel:
-                        sc.update(image=rel, clip="", st_clip="idle", err=status("image_changed"))
+            scenes[j].update(image=rels[0], options=rels if len(rels) > 1 else [], st_image="done", err="",
+                             clip="", st_clip="idle")
+            _follow_anchor(scenes, j)
         if then:
             try:
                 then()          # e.g. start the other scenes: its failure must not undo this image

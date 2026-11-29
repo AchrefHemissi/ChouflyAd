@@ -219,3 +219,20 @@ def test_the_ad_format_guides_the_plan(client, user, monkeypatch):
     monkeypatch.setattr(scenario.costs, "llm_call", lambda *a, **k: None)
     jobs.plan(pid, HARES)
     assert seen["text"].startswith("Ad format to follow: TRY-ON")
+
+
+def test_each_scene_gets_pictures_to_choose_from(client, user):
+    from app.services import projects as pj
+    import time
+    pid = new_ad(client)["id"]
+    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
+    client.post(f"/api/projects/{pid}/actor")
+    _wait(client, pid, lambda v: v["actor"]["image"])
+    assert client.post(f"/api/projects/{pid}/scenes/0/image").status_code == 202
+    v = _wait(client, pid, lambda v: v["script"]["scenes"][0]["st_image"] == "done")
+    opts = v["script"]["scenes"][0]["options"]
+    assert len(opts) == config.SCENE_IMAGE_OPTIONS and v["script"]["scenes"][0]["image"] == opts[0]
+    r = client.post(f"/api/projects/{pid}/scenes/0/pick/2")
+    assert r.status_code == 200 and r.json()["script"]["scenes"][0]["image"] == opts[2]
+    assert client.post(f"/api/projects/{pid}/scenes/0/pick/9").status_code == 404

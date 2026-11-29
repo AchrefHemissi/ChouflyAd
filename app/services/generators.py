@@ -329,7 +329,8 @@ def make_actor(pid: str) -> str:
     return str(out.relative_to(d))
 
 
-def make_scene_image(pid: str, j: int) -> str:
+def make_scene_image(pid: str, j: int) -> list[str]:
+    """The scene's starting pictures (config.SCENE_IMAGE_OPTIONS of them, in one call): the person picks one."""
     p = projects.load(pid)
     d = projects.pdir(pid)
     scene = p["script"]["scenes"][j]
@@ -338,32 +339,38 @@ def make_scene_image(pid: str, j: int) -> str:
     if j != a and not scenes[a].get("image"):
         raise AppError("anchor_first", n=a + 1)       # every scene copies scene 1's place: it comes first
     if credits.shares_anchor(scenes, j):
-        return scenes[a]["image"]                      # the same picture: free, and identical by design
+        return [scenes[a]["image"]]                    # the same picture: free, and identical by design
     n = len(list((d / "images").glob(f"scene{j}_*.jpg")))
-    out = d / "images" / f"scene{j}_{n}.jpg"
+    want = config.SCENE_IMAGE_OPTIONS
+    outs = [d / "images" / f"scene{j}_{n + k}.jpg" for k in range(want)]
     if config.MOCK_MODE:
-        media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}, test mode)")
-    else:
-        refs = []
-        if p["actor"]["image"]:
-            refs.append(_fal_url(pid, p["actor"]["image"]))
-        refs += [_fal_url(pid, ph) for ph in p["photos"][:3]]
-        if not refs:
-            raise AppError("photos_first")
-        place = _place_reference(p, j)       # every scene in the same street as the first one
-        if place:
-            refs.append(_fal_url(pid, place))
-        prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]), has_place=bool(place),
-                                     sheet=prompts.sheet_text(p["script"]))
-        slot = f"scene{j}_image"
-        res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, **config.FAL_EDIT_EXTRA}, pid, slot)
-        imgs = _images(res)
-        _cost_once(pid, slot, f"scene {j + 1} image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
-        _download(imgs[0]["url"], out)
-        _collected(pid, slot)
-    if config.MOCK_MODE:
-        costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, None, images=1)
-    return str(out.relative_to(d))
+        for k, out in enumerate(outs):
+            media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}, test mode) option {k + 1}",
+                                    (30 + 25 * k, 30, 38 + 10 * k))
+        costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, None, images=want)
+        return [str(o.relative_to(d)) for o in outs]
+    refs = []
+    if p["actor"]["image"]:
+        refs.append(_fal_url(pid, p["actor"]["image"]))
+    refs += [_fal_url(pid, ph) for ph in p["photos"][:3]]
+    if not refs:
+        raise AppError("photos_first")
+    place = _place_reference(p, j)       # every scene in the same street as the first one
+    if place:
+        refs.append(_fal_url(pid, place))
+    prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]), has_place=bool(place),
+                                 sheet=prompts.sheet_text(p["script"]))
+    slot = f"scene{j}_image"
+    res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, "num_images": want,
+                                            **config.FAL_EDIT_EXTRA}, pid, slot)
+    imgs = _images(res)
+    _cost_once(pid, slot, f"scene {j + 1} image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
+    got = []
+    for img, out in zip(imgs, outs):
+        _download(img["url"], out)
+        got.append(str(out.relative_to(d)))
+    _collected(pid, slot)
+    return got
 
 
 def _place_reference(p: dict, j: int) -> str:

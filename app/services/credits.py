@@ -73,7 +73,8 @@ def shares_anchor(scenes: list[dict], j: int) -> bool:
 
 
 def image_price(script: dict, j: int) -> int:
-    return 0 if shares_anchor(script["scenes"], j) else PRICE["image"]
+    """A scene's starting pictures: one image price each (config.SCENE_IMAGE_OPTIONS of them)."""
+    return 0 if shares_anchor(script["scenes"], j) else PRICE["image"] * config.SCENE_IMAGE_OPTIONS
 
 
 def clip_price(script: dict, j: int) -> int:

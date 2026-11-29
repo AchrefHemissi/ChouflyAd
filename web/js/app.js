@@ -892,7 +892,8 @@ function renderScenes() {
   // same rules as the server (credits.anchor / shares_anchor)
   const A = Math.max(0, S.findIndex((s) => s.type === "talking"));
   const shares = (j) => S[j].type === "talking" && j !== A && !(S[j].image_prompt || "").trim();
-  const imgPrice = (j) => (shares(j) ? 0 : PRICE().image);
+  const nOpt = (CFG.credits && CFG.credits.image_options) || 1;
+  const imgPrice = (j) => (shares(j) ? 0 : PRICE().image * nOpt);
   const imgCost = S.reduce((n, s, j) => n + (!s.image && s.st_image !== "running" ? imgPrice(j) : 0), 0);
   const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? clipPrice(j) : 0), 0);
   $("#body").innerHTML = `
@@ -914,10 +915,15 @@ function renderScenes() {
           <div class="frame">${s.image ? `<img src="${file(s.image)}" alt="${t("scene")} ${j + 1}">` : `<span>${s.st_image === "running" ? t("working") + "…" : t("image")}</span>`}</div>
           <div class="frame">${s.clip ? `<video src="${file(s.clip)}" controls muted playsinline preload="metadata"></video>` : `<span>${s.st_clip === "running" ? t("working") + "…" : t("clip")}</span>`}</div>
         </div>
+        ${(s.options || []).length > 1 ? `<div class="options" role="radiogroup" aria-label="${t("pick_image")}">
+          <span class="muted">${t("pick_image")}</span>
+          ${s.options.map((o, k) => `<button role="radio" class="opt" aria-checked="${o === s.image}" data-pick="${j}" data-k="${k}"
+            ${s.st_image === "running" || s.st_clip === "running" ? "disabled" : ""} aria-label="${t("option_n", { n: k + 1 })}">
+            <img src="${file(o)}" alt=""></button>`).join("")}</div>` : ""}
         <div class="sc-acts">
           <span>${shares(j) && s.image ? `<span class="muted">${t("same_as_anchor", { n: A + 1 })}</span>` :
             `<button class="link" data-img="${j}" ${s.st_image === "running" || (j !== A && !S[A].image) ? "disabled" : ""}
-              title="${j !== A && !S[A].image ? esc(t("err_anchor_first", { n: A + 1 })) : ""}">${shares(j) ? t("use_anchor", { n: A + 1 }) : (s.image ? t("redo_image") : t("make_image")) + " · " + cr(PRICE().image)}</button>`}${badge(s.st_image)}</span>
+              title="${j !== A && !S[A].image ? esc(t("err_anchor_first", { n: A + 1 })) : ""}">${shares(j) ? t("use_anchor", { n: A + 1 }) : (nOpt > 1 ? t(s.image ? "redo_images_n" : "make_images_n", { n: nOpt }) : (s.image ? t("redo_image") : t("make_image"))) + " · " + cr(imgPrice(j))}</button>`}${badge(s.st_image)}</span>
           <span><button class="link" data-clip="${j}" ${!s.image || s.st_clip === "running" || needVoice ? "disabled" : ""}
             title="${!s.image ? t("need_image") : needVoice ? t("need_voice") : ""}">${s.clip ? t("redo_clip") : t("make_clip")} · ${cr(clipPrice(j))}</button>${badge(s.st_clip)}</span>
         </div>
@@ -925,6 +931,12 @@ function renderScenes() {
     }).join("")}</div>`;
   $$("[data-img]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.img}/image`))));
   $$("[data-clip]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.clip}/clip`))));
+  $$("[data-pick]").forEach((b) => (b.onclick = quiet(async () => {
+    if (b.getAttribute("aria-checked") === "true") return;
+    const s = P.script.scenes[+b.dataset.pick];
+    if (s.clip && !(await confirmBox(t("pick_q"), t("pick_text"), t("pick_ok")))) return;
+    await post(`/api/projects/${P.id}/scenes/${b.dataset.pick}/pick/${b.dataset.k}`); await refresh();
+  })));
   $("#allImg").onclick = act(() => post(`/api/projects/${P.id}/images/all`));
   $("#allClip").onclick = act(() => post(`/api/projects/${P.id}/clips/all`));
 }

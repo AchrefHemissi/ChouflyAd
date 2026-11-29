@@ -11,7 +11,8 @@ def test_talking_scenes_share_the_first_one_and_cost_nothing():
     script = {"scenes": SCENES}
     assert credits.anchor(SCENES) == 0
     assert credits.shares_anchor(SCENES, 2) and not credits.shares_anchor(SCENES, 3)   # its own picture asked for
-    assert [credits.image_price(script, j) for j in range(4)] == [2, 2, 0, 2]
+    n = credits.config.SCENE_IMAGE_OPTIONS                  # one price per starting picture
+    assert [credits.image_price(script, j) for j in range(4)] == [2 * n, 2 * n, 0, 2 * n]
 
 
 def test_no_scene_starts_before_the_one_that_sets_the_place(client, user):
