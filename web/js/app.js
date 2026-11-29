@@ -61,8 +61,11 @@ async function loadUsage() {
   try { USAGE = await api("/api/account/usage"); } catch (_) { return; }
   if ($("#main").className === "settings") renderSettings();
 }
+// Only what needs attention gets a label: working, or failed. Something done shows itself (the picture, the
+// clip, the player), so it carries no "Ready" label.
 const badge = (s) => s === "running" ? `<span class="badge running">${t("working")}</span>` :
-  s === "done" ? `<span class="badge done">${t("done")}</span>` : s === "error" ? `<span class="badge error">${t("failed")}</span>` : "";
+  s === "error" ? `<span class="badge error">${t("failed")}</span>` : "";
+const CHECK_SM = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
 
 function confirmBox(title, text, okLabel) {
   return new Promise((resolve) => {
@@ -1360,7 +1363,7 @@ function renderScenes() {
   const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? clipPrice(j) : waits(j) ? imgPrice(j) + clipPrice(j) : 0), 0);
   $("#body").innerHTML = `
     <div class="phases">
-      <div class="phase ${phase === 1 ? "now" : "done"}"><span class="pn">1</span><span class="pt">${t("phase_images")}</span>
+      <div class="phase ${phase === 1 ? "now" : "done"}"><span class="pn">${phase === 1 ? "1" : CHECK_SM}</span><span class="pt">${t("phase_images")}</span>
         <button class="pill ${phase === 1 ? "dark" : "ghost"} sm" id="allImg" ${missingImg ? "" : "disabled"}>${missingImg ? `${t("make_n_images", { n: missingImg })}<span class="btn-price">${cr(imgCost)}</span>` : t("all_images_done")}</button></div>
       <div class="phase ${phase === 2 ? "now" : ""}"><span class="pn">2</span><span class="pt">${t("phase_clips")}</span>
         <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? `${t("make_n_clips", { n: missingClip })}<span class="btn-price">${cr(clipCost)}</span>` : t("all_clips_done")}</button></div>
