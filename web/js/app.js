@@ -68,6 +68,11 @@ const badge = (s) => s === "running" ? `<span class="badge running">${t("working
 const ICO = (d) => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON_MIC = ICO('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>');
 const ICON_TAG = ICO('<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.2 6.2a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.4"/>');
+const ICON_TEXT = ICO('<path d="M5 6V4.5h14V6M12 4.5v15M9 19.5h6"/>');
+const ICON_FILM = ICO('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M8 5v14M16 5v14M3.5 9.5H8M3.5 14.5H8M16 9.5h4.5M16 14.5h4.5"/>');
+const ICON_USER = ICO('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5"/>');
+const ICON_PIN = ICO('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>');
+const ICON_NOTE = ICO('<path d="M9 18V5.5l10-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>');
 const ICON_UPLOAD = ICO('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4.5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V15"/>');
 const ICON_REDO = ICO('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>');
 const ICON_PLAY = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>`;
@@ -986,6 +991,7 @@ function stopPlay() {
   PLAY = null;
   const b = $("#tlPlay"); if (b) { b.innerHTML = ICON_PLAY_L; b.setAttribute("aria-label", t("play_ad")); b.title = t("play_ad"); b.classList.remove("on"); }
   $$(".tl-seg.playing").forEach((x) => x.classList.remove("playing"));
+  $$(".tk-play").forEach((x) => x.remove());
 }
 function playAt(j) {
   if (!PLAY) return;
@@ -995,8 +1001,7 @@ function playAt(j) {
   if (PLAY.video) { PLAY.video.onended = null; PLAY.video = null; }
   if (j >= S.length) { stopPlay(); return; }
   PLAY.j = j;
-  studioGo(j);
-  $$(".tl-seg").forEach((x) => x.classList.toggle("playing", +x.dataset.seg === j));
+  if (j === studioCur(S.length)) drawStudio(); else studioGo(j);
   const s = S[j], l = s.line != null ? L[s.line] : null;
   const next = () => { if (PLAY && PLAY.j === j) playAt(j + 1); };
   const fail = () => { if (PLAY && PLAY.j === j) PLAY.timer = setTimeout(next, sceneSecs(S, L, j) * 1000); };
@@ -1073,44 +1078,80 @@ function drawStudio() {
     $$("[data-stage-go]").forEach((b) => (b.onclick = () => { stopPlay(); studioGo(cur + +b.dataset.stageGo); }));
     $$("[data-sv]").forEach((b) => (b.onclick = () => { STAGE_VIEW = b.dataset.sv; renderAd(); }));
   }
-  // the timeline: as wide as the seconds, the open scene marked, what this tool still needs shown as dashed
-  const todo = (j) => { const x = S[j], l = x.line != null ? L[x.line] : null;
-    return STEP_KEYS[step] === "voice" ? !!(l && !l.converted) : STEP_KEYS[step] === "scenes" ? !x.clip : false; };
+  // The timeline as an editor's tracks: one column per scene, as wide as its seconds, and a track per layer
+  // (text, video, actor, place, voice, music). The track of the tool in use is bright; a block on another
+  // track opens that tool on that scene. The video track is where scenes are added and moved (on Script).
   const starts = S.reduce((a, _, j) => (a.push(j ? a[j - 1] + secs(j - 1) : 0), a), []);
   const total = starts[S.length - 1] + secs(S.length - 1);
   const clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
   const scroll = $("#tl") ? $("#tl").scrollLeft : 0;
-  const edit = STEP_KEYS[step] === "script" && !!$("#stage");
-  const timed = mode === "script" || mode === "voice" || mode === "scenes";
-  const slot = (at) => edit ? `<button class="tl-ins ${at === S.length ? "end" : ""}" data-ins="${at}" aria-label="${t("add_scene_here", { n: at + 1 })}" title="${t("add_scene_here", { n: at + 1 })}"><span>+</span></button>` : "";
+  const edit = mode === "script" && !!$("#stage");
   const canPlay = mode === "voice" || mode === "scenes";
   if (!canPlay && PLAY) stopPlay();
-  $("#tlwrap").classList.toggle("with-play", canPlay);
-  $("#tlwrap").innerHTML = `${canPlay ? `<button class="tl-play ${PLAY ? "on" : ""}" id="tlPlay" aria-label="${t(PLAY ? "stop_play" : "play_ad")}" title="${t(PLAY ? "stop_play" : "play_ad")}">${PLAY ? ICON_PAUSE : ICON_PLAY_L}</button>` : ""}<div class="tl ${edit ? "editing" : ""}" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
-      <div class="tl-track">${edit ? slot(0) : ""}${S.map((x, j) => {
-        const l = lineOf(j);
-        const bad = mode === "voice" ? !!(l && l.st === "error") : mode === "scenes" ? (x.st_image === "error" || x.st_clip === "error" || !!x.err) : false;
-        const run = mode === "voice" ? !!(l && l.st === "running") : mode === "scenes" ? (x.st_image === "running" || x.st_clip === "running") : false;
-        const pl = mode === "place" ? placeOf(j) : null;
-        const pic = mode === "scenes" ? (x.image ? file(x.image) : "") : mode === "actor" ? faceOf(j)
-          : mode === "place" ? (pl ? file(pl.image) : "") : "";
-        const label = mode === "place" && !pl ? t("st_no_place") : (l ? l.text : "").slice(0, 46);
-        const mark = run ? `<span class="tl-run" aria-label="${t("working")}"></span>`
-          : mode === "scenes" && x.clip ? `<span class="tl-clip">${ICON_PLAY}</span>`
-          : mode === "voice" && l && l.converted ? `<span class="tl-ok" aria-label="${t("st_voice_ok", { s: (l.duration || 0).toFixed(1) })}">✓</span>` : "";
-        return `${j ? slot(j) : ""}<button class="tl-seg ${j === cur ? "on" : ""} ${PLAY && PLAY.j === j ? "playing" : ""} ${pic ? "has-pic" : ""} ${bad ? "error" : ""} ${todo(j) ? "todo" : ""}" role="option" aria-selected="${j === cur}" data-seg="${j}" ${edit ? 'draggable="true"' : ""}
-            style="--d:${secs(j)};${pic ? `background-image:url('${pic}')` : ""}" aria-label="${t("scene")} ${j + 1}, ${x.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s">
-          <span class="tl-n">${j + 1}</span>${mode === "script" || mode === "scenes" ? `<span class="tl-kind">${x.type === "talking" ? ICON_MIC : ICON_TAG}</span>` : ""}
-          ${pic ? "" : `<span class="tl-empty" dir="auto">${esc(label)}</span>`}
-          <span class="tl-foot"><span>${timed ? `${secs(j)} s` : ""}</span>${mark}</span></button>`;
-      }).join("")}${slot(S.length)}</div>
-      <div class="tl-times" aria-hidden="true" ${timed ? "" : "hidden"}>${edit ? `<i class="tl-gap"></i>` : ""}${S.map((_, j) => `${j && edit ? `<i class="tl-gap"></i>` : ""}<span style="--d:${secs(j)}">${clock(starts[j])}${j === S.length - 1 ? `<em class="tl-end">${clock(total)}</em>` : ""}</span>`).join("")}${edit ? `<i class="tl-gap end"></i>` : ""}</div></div>
+  const col = (j) => edit ? 3 + 2 * j : 2 + j;                       // the grid column of scene j
+  const cols = `84px ${S.map((_, j) => `${edit ? "18px " : ""}minmax(72px,${secs(j)}fr)`).join(" ")}${edit ? " 56px" : ""}`;
+  const own = { text: "script", voice: "voice", actor: "actor", place: "place", video: "scenes" }[mode === "script" ? "text" : mode === "scenes" ? "video" : mode];
+  const TRACKS = [["text", ICON_TEXT, 2], ["video", ICON_FILM, 3], ["actor", ICON_USER, 4], ["place", ICON_PIN, 5], ["voice", ICON_MIC, 6], ["music", ICON_NOTE, 7]];
+  const STEP_OF = { text: 1, video: 5, actor: 3, place: 4, voice: 2, music: 6 };
+  const lit = (k) => (k === "text" && mode === "script") || (k === "video" && (mode === "scenes" || mode === "script")) || k === mode;
+  const at = (r, c, span) => `grid-row:${r};grid-column:${c}${span ? ` / span ${span}` : ""}`;
+  // runs: neighbouring scenes with the same actor (or place) show as one block
+  const runs = (key) => S.reduce((out, _, j) => {
+    const k = key(j), last = out[out.length - 1];
+    if (last && last.k === k) last.n++; else out.push({ k, j, n: 1 });
+    return out;
+  }, []);
+  const span = (r) => edit ? 2 * r.n - 1 : r.n;
+  const actorName = (j) => { const id = (S[j].cast && S[j].cast.from_actor) || P.actor.from_actor; const a = (ACTORS || []).find((x) => x.id === id); return a && a.name ? a.name : ""; };
+  if (ACTORS === null && !drawStudio.loading) { drawStudio.loading = true; loadActors().then(() => { if ($("#tlwrap")) drawStudio(); }); }
+  const head = TRACKS.map(([k, ico, r]) => `<button class="tk-h ${lit(k) ? "on" : ""}" style="${at(r, 1)}" data-tk="${k}" title="${t("tk_" + k)}">${ico}<span>${t("tk_" + k)}</span></button>`).join("");
+  const ruler = S.map((_, j) => `<span class="tk-t" style="${at(1, col(j))}">${clock(starts[j])}${j === S.length - 1 ? `<em>${clock(total)}</em>` : ""}</span>`).join("");
+  const colOn = `<div class="tk-col" style="grid-row:2 / 8;grid-column:${col(cur)}"></div>`;
+  const playhead = PLAY && PLAY.j != null && PLAY.j < S.length ? `<div class="tk-play" style="grid-row:1 / 8;grid-column:${col(PLAY.j)};--d:${secs(PLAY.j)}"><i></i></div>` : "";
+  const blk = (track, j, cls, style, inner, label) => `<button class="tk-b tk-${track} ${lit(track) ? "on" : ""} ${cls}" style="${style}" data-go="${track}" data-j="${j}" aria-label="${esc(label)}">${inner}</button>`;
+  const tk_text = S.map((x, j) => { const l = lineOf(j);
+    const w = l ? l.text : "";
+    return blk("text", j, w || x.overlay ? "" : "empty", at(2, col(j)), `${x.overlay ? `<b>${esc(x.overlay)}</b>` : ""}<span dir="auto">${esc(w.slice(0, 80))}</span>`, `${t("tk_text")} ${j + 1}`); }).join("");
+  const tk_video = S.map((x, j) => {
+    const run = x.st_image === "running" || x.st_clip === "running", bad = x.st_image === "error" || x.st_clip === "error" || !!x.err;
+    const pic = x.image ? file(x.image) : "";
+    return `<button class="tl-seg tk-b tk-video ${lit("video") ? "lit" : ""} ${j === cur ? "sel" : ""} ${pic ? "has-pic" : "todo"} ${bad ? "error" : ""} ${PLAY && PLAY.j === j ? "playing" : ""}" style="${at(3, col(j))};--d:${secs(j)};${pic ? `background-image:url('${pic}')` : ""}"
+        data-seg="${j}" ${edit ? 'draggable="true"' : ""} role="option" aria-selected="${j === cur}" aria-label="${t("scene")} ${j + 1}, ${x.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s">
+      <span class="tl-n">${j + 1}</span><span class="tk-kind">${x.type === "talking" ? ICON_MIC : ICON_TAG}</span>
+      ${run ? `<span class="tl-run" aria-label="${t("working")}"></span>` : x.clip ? `<span class="tk-clip">${ICON_PLAY}</span>` : ""}</button>`;
+  }).join("");
+  const slots = edit ? [...S.map((_, j) => j), S.length].map((k) => `<button class="tl-ins ${k === S.length ? "end" : ""}" style="${at(3, edit ? 2 + 2 * k : 0)}" data-ins="${k}" aria-label="${t("add_scene_here", { n: k + 1 })}" title="${t("add_scene_here", { n: k + 1 })}"><span>+</span></button>`).join("") : "";
+  const tk_actor = runs((j) => faceOf(j) || "none").map((r) => blk("actor", r.j, r.k === "none" ? "empty" : "", at(4, col(r.j), span(r)),
+    r.k === "none" ? `<span>${t("st_no_actor")}</span>` : `<img src="${r.k}" alt="">${actorName(r.j) ? `<span>${esc(actorName(r.j))}</span>` : ""}`, `${t("tk_actor")} ${r.j + 1}`)).join("");
+  const tk_place = runs((j) => { const p = placeOf(j); return p ? p.image : "none"; }).map((r) => blk("place", r.j, r.k === "none" ? "empty" : "", at(5, col(r.j), span(r)),
+    r.k === "none" ? `<span>${t("st_no_place")}</span>` : `<img src="${file(r.k)}" alt="">`, `${t("tk_place")} ${r.j + 1}`)).join("");
+  const tk_voice = S.map((x, j) => { const l = lineOf(j);
+    if (!l) return blk("voice", j, "silent", at(6, col(j)), `<span>${t("tk_silent")}</span>`, `${t("tk_voice")} ${j + 1}`);
+    if (l.st === "running") return blk("voice", j, "", at(6, col(j)), `<span class="tl-run"></span>`, `${t("tk_voice")} ${j + 1}`);
+    if (!l.converted) return blk("voice", j, "empty", at(6, col(j)), `<span>${t(l.recording ? "tk_convert" : "tk_record")}</span>`, `${t("tk_voice")} ${j + 1}`);
+    return blk("voice", j, "done", at(6, col(j)), wave(file(l.converted)), `${t("tk_voice")} ${j + 1}, ${(l.duration || 0).toFixed(1)} s`);
+  }).join("");
+  const tk_music = blk("music", cur, "", `grid-row:7;grid-column:2 / -1`, `<span>${t("tk_music_bar")}</span>`, t("tk_music"));
+  $("#tlwrap").innerHTML = `<div class="tl tk ${edit ? "editing" : ""}" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
+      <div class="tk-grid" style="grid-template-columns:${cols}">
+        ${canPlay ? `<button class="tl-play ${PLAY ? "on" : ""}" id="tlPlay" style="${at(1, 1)}" aria-label="${t(PLAY ? "stop_play" : "play_ad")}" title="${t(PLAY ? "stop_play" : "play_ad")}">${PLAY ? ICON_PAUSE : ICON_PLAY_L}</button>` : ""}
+        ${colOn}${ruler}${head}${tk_text}${tk_video}${slots}${tk_actor}${tk_place}${tk_voice}${tk_music}${playhead}</div></div>
       <div class="tl-menu" id="tlMenu" role="menu" hidden>
         <button role="menuitem" data-new="talking">${ICON_MIC}<span><b>${t("blk_talking")}</b><small>${t("add_talking_sub")}</small></span></button>
         <button role="menuitem" data-new="broll">${ICON_TAG}<span><b>${t("blk_broll")}</b><small>${t("add_broll_sub")}</small></span></button></div>`;
   $("#tl").scrollLeft = scroll;
   if (edit) wireTimelineEdit(S.length);
-  $$("[data-seg]").forEach((b) => (b.onclick = () => { stopPlay(); studioGo(+b.dataset.seg); }));
+  // the scene on the video track: select it (and move it, on Script); a block on another track: that tool, that scene
+  const open = (track, j) => {
+    stopPlay();
+    const i = STEP_OF[track];
+    if (i === step || (track === "video" && mode === "script") || !reachable(i)) { studioGo(j); return; }
+    sessionStorage.setItem("scene_open_" + P.id, String(j));
+    leaveTo(i);
+  };
+  $$("[data-seg]").forEach((b) => (b.onclick = () => open("video", +b.dataset.seg)));
+  $$("[data-go]").forEach((b) => (b.onclick = () => open(b.dataset.go, +b.dataset.j)));
+  $$("[data-tk]").forEach((b) => (b.onclick = () => open(b.dataset.tk, cur)));
   if ($("#tlPlay")) $("#tlPlay").onclick = () => {
     if (PLAY) { stopPlay(); return; }
     PLAY = {}; const b = $("#tlPlay");
@@ -1122,6 +1163,28 @@ function drawStudio() {
     if (e.key === "ArrowRight") { e.preventDefault(); studioGo(cur + (rtl ? -1 : 1), true); }
     if (e.key === "ArrowLeft") { e.preventDefault(); studioGo(cur + (rtl ? 1 : -1), true); }
   };
+}
+// The shape of a voice, drawn from the audio itself (read once per file, then kept).
+const WAVES = new Map();
+let WAVE_CTX = null;
+function wave(url) {
+  const peaks = WAVES.get(url);
+  if (peaks === undefined) {
+    WAVES.set(url, null);
+    fetch(url).then((r) => r.arrayBuffer()).then((buf) => {
+      WAVE_CTX = WAVE_CTX || new (window.AudioContext || window.webkitAudioContext)();
+      return WAVE_CTX.decodeAudioData(buf);
+    }).then((audio) => {
+      const d = audio.getChannelData(0), n = 60, step = Math.floor(d.length / n) || 1, out = [];
+      for (let i = 0; i < n; i++) { let m = 0; for (let k = i * step; k < (i + 1) * step && k < d.length; k += 16) m = Math.max(m, Math.abs(d[k])); out.push(m); }
+      const top = Math.max(...out, 0.01);
+      WAVES.set(url, out.map((v) => v / top));
+      if ($("#tlwrap")) drawStudio();
+    }).catch(() => WAVES.set(url, []));
+  }
+  const p = WAVES.get(url);
+  if (!p || !p.length) return `<span class="tk-wave-flat"></span>`;
+  return `<svg class="tk-wave" viewBox="0 0 ${p.length * 3} 20" preserveAspectRatio="none" aria-hidden="true">${p.map((v, i) => { const h = Math.max(1.5, v * 18); return `<rect x="${i * 3}" y="${(20 - h) / 2}" width="2" height="${h}" rx="1"/>`; }).join("")}</svg>`;
 }
 addEventListener("resize", () => { if (P && STUDIO_KEYS.includes(STEP_KEYS[step]) && $("#main").dataset.studio !== String(inStudio())) renderAd(); });
 

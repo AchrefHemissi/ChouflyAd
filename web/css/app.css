@@ -1002,3 +1002,49 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 .stage-view .phone{height:100%;width:auto;max-height:100%}
 
 .stage{background:transparent;border-color:transparent}      /* the picture or clip on the page itself, same room around it */
+
+/* ---------------------------------------------------------------- the timeline as an editor's tracks */
+.studio{grid-template-areas:"stage insp" "tl tl"}
+.tl.tk{scroll-snap-type:none;padding:2px 2px 4px}
+.tk-grid{display:grid;grid-template-rows:20px 26px 46px 28px 28px 28px 20px;column-gap:4px;row-gap:5px;width:100%;position:relative}
+.tk-h{display:flex;align-items:center;gap:7px;padding:0 6px 0 2px;border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;text-align:start;position:sticky;inset-inline-start:0;z-index:3;background:var(--paper)}
+.tk-h svg{width:15px;height:15px;flex:none}
+.tk-h.on{color:var(--ink)}
+.tk-h.on svg{color:var(--acc)}
+.tk-t{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;align-self:end;display:flex;justify-content:space-between;border-inline-start:1px solid var(--line);padding-inline-start:5px}
+.tk-t em{font-style:normal}
+.tk-col{background:rgba(31,199,176,.07);border-radius:6px;margin:-2px;pointer-events:none}
+.tk-b{min-width:0;border:1px solid transparent;border-radius:6px;background:var(--field);color:var(--ink-2);font:inherit;font-size:11.5px;display:flex;align-items:center;gap:6px;padding:0 7px;overflow:hidden;white-space:nowrap;cursor:pointer;opacity:.6;text-align:start;transition:opacity .15s,border-color .15s}
+.tk-b.on,.tk-b.lit,.tk-b:hover,.tk-b:focus-visible{opacity:1}
+.tk-b:hover{border-color:var(--line-strong)}
+.tk-b span{overflow:hidden;text-overflow:ellipsis}
+.tk-b.empty{background:none;border:1px dashed var(--line-strong);color:var(--muted)}
+.tk-b.silent{background:none;color:var(--muted)}
+.tk-text b{font-weight:600;color:var(--ink);background:rgba(15,16,17,.6);padding:1px 5px;border-radius:4px;flex:none}
+.tk-actor img{width:20px;height:20px;border-radius:50%;object-fit:cover;flex:none}
+.tk-place{padding:3px}
+.tk-place img{height:100%;width:auto;aspect-ratio:16/10;object-fit:cover;border-radius:4px;flex:none}
+.tk-voice.done{background:rgba(31,199,176,.12);color:var(--acc);padding:3px 6px}
+.tk-wave{width:100%;height:100%;fill:currentColor}
+.tk-wave-flat{flex:1;height:2px;background:currentColor;opacity:.5}
+.tk-music{background:rgba(127,119,221,.14);color:#AFA9EC;font-size:11px}
+/* the video track: the scene pictures; they keep the classes the drag and the playback use */
+.tk .tl-seg.tk-video{height:auto;min-width:0;flex:none;padding:0;background-size:cover;background-position:center;border:1px solid var(--line);position:relative}
+.tk .tl-seg.tk-video.todo{background-color:transparent;border:1px dashed var(--line-strong)}
+.tk .tl-seg.tk-video.sel{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.tk .tl-seg .tl-n{top:5px;inset-inline-start:5px;height:18px;min-width:18px;font-size:11px}
+.tk-kind{position:absolute;top:5px;inset-inline-end:5px;z-index:1;color:#F4F5F2;background:rgba(15,16,17,.6);border-radius:5px;width:20px;height:18px;display:grid;place-items:center}
+.tk-kind svg{width:12px;height:12px}
+.tk-clip{position:absolute;bottom:5px;inset-inline-end:5px;z-index:1;color:#F4F5F2;background:rgba(15,16,17,.6);border-radius:50%;width:18px;height:18px;display:grid;place-items:center}
+.tk .tl-run{position:absolute;bottom:7px;inset-inline-end:7px;z-index:1}
+.tk-voice .tl-run{position:static}
+.tk .tl-ins{height:100%}
+.tk .tl-ins.end{width:auto}
+.tk .tl-play{width:26px;height:20px;border-radius:6px;justify-self:start;margin-inline-start:2px}
+.tk .tl-play svg{width:12px;height:12px}
+/* the playhead: walks across the scene being played, over every track */
+.tk-play{position:relative;pointer-events:none;z-index:4}
+.tk-play i{position:absolute;top:0;bottom:0;width:2px;margin-inline-start:-1px;background:var(--acc);inset-inline-start:0;animation:tk-walk calc(var(--d) * 1s) linear forwards}
+@keyframes tk-walk{from{inset-inline-start:0}to{inset-inline-start:100%}}
+@media (prefers-reduced-motion:reduce){.tk-play i{animation:none}}
+html[data-motion=off] .tk-play i{animation:none}
