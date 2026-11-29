@@ -2,6 +2,6 @@
   <!-- chouflyAd, for dark backgrounds: a white eye that looks, a Zellige eye that plays; a gap keeps them apart -->
   <circle cx="33" cy="60" r="23" fill="#F6F7F2"/>
   <circle cx="87" cy="60" r="23" fill="#1FC7B0"/>
-  <circle cx="40" cy="55" r="10" fill="#121410"/>
-  <path d="M89 47v18l13-9z" fill="#121410" stroke="#121410" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="40" cy="55" r="10" fill="#0F1011"/>
+  <path d="M89 47v18l13-9z" fill="#0F1011" stroke="#0F1011" stroke-width="2" stroke-linejoin="round"/>
 </svg>

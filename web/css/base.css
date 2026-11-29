@@ -2,14 +2,14 @@
    Used by every page (homepage, login, app). Page-specific styles live in landing.css, auth.css, app.css. */
 :root{
   /* chouflyAd colours: three, each with one job.
-       Olive night #121410  the dark base: text and main buttons in light, the page in dark
+       Graphite    #0F1011  the dark base: the page and every dark surface (lighter steps of the same neutral grey)
        Jasmine     #F6F7F2  the light surface: the page in light, text in dark
        Zellige     #1FC7B0  the accent: the logo's eye, what is selected, the current step, the main button in dark
-     Greys are shades of olive night. Green and red only say done and error. */
-  --olive:#121410; --jasmine:#F6F7F2; --zellige:#1FC7B0; --zellige-deep:#12917F;
-  --acc:var(--zellige); --acc-line:var(--zellige-deep); --on-acc:#121410;
+     Greys are steps of graphite. Green and red only say done and error. */
+  --graphite:#0F1011; --jasmine:#F6F7F2; --zellige:#1FC7B0; --zellige-deep:#12917F;
+  --acc:var(--zellige); --acc-line:var(--zellige-deep); --on-acc:#0F1011;
   --canvas:#F6F7F2; --work:#F6F7F2; --paper:#FFFFFF; --field:#F1F2EC;
-  --ink:#121410; --ink-2:#2E322A; --muted:#5C6157; --line:#D8DBD1; --line-2:#E7E9E1;
+  --ink:#0F1011; --ink-2:#2E322A; --muted:#5C6157; --line:#D8DBD1; --line-2:#E7E9E1;
   --line-strong:#B2B7A9; --dash:#A6AB9C; --hover:#EDEFE7; --ink-hover:#272B23; --on-ink:#F6F7F2; --glass:255 255 255; --ink-rgb:18 20 16;
   /* the former step tints are plain surfaces now */
   --sand:var(--paper); --lavender:var(--paper); --peach:var(--paper); --mint:var(--paper); --sky:var(--paper); --rose:var(--paper);
@@ -22,12 +22,13 @@
 }
 /* Display settings (Settings > Appearance), set on <html> by display.js before the page draws */
 html[data-theme=dark]{
-  --acc-line:var(--zellige); --on-ink:#121410;
-  --canvas:#121410; --work:#121410; --paper:#1A1D17; --field:#22261F;
-  --ink:#F6F7F2; --ink-2:#D3D6CC; --muted:#A2A799; --line:#30342B; --line-2:#262A22;
-  --line-strong:#4C5245; --dash:#565C4E; --hover:#252923; --ink-hover:#E2E5DC; --glass:34 38 31; --ink-rgb:246 247 242;
-  --ok:#7DCB8B; --ok-bg:#1E3222; --bad:#F2907F; --bad-bg:#3A221F; --run:var(--zellige); --run-bg:#173530;
-  --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 30px rgba(0,0,0,.28);
+  /* Neutral graphite: clear steps from the page to cards, fields and lines, no colour tint, so Zellige is the only colour */
+  --acc-line:var(--zellige); --on-ink:#0F1011;
+  --canvas:#0F1011; --work:#0F1011; --paper:#1C1E20; --field:#27292C;
+  --ink:#F4F5F2; --ink-2:#D2D5D6; --muted:#A9ADB0; --line:#3A3D41; --line-2:#2E3134;
+  --line-strong:#55595E; --dash:#5C6066; --hover:#2A2D30; --ink-hover:#E3E5E6; --glass:39 41 44; --ink-rgb:244 245 242;
+  --ok:#7DCB8B; --ok-bg:#1D3024; --bad:#F2907F; --bad-bg:#3A2321; --run:var(--zellige); --run-bg:#14302C;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 30px rgba(0,0,0,.3);
   color-scheme:dark;
 }
 .glow{display:none}   /* no glow: flat surfaces only */

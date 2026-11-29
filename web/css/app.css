@@ -650,13 +650,13 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .cast.bare:hover .cast-pic{box-shadow:0 0 0 1px var(--ink-2),0 14px 34px rgba(18,20,16,.16)}
 .cast.bare.sel:hover .cast-pic{box-shadow:0 0 0 3px var(--acc-line),0 14px 34px rgba(18,20,16,.16)}
 
-.reel{position:relative;aspect-ratio:9/16;border-radius:18px;overflow:hidden;cursor:pointer;background:#16130f;color:#fff;
+.reel{position:relative;aspect-ratio:9/16;border-radius:18px;overflow:hidden;cursor:pointer;background:#0F1011;color:#fff;
   box-shadow:0 0 0 1px var(--line-strong),0 10px 28px rgba(18,20,16,.12);transition:box-shadow .2s,transform .2s}
 .reel:hover{box-shadow:0 0 0 1px var(--ink-2),0 16px 40px rgba(18,20,16,.2);transform:translateY(-2px)}
 .reel:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .reel-media{position:absolute;inset:0;display:grid;place-items:center}
 .reel-media video,.reel-media img{width:100%;height:100%;object-fit:cover;display:block}
-.reel-none{color:#A2A799;font-size:14px}
+.reel-none{color:#A9ADB0;font-size:14px}
 /* the name sits on a dark fade at the bottom, always readable over any picture */
 .reel::after{content:"";position:absolute;inset:auto 0 0 0;height:42%;background:linear-gradient(to top,rgba(8,9,7,.86),rgba(8,9,7,.5) 45%,rgba(8,9,7,0));pointer-events:none}
 .reel-foot{position:absolute;inset:auto 0 0 0;z-index:2;padding:16px 18px 18px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
@@ -679,7 +679,7 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 @media (hover:none){.reel-del{opacity:1}}
 .reel.ready .reel-foot{padding-inline-end:60px}
 .reel-play{position:absolute;inset:0;margin:auto;z-index:2;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
-  background:rgba(255,255,255,.88);color:#121410;pointer-events:none;transition:opacity .2s,transform .2s}
+  background:rgba(255,255,255,.88);color:#0F1011;pointer-events:none;transition:opacity .2s,transform .2s}
 .reel.playing .reel-play{opacity:0;transform:scale(.9)}
 .reel:hover .reel-play{opacity:1;transform:none}
 .vw-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
