@@ -13,7 +13,8 @@ LOGO_MAX = 1200          # pixels, the longest side: plenty for the end card
 
 
 def _view(b: dict) -> dict:
-    return {"id": b["id"], "name": b["name"], "description": b["description"], "has_logo": bool(b["logo"])}
+    return {"id": b["id"], "name": b["name"], "description": b["description"], "has_logo": bool(b["logo"]),
+            "created": b["created_at"]}
 
 
 def of_user(user_id: int) -> list[dict]:

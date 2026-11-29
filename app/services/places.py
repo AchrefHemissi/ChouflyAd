@@ -16,7 +16,8 @@ def _path(p: dict) -> Path:
 
 
 def of_user(user_id: int) -> list[dict]:
-    return [{"id": p["id"], "description": p["description"]} for p in repo.of_owner(user_id) if _path(p).exists()]
+    return [{"id": p["id"], "description": p["description"], "created": p["created_at"]}
+            for p in repo.of_owner(user_id) if _path(p).exists()]
 
 
 def file_for(user_id: int, place_id: int) -> Path:

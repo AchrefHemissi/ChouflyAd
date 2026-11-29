@@ -21,8 +21,8 @@ def _path(a: dict) -> Path:
 
 
 def visible_to(user_id: int) -> list[dict]:
-    return [{"id": a["id"], "shared": a["shared"], "mine": a["owner_id"] == user_id, "prompt": a["prompt"]}
-            for a in repo.visible_to(user_id) if _path(a).exists()]
+    return [{"id": a["id"], "shared": a["shared"], "mine": a["owner_id"] == user_id, "prompt": a["prompt"],
+             "created": a["created_at"]} for a in repo.visible_to(user_id) if _path(a).exists()]
 
 
 def file_for(user_id: int, actor_id: int) -> Path:
