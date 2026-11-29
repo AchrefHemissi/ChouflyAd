@@ -934,3 +934,6 @@ main.ad.studio-on .steps{margin:4px 0 14px}
 .board-status.ok{border-style:solid;border-color:var(--acc-line);color:var(--ink)}
 .tl-ok{color:var(--acc);font-size:13px;font-weight:600}
 .tl-empty{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.prompt.lean{padding-top:16px}
+.tl-times[hidden]{display:flex;visibility:hidden}
+.scene-who:not(:has(img)){display:block}

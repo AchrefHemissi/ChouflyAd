@@ -1006,8 +1006,7 @@ function drawStudio() {
     place && place.image, line && line.converted, line && line.duration].join("|");
   const boardWords = words.trim() ? `<p class="board-words" dir="auto">${esc(words)}</p>` : `<p class="board-empty">${t(mode === "voice" ? "no_words_scene" : "st_silent")}</p>`;
   const phone = mode === "script" ? `<div class="phone board">${s.overlay ? `<span class="phone-ov">${esc(s.overlay)}</span>` : ""}${boardWords}</div>`
-    : mode === "voice" ? `<div class="phone board">${boardWords}
-        ${line ? `<span class="board-status ${line.converted ? "ok" : ""}">${line.converted ? t("st_voice_ok", { s: (line.duration || 0).toFixed(1) }) : t("st_voice_todo")}</span>` : ""}</div>`
+    : mode === "voice" ? `<div class="phone board">${boardWords}</div>`
     : mode === "actor" ? `<div class="phone">${actorPic ? `<img src="${actorPic}" alt="">` : `<span class="phone-empty">${t("st_no_actor")}</span>`}</div>`
     : mode === "place" ? `<div class="phone">${place ? `<img src="${file(place.image)}" alt="">` : `<span class="phone-empty">${t("st_no_place")}</span>`}</div>`
     : null;
@@ -1015,7 +1014,7 @@ function drawStudio() {
   if (st && st.dataset.sig !== sig) {                      // a refresh while a job runs keeps the clip playing
     st.dataset.sig = sig;
     st.innerHTML = `<div class="stage-head"><b>${t("scene_n_of", { n: cur + 1, m: S.length })}</b>
-        <span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span><span class="spacer"></span>
+        ${mode === "scenes" ? `<span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span>` : ""}<span class="spacer"></span>
         ${mode === "scenes" && s.image ? `<div class="seg" role="radiogroup" aria-label="${t("view_what")}"><button role="radio" aria-checked="${view === "img"}" data-sv="img">${t("pipe_pic")}</button><button role="radio" aria-checked="${view === "clip"}" data-sv="clip" ${s.clip ? "" : "disabled"}>${t("pipe_clip")}</button></div>` : ""}
         <button class="icon-btn" data-stage-go="-1" ${cur === 0 ? "disabled" : ""} aria-label="${t("prev_scene")}">‹</button>
         <button class="icon-btn" data-stage-go="1" ${cur === S.length - 1 ? "disabled" : ""} aria-label="${t("next_scene")}">›</button></div>
@@ -1036,6 +1035,7 @@ function drawStudio() {
   const clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
   const scroll = $("#tl") ? $("#tl").scrollLeft : 0;
   const edit = STEP_KEYS[step] === "script" && !!$("#stage");
+  const timed = mode === "script" || mode === "voice" || mode === "scenes";
   const slot = (at) => edit ? `<button class="tl-ins ${at === S.length ? "end" : ""}" data-ins="${at}" aria-label="${t("add_scene_here", { n: at + 1 })}" title="${t("add_scene_here", { n: at + 1 })}"><span>+</span></button>` : "";
   $("#tlwrap").innerHTML = `<div class="tl ${edit ? "editing" : ""}" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
       <div class="tl-track">${edit ? slot(0) : ""}${S.map((x, j) => {
@@ -1051,11 +1051,11 @@ function drawStudio() {
           : mode === "voice" && l && l.converted ? `<span class="tl-ok" aria-label="${t("st_voice_ok", { s: (l.duration || 0).toFixed(1) })}">✓</span>` : "";
         return `${j ? slot(j) : ""}<button class="tl-seg ${j === cur ? "on" : ""} ${pic ? "has-pic" : ""} ${bad ? "error" : ""} ${todo(j) ? "todo" : ""}" role="option" aria-selected="${j === cur}" data-seg="${j}" ${edit ? 'draggable="true"' : ""}
             style="--d:${secs(j)};${pic ? `background-image:url('${pic}')` : ""}" aria-label="${t("scene")} ${j + 1}, ${x.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s">
-          <span class="tl-n">${j + 1}</span><span class="tl-kind">${x.type === "talking" ? ICON_MIC : ICON_TAG}</span>
+          <span class="tl-n">${j + 1}</span>${mode === "script" || mode === "scenes" ? `<span class="tl-kind">${x.type === "talking" ? ICON_MIC : ICON_TAG}</span>` : ""}
           ${pic ? "" : `<span class="tl-empty" dir="auto">${esc(label)}</span>`}
-          <span class="tl-foot"><span>${secs(j)} s</span>${mark}</span></button>`;
+          <span class="tl-foot"><span>${timed ? `${secs(j)} s` : ""}</span>${mark}</span></button>`;
       }).join("")}${slot(S.length)}</div>
-      <div class="tl-times" aria-hidden="true">${edit ? `<i class="tl-gap"></i>` : ""}${S.map((_, j) => `${j && edit ? `<i class="tl-gap"></i>` : ""}<span style="--d:${secs(j)}">${clock(starts[j])}${j === S.length - 1 ? `<em class="tl-end">${clock(total)}</em>` : ""}</span>`).join("")}${edit ? `<i class="tl-gap end"></i>` : ""}</div></div>
+      <div class="tl-times" aria-hidden="true" ${timed ? "" : "hidden"}>${edit ? `<i class="tl-gap"></i>` : ""}${S.map((_, j) => `${j && edit ? `<i class="tl-gap"></i>` : ""}<span style="--d:${secs(j)}">${clock(starts[j])}${j === S.length - 1 ? `<em class="tl-end">${clock(total)}</em>` : ""}</span>`).join("")}${edit ? `<i class="tl-gap end"></i>` : ""}</div></div>
       <div class="tl-menu" id="tlMenu" role="menu" hidden>
         <button role="menuitem" data-new="talking">${ICON_MIC}<span><b>${t("blk_talking")}</b><small>${t("add_talking_sub")}</small></span></button>
         <button role="menuitem" data-new="broll">${ICON_TAG}<span><b>${t("blk_broll")}</b><small>${t("add_broll_sub")}</small></span></button></div>`;
@@ -1349,9 +1349,9 @@ async function renderVoice() {
       <div class="voice-grid" id="voiceGrid" role="radiogroup" aria-labelledby="vcTitle"><span class="muted">${t("loading")}</span></div>
     </section>`;
   const tips = `<ul><li>${t("tip_place")}</li><li>${t("tip_tone")}</li><li>${t("tip_hands")}</li></ul>`;
-  const prompt = (l, i) => `<div class="prompt ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
-      <div class="p-top"><span class="n">${i + 1}</span>${blockKind(i)}${badge(l.st)}</div>
-      <p class="say" dir="auto">${esc(l.text)}</p>
+  const prompt = (l, i, lean) => `<div class="prompt ${lean ? "lean" : ""} ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
+      ${lean ? (badge(l.st) ? `<div class="p-top">${badge(l.st)}</div>` : "") : `<div class="p-top"><span class="n">${i + 1}</span>${blockKind(i)}${badge(l.st)}</div>
+      <p class="say" dir="auto">${esc(l.text)}</p>`}
       <div class="p-row">
         <button class="rec" data-rec="${i}" aria-label="${t("record")} ${i + 1}"></button>
         <span class="rec-label" data-timer="${i}">${l.recording ? t("record_again") : t("record")}</span>
@@ -1396,7 +1396,7 @@ async function renderVoice() {
     adbar(`<button class="pill ghost sm" id="pickVoice">${t("vc_title_short")}${vname ? `<span class="btn-price">${esc(vname.name)}</span>` : ""}</button>
       <button class="pill ghost sm" id="oneTake">${t("or_one_take")}</button>
       <button class="pill ghost sm" id="recTips">${t("tips_title")}</button>`);
-    $("#body").innerHTML = curLine == null ? `<p class="muted">${t("no_words_scene")}</p>` : prompt(L[curLine], curLine);
+    $("#body").innerHTML = curLine == null ? `<p class="muted">${t("no_words_scene")}</p>` : prompt(L[curLine], curLine, true);
     wire($("#body"));
     $("#pickVoice").onclick = () => openSheet(t("vc_title"), (root) => { root.innerHTML = chooser; drawVoices(); });
     $("#oneTake").onclick = () => openSheet(t("take_title"), (root) => { root.innerHTML = takeCard(); wire(root); });
@@ -1525,7 +1525,7 @@ async function renderActor(root) {
     const S = P.script.scenes, j = studioCur(S.length);
     adbar(`<button class="pill ghost sm" id="chActor">${t(a.image ? "cast_change_actor" : "pick_actor")}</button><button class="pill ghost sm" id="newActor">+ ${t("libp_new_actor")}</button>`);
     $("#body").innerHTML = `<section class="cast-sec"><h3>${t("who_plays_scene", { n: j + 1 })}</h3>
-      ${a.image ? `<div class="scene-who"><img src="${file(a.image)}" alt=""><div><b>${esc(cur ? castName(cur, "actors") : t("lib_mine"))}</b><p class="muted">${t(S[j].type === "talking" ? "same_actor_all" : "broll_no_actor")}</p></div></div>`
+      ${a.image ? `<div class="scene-who"><div><b>${esc(cur ? castName(cur, "actors") : t("lib_mine"))}</b><p class="muted">${t(S[j].type === "talking" ? "same_actor_all" : "broll_no_actor")}</p></div></div>`
         : `<p class="muted">${t("pick_actor_first")}</p>`}
       ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</section>`;
     $("#chActor").onclick = () => openSheet(t("cast_who"), (r) => renderActor(r));
