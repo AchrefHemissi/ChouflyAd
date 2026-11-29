@@ -98,9 +98,11 @@ FAL_IMAGE_EXTRA = _json_env("FAL_IMAGE_EXTRA", {"aspect_ratio": "9:16", "output_
                                                 **(_PRO_SIZE if "nano-banana-pro" in FAL_IMAGE_MODEL else {})})
 FAL_EDIT_EXTRA = _json_env("FAL_EDIT_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg",
                                               **(_PRO_SIZE if "nano-banana-pro" in FAL_EDIT_MODEL else {})})
-# Starting pictures made per scene (1 to 4), the person picks the best before paying for its video:
-# a bad first picture is the main cause of a bad clip. Each picture is one image price.
-SCENE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("SCENE_IMAGE_OPTIONS", "3"))))
+# Pictures to choose from. The choices that matter are made once per ad: the actor's face and the place
+# (every scene picture is then made from them), so each scene gets a single picture by default.
+SCENE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("SCENE_IMAGE_OPTIONS", "1"))))
+ACTOR_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("ACTOR_IMAGE_OPTIONS", "3"))))
+PLACE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("PLACE_IMAGE_OPTIONS", "3"))))
 # Credits per picture: 2 for Nano Banana ($0.039), 8 for Nano Banana Pro ($0.15).
 CREDITS_PER_SCENE_IMAGE = int(os.getenv("CREDITS_PER_SCENE_IMAGE", "8" if "nano-banana-pro" in FAL_EDIT_MODEL else "2"))
 CREDITS_PER_ACTOR_IMAGE = int(os.getenv("CREDITS_PER_ACTOR_IMAGE", "8" if "nano-banana-pro" in FAL_IMAGE_MODEL else "2"))

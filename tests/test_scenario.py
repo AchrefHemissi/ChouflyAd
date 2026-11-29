@@ -227,9 +227,8 @@ def test_the_ad_format_guides_the_plan(client, user, monkeypatch):
     assert seen["text"].startswith("Ad format to follow: TRY-ON")
 
 
-def test_each_scene_gets_pictures_to_choose_from(client, user):
-    from app.services import projects as pj
-    import time
+def test_each_scene_gets_pictures_to_choose_from(client, user, monkeypatch):
+    monkeypatch.setattr(config, "SCENE_IMAGE_OPTIONS", 3)            # one by default; up to 4 if wanted
     pid = new_ad(client)["id"]
     sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
     client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
@@ -302,3 +301,14 @@ def test_the_screen_stays_clean():
     assert not any(shown[j] and shown[j + 1] for j in range(len(shown) - 1))      # never two in a row
     assert "49 DT" in shown and "99 DT" in shown                                     # prices come first
     assert sc["scenes"][1]["subtitles"] is False and sc["scenes"][0]["subtitles"] is True
+
+
+def test_one_picture_per_scene_by_default(client, user):
+    pid = new_ad(client)["id"]
+    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
+    client.post(f"/api/projects/{pid}/actor")
+    _wait(client, pid, lambda v: v["actor"]["image"])
+    client.post(f"/api/projects/{pid}/scenes/0/image")
+    v = _wait(client, pid, lambda v: v["script"]["scenes"][0]["st_image"] == "done")
+    assert v["script"]["scenes"][0]["image"] and v["script"]["scenes"][0]["options"] == []
