@@ -1576,12 +1576,11 @@ async function renderActor(root) {
     const here = (sc.cast && sc.cast.from_actor) || a.from_actor || null;
     const gone = a.image && !cur && !(sc.cast && sc.cast.from_actor) ? `<button class="place-opt on" role="radio" aria-checked="true" disabled>
         <img src="${file(a.image)}" alt=""></button>` : "";
-    adbar(`${here ? `<button class="pill ghost sm" id="allActor">${t("actor_all_scenes")}</button>` : ""}
-      <button class="pill ghost sm" id="newActor">+ ${t("libp_new_actor")}</button>`);
+    adbar(`${here ? `<button class="pill ghost sm" id="allActor">${t("actor_all_scenes")}</button>` : ""}`);
     $("#body").innerHTML = `<section class="cast-sec"><h3>${t("who_plays_scene", { n: j + 1 })}</h3>
-      ${list.length || gone ? `<div class="place-pick" role="radiogroup" aria-label="${t("who_plays_scene", { n: j + 1 })}">${gone}${list.map((x) => `<button class="place-opt ${x.id === here ? "on" : ""}" role="radio" aria-checked="${x.id === here}" data-la="${x.id}" aria-label="${esc(castName(x, "actors"))}" title="${esc(castName(x, "actors"))}">
-          <img src="${castImg(x, "actors")}" alt="" loading="lazy"></button>`).join("")}</div>`
-        : `<p class="muted">${t("pick_empty_actor")}</p>`}
+      <div class="place-pick" role="radiogroup" aria-label="${t("who_plays_scene", { n: j + 1 })}">${gone}${list.map((x) => `<button class="place-opt ${x.id === here ? "on" : ""}" role="radio" aria-checked="${x.id === here}" data-la="${x.id}" aria-label="${esc(castName(x, "actors"))}" title="${esc(castName(x, "actors"))}">
+          <img src="${castImg(x, "actors")}" alt="" loading="lazy"></button>`).join("")}
+          <button class="place-opt add-opt" id="newActor" aria-label="${t("libp_new_actor")}" title="${t("libp_new_actor")}"><span>+</span></button></div>
       ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</section>`;
     const setHere = (id, every) => putJSON(`/api/projects/${P.id}/scenes/${j}/actor-from-library`, { actor_id: id, every: !!every });
     $("#newActor").onclick = () => libCreateFromAd("actors");
@@ -1637,12 +1636,11 @@ async function renderPlace(root) {
     const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
     const here = pls.length ? pls[k].from_place : null;
     adbar(`${pls.map((x) => `<img class="adbar-pic" src="${file(x.image)}" alt="" title="${esc(castName(meta(x), "places"))}">`).join("")}
-      ${here ? `<button class="pill ghost sm" id="allHere">${t("place_all_scenes")}</button>` : ""}
-      <button class="pill ghost sm" id="newPlace">+ ${t("libp_new_place")}</button>`);
+      ${here ? `<button class="pill ghost sm" id="allHere">${t("place_all_scenes")}</button>` : ""}`);
     $("#body").innerHTML = `<section class="cast-sec"><h3>${t("pl_this_scene", { n: j + 1 })}</h3>
-      ${list.length ? `<div class="place-pick" role="radiogroup" aria-label="${t("pl_this_scene", { n: j + 1 })}">${list.map((x) => `<button class="place-opt ${x.id === here ? "on" : ""}" role="radio" aria-checked="${x.id === here}" data-lp="${x.id}" aria-label="${esc(castName(x, "places"))}" title="${esc(castName(x, "places"))}">
-          <img src="${castImg(x, "places")}" alt="" loading="lazy"></button>`).join("")}</div>`
-        : `<p class="muted">${t("pick_empty_place")}</p>`}</section>`;
+      <div class="place-pick" role="radiogroup" aria-label="${t("pl_this_scene", { n: j + 1 })}">${list.map((x) => `<button class="place-opt ${x.id === here ? "on" : ""}" role="radio" aria-checked="${x.id === here}" data-lp="${x.id}" aria-label="${esc(castName(x, "places"))}" title="${esc(castName(x, "places"))}">
+          <img src="${castImg(x, "places")}" alt="" loading="lazy"></button>`).join("")}
+          <button class="place-opt add-opt" id="newPlace" aria-label="${t("libp_new_place")}" title="${t("libp_new_place")}"><span>+</span></button></div></section>`;
     const setHere = async (scene, id) => putJSON(`/api/projects/${P.id}/scenes/${scene}/place-from-library`, { place_id: id });
     $("#newPlace").onclick = () => libCreateFromAd("places");
     $$("[data-lp]").forEach((b) => (b.onclick = quiet(async () => {

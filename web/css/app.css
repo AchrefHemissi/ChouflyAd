@@ -982,3 +982,5 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 #barMid .adbar .muted{white-space:nowrap;font-size:13px}
 @media (max-width:900px){#barMid .adbar{flex-wrap:wrap}}
 .tl-play svg{width:20px;height:20px}
+.place-opt.add-opt{aspect-ratio:9/16;align-self:start;border:1.5px dashed var(--line-strong);border-radius:12px;display:grid;place-items:center;color:var(--muted);font-size:30px;font-weight:300}
+.place-opt.add-opt:hover{border-color:var(--acc);color:var(--acc)}
