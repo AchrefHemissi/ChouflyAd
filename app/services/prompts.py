@@ -40,7 +40,12 @@ _SAME_PERSON = "The person must be exactly the same person as in the first refer
 _SAME_PRODUCT = ("Any clothing or product shown must match the product reference images exactly "
                  "(same cut, colour, seams, piping and details). Photorealistic, vertical 9:16 phone photo, "
                  "no text, no logos.")
-_MOTION_STYLE = ", photorealistic, smooth motion, keep the clothes exactly as in the image"
+_MOTION_STYLE = (", photorealistic, smooth motion, keep the clothes exactly as in the image, "
+                 "nobody talks on screen (the voice is added later)")
+# the framing a scenario block asks for, in the words the image model understands
+SHOT = {"medium": "medium shot from the waist up, hands visible",
+        "full": "full body shot from head to shoes",
+        "close": "close-up shot"}
 _SAME_PLACE = ("Keep exactly the same place, background, light and time of day as the last reference image, "
                "and the person wears exactly the same clothes as in that image, so this shot belongs to the same "
                "video. ")
@@ -60,6 +65,9 @@ def actor_image(script: dict) -> str:
 def scene_image(scene: dict, has_actor: bool, has_place: bool = False) -> str:
     """Prompt for a scene still: what we see + same person + same product (+ same place as scene 1)."""
     what = (scene.get("image_prompt") or "").strip() or SCENE.get(scene.get("type"), SCENE["talking"])
+    shot = SHOT.get(scene.get("shot") or "")
+    if shot:
+        what = f"{what.rstrip('. ')}, {shot}"
     return (f"{what}. " + (_SAME_PERSON if has_actor else "") + (_SAME_PLACE if has_place else "")
             + _SAME_PRODUCT)
 
@@ -68,7 +76,12 @@ def acting(scene: dict, position: str) -> str:
     """Direction for a talking clip. position: "first", "middle" or "last" talking scene of the ad.
     In a talking scene, the advanced editor's "what he does" field (motion_prompt) replaces the default."""
     what = (scene.get("motion_prompt") or "").strip() or ACTING.get(position, ACTING["middle"])
-    return what + _ACTING_STYLE
+    # the models can't read Derja: say in English what is said and how, so the gestures fit the words
+    meaning = (scene.get("meaning") or "").strip().strip('"')
+    tone = (scene.get("emotion") or "").strip().rstrip(".")
+    said = f'The person says to the camera: "{meaning}". ' if meaning else ""
+    feel = f"Tone: {tone}. " if tone else ""
+    return said + feel + what.rstrip(". ") + _ACTING_STYLE
 
 
 def scene_motion(scene: dict) -> str:

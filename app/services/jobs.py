@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ..infrastructure import config
-from . import actors, assemble, credits, generators, projects, prompts, script_writer
+from . import actors, assemble, credits, generators, projects, prompts, scenario, script_writer
 from .errors import ALERTS, AppError, new_ref, raise_alert, status
 
 log = logging.getLogger("choufly.jobs")
@@ -123,6 +123,28 @@ def script(pid):
         st("done", "")
 
     _start(pid, "script", st, work, lambda: credits.hold(pid, "script", credits.PRICE["script"]))
+
+
+# ---- scenario (the person's text planned into blocks): quick, so it runs in the request itself
+def plan(pid: str, text: str) -> dict:
+    """Once at a time per ad (a second click waits for the first), paid only if it works."""
+    with _lock:
+        if _clashes(pid, "plan"):
+            raise AppError("already_running")
+        _running.add((pid, "plan"))
+    try:
+        held = credits.hold(pid, "plan", credits.PRICE["plan"])
+        try:
+            p = projects.load(pid)
+            out = scenario.plan(text, p.get("brand", ""), p.get("info", ""), _photos(pid), pid)
+        except Exception:
+            credits.release(held)
+            raise
+        credits.capture(held)
+        return out
+    finally:
+        with _lock:
+            _running.discard((pid, "plan"))
 
 
 # ---- voice

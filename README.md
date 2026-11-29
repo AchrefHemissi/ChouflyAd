@@ -99,14 +99,18 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
 
 - **Voice:** quiet room (a closet full of clothes is perfect), phone/mic ~20 cm away, read like a real ad with energy.
   The actor's face and body follow the energy of your voice: a flat reading gives a flat actor.
-- **Paste your whole text** at the top of the Script step and press *Cut into scenes*: it is cut into lines of
-  3–7 seconds, one scene each (talking at the start and the end, product shots in between), and prices go on
-  screen. Write one idea per line if you want to choose the cuts yourself. Check, then save.
+- **Paste your whole text** at the top of the Script step and press *Plan the scenes with AI* (2 credits). The AI
+  understands the Derja, groups it into **blocks**: consecutive talking sentences stay in one lip-sync clip (up to
+  ~12 s), product details become product shots with the voice over them (no lip-sync, cheaper). For each block it
+  writes in English what is said, the tone, one gesture, the starting pose and the framing, and puts prices on screen
+  on the word they are said. Your words never change. Check the storyboard under each line, then save.
+  *Cut into scenes* (free) still cuts the text without AI.
 - **Choose the voice by ear:** the Voice step lists every voice with its free ElevenLabs sample (▶). Listening costs
   nothing. Recording is free too: a take is converted (and paid) only when you press *Keep and convert*.
-- **Record the whole script in one take** (top of the Voice step). Read every line one after the other with a short
-  pause between lines. The app converts it once, cuts it at the pauses, and the pieces join back with no gap, so the
-  ad sounds like one person talking, not separate clips. You can still re-record one line on its own afterwards.
+- **Record block by block.** Same place, same phone distance, same energy: press *Hear the end of the block before*
+  to continue in the same tone, and move your hands while you speak. When the video is put together every block is
+  brought to the same loudness, with a tiny fade and a short breath between blocks, so it sounds like one recording.
+  Confident readers can still record everything in one take (cut at the pauses).
   Aim for 25–35 s in total: longer ads cost more credits and lose viewers.
 - **Product photos:** clear, front view, plain background. The image model copies them, so check every scene image
   against the real product (cut, seams, piping) before making its clip.

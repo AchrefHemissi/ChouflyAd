@@ -1,0 +1,192 @@
+"""The scenario: the person's own Derja text, planned into blocks by an AI that understands it.
+
+A block is a piece of the text that is recorded and generated in one go:
+- "talking": the actor says it to the camera (one lip-sync clip), up to about 12 seconds;
+- "broll":   a product shot with the voice over it, no lip-sync, up to 10 seconds.
+
+For each block the AI writes, in English (the video models don't read Derja): what it means, the
+tone, one action that fits the words, the starting pose (the video continues the pose it starts
+from), the framing, and an on-screen label with the word it appears on.
+
+The words always stay the person's own: the AI only says where each block starts and ends
+(word numbers), so it can't rewrite or drop anything.
+"""
+import json
+import logging
+import re
+
+from ..infrastructure import config
+from . import costs, prompts, script_writer
+from .errors import AppError, provider_error
+
+log = logging.getLogger("choufly.scenario")
+
+TALKING_MAX, BROLL_MAX = 12.0, 10.0      # seconds, at script_writer.WORDS_PER_SEC
+SHOTS = ("medium", "full", "close")
+
+SYSTEM = f"""You plan short vertical video ads for Tunisian brands. The seller wrote the voice text in Tunisian
+Derja (Arabic script, Latin letters/Arabizi, or mixed with French). You split it into BLOCKS and direct each one
+for AI video models that only understand English.
+
+The text comes as numbered words: [0]word [1]word ... Every word belongs to exactly one block, in order,
+with no gap and no overlap. A block is given by the number of its first and last word.
+
+BLOCK TYPES
+- "talking": the actor says these words to the camera (lip-synced). Consecutive talking sentences stay in ONE
+  block so the speech flows: about 4 to {TALKING_MAX:.0f} seconds ({script_writer.WORDS_PER_SEC} words per second).
+  Split a longer passage at the end of a sentence. The first block (the hook) and the last block (call to action)
+  are talking.
+- "broll": the words describe a product detail (fabric, cut, fit, colour, a price of one item). We show the
+  product, the voice plays over it, nobody talks on screen. 3 to {BROLL_MAX:.0f} seconds.
+Change the type only where the picture should really change. Usually 3 to 6 blocks for a 30-second ad.
+
+FOR EACH BLOCK (all in English except overlay/cue):
+- meaning: a faithful English translation of the block's words.
+- emotion: the tone in 1-3 words (excited, proud, surprised, convincing, urgent...).
+- action: ONE clear physical action that fits the meaning and the moment it happens, e.g.
+  "points down at his baggy pants and pinches the fabric when he says the price". At most two actions.
+  For broll: the camera move and the subject's small motion (slow push-in, slow pan across the fabric, he turns
+  slightly to show the cut). Avoid hands handling small objects, readable text, fast spins.
+- pose: the FIRST frame of the block, as a photo description, so the action can start from it: what the person is
+  doing, where the hands are, facing the camera or not, plus the product details visible. Same person, same place,
+  same clothes in every block. For broll: which product detail fills the frame.
+- shot: "medium" (waist up, hands visible), "full" (head to shoes) or "close" (face and shoulders, or a product
+  detail). Two talking blocks in a row never have the same shot.
+- overlay: a short on-screen label in Latin letters/numbers when the block gives a price or an offer
+  (e.g. "BAGGY 49 DT", "131 DT → 99 DT", "Commandi tawa"), else "".
+- cue: the exact word from the block where the overlay should appear (e.g. the price number), else "".
+
+Return ONLY valid JSON, no markdown:
+{{"blocks": [{{"first": 0, "last": 14, "type": "talking", "meaning": "...", "emotion": "...", "action": "...",
+  "pose": "...", "shot": "medium", "overlay": "", "cue": ""}}]}}
+"""
+
+
+def words(text: str) -> list[str]:
+    return (text or "").split()
+
+
+def numbered(ws: list[str]) -> str:
+    return " ".join(f"[{i}]{w}" for i, w in enumerate(ws))
+
+
+def _clean(s, n: int) -> str:
+    return re.sub(r"\s+", " ", str(s or "")).strip()[:n]
+
+
+def to_script(ws: list[str], blocks: list[dict]) -> dict:
+    """The AI's blocks (word numbers) -> the app's script: one line and one scene per block.
+    Gaps and overlaps are closed, every word is kept, a block too long for its clip is cut."""
+    n = len(ws)
+    if not n:
+        raise AppError("script_empty")
+    good = []
+    for b in blocks or []:
+        try:
+            first, last = int(b.get("first", 0)), int(b.get("last", 0))
+        except (TypeError, ValueError):
+            continue
+        good.append({**b, "first": max(0, min(first, n - 1)), "last": max(0, min(last, n - 1))})
+    good.sort(key=lambda b: b["first"])
+    spans, start = [], 0
+    for k, b in enumerate(good):
+        end = n - 1 if k == len(good) - 1 else max(start, min(b["last"], good[k + 1]["first"] - 1))
+        if b["last"] < start and k < len(good) - 1:
+            continue                                   # swallowed by the block before
+        spans.append((start, end, b))
+        start = end + 1
+        if start >= n:
+            break
+    if not spans:
+        spans = [(0, n - 1, {"type": "talking"})]
+
+    lines, scenes = [], []
+    for a, z, b in spans:
+        kind = b.get("type") if b.get("type") in ("talking", "broll") else "talking"
+        text = script_writer._clean_end(" ".join(ws[a:z + 1]))
+        top = TALKING_MAX if kind == "talking" else BROLL_MAX
+        parts = script_writer._cut_long(text, top)
+        cue = _clean(b.get("cue"), 60)
+        cue_part = next((k for k, p in enumerate(parts) if cue and cue.lower() in p.lower()), 0)
+        for k, part in enumerate(parts):
+            shot = b.get("shot") if b.get("shot") in SHOTS else ""
+            lines.append({"text": script_writer._clean_end(part)})
+            scenes.append({
+                "type": kind, "line": len(lines) - 1,
+                "image_prompt": _clean(b.get("pose"), 2000) if k == 0 else "",
+                "motion_prompt": _clean(b.get("action"), 1000),
+                "overlay": _clean(b.get("overlay"), 120) if k == cue_part else "",
+                "cue": cue if k == cue_part else "",
+                "meaning": _clean(b.get("meaning"), 500), "emotion": _clean(b.get("emotion"), 60),
+                "shot": shot, "duration": 3,
+            })
+    # the hook and the call to action are said to the camera
+    for j in (0, len(scenes) - 1):
+        if scenes[j]["type"] != "talking":
+            scenes[j]["type"] = "talking"
+    _vary_shots(scenes)
+    secs = sum(script_writer.seconds(l["text"]) for l in lines)
+    return {"actor_prompt": "", "lines": lines, "scenes": scenes, "seconds": round(secs, 1)}
+
+
+def _vary_shots(scenes: list[dict]) -> None:
+    """Two talking blocks in a row with the same framing look like a jump, not an edit."""
+    prev, last = None, None        # the talking block just before / the last talking block at all
+    for s in scenes:
+        if s["type"] != "talking":
+            prev = None
+            continue
+        if not s["shot"]:                          # no framing given: alternate, even across product shots
+            s["shot"] = "full" if last == "medium" else "medium"
+        elif s["shot"] == prev:
+            s["shot"] = next(x for x in ("medium", "full", "close") if x != prev)
+        prev = last = s["shot"]
+
+
+def _mock_blocks(ws: list[str]) -> list[dict]:
+    """Test mode: the free cutter's lines, directed with our default acting."""
+    sc = script_writer.split_text(" ".join(ws), "long")
+    blocks, at = [], 0
+    for i, line in enumerate(sc["lines"]):
+        k = len(line["text"].split())
+        s = sc["scenes"][i]
+        pos = "first" if i == 0 else "last" if i == len(sc["lines"]) - 1 else "middle"
+        price = re.search(r"\d+", s["overlay"] or "")
+        blocks.append({"first": at, "last": at + k - 1, "type": s["type"], "meaning": "", "emotion": "",
+                       "action": prompts.ACTING[pos] if s["type"] == "talking" else "", "pose": "",
+                       "shot": "", "overlay": s["overlay"], "cue": price.group(0) if price else ""})
+        at += k
+    return blocks
+
+
+def plan(text: str, brand: str = "", info: str = "", photos=None, pid: str = "") -> dict:
+    ws = words(text)
+    if not ws:
+        raise AppError("script_empty")
+    if config.MOCK_MODE:
+        costs.anthropic_call(pid, "plan", {"input_tokens": 3000, "output_tokens": 1200})   # what it would cost
+        return to_script(ws, _mock_blocks(ws))
+    if not config.ANTHROPIC_API_KEY:
+        raise AppError("missing_key", service="Claude", key="ANTHROPIC_API_KEY")
+    import anthropic
+
+    content = [b for b in (script_writer._image_block(p) for p in (photos or [])[:3]) if b]
+    content.append({"type": "text", "text": (
+        f"Brand: {brand}\nWhat the seller says about the products (context only, may be empty):\n{info}\n\n"
+        f"The attached images are the products.\n\nThe ad's voice text, numbered:\n{numbered(ws)}")})
+    client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
+    try:
+        msg = client.messages.create(model=config.CLAUDE_MODEL, max_tokens=4000, system=SYSTEM,
+                                     messages=[{"role": "user", "content": content}])
+    except anthropic.AnthropicError as e:
+        raise provider_error("anthropic", exc=e) from e
+    costs.anthropic_call(pid, "plan", msg.usage.model_dump(), msg.id)
+    answer = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
+    m = re.search(r"\{.*\}", answer, re.S)
+    try:
+        blocks = json.loads(m.group(0))["blocks"] if m else None
+    except (ValueError, KeyError, TypeError):
+        blocks = None
+    if not blocks:
+        raise provider_error("anthropic", text=f"unusable plan: {answer[:300]}")
+    return to_script(ws, blocks)

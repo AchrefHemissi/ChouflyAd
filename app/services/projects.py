@@ -307,6 +307,8 @@ def fresh_scene(s: dict) -> dict:
         "motion_prompt": s.get("motion_prompt", ""),
         "overlay": s.get("overlay", ""),
         "duration": float(s.get("duration") or 3),
+        "meaning": s.get("meaning", ""), "emotion": s.get("emotion", ""),
+        "shot": s.get("shot", ""), "cue": s.get("cue", ""),
         "image": "", "clip": "",
         "st_image": "idle", "st_clip": "idle", "err": "",
     }
@@ -354,7 +356,7 @@ def set_script(pid: str, script: dict) -> None:
                     continue
                 pl = prev.get("line")
                 same_line = (pl is None and ns["line"] is None) or (pl is not None and moved.get(pl) == ns["line"])
-                if same_line and all(prev.get(f) == ns[f] for f in ("type", "image_prompt", "motion_prompt")):
+                if same_line and all(prev.get(f, "") == ns[f] for f in ("type", "image_prompt", "motion_prompt", "shot")):
                     for f in ("image", "clip", "st_image", "st_clip"):
                         ns[f] = prev[f]
                     used.add(k)

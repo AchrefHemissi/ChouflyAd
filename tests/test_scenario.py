@@ -1,0 +1,161 @@
+"""The AI scenario: the person's text planned into talking blocks and product shots."""
+import pytest
+
+from app.infrastructure import config
+from app.services import assemble, jobs, media, prompts, scenario
+from app.services.errors import AppError
+from tests.test_projects import new_ad
+
+HARES = ("Asma3 hedhy w 9oli chrayek: Hares jebetlek el look el kemel, baggy w compression. "
+         "Baggy wa7dou b 49 DT, to7fa fanneya bikamel ma3na el kalima. "
+         "Touche el ebde3 mta3 Hares dhahra fil 9mech eli yab9a wa9ef 3al bdan, w fih coupe special.")
+
+
+def _blocks():
+    ws = scenario.words(HARES)
+    b = ws.index("Baggy")
+    t = ws.index("Touche")
+    return ws, [
+        {"first": 0, "last": b - 1, "type": "talking", "meaning": "Listen to this", "emotion": "excited",
+         "action": "points at the camera, then opens his arms", "pose": "leaning toward the camera", "shot": "medium"},
+        {"first": b, "last": t - 1, "type": "broll", "meaning": "The baggy alone is 49 dinars", "action": "slow pan",
+         "pose": "close-up of the baggy pants", "shot": "close", "overlay": "BAGGY 49 DT", "cue": "49"},
+        {"first": t, "last": len(ws) - 1, "type": "talking", "meaning": "Hares's touch", "emotion": "proud",
+         "action": "turns slightly to show the cut", "shot": "medium"},
+    ]
+
+
+def test_blocks_keep_the_persons_own_words_in_order():
+    ws, blocks = _blocks()
+    sc = scenario.to_script(ws, blocks)
+    assert " ".join(l["text"] for l in sc["lines"]).split() == ws
+    assert [s["type"] for s in sc["scenes"]] == ["talking", "broll", "talking"]
+    assert [s["line"] for s in sc["scenes"]] == [0, 1, 2]
+    s1 = sc["scenes"][1]
+    assert s1["overlay"] == "BAGGY 49 DT" and s1["cue"] == "49" and s1["image_prompt"] == "close-up of the baggy pants"
+    assert sc["scenes"][0]["meaning"] == "Listen to this" and sc["scenes"][0]["emotion"] == "excited"
+
+
+def test_gaps_and_overlaps_are_closed():
+    ws, blocks = _blocks()
+    blocks[0]["last"] = 3                     # a gap after the first block
+    blocks[2]["first"] = blocks[1]["first"] + 2   # an overlap with the second
+    sc = scenario.to_script(ws, blocks)
+    assert " ".join(l["text"] for l in sc["lines"]).split()[:5] == ws[:5]
+    assert len(" ".join(l["text"] for l in sc["lines"]).split()) == len(ws)
+
+
+def test_two_talking_blocks_in_a_row_get_different_framings():
+    ws, blocks = _blocks()
+    blocks[1]["type"] = "talking"
+    sc = scenario.to_script(ws, blocks)
+    shots = [s["shot"] for s in sc["scenes"]]
+    assert shots[0] != shots[1] and shots[1] != shots[2]
+
+
+def test_a_block_too_long_for_one_clip_is_cut():
+    ws = ("w " * 60 + "fin.").split()
+    sc = scenario.to_script(ws, [{"first": 0, "last": len(ws) - 1, "type": "talking", "action": "smiles"}])
+    assert len(sc["lines"]) > 1
+    assert all(scenario.script_writer.seconds(l["text"]) <= scenario.TALKING_MAX for l in sc["lines"])
+    assert all(s["motion_prompt"] == "smiles" for s in sc["scenes"])
+
+
+def test_hook_and_call_to_action_are_said_to_the_camera():
+    ws, blocks = _blocks()
+    blocks[0]["type"] = blocks[2]["type"] = "broll"
+    sc = scenario.to_script(ws, blocks)
+    assert sc["scenes"][0]["type"] == "talking" and sc["scenes"][-1]["type"] == "talking"
+
+
+def test_the_prompts_say_in_english_what_is_said_and_how():
+    ws, blocks = _blocks()
+    s = scenario.to_script(ws, blocks)["scenes"]
+    act = prompts.acting(s[0], "first")
+    assert 'says to the camera: "Listen to this"' in act and "Tone: excited" in act and "opens his arms" in act
+    assert "close-up shot" in prompts.scene_image(s[1], has_actor=True)
+    assert "nobody talks" in prompts.scene_motion(s[1])
+    assert "says to the camera" not in prompts.acting({"type": "talking"}, "first")   # no scenario: as before
+
+
+def test_the_label_appears_on_its_word():
+    text = "Baggy wa7dou b 49 DT, to7fa fanneya"
+    t = assemble.cue_time(text, "49", 4.0)
+    assert 0.5 < t < 2.0
+    assert assemble.cue_time(text, "", 4.0) == 0 and assemble.cue_time(text, "99", 4.0) == 0
+
+
+def test_framed_pictures_get_no_extra_punch_in():
+    sc = [{"type": "talking", "shot": "medium"}, {"type": "talking", "shot": "full"}, {"type": "broll"}]
+    assert assemble.framings(sc) == [1.0, 1.0, None]
+
+
+def test_recordings_are_brought_to_the_same_loudness():
+    assert media.gain_to(-26.0) == 10.0 and media.gain_to(-10.0) == -6.0
+    assert media.gain_to(None) == 0.0 and media.gain_to(-45.0) == 20.0
+
+
+def test_plan_route_returns_a_scenario_that_saves_and_costs_its_credits(client, user):
+    ad = new_ad(client)
+    before = client.get("/api/account/credits").json()["balance"]
+    r = client.post(f"/api/projects/{ad['id']}/script/plan", json={"text": HARES})
+    assert r.status_code == 200, r.text
+    sc = r.json()
+    assert sc["lines"] and sc["scenes"][0]["type"] == "talking" and sc["scenes"][0]["shot"]
+    assert client.get("/api/account/credits").json()["balance"] == before - 2
+    body = {k: sc[k] for k in ("actor_prompt", "lines", "scenes")}
+    saved = client.put(f"/api/projects/{ad['id']}/script", json=body)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["script"]["scenes"][0]["shot"] == sc["scenes"][0]["shot"]
+
+
+def test_a_second_plan_while_one_runs_is_refused(client, user):
+    ad = new_ad(client)
+    with jobs._lock:
+        jobs._running.add((ad["id"], "plan"))
+    try:
+        with pytest.raises(AppError) as e:
+            jobs.plan(ad["id"], HARES)
+        assert e.value.code == "already_running"
+    finally:
+        jobs._running.discard((ad["id"], "plan"))
+
+
+def test_mock_mode_is_on_for_tests():
+    assert config.MOCK_MODE
+
+
+def _wait(client, pid, done, tries=300):
+    import time
+    for _ in range(tries):
+        v = client.get(f"/api/projects/{pid}").json()
+        if done(v):
+            return v
+        time.sleep(0.1)
+    raise AssertionError("job did not finish")
+
+
+def test_a_planned_ad_recorded_block_by_block_builds(client, user, tmp_path):
+    """The whole new flow in test mode: plan, record each block on its own, generate, put together."""
+    import subprocess
+    pid = new_ad(client)["id"]
+    client.post("/api/account/consent", json={"kind": "voice"})
+    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
+    for i, vol in enumerate([0.1, 0.8, 0.3][:len(sc["lines"])] + [0.5] * max(0, len(sc["lines"]) - 3)):
+        wav = tmp_path / f"b{i}.wav"
+        subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", f"sine=f=220:d=2.5", "-af", f"volume={vol}",
+                        str(wav)], capture_output=True, check=True)
+        with open(wav, "rb") as f:
+            assert client.post(f"/api/projects/{pid}/lines/{i}/recording", files={"audio": ("b.wav", f, "audio/wav")}).status_code == 200
+        assert client.post(f"/api/projects/{pid}/lines/{i}/convert").status_code == 202
+        _wait(client, pid, lambda v: v["script"]["lines"][i]["st"] == "done")
+    client.post(f"/api/projects/{pid}/actor")
+    _wait(client, pid, lambda v: v["actor"]["image"])
+    client.post(f"/api/projects/{pid}/images/all")
+    _wait(client, pid, lambda v: all(s["image"] for s in v["script"]["scenes"]))
+    client.post(f"/api/projects/{pid}/clips/all")
+    _wait(client, pid, lambda v: all(s["clip"] for s in v["script"]["scenes"]))
+    assert client.post(f"/api/projects/{pid}/final").status_code == 202
+    v = _wait(client, pid, lambda v: v["final"].get("st") in ("done", "error"))
+    assert v["final"]["st"] == "done", v["final"]

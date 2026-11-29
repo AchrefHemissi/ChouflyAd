@@ -109,6 +109,16 @@ def caption_chunks(text: str, secs: float, max_words: int = 4, max_chars: int = 
     return [c for c in out if c[0]]
 
 
+def cue_time(text: str, cue: str, secs: float) -> float:
+    """When the word `cue` is said in a line of `secs` seconds (by its place in the letters, like the
+    subtitles), so a price label appears on the price. 0 when there is no cue or it isn't in the line."""
+    cue = (cue or "").strip().lower()
+    at = (text or "").lower().find(cue) if cue else -1
+    if at <= 0:
+        return 0.0
+    return round(min(secs * 0.8, secs * at / max(1, len(text))), 3)
+
+
 def caption_png(text: str, dst: Path, y_frac: float = 0.70) -> Path:
     """One subtitle: large bold white letters with a dark outline, readable on any picture."""
     W, H = config.WIDTH, config.HEIGHT
@@ -158,6 +168,10 @@ def end_card_png(still: Path, brand: str, cta: str, dst: Path, offer: str = "") 
 CLOSE_UP = 1.22         # the "close" framing of a talking scene: a 22 % punch-in on the face
 PUSH_IN = 0.04          # a slow 4 % push-in during every talking shot, so no shot is frozen
 MAX_SLOW = 1.5          # a product shot may be slowed down this much to cover its line (else it loops)
+# Blocks recorded one by one: each is brought to the same loudness, starts and ends with a tiny fade
+# (no click) and is followed by a short natural breath, so the joins sound like one recording.
+BLOCK_GAP = 0.2
+VOICE_LUFS = -16.0
 
 
 # Heights, in fractions of the 9:16 frame. The label (a price) and a subtitle line, and the places they may go.
@@ -222,7 +236,7 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | N
         # a piece of a one-take recording already holds its share of the pause: no extra air,
         # so the pieces join exactly as they were said
         from_take = "_rec_take" in (line.get("recording") or "")
-        secs = line["duration"] + (0.0 if from_take else 0.15)
+        secs = line["duration"] + (0.0 if from_take else BLOCK_GAP)
     else:
         secs = float(scene.get("duration") or 3)
     secs = _frames(secs)
@@ -241,7 +255,7 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | N
     cmd += ["-i", str(audio)] if audio else ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
     label_y, caption_y = places(framed(media.face_band(clip, d / "tmp"), framing), scene["type"] == "talking")
     layers = [overlay_png(scene.get("overlay", ""), d / "tmp" / f"ov{j}.png", label_y)]
-    timed = [(0.0, secs)]
+    timed = [(cue_time(line["text"] if line else "", scene.get("cue", ""), secs), secs)]
     if captions and line and line.get("text", "").strip():
         for k, (txt, a, b) in enumerate(caption_chunks(line["text"], secs)):
             layers.append(caption_png(txt, d / "tmp" / f"cap{j}_{k}.png", caption_y))
@@ -260,11 +274,17 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | N
     parts = [f"{chain},format=yuv420p[v0]"]
     last = "v0"
     for k, (a, b) in enumerate(timed):
-        en = "" if k == 0 else f":enable='between(t,{a:.3f},{b:.3f})'"
+        en = "" if a <= 0 and b >= secs else f":enable='between(t,{a:.3f},{b:.3f})'"
         parts.append(f"[{last}][{k + 2}:v]overlay=0:0:format=auto{en}[o{k}]")
         last = f"o{k}"
     parts.append(f"[{last}]format=yuv420p[v]")
-    parts.append("[1:a]aresample=44100,aformat=channel_layouts=stereo,apad[a]")
+    voice = ""
+    if audio and not from_take:          # a block recorded on its own: same loudness as the others, no click
+        gain = media.gain_to(media.loudness(audio), VOICE_LUFS)
+        said = max(0.05, line["duration"])
+        voice = (f"volume={gain}dB,alimiter=limit=0.95:level=false," if gain else "") + \
+            f"afade=t=in:d=0.015,afade=t=out:st={max(0.0, said - 0.04):.3f}:d=0.04,"
+    parts.append(f"[1:a]{voice}aresample=44100,aformat=channel_layouts=stereo,apad[a]")
     cmd += ["-filter_complex", ";".join(parts), "-map", "[v]", "-map", "[a]", "-t", f"{secs:.3f}",
             *config.X264_WORK, "-r", str(F),
             "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "2", str(out)]
@@ -289,7 +309,9 @@ def framings(scenes: list[dict]) -> list[float | None]:
     as a jump; product shots keep their own framing."""
     out, k = [], 0
     for s in scenes:
-        if s["type"] == "talking":
+        if s["type"] == "talking" and s.get("shot"):
+            out.append(1.0)                    # the scenario framed its picture already: no extra punch-in
+        elif s["type"] == "talking":
             out.append(1.0 if k % 2 == 0 else CLOSE_UP)
             k += 1
         else:

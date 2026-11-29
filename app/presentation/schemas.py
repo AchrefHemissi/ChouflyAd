@@ -79,6 +79,12 @@ class SceneIn(BaseModel):
     motion_prompt: str = Field("", max_length=1000)
     overlay: str = Field("", max_length=120)
     duration: float = Field(3, ge=1, le=10)
+    # from the AI scenario (all optional, all editable): what the block means in English, its tone,
+    # its framing, and the word the on-screen label appears on
+    meaning: str = Field("", max_length=500)
+    emotion: str = Field("", max_length=60)
+    shot: Literal["", "medium", "full", "close"] = ""
+    cue: str = Field("", max_length=60)
 
 
 class ActorIn(BaseModel):
@@ -92,6 +98,10 @@ class UseActorIn(BaseModel):
 class TextIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=6000)
     size: Literal["short", "long"] = "short"
+
+
+class PlanIn(BaseModel):
+    text: str = Field(..., min_length=1, max_length=6000)
 
 
 class ScriptIn(BaseModel):

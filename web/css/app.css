@@ -408,3 +408,21 @@ main.settings{max-width:860px}
 .new-actor textarea{width:100%;margin:10px 0 8px;font-size:14px;line-height:1.5}
 .new-actor small{display:block;margin-top:6px}
 @media (hover:none){.lib-del{opacity:1}}
+
+/* ---------------------------------------------------------------- scenario (AI-planned blocks) */
+.line-edit .board{grid-column:2/3;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:-4px 0 6px;font-size:13px}
+.board .meaning{flex-basis:100%;color:var(--ink-2);font-style:italic}
+.chip{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:500;
+  background:rgba(30,27,24,.07);color:var(--ink)}
+.chip.talking{background:var(--ink);color:#fff}
+.chip.broll{background:rgba(249,205,168,.55)}
+.prompt .p-top .chip{margin-inline-start:8px}
+.plan-sub{font-size:13px;margin:4px 0 0;max-width:68ch}
+.free-cut{margin-top:10px;font-size:13.5px}
+.rec-tips{margin:0 0 16px;padding:12px 16px;border-radius:var(--r-box);background:rgba(255,255,255,.55);font-size:14px}
+.rec-tips ul{margin:6px 0 0;padding-inline-start:20px}
+.rec-tips li{margin:2px 0}
+.prev-end{font-size:13px}
+.prev-end.on{text-decoration:underline}
+.one-take{margin-top:24px}
+.one-take summary{cursor:pointer;font-weight:500;margin-bottom:12px}

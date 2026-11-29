@@ -54,6 +54,25 @@ def trim_silence(src: Path, dst: Path, keep: float = 0.12, threshold: str = "-40
     return dst
 
 
+def loudness(path: Path) -> float | None:
+    """Integrated loudness in LUFS (how loud it sounds, not its peaks), or None for silence."""
+    import re as _re
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    m = _re.findall(r"I:\s+(-?[\d.]+|-inf)\s+LUFS", r.stderr)
+    if not m or m[-1] == "-inf":
+        return None
+    v = float(m[-1])
+    return v if v > -60 else None
+
+
+def gain_to(lufs: float | None, target: float = -16.0, most: float = 20.0) -> float:
+    """dB to add so a recording sounds as loud as the target (at most ±`most`; none for silence)."""
+    if lufs is None:
+        return 0.0
+    return round(max(-most, min(most, target - lufs)), 2)
+
+
 def silences(path: Path, threshold: str = "-35dB", min_len: float = 0.18) -> list[tuple[float, float]]:
     """The pauses in a recording, as (start, end) in seconds."""
     r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af",

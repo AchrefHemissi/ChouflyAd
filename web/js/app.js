@@ -531,18 +531,29 @@ function renderScript() {
   } else {
     const lineOpts = (sel) => `<option value="">${t("no_voice")}</option>` + draft.lines.map((_, i) => `<option value="${i}" ${sel === i ? "selected" : ""}>${t("line")} ${i + 1}</option>`).join("");
     const hasText = draft.lines.some((l) => l.text.trim());
+    const aiOn = !claudeOff;
+    // the storyboard: what each block will show, under its words
+    const board = (i) => {
+      const s = draft.scenes.find((x) => x.line === i); if (!s) return "";
+      const kind = s.type === "talking" ? t("blk_talking") : t("blk_broll");
+      const bits = [s.shot ? t("shot_" + s.shot) : "", s.motion_prompt].filter(Boolean).map(esc).join(" · ");
+      return `<div class="board"><span class="chip ${s.type}">${kind}</span>${bits ? `<span class="muted" dir="ltr">${bits}</span>` : ""}
+        ${s.meaning ? `<div class="meaning" dir="ltr">“${esc(s.meaning)}”</div>` : ""}</div>`;
+    };
     body.innerHTML = `
       <details class="paste" ${hasText ? "" : "open"}>
         <summary><b>${t("paste_title")}</b> <span class="muted">${t("paste_sub")}</span></summary>
         <textarea id="pasteText" rows="6" dir="auto" placeholder="${t("paste_ph")}"></textarea>
-        <div class="row"><label class="size-pick">${t("paste_size")}
-            <select id="pasteSize"><option value="short">${t("size_short")}</option><option value="long" ${localStorage.getItem("pasteSize") === "long" ? "selected" : ""}>${t("size_long")}</option></select></label>
-          <button class="pill dark sm" id="splitText">${t("paste_split")}</button>
+        <div class="row">${aiOn ? `<button class="pill dark sm" id="planText">${t("plan_ai", { n: cr(PRICE().plan || 2) })}</button>` : ""}
           <span class="muted" id="pasteLen"></span></div>
+        ${aiOn ? `<p class="muted plan-sub">${t("plan_sub")}</p>` : ""}
+        <div class="row free-cut"><label class="size-pick">${t(aiOn ? "or_free_cut" : "paste_size")}
+            <select id="pasteSize"><option value="short">${t("size_short")}</option><option value="long" ${localStorage.getItem("pasteSize") === "long" ? "selected" : ""}>${t("size_long")}</option></select></label>
+          <button class="pill ${aiOn ? "ghost" : "dark"} sm" id="splitText">${t("paste_split")}</button></div>
       </details>
       <div class="lines">${draft.lines.map((l, i) => `<div class="line-edit"><span class="n">${i + 1}</span>
         <textarea class="derja" data-line="${i}" rows="2" dir="auto" placeholder="${esc(LINE_HINTS[i] || "اكتب الجملة هنا بالدارجة…")}">${esc(l.text)}</textarea>
-        <button class="icon-btn" data-del-line="${i}" title="${t("delete_line")}" aria-label="${t("delete_line")} ${i + 1}">✕</button></div>`).join("")}</div>
+        <button class="icon-btn" data-del-line="${i}" title="${t("delete_line")}" aria-label="${t("delete_line")} ${i + 1}">✕</button>${board(i)}</div>`).join("")}</div>
       <div class="row"><button class="pill ghost sm" id="addLine">+ ${t("add_line")}</button>
         <span class="spacer"></span>
         <button class="link" id="ownScript">${t("restart_empty")}</button>
@@ -562,7 +573,12 @@ function renderScript() {
             <button class="icon-btn" data-del-scene="${j}" title="${t("delete_scene")}" aria-label="${t("delete_scene")}">✕</button></div>
           <label>${t("what_we_see")}<textarea data-scene="${j}" data-f="image_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(s.image_prompt)}</textarea></label>
           <label>${t(s.type === "broll" ? "how_moves" : "how_acts")}<textarea data-scene="${j}" data-f="motion_prompt" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc(s.motion_prompt)}</textarea></label>
+          <label>${t("blk_meaning")}<textarea data-scene="${j}" data-f="meaning" rows="1" dir="ltr" placeholder="${t("blk_meaning_ph")}">${esc(s.meaning || "")}</textarea></label>
+          <div class="two"><label>${t("blk_emotion")}<input data-scene="${j}" data-f="emotion" value="${esc(s.emotion || "")}" placeholder="excited" dir="ltr"></label>
+            <label>${t("blk_shot")}<select data-scene="${j}" data-f="shot">${["", "medium", "full", "close"].map((v) => `<option value="${v}" ${(s.shot || "") === v ? "selected" : ""}>${v ? t("shot_" + v) : t("shot_auto")}</option>`).join("")}</select></label></div>
           <div class="two"><label>${t("on_screen")}<input data-scene="${j}" data-f="overlay" value="${esc(s.overlay)}" placeholder="131 DT → 99 DT" dir="auto"></label>
+            <label>${t("blk_cue")}<input data-scene="${j}" data-f="cue" value="${esc(s.cue || "")}" placeholder="49" dir="auto"></label></div>
+          <div class="two">
             ${s.type === "broll" && s.line === null ? `<label>${t("seconds")}<input data-scene="${j}" data-f="duration" type="number" step="0.5" min="1" max="10" value="${s.duration ?? 3}"></label>` : "<span></span>"}</div>
         </div>`).join("")}</div>
         <button class="pill ghost sm" id="addScene">+ ${t("add_broll")}</button>
@@ -586,6 +602,16 @@ function renderScript() {
     len.classList.toggle("warn", s > 35);
   };
   $("#pasteSize").onchange = (e) => { try { localStorage.setItem("pasteSize", e.target.value); } catch (_) {} };
+  if ($("#planText")) $("#planText").onclick = act(async () => {
+    if (!paste.value.trim()) { paste.focus(); return; }
+    const written = draft.lines.some((l) => l.text.trim());
+    if (written && !(await confirmBox(t("replace_q"), t("paste_replace"), t("replace")))) return;
+    toast(t("plan_wait"));
+    const sc = await api(`/api/projects/${P.id}/script/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value }) });
+    draft = { actor_prompt: draft.actor_prompt || "", lines: sc.lines, scenes: sc.scenes };
+    dirty = true; renderScript(); renderFoot();
+    toast(t("plan_done", { n: sc.lines.length, s: Math.round(sc.seconds) }));
+  });
   $("#splitText").onclick = quiet(async () => {
     if (!paste.value.trim()) { paste.focus(); return; }
     const written = draft.lines.some((l) => l.text.trim());
@@ -626,7 +652,8 @@ function renderScript() {
 
 async function saveScript() {
   const clean = { actor_prompt: draft.actor_prompt, lines: draft.lines.map((l) => ({ text: l.text })),
-    scenes: draft.scenes.map((s) => ({ type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration })) };
+    scenes: draft.scenes.map((s) => ({ type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration,
+      meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "" })) };
   try {
     P = await putJSON(`/api/projects/${P.id}/script`, clean);
     draft = JSON.parse(JSON.stringify(P.script)); dirty = false; toast(t("script_saved")); return true;
@@ -642,7 +669,25 @@ async function renderVoice() {
       <div class="voice-grid" id="voiceGrid" role="radiogroup" aria-labelledby="vcTitle"><span class="muted">${t("loading")}</span></div>
     </section>
     <h3 class="rec-title">${t("rec_title")}</h3>
-    <div class="prompt take-card ${recLine === "take" ? "is-rec" : ""}" data-prompt="take">
+    <div class="rec-tips"><b>${t("tips_title")}</b><ul><li>${t("tip_place")}</li><li>${t("tip_tone")}</li><li>${t("tip_hands")}</li></ul></div>
+    <div class="prompts">${L.map((l, i) => `<div class="prompt ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
+      <div class="p-top"><span class="n">${i + 1}</span>${blockKind(i)}${badge(l.st)}</div>
+      <p class="say" dir="auto">${esc(l.text)}</p>
+      <div class="p-row">
+        <button class="rec" data-rec="${i}" aria-label="${t("record")} ${i + 1}"></button>
+        <span class="rec-label" data-timer="${i}">${l.recording ? t("record_again") : t("record")}</span>
+        ${i > 0 && (L[i - 1].converted || L[i - 1].recording) ? `<button class="link prev-end" data-prev="${i - 1}">▶ ${t("hear_prev")}</button>` : ""}
+        <span class="spacer"></span>
+        ${l.recording ? `<div class="take"><small>${t("your_rec")}</small><audio controls preload="none" src="${file(l.recording)}"></audio></div>` : ""}
+        ${l.converted ? `<div class="take"><small>${t("ai_voice")} · ${l.duration.toFixed(1)} s</small><audio controls preload="none" src="${file(l.converted)}"></audio></div>` : ""}
+      </div>
+      <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="${i}"></label>
+        ${l.recording && l.st !== "running" && l.converted ? `<button class="link" data-conv="${i}">${t("convert_again")}</button>` : ""}</div>
+      ${l.recording && !l.converted && l.st !== "running" ? `<div class="confirm-row"><span>${t("listen_first")}</span>
+        <button class="pill dark sm" data-conv="${i}">${t("convert_keep", { n: cr(voicePrice(l.rec_secs)) })}</button></div>` : ""}
+      ${l.err ? `<div class="err" role="alert">${esc(errText(l.err))}</div>` : ""}</div>`).join("")}</div>
+    <details class="one-take" ${P.take ? "open" : ""}><summary>${t("or_one_take")}</summary>
+      <div class="prompt take-card ${recLine === "take" ? "is-rec" : ""}" data-prompt="take">
       <div class="p-top"><strong>${t("take_title")}</strong>${badge(takeState(L))}</div>
       <p class="muted">${t("take_hint")}</p>
       <ol class="say-all" dir="auto">${L.map((l) => `<li>${esc(l.text)}</li>`).join("")}</ol>
@@ -656,23 +701,9 @@ async function renderVoice() {
         <button class="pill dark sm" id="convTake">${t("convert_keep", { n: cr(voicePrice(P.take_secs)) })}</button></div>` : ""}
       <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="take"></label></div>
     </div>
-    <h3 class="or-lines">${t("or_by_line")}</h3>
-    <div class="prompts">${L.map((l, i) => `<div class="prompt ${recLine === i ? "is-rec" : ""}" data-prompt="${i}">
-      <div class="p-top"><span class="n">${i + 1}</span>${badge(l.st)}</div>
-      <p class="say" dir="auto">${esc(l.text)}</p>
-      <div class="p-row">
-        <button class="rec" data-rec="${i}" aria-label="${t("record")} ${i + 1}"></button>
-        <span class="rec-label" data-timer="${i}">${l.recording ? t("record_again") : t("record")}</span>
-        <span class="spacer"></span>
-        ${l.recording ? `<div class="take"><small>${t("your_rec")}</small><audio controls preload="none" src="${file(l.recording)}"></audio></div>` : ""}
-        ${l.converted ? `<div class="take"><small>${t("ai_voice")} · ${l.duration.toFixed(1)} s</small><audio controls preload="none" src="${file(l.converted)}"></audio></div>` : ""}
-      </div>
-      <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="${i}"></label>
-        ${l.recording && l.st !== "running" && l.converted ? `<button class="link" data-conv="${i}">${t("convert_again")}</button>` : ""}</div>
-      ${l.recording && !l.converted && l.st !== "running" ? `<div class="confirm-row"><span>${t("listen_first")}</span>
-        <button class="pill dark sm" data-conv="${i}">${t("convert_keep", { n: cr(voicePrice(l.rec_secs)) })}</button></div>` : ""}
-      ${l.err ? `<div class="err" role="alert">${esc(errText(l.err))}</div>` : ""}</div>`).join("")}</div>`;
+    </details>`;
   const key = (v) => (v === "take" ? "take" : +v);
+  $$("[data-prev]").forEach((b) => (b.onclick = () => playEnd(+b.dataset.prev, b)));
   $$("[data-rec]").forEach((b) => (b.onclick = () => toggleRecord(key(b.dataset.rec))));
   $$("[data-conv]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/lines/${b.dataset.conv}/convert`))));
   if ($("#convTake")) $("#convTake").onclick = act(() => post(`/api/projects/${P.id}/take/convert`));
@@ -681,6 +712,23 @@ async function renderVoice() {
     if (f && (await ensureVoiceConsent())) sendAudio(key(inp.dataset.upAudio), f, f.name);
   }));
   drawVoices();
+}
+
+// What a block is (said to the camera, or the voice over a product shot), from the scenario.
+function blockKind(i) {
+  const s = P.script.scenes.find((x) => x.line === i);
+  return s ? `<span class="chip ${s.type}">${t(s.type === "talking" ? "blk_talking" : "blk_broll")}</span>` : "";
+}
+// The last 2 seconds of the block before, to start the next one in the same tone (as voice actors do).
+let prevClip = null;
+function playEnd(i, btn) {
+  const l = P.script.lines[i];
+  const secs = l.converted ? l.duration : l.rec_secs;
+  if (prevClip) { prevClip.pause(); prevClip = null; }
+  prevClip = new Audio(file(l.converted || l.recording));
+  const go = () => { try { prevClip.currentTime = Math.max(0, (secs || prevClip.duration || 0) - 2); } catch (_) {} prevClip.play().catch(() => {}); };
+  btn.classList.add("on"); prevClip.onended = prevClip.onerror = () => btn.classList.remove("on");
+  if (prevClip.readyState >= 1) go(); else prevClip.onloadedmetadata = go;
 }
 
 // The voice picker: every voice with its free sample, the chosen one clearly marked.
