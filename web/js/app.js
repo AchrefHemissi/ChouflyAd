@@ -305,8 +305,8 @@ function route(keep = false) {
 }
 window.addEventListener("hashchange", () => route());
 $("#logo").onclick = (e) => { e.preventDefault(); goHome(); };
-function goHome() { if (recorder) recorder.stop(); location.hash = ""; }
-function goStep(i) { location.hash = `${P.id}/${i + 1}`; }
+function goHome() { stopPlay(); if (recorder) recorder.stop(); location.hash = ""; }
+function goStep(i) { stopPlay(); location.hash = `${P.id}/${i + 1}`; }
 
 async function boot() {
   initLang(onLangChange);
@@ -965,6 +965,46 @@ function wireTimelineEdit(n) {
     };
   });
 }
+// Playing the ad from the timeline: each scene's voice in turn (Voice), each clip in turn (Scenes; a product
+// shot plays muted under its voice, a scene with no clip yet shows its picture while its voice plays).
+let PLAY = null;
+const ICON_PAUSE = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg>`;
+const ICON_PLAY_L = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>`;
+function sceneSecs(S, L, j) {
+  const x = S[j], l = x.line != null ? L[x.line] : null;
+  return Math.max(1, Math.round((l && l.duration) || (l && l.text.trim() ? secsOf(l.text) : 0) || x.duration || 3));
+}
+function stopPlay() {
+  if (!PLAY) return;
+  clearTimeout(PLAY.timer);
+  if (PLAY.audio) PLAY.audio.pause();
+  if (PLAY.video) { PLAY.video.onended = null; PLAY.video.pause(); }
+  PLAY = null;
+  const b = $("#tlPlay"); if (b) { b.innerHTML = ICON_PLAY_L; b.setAttribute("aria-label", t("play_ad")); b.title = t("play_ad"); b.classList.remove("on"); }
+  $$(".tl-seg.playing").forEach((x) => x.classList.remove("playing"));
+}
+function playAt(j) {
+  if (!PLAY) return;
+  const { scenes: S, lines: L } = studioScenes();
+  clearTimeout(PLAY.timer);
+  if (PLAY.audio) { PLAY.audio.onended = null; PLAY.audio.pause(); PLAY.audio = null; }
+  if (PLAY.video) { PLAY.video.onended = null; PLAY.video = null; }
+  if (j >= S.length) { stopPlay(); return; }
+  PLAY.j = j;
+  studioGo(j);
+  $$(".tl-seg").forEach((x) => x.classList.toggle("playing", +x.dataset.seg === j));
+  const s = S[j], l = s.line != null ? L[s.line] : null;
+  const next = () => { if (PLAY && PLAY.j === j) playAt(j + 1); };
+  const fail = () => { if (PLAY && PLAY.j === j) PLAY.timer = setTimeout(next, sceneSecs(S, L, j) * 1000); };
+  const v = STEP_KEYS[step] === "scenes" && s.clip ? $("#stage video") : null;
+  const voice = l && l.converted ? new Audio(file(l.converted)) : null;
+  if (v) {
+    PLAY.video = v; v.currentTime = 0;
+    if (s.type === "talking" || !voice) { v.muted = false; v.onended = next; v.play().catch(fail); }
+    else { v.muted = true; v.play().catch(() => {}); PLAY.audio = voice; voice.onended = next; voice.play().catch(fail); }
+  } else if (voice) { PLAY.audio = voice; voice.onended = next; voice.play().catch(fail); }
+  else PLAY.timer = setTimeout(next, sceneSecs(S, L, j) * 1000);
+}
 let STAGE_VIEW = "auto";      // what the preview shows: "auto" (the clip when there is one), "img" or "clip"
 function studioGo(j, focus) {
   const S = studioScenes().scenes;
@@ -1025,7 +1065,7 @@ function drawStudio() {
         ${s.overlay ? `<span class="phone-ov">${esc(s.overlay)}</span>` : ""}
         ${words && view !== "clip" ? `<span class="phone-words" dir="auto">${esc(words.length > 90 ? words.slice(0, 90) + "…" : words)}</span>` : ""}
       </div>`}`;
-    $$("[data-stage-go]").forEach((b) => (b.onclick = () => studioGo(cur + +b.dataset.stageGo)));
+    $$("[data-stage-go]").forEach((b) => (b.onclick = () => { stopPlay(); studioGo(cur + +b.dataset.stageGo); }));
     $$("[data-sv]").forEach((b) => (b.onclick = () => { STAGE_VIEW = b.dataset.sv; renderAd(); }));
   }
   // the timeline: as wide as the seconds, the open scene marked, what this tool still needs shown as dashed
@@ -1038,7 +1078,10 @@ function drawStudio() {
   const edit = STEP_KEYS[step] === "script" && !!$("#stage");
   const timed = mode === "script" || mode === "voice" || mode === "scenes";
   const slot = (at) => edit ? `<button class="tl-ins ${at === S.length ? "end" : ""}" data-ins="${at}" aria-label="${t("add_scene_here", { n: at + 1 })}" title="${t("add_scene_here", { n: at + 1 })}"><span>+</span></button>` : "";
-  $("#tlwrap").innerHTML = `<div class="tl ${edit ? "editing" : ""}" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
+  const canPlay = mode === "voice" || mode === "scenes";
+  if (!canPlay && PLAY) stopPlay();
+  $("#tlwrap").classList.toggle("with-play", canPlay);
+  $("#tlwrap").innerHTML = `${canPlay ? `<button class="tl-play ${PLAY ? "on" : ""}" id="tlPlay" aria-label="${t(PLAY ? "stop_play" : "play_ad")}" title="${t(PLAY ? "stop_play" : "play_ad")}">${PLAY ? ICON_PAUSE : ICON_PLAY_L}</button>` : ""}<div class="tl ${edit ? "editing" : ""}" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
       <div class="tl-track">${edit ? slot(0) : ""}${S.map((x, j) => {
         const l = lineOf(j);
         const bad = mode === "voice" ? !!(l && l.st === "error") : mode === "scenes" ? (x.st_image === "error" || x.st_clip === "error" || !!x.err) : false;
@@ -1050,7 +1093,7 @@ function drawStudio() {
         const mark = run ? `<span class="tl-run" aria-label="${t("working")}"></span>`
           : mode === "scenes" && x.clip ? `<span class="tl-clip">${ICON_PLAY}</span>`
           : mode === "voice" && l && l.converted ? `<span class="tl-ok" aria-label="${t("st_voice_ok", { s: (l.duration || 0).toFixed(1) })}">✓</span>` : "";
-        return `${j ? slot(j) : ""}<button class="tl-seg ${j === cur ? "on" : ""} ${pic ? "has-pic" : ""} ${bad ? "error" : ""} ${todo(j) ? "todo" : ""}" role="option" aria-selected="${j === cur}" data-seg="${j}" ${edit ? 'draggable="true"' : ""}
+        return `${j ? slot(j) : ""}<button class="tl-seg ${j === cur ? "on" : ""} ${PLAY && PLAY.j === j ? "playing" : ""} ${pic ? "has-pic" : ""} ${bad ? "error" : ""} ${todo(j) ? "todo" : ""}" role="option" aria-selected="${j === cur}" data-seg="${j}" ${edit ? 'draggable="true"' : ""}
             style="--d:${secs(j)};${pic ? `background-image:url('${pic}')` : ""}" aria-label="${t("scene")} ${j + 1}, ${x.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s">
           <span class="tl-n">${j + 1}</span>${mode === "script" || mode === "scenes" ? `<span class="tl-kind">${x.type === "talking" ? ICON_MIC : ICON_TAG}</span>` : ""}
           ${pic ? "" : `<span class="tl-empty" dir="auto">${esc(label)}</span>`}
@@ -1062,7 +1105,13 @@ function drawStudio() {
         <button role="menuitem" data-new="broll">${ICON_TAG}<span><b>${t("blk_broll")}</b><small>${t("add_broll_sub")}</small></span></button></div>`;
   $("#tl").scrollLeft = scroll;
   if (edit) wireTimelineEdit(S.length);
-  $$("[data-seg]").forEach((b) => (b.onclick = () => studioGo(+b.dataset.seg)));
+  $$("[data-seg]").forEach((b) => (b.onclick = () => { stopPlay(); studioGo(+b.dataset.seg); }));
+  if ($("#tlPlay")) $("#tlPlay").onclick = () => {
+    if (PLAY) { stopPlay(); return; }
+    PLAY = {}; const b = $("#tlPlay");
+    b.innerHTML = ICON_PAUSE; b.classList.add("on"); b.setAttribute("aria-label", t("stop_play")); b.title = t("stop_play");
+    playAt(cur);
+  };
   $("#tl").onkeydown = (e) => {
     const rtl = document.dir === "rtl";
     if (e.key === "ArrowRight") { e.preventDefault(); studioGo(cur + (rtl ? -1 : 1), true); }
