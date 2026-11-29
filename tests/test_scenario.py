@@ -171,3 +171,25 @@ def test_a_planned_ad_recorded_block_by_block_builds(client, user, tmp_path):
     assert client.post(f"/api/projects/{pid}/final").status_code == 202
     v = _wait(client, pid, lambda v: v["final"].get("st") in ("done", "error"))
     assert v["final"]["st"] == "done", v["final"]
+
+
+def test_one_sheet_goes_into_every_prompt():
+    ws, blocks = _blocks()
+    sc = scenario.to_script(ws, blocks, {"wardrobe": "black compression tee, baggy pants", "place": "La Marsa street",
+                                         "light": "warm sun", "junk": "x"})
+    assert sc["sheet"] == {"wardrobe": "black compression tee, baggy pants", "place": "La Marsa street", "light": "warm sun"}
+    sheet = prompts.sheet_text(sc)
+    assert sheet.startswith("Character: ") and "Wearing: black compression tee" in sheet and "Place: La Marsa street" in sheet
+    s0, s1 = sc["scenes"][0], sc["scenes"][1]
+    for text in (prompts.scene_image(s0, True, sheet=sheet), prompts.acting(s0, "first", sheet),
+                 prompts.scene_motion(s1, sheet)):
+        assert text.startswith(sheet)
+
+
+def test_the_sheet_is_saved_with_the_script(client, user):
+    pid = new_ad(client)["id"]
+    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    body = {k: sc[k] for k in ("actor_prompt", "lines", "scenes")}
+    body["sheet"] = {"wardrobe": "black tee", "place": "Tunis medina", "light": "soft"}
+    saved = client.put(f"/api/projects/{pid}/script", json=body).json()
+    assert saved["script"]["sheet"]["place"] == "Tunis medina"

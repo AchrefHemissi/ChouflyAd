@@ -353,7 +353,8 @@ def make_scene_image(pid: str, j: int) -> str:
         place = _place_reference(p, j)       # every scene in the same street as the first one
         if place:
             refs.append(_fal_url(pid, place))
-        prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]), has_place=bool(place))
+        prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]), has_place=bool(place),
+                                     sheet=prompts.sheet_text(p["script"]))
         slot = f"scene{j}_image"
         res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, **config.FAL_EDIT_EXTRA}, pid, slot)
         imgs = _images(res)
@@ -414,7 +415,7 @@ def make_scene_clip(pid: str, j: int) -> str:
             res, rid = _fal(config.FAL_LIPSYNC_MODEL, {
                 "image_url": _fal_url(pid, scene["image"]),
                 "audio_url": _fal_url(pid, voice),
-                "prompt": prompts.acting(scene, _position(p["script"]["scenes"], j)),
+                "prompt": prompts.acting(scene, _position(p["script"]["scenes"], j), prompts.sheet_text(p["script"])),
                 **config.FAL_LIPSYNC_EXTRA,
             }, pid, slot)
             try:
@@ -432,7 +433,7 @@ def make_scene_clip(pid: str, j: int) -> str:
             media.placeholder_clip(d / scene["image"], out, gen_secs)
             costs.fal_call(pid, f"scene {j + 1} b-roll", config.FAL_VIDEO_MODEL, None, seconds=float(gen_secs))
         else:
-            prompt = prompts.scene_motion(scene)
+            prompt = prompts.scene_motion(scene, prompts.sheet_text(p["script"]))
             slot = f"scene{j}_clip"
             res, rid = _fal(config.FAL_VIDEO_MODEL, {
                 "prompt": prompt, "image_url": _fal_url(pid, scene["image"]),

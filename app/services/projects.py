@@ -362,6 +362,7 @@ def set_script(pid: str, script: dict) -> None:
                     used.add(k)
                     break
             scenes.append(ns)
-        p["script"] = {"actor_prompt": script.get("actor_prompt", ""), "lines": lines, "scenes": scenes}
+        p["script"] = {"actor_prompt": script.get("actor_prompt", ""), "sheet": script.get("sheet") or {},
+                       "lines": lines, "scenes": scenes}
         if old.get("actor_prompt") and old.get("actor_prompt") != script.get("actor_prompt"):
             p["actor"] = {"image": "", "st": "idle", "err": ""}

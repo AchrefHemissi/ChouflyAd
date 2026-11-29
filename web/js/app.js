@@ -520,7 +520,7 @@ function fromCards(cards) {
     else s.line = null;                                   // a silent product shot
     scenes.push(s);
   }
-  return { actor_prompt: draft ? draft.actor_prompt || "" : "", lines, scenes };
+  return { actor_prompt: draft ? draft.actor_prompt || "" : "", sheet: draft ? draft.sheet || {} : {}, lines, scenes };
 }
 const blankScene = (type) => ({ type, line: null, image_prompt: "", motion_prompt: "", overlay: "", duration: 3, meaning: "", emotion: "", shot: "", cue: "" });
 
@@ -575,7 +575,9 @@ function renderScript() {
       <div class="row add-row"><button class="pill ghost sm" data-add="talking">+ ${t("add_talking")}</button>
         <button class="pill ghost sm" data-add="broll">+ ${t("add_broll")}</button>
         <span class="spacer"></span><span class="muted">${t("sc_total", { n: cards.length, s: total })}</span></div>
-      ${admin ? `<details class="direction"><summary>${t("actor_desc")}</summary><textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></details>` : ""}
+      ${admin ? `<details class="direction"><summary>${t("sheet_title")}</summary>
+        <label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></label>
+        ${["wardrobe", "place", "light"].map((k) => `<label>${t("sheet_" + k)}<textarea data-sheet="${k}" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc((draft.sheet || {})[k] || "")}</textarea></label>`).join("")}</details>` : ""}
 `
     : `<div class="paste first">${planBox}</div>`;
 
@@ -610,6 +612,7 @@ function renderScript() {
   $$("[data-dur]").forEach((x) => (x.oninput = () => { cards[+x.dataset.dur].s.duration = +x.value || 3; commit(cards, false); }));
   $$("[data-f]").forEach((x) => (x.oninput = x.onchange = () => { cards[+x.dataset.c].s[x.dataset.f] = x.value; commit(cards, false); }));
   $$("[data-k]").forEach((x) => (x.oninput = () => { draft.actor_prompt = x.value; dirty = true; renderFoot(); }));
+  $$("[data-sheet]").forEach((x) => (x.oninput = () => { draft.sheet = { ...(draft.sheet || {}), [x.dataset.sheet]: x.value }; dirty = true; renderFoot(); }));
   $$("[data-type]").forEach((b) => (b.onclick = () => {
     const c = cards[+b.dataset.type]; if (c.s.type === b.dataset.v) return;
     c.s.type = b.dataset.v; c.s.image_prompt = ""; c.s.motion_prompt = ""; c.s.shot = "";   // a new kind of shot: our defaults
@@ -650,7 +653,9 @@ function renderScript() {
 }
 
 async function saveScript() {
-  const clean = { actor_prompt: draft.actor_prompt, lines: draft.lines.map((l) => ({ text: l.text })),
+  const sh = draft.sheet || {};
+  const clean = { actor_prompt: draft.actor_prompt, sheet: { wardrobe: sh.wardrobe || "", place: sh.place || "", light: sh.light || "" },
+    lines: draft.lines.map((l) => ({ text: l.text })),
     scenes: draft.scenes.map((s) => ({ type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration,
       meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "" })) };
   try {

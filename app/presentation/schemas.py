@@ -100,11 +100,18 @@ class TextIn(BaseModel):
     size: Literal["short", "long"] = "short"
 
 
+class SheetIn(BaseModel):
+    wardrobe: str = Field("", max_length=300)
+    place: str = Field("", max_length=300)
+    light: str = Field("", max_length=300)
+
+
 class PlanIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=6000)
 
 
 class ScriptIn(BaseModel):
     actor_prompt: str = Field("", max_length=2000)
+    sheet: SheetIn = Field(default_factory=SheetIn)       # the ad's character and place sheet (from the AI scenario)
     lines: list[LineIn] = Field(..., max_length=30)
     scenes: list[SceneIn] = Field(..., max_length=40)

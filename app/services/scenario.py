@@ -57,8 +57,16 @@ FOR EACH BLOCK (all in English except overlay/cue):
   (e.g. "BAGGY 49 DT", "131 DT → 99 DT", "Commandi tawa"), else "".
 - cue: the exact word from the block where the overlay should appear (e.g. the price number), else "".
 
+ALSO, ONE SHEET FOR THE WHOLE AD (English), pasted unchanged into every image and video prompt so nothing drifts:
+- wardrobe: exactly what the person wears in every scene, from the product photos: each item, colour, cut, details
+  (e.g. "black compression t-shirt with grey piping, loose black baggy pants, white sneakers").
+- place: ONE location for the whole ad that fits the product and Tunisia (e.g. "a sunny street in La Marsa with
+  white walls and blue doors").
+- light: the light, the same everywhere (e.g. "warm late-afternoon sun from the left").
+
 Return ONLY valid JSON, no markdown:
-{{"blocks": [{{"first": 0, "last": 14, "type": "talking", "meaning": "...", "emotion": "...", "action": "...",
+{{"sheet": {{"wardrobe": "...", "place": "...", "light": "..."}},
+ "blocks": [{{"first": 0, "last": 14, "type": "talking", "meaning": "...", "emotion": "...", "action": "...",
   "pose": "...", "shot": "medium", "overlay": "", "cue": ""}}]}}
 """
 
@@ -75,7 +83,15 @@ def _clean(s, n: int) -> str:
     return re.sub(r"\s+", " ", str(s or "")).strip()[:n]
 
 
-def to_script(ws: list[str], blocks: list[dict]) -> dict:
+SHEET_KEYS = ("wardrobe", "place", "light")
+
+
+def clean_sheet(sheet) -> dict:
+    sheet = sheet if isinstance(sheet, dict) else {}
+    return {k: _clean(sheet.get(k), 300) for k in SHEET_KEYS}
+
+
+def to_script(ws: list[str], blocks: list[dict], sheet: dict | None = None) -> dict:
     """The AI's blocks (word numbers) -> the app's script: one line and one scene per block.
     Gaps and overlaps are closed, every word is kept, a block too long for its clip is cut."""
     n = len(ws)
@@ -128,7 +144,8 @@ def to_script(ws: list[str], blocks: list[dict]) -> dict:
             scenes[j]["type"] = "talking"
     _vary_shots(scenes)
     secs = sum(script_writer.seconds(l["text"]) for l in lines)
-    return {"actor_prompt": "", "lines": lines, "scenes": scenes, "seconds": round(secs, 1)}
+    return {"actor_prompt": "", "sheet": clean_sheet(sheet), "lines": lines, "scenes": scenes,
+            "seconds": round(secs, 1)}
 
 
 def _join(a: str, b: str, sep: str) -> str:
@@ -200,9 +217,10 @@ def plan(text: str, brand: str = "", info: str = "", photos=None, pid: str = "")
     costs.llm_call(pid, "plan", usage, rid)
     m = re.search(r"\{.*\}", answer, re.S)
     try:
-        blocks = json.loads(m.group(0))["blocks"] if m else None
+        got = json.loads(m.group(0)) if m else {}
+        blocks = got["blocks"]
     except (ValueError, KeyError, TypeError):
-        blocks = None
+        got, blocks = {}, None
     if not blocks:
         raise provider_error("openrouter", text=f"unusable plan: {answer[:300]}")
-    return to_script(ws, blocks)
+    return to_script(ws, blocks, got.get("sheet"))

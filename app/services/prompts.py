@@ -53,6 +53,19 @@ _ACTING_STYLE = (". Expressive face that matches the tone of his voice, natural 
                  "never frozen, keeps eye contact with the camera, stable camera, realistic")
 
 
+def sheet_text(script: dict) -> str:
+    """The ad's character and place sheet, pasted unchanged at the start of every image and video prompt
+    (the way Higgsfield keeps a character consistent): who, what they wear, where, which light."""
+    sh = (script or {}).get("sheet") or {}
+    who = actor(script or {}).split(",")[0:3]
+    parts = [f"Character: {', '.join(x.strip() for x in who)}"]
+    for key, label in (("wardrobe", "Wearing"), ("place", "Place"), ("light", "Light")):
+        v = (sh.get(key) or "").strip().rstrip(".")
+        if v:
+            parts.append(f"{label}: {v}")
+    return ". ".join(parts) + ". "
+
+
 def actor(script: dict) -> str:
     return (script.get("actor_prompt") or "").strip() or ACTOR
 
@@ -62,17 +75,17 @@ def actor_image(script: dict) -> str:
     return actor(script) + _ACTOR_STYLE
 
 
-def scene_image(scene: dict, has_actor: bool, has_place: bool = False) -> str:
-    """Prompt for a scene still: what we see + same person + same product (+ same place as scene 1)."""
+def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: str = "") -> str:
+    """Prompt for a scene still: the sheet + what we see + same person + same product (+ same place as scene 1)."""
     what = (scene.get("image_prompt") or "").strip() or SCENE.get(scene.get("type"), SCENE["talking"])
     shot = SHOT.get(scene.get("shot") or "")
     if shot:
         what = f"{what.rstrip('. ')}, {shot}"
-    return (f"{what}. " + (_SAME_PERSON if has_actor else "") + (_SAME_PLACE if has_place else "")
+    return (sheet + f"{what}. " + (_SAME_PERSON if has_actor else "") + (_SAME_PLACE if has_place else "")
             + _SAME_PRODUCT)
 
 
-def acting(scene: dict, position: str) -> str:
+def acting(scene: dict, position: str, sheet: str = "") -> str:
     """Direction for a talking clip. position: "first", "middle" or "last" talking scene of the ad.
     In a talking scene, the advanced editor's "what he does" field (motion_prompt) replaces the default."""
     what = (scene.get("motion_prompt") or "").strip() or ACTING.get(position, ACTING["middle"])
@@ -81,10 +94,10 @@ def acting(scene: dict, position: str) -> str:
     tone = (scene.get("emotion") or "").strip().rstrip(".")
     said = f'The person says to the camera: "{meaning}". ' if meaning else ""
     feel = f"Tone: {tone}. " if tone else ""
-    return said + feel + what.rstrip(". ") + _ACTING_STYLE
+    return sheet + said + feel + what.rstrip(". ") + _ACTING_STYLE
 
 
-def scene_motion(scene: dict) -> str:
-    """Prompt for a product-shot clip: how the camera and subject move."""
+def scene_motion(scene: dict, sheet: str = "") -> str:
+    """Prompt for a product-shot clip: the sheet + how the camera and subject move."""
     how = (scene.get("motion_prompt") or "").strip() or MOTION.get(scene.get("type"), MOTION_FALLBACK)
-    return how + _MOTION_STYLE
+    return sheet + how + _MOTION_STYLE
