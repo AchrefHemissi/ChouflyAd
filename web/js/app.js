@@ -534,8 +534,7 @@ function renderScript() {
   const planBox = `
       <textarea id="pasteText" rows="${has ? 5 : 8}" dir="auto" placeholder="${t("paste_ph")}">${has ? esc(fullText) : ""}</textarea>
       <div class="row"><button class="pill dark" id="planText">${t(has ? "plan_again" : "plan_ai", { n: cr(PRICE().plan || 2) })}</button>
-        <span class="muted" id="pasteLen"></span></div>
-      <p class="muted plan-sub">${t("plan_sub")}</p>`;
+        <span class="muted" id="pasteLen"></span></div>`;
   const card = (c, j) => {
     const secs = c.text.trim() ? secsOf(c.text) : 0;
     const long = secs > SCENE_SECS[c.s.type];

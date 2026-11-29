@@ -99,7 +99,7 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
 
 - **Voice:** quiet room (a closet full of clothes is perfect), phone/mic ~20 cm away, read like a real ad with energy.
   The actor's face and body follow the energy of your voice: a flat reading gives a flat actor.
-- **Paste your whole text** in the Script step and press *Plan the scenes with AI* (2 credits). The AI
+- **Paste your whole text** in the Script step and press *Let's plan the scenes* (2 credits). The AI
   understands the Derja and cuts it into **scenes**: consecutive talking sentences stay in one lip-sync clip (up to
   ~12 s), product details become product shots with the voice over them (no lip-sync, cheaper). Your words never
   change. Then shape the flow on the scene cards: edit the words, switch a scene between *To the camera* and
