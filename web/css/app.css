@@ -683,6 +683,7 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .reel.playing .reel-play{opacity:0;transform:scale(.9)}
 .reel:hover .reel-play{opacity:1;transform:none}
 .vw-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.vw-stage img[hidden],.vw-stage video[hidden]{display:none}
 /* My ads and the libraries: the title and the tiles sit in the middle of the screen, the same space above and
    below; a longer list simply starts at the top and scrolls */
 @media (min-width:901px){
