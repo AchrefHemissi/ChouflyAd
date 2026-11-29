@@ -1442,14 +1442,19 @@ async function renderVoice() {
   if (studioOn) {
     // this scene only; the voice, one take and the tips are for the whole ad
     const vname = (window.VOICES || []).find((v) => v.voice_id === P.voice_id);
-    adbar(`<button class="pill ghost sm" id="oneTake">${t("or_one_take")}</button>
-      <button class="pill ghost sm" id="recTips">${t("tips_title")}</button>`);
+    adbar(`<button class="pill ghost sm" id="oneTake">${t("or_one_take")}</button>`);
     $("#body").innerHTML = `<button class="voice-row" id="pickVoice"><span class="vr-ico">${ICON_MIC}</span><span class="vr-txt"><small>${t("vc_title_short")}</small><b>${vname ? esc(vname.name) : t("vc_pick")}</b></span><span class="vr-go" aria-hidden="true">›</span></button>
-      ${curLine == null ? `<p class="muted">${t("no_words_scene")}</p>` : prompt(L[curLine], curLine, true)}`;
+      ${curLine == null ? `<p class="muted">${t("no_words_scene")}</p>` : prompt(L[curLine], curLine, true)}
+      <div class="rec-tips tips-pop" id="tipsPop" hidden><b>${t("tips_title")}</b>${tips}</div>`;
+    const lbl = $("#body .rec-label");
+    if (lbl) lbl.insertAdjacentHTML("afterend", `<button class="info-btn" id="recTips" aria-expanded="false" aria-controls="tipsPop" aria-label="${t("tips_title")}" title="${t("tips_title")}">i</button>`);
     wire($("#body"));
     $("#pickVoice").onclick = () => openSheet(t("vc_title"), (root) => { root.innerHTML = chooser; drawVoices(); });
     $("#oneTake").onclick = () => openSheet(t("take_title"), (root) => { root.innerHTML = takeCard(); wire(root); });
-    $("#recTips").onclick = () => openSheet(t("tips_title"), (root) => { root.innerHTML = `<div class="rec-tips">${tips}</div>`; }, false);
+    if ($("#recTips")) $("#recTips").onclick = () => {
+      const pop = $("#tipsPop"), open = pop.hidden;
+      pop.hidden = !open; $("#recTips").setAttribute("aria-expanded", String(open));
+    };
     if (!window.VOICES) api("/api/voices").then((v) => { window.VOICES = v; if (inStudio() && STEP_KEYS[step] === "voice") renderVoice(); }).catch(() => {});
     return;
   }

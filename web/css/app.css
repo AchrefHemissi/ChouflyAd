@@ -984,3 +984,7 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 .tl-play svg{width:20px;height:20px}
 .place-opt.add-opt{aspect-ratio:9/16;align-self:start;border:1.5px dashed var(--line-strong);border-radius:12px;display:grid;place-items:center;color:var(--muted);font-size:30px;font-weight:300}
 .place-opt.add-opt:hover{border-color:var(--acc);color:var(--acc)}
+.info-btn{width:22px;height:22px;flex:none;border-radius:50%;border:1px solid var(--line-strong);background:none;color:var(--muted);font:italic 600 12px/1 Georgia,serif;display:inline-grid;place-items:center;cursor:pointer;padding:0}
+.info-btn:hover,.info-btn[aria-expanded=true]{border-color:var(--acc-line);color:var(--acc)}
+.tips-pop{margin-top:12px}
+.tips-pop[hidden]{display:none}
