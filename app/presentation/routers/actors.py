@@ -1,8 +1,9 @@
 """The account's actor library: faces made once, reusable in any ad for free."""
 from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
-from ..deps import current_user
+from ..deps import admin_user, current_user
 from ...services import actors
 
 router = APIRouter(prefix="/api/actors", tags=["actors"])
@@ -22,3 +23,14 @@ def picture(actor_id: int, user: dict = Depends(current_user)):
 def remove(actor_id: int, user: dict = Depends(current_user)):
     actors.remove(user["id"], actor_id)
     return {"ok": True}
+
+
+class ShareIn(BaseModel):
+    shared: bool
+
+
+@router.post("/{actor_id}/share")
+def share(actor_id: int, body: ShareIn, user: dict = Depends(admin_user)):
+    """Admins: put one of your actors in the ready-made gallery every account can pick (or take it out)."""
+    actors.share(user["id"], actor_id, body.shared)
+    return actors.visible_to(user["id"])

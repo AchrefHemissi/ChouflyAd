@@ -3,6 +3,7 @@
 - The default actor (the face made from our default description) is made the first time anyone needs
   it and shared with every account: after that, nobody pays for it again.
 - Every other actor someone makes is saved to their own library, private to their account.
+- An admin can share any of their actors: the ready-made actors every account can pick for free.
 """
 import shutil
 from pathlib import Path
@@ -66,6 +67,14 @@ def use(pid: str, user_id: int, actor_id: int) -> str:
         if p.get("script"):
             p["script"]["actor_prompt"] = "" if a["shared"] else a["prompt"]
     return rel
+
+
+def share(user_id: int, actor_id: int, shared: bool) -> None:
+    """An admin puts one of their actors in (or out of) the ready-made gallery every account sees."""
+    a = repo.get(actor_id)
+    if not a or a["owner_id"] != user_id:
+        raise AppError("not_found")
+    repo.set_shared(actor_id, shared)
 
 
 def remove(user_id: int, actor_id: int) -> None:

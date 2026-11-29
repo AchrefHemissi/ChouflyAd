@@ -862,8 +862,9 @@ async function drawLibrary(running) {
   const cards = list.map((x) => `<div class="lib-card ${P.actor.from_actor === x.id ? "on" : ""}">
       <button class="lib-pick" role="radio" aria-checked="${P.actor.from_actor === x.id}" data-use="${x.id}" ${running ? "disabled" : ""}
         title="${esc(x.prompt || "")}"><img src="/api/actors/${x.id}/image" alt="" loading="lazy">
-        <span>${x.shared ? t("lib_default") : t("lib_mine")} · ${P.actor.from_actor === x.id ? "✓ " + t("lib_chosen") : t("lib_free")}</span></button>
-      ${x.mine ? `<button class="lib-del" data-del-actor="${x.id}" aria-label="${t("lib_delete")}" title="${t("lib_delete")}">×</button>` : ""}</div>`);
+        <span>${x.shared ? t("lib_ready") : t("lib_mine")} · ${P.actor.from_actor === x.id ? "✓ " + t("lib_chosen") : t("lib_free")}</span></button>
+      ${x.mine ? `<button class="lib-del" data-del-actor="${x.id}" aria-label="${t("lib_delete")}" title="${t("lib_delete")}">×</button>` : ""}
+      ${x.mine && ME && ME.is_admin ? `<button class="link lib-share" data-share="${x.id}" data-on="${x.shared ? 0 : 1}">${t(x.shared ? "lib_unshare" : "lib_share")}</button>` : ""}</div>`);
   // nothing in the library yet: the default actor is made once, then free for everyone
   if (!list.some((x) => x.shared)) cards.unshift(`<div class="lib-card empty"><button class="lib-pick" id="mkDefault" ${running ? "disabled" : ""}>
       <span class="ph">${t("lib_make_default")}</span><span>${t("lib_default")} · ${cr(PRICE().image)}</span></button></div>`);
@@ -877,6 +878,11 @@ async function drawLibrary(running) {
     await api(`/api/projects/${P.id}/actor`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     ACTORS = null;
   });
+  $$("[data-share]").forEach((b) => (b.onclick = quiet(async () => {
+    ACTORS = await api(`/api/actors/${b.dataset.share}/share`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ shared: b.dataset.on === "1" }) });
+    toast(t(b.dataset.on === "1" ? "lib_shared" : "lib_unshared")); drawLibrary(false);
+  })));
   $$("[data-del-actor]").forEach((b) => (b.onclick = quiet(async () => {
     if (!(await confirmBox(t("lib_delete_q"), t("lib_delete_text"), t("lib_delete")))) return;
     await del(`/api/actors/${b.dataset.delActor}`);

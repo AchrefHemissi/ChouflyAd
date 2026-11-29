@@ -40,6 +40,11 @@ def shared_default() -> dict | None:
         return _to_dict(s.scalars(select(Actor).where(Actor.shared == 1).order_by(Actor.id).limit(1)).first())
 
 
+def set_shared(actor_id: int, shared: bool) -> None:
+    with db.session() as s:
+        s.get(Actor, actor_id).shared = int(shared)
+
+
 def set_file(actor_id: int, file: str) -> None:
     with db.session() as s:
         s.get(Actor, actor_id).file = file
