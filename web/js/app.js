@@ -1209,7 +1209,7 @@ function renderScenes() {
       const needVoice = s.type === "talking" && !(line && line.converted);
       return `<article class="scene">
         <div class="sc-top"><b>${t("scene")} ${j + 1}</b><span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span>
-          ${j === A ? `<span class="anchor-tag">${t("anchor_tag")}</span>` : ""}</div>
+</div>
         <p class="said" dir="auto">${line ? esc(line.text) : `<span class="muted">${t("no_voice")} · ${s.duration} s</span>`}</p>
         <div class="media">
           <div class="frame">${s.image ? `<img src="${file(s.image)}" alt="${t("scene")} ${j + 1}">` : `<span>${s.st_image === "running" ? t("working") + "…" : waits(j) ? t("waits_clip", { n: j }) : t("image")}</span>`}</div>
