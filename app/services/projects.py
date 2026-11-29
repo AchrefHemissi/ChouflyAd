@@ -257,7 +257,7 @@ def summary(p: dict) -> dict:
         bool(sc),
         bool(lines) and all(l.get("converted") for l in lines),
         bool(p.get("actor", {}).get("image")),
-        bool((p.get("place") or {}).get("image")) or bool(p.get("place_skip")),     # optional step
+        bool(ad_places(p)) or bool(p.get("place_skip")),     # optional step
         bool(scenes) and all(s.get("clip") for s in scenes),
         bool(p.get("final", {}).get("video")),
     ]
@@ -271,6 +271,50 @@ def summary(p: dict) -> dict:
 
 def summaries_for(owner_id: int) -> list[dict]:
     return [summary(p) for p in repo.states_for_owner(owner_id) if not p.get("workspace")]
+
+
+def ad_places(p: dict) -> list[dict]:
+    """The ad's places ({image, description, from_place}), in order; older ads had a single "place"."""
+    if p.get("places") is not None:
+        return p["places"]
+    one = p.get("place") or {}
+    return [{"image": one["image"], "description": one.get("description", ""), "from_place": one.get("from_place")}] \
+        if one.get("image") else []
+
+
+def set_places(p: dict, places: list[dict]) -> None:
+    """Saves the ad's places; "place" keeps mirroring the first one for older code."""
+    p["places"] = places
+    first = places[0] if places else {}
+    p.setdefault("place", {"image": "", "options": [], "st": "idle", "err": "", "description": ""})
+    p["place"].update(image=first.get("image", ""), description=first.get("description", ""),
+                      from_place=first.get("from_place"), options=[])
+
+
+def remove_place(pid: str, k: int) -> None:
+    """Takes a place out of the ad: its scenes go to the first place."""
+    from .errors import AppError
+    with edit(pid) as p:
+        pls = list(ad_places(p))
+        if not 0 <= k < len(pls):
+            raise AppError("not_found")
+        pls.pop(k)
+        set_places(p, pls)
+        for sc in (p.get("script") or {}).get("scenes", []):
+            at = sc.get("place")
+            if isinstance(at, int):
+                at = None if at == k else at - 1 if at > k else at
+                sc["place"] = at or None            # the first place is written as None
+
+
+def scene_place(pid: str, j: int, k: int | None) -> None:
+    """Which of the ad's places scene j happens in (None: the first one)."""
+    from .errors import AppError
+    with edit(pid) as p:
+        scenes = (p.get("script") or {}).get("scenes", [])
+        if not 0 <= j < len(scenes) or (k is not None and not 0 <= k < len(ad_places(p))):
+            raise AppError("not_found")
+        scenes[j]["place"] = k or None
 
 
 def workspace(owner_id: int) -> str:
@@ -327,7 +371,8 @@ def fresh_scene(s: dict) -> dict:
         "duration": float(s.get("duration") or 3),
         "meaning": s.get("meaning", ""), "emotion": s.get("emotion", ""),
         "shot": s.get("shot", ""), "cue": s.get("cue", ""),
-        "camera": s.get("camera", ""), "setting": s.get("setting", ""), "subtitles": s.get("subtitles", True) is not False,
+        "camera": s.get("camera", ""), "setting": s.get("setting", ""),
+        "place": s.get("place") if isinstance(s.get("place"), int) and s.get("place") > 0 else None, "subtitles": s.get("subtitles", True) is not False,
         "image": "", "clip": "", "options": [],          # options: the starting pictures to choose from
         "st_image": "idle", "st_clip": "idle", "err": "",
     }

@@ -92,6 +92,7 @@ class SceneIn(BaseModel):
     camera: str = Field("", max_length=40)        # the camera move (static, slow orbit…)
     setting: str = Field("", max_length=200)      # where in the place the scene happens
     subtitles: bool = True                        # the scenario turns them off where the screen should stay clean
+    place: int | None = Field(None, ge=0)         # which of the ad's places (None: the first one)
 
 
 class ActorIn(BaseModel):
@@ -100,6 +101,10 @@ class ActorIn(BaseModel):
 
 class PlaceIn(BaseModel):
     description: str | None = Field(None, max_length=300)
+
+
+class ScenePlaceIn(BaseModel):
+    place: int | None = Field(None, ge=0)
 
 
 class UsePlaceIn(BaseModel):

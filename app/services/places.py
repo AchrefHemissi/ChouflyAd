@@ -53,9 +53,11 @@ def use(pid: str, user_id: int, place_id: int) -> str:
     rel = str(dst.relative_to(d))
     p = repo.get(place_id)
     with projects.edit(pid) as st:
-        st.setdefault("place", {"image": "", "options": [], "st": "idle", "err": "", "description": ""})
-        st["place"].update(image=rel, options=[], st="done", err="", description=p["description"], from_place=place_id,
-                           made=None)
+        pls = list(projects.ad_places(st))
+        if any(x.get("from_place") == place_id for x in pls):
+            return rel                                   # already in this ad
+        pls.append({"image": rel, "description": p["description"], "from_place": place_id})
+        projects.set_places(st, pls)
     return rel
 
 

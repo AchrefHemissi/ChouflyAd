@@ -65,17 +65,25 @@ def anchor(scenes: list[dict]) -> int:
     return next((k for k, s in enumerate(scenes) if s.get("type") == "talking"), 0)
 
 
+def place_of(scene: dict) -> int:
+    """Which of the ad's places a scene happens in (an index; the first one by default)."""
+    k = scene.get("place")
+    return k if isinstance(k, int) and k >= 0 else 0
+
+
 def shares_anchor(scenes: list[dict], j: int) -> bool:
-    """A talking scene with no picture of its own shows the actor exactly as in the anchor scene:
-    same pose, place and clothes, so the cuts between talking scenes feel like one take."""
+    """A talking scene with no picture of its own, in the same place as the anchor scene, shows the actor
+    exactly as there: same pose, place and clothes, so the cuts between talking scenes feel like one take."""
     s = scenes[j]
-    return s.get("type") == "talking" and j != anchor(scenes) and not (s.get("image_prompt") or "").strip()
+    a = anchor(scenes)
+    return (s.get("type") == "talking" and j != a and not (s.get("image_prompt") or "").strip()
+            and place_of(s) == place_of(scenes[a]))
 
 
 def follows_talking(scenes: list[dict], j: int) -> bool:
     """A product shot right after a talking scene: its picture continues from that scene's last frame."""
     return (config.CHAIN_PRODUCT_SHOTS and 0 < j < len(scenes) and scenes[j].get("type") == "broll"
-            and scenes[j - 1].get("type") == "talking")
+            and scenes[j - 1].get("type") == "talking" and place_of(scenes[j]) == place_of(scenes[j - 1]))
 
 
 def waits_for_clip(scenes: list[dict], j: int) -> bool:

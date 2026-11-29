@@ -447,7 +447,9 @@ def make_scene_image(pid: str, j: int) -> list[str]:
     want = config.SCENE_IMAGE_OPTIONS
     outs = [d / "images" / f"scene{j}_{n + k}.jpg" for k in range(want)]
     follow = _last_frame_before(pid, p, j)   # a product shot after a talking clip: continue from its end
-    chosen_place = "" if follow else ((p.get("place") or {}).get("image") or "")   # the place picked for the ad
+    pls = projects.ad_places(p)
+    here = pls[credits.place_of(scene)] if credits.place_of(scene) < len(pls) else (pls[0] if pls else {})
+    chosen_place = "" if follow else (here.get("image") or "")      # the place this scene happens in
     if config.MOCK_MODE:
         for k, out in enumerate(outs):
             media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}, test mode) option {k + 1}"
@@ -465,7 +467,7 @@ def make_scene_image(pid: str, j: int) -> list[str]:
     if place:
         refs.append(_fal_url(pid, place))
     prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]), has_place=bool(place),
-                                 sheet=prompts.sheet_text(p["script"]), follows=bool(follow),
+                                 sheet=prompts.sheet_text(p["script"], here.get("description", "")), follows=bool(follow),
                                  in_place=bool(chosen_place) and not follow)
     slot = f"scene{j}_image"
     res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, "num_images": want,
@@ -492,6 +494,12 @@ def _last_frame_before(pid: str, p: dict, j: int) -> str:
     if not out.is_file():
         media.run(["ffmpeg", "-y", "-sseof", "-0.12", "-i", str(clip), "-frames:v", "1", "-q:v", "2", str(out)])
     return str(out.relative_to(d))
+
+
+def _place_text(p: dict, scene: dict) -> str:
+    pls = projects.ad_places(p)
+    k = credits.place_of(scene)
+    return (pls[k] if k < len(pls) else pls[0]).get("description", "") if pls else ""
 
 
 def _place_reference(p: dict, j: int) -> str:
@@ -543,7 +551,8 @@ def make_scene_clip(pid: str, j: int) -> str:
             res, rid = _fal(config.FAL_LIPSYNC_MODEL, {
                 "image_url": _fal_url(pid, scene["image"]),
                 "audio_url": _fal_url(pid, voice),
-                "prompt": prompts.acting(scene, _position(p["script"]["scenes"], j), prompts.sheet_text(p["script"])),
+                "prompt": prompts.acting(scene, _position(p["script"]["scenes"], j),
+                                         prompts.sheet_text(p["script"], _place_text(p, scene))),
                 **config.FAL_LIPSYNC_EXTRA,
             }, pid, slot)
             try:
@@ -561,7 +570,7 @@ def make_scene_clip(pid: str, j: int) -> str:
             media.placeholder_clip(d / scene["image"], out, gen_secs)
             costs.fal_call(pid, f"scene {j + 1} b-roll", config.FAL_VIDEO_MODEL, None, seconds=float(gen_secs))
         else:
-            prompt = prompts.scene_motion(scene, prompts.sheet_text(p["script"]))
+            prompt = prompts.scene_motion(scene, prompts.sheet_text(p["script"], _place_text(p, scene)))
             slot = f"scene{j}_clip"
             res, rid = _fal(config.FAL_VIDEO_MODEL, {
                 "prompt": prompt, "image_url": _fal_url(pid, scene["image"]),

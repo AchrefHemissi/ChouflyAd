@@ -50,3 +50,33 @@ def test_someone_elses_place_is_not_theirs(client, user, second_user):
     assert other.get(f"/api/places/{pid}/image").status_code == 404
     theirs = other.post("/api/projects", data={"name": "x", "brand": "", "info": ""}).json()
     assert other.post(f"/api/projects/{theirs['id']}/place/use", json={"place_id": pid}).status_code == 404
+
+
+def test_an_ad_can_have_several_places_one_per_scene(client, user):
+    from app.services import credits, prompts
+    for d in ("a sunny street in La Marsa", "a small clothing shop in Tunis"):
+        client.post("/api/library/place", json={"description": d})
+        _wait(client, lambda v: v["place"].get("st") == "done")
+    lib = client.get("/api/places").json()
+    ad = new_ad(client)
+    script = {"actor_prompt": "", "lines": [{"text": f"l{i}"} for i in range(3)],
+              "scenes": [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}, {"type": "talking", "line": 2}]}
+    client.put(f"/api/projects/{ad['id']}/script", json=script)
+    for x in reversed(lib):
+        client.post(f"/api/projects/{ad['id']}/place/use", json={"place_id": x["id"]})
+    v = client.post(f"/api/projects/{ad['id']}/place/use", json={"place_id": lib[0]["id"]}).json()   # already there
+    assert len(v["places"]) == 2 and v["place"]["image"] == v["places"][0]["image"]
+    v = client.put(f"/api/projects/{ad['id']}/scenes/2/place", json={"place": 1}).json()
+    sc = v["script"]["scenes"]
+    assert sc[2]["place"] == 1 and sc[0]["place"] is None
+    assert not credits.shares_anchor(sc, 2)                 # another place: its own picture
+    assert not credits.follows_talking(sc, 1) or credits.place_of(sc[1]) == credits.place_of(sc[0])
+    assert client.put(f"/api/projects/{ad['id']}/scenes/2/place", json={"place": 5}).status_code == 404
+    saved = client.put(f"/api/projects/{ad['id']}/script", json={**script, "scenes": [
+        {**s, "place": s["place"]} for s in [{"type": "talking", "line": 0, "place": None},
+                                              {"type": "broll", "line": 1, "place": None},
+                                              {"type": "talking", "line": 2, "place": 1}]]}).json()
+    assert saved["script"]["scenes"][2]["place"] == 1          # kept when the script is saved again
+    v = client.delete(f"/api/projects/{ad['id']}/places/0").json()
+    assert len(v["places"]) == 1 and v["script"]["scenes"][2]["place"] is None     # its place moved up to first
+    assert "Place: a small clothing shop" in prompts.sheet_text({"sheet": {"place": "x"}}, "a small clothing shop")

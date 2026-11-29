@@ -56,14 +56,14 @@ _ACTING_STYLE = (". Expressive face that matches the tone of his voice, natural 
                  "never frozen, keeps eye contact with the camera, stable camera, realistic")
 
 
-def sheet_text(script: dict) -> str:
+def sheet_text(script: dict, place: str = "") -> str:
     """The ad's character and place sheet, pasted unchanged at the start of every image and video prompt
     (the way Higgsfield keeps a character consistent): who, what they wear, where, which light."""
     sh = (script or {}).get("sheet") or {}
     who = actor(script or {}).split(",")[0:3]
     parts = [f"Character: {', '.join(x.strip() for x in who)}"]
     for key, label in (("wardrobe", "Wearing"), ("place", "Place"), ("light", "Light")):
-        v = (sh.get(key) or "").strip().rstrip(".")
+        v = ((place if key == "place" and place else sh.get(key)) or "").strip().rstrip(".")   # the scene's own place first
         if v:
             parts.append(f"{label}: {v}")
     return ". ".join(parts) + ". "

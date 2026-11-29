@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from ..deps import current_user, owned_project
-from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, TextIn, UseActorIn, UsePlaceIn
+from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
 from ...infrastructure import config
 from ...services import actors, brands, jobs, places, projects, script_writer
 from ...services.errors import AppError
@@ -205,6 +205,20 @@ def make_place(body: PlaceIn | None = None, p: dict = Depends(owned_project)):
 def use_place(body: UsePlaceIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
     """A place from the person's library (free)."""
     places.use(p["id"], user["id"], body.place_id)
+    return projects.view(p["id"])
+
+
+@router.delete("/{pid}/places/{k}")
+def remove_place(k: int, p: dict = Depends(owned_project)):
+    """Takes one of the ad's places out (its scenes go to the first place)."""
+    projects.remove_place(p["id"], k)
+    return projects.view(p["id"])
+
+
+@router.put("/{pid}/scenes/{j}/place")
+def set_scene_place(j: int, body: ScenePlaceIn, p: dict = Depends(owned_project)):
+    """Which of the ad's places this scene happens in."""
+    projects.scene_place(p["id"], j, body.place)
     return projects.view(p["id"])
 
 
