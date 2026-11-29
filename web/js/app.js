@@ -1114,11 +1114,11 @@ function drawStudio() {
     return blk("text", j, w || x.overlay ? "" : "empty", at(2, col(j)), `${x.overlay ? `<b>${esc(x.overlay)}</b>` : ""}<span dir="auto">${esc(w.slice(0, 80))}</span>`, `${t("tk_text")} ${j + 1}`); }).join("");
   const tk_video = S.map((x, j) => {
     const run = x.st_image === "running" || x.st_clip === "running", bad = x.st_image === "error" || x.st_clip === "error" || !!x.err;
-    const pic = x.image ? file(x.image) : "";
-    return `<button class="tl-seg tk-b tk-video ${lit("video") ? "lit" : ""} ${j === cur ? "sel" : ""} ${pic ? "has-pic" : "todo"} ${bad ? "error" : ""} ${PLAY && PLAY.j === j ? "playing" : ""}" style="${at(3, col(j))};--d:${secs(j)};${pic ? `background-image:url('${pic}')` : ""}"
+    const pic = x.image ? file(x.image) : "", old = picOutdated(x);
+    return `<button class="tl-seg tk-b tk-video ${lit("video") ? "lit" : ""} ${j === cur ? "sel" : ""} ${pic ? "has-pic" : "todo"} ${old ? "old" : ""} ${bad ? "error" : ""} ${PLAY && PLAY.j === j ? "playing" : ""}" ${old ? `title="${t("pic_outdated")}"` : ""} style="${at(3, col(j))};--d:${secs(j)};${pic ? `background-image:url('${pic}')` : ""}"
         data-seg="${j}" ${edit ? 'draggable="true"' : ""} role="option" aria-selected="${j === cur}" aria-label="${t("scene")} ${j + 1}, ${x.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s">
       <span class="tl-n">${j + 1}</span><span class="tk-kind">${x.type === "talking" ? ICON_MIC : ICON_TAG}</span>
-      ${run ? `<span class="tl-run" aria-label="${t("working")}"></span>` : x.clip ? `<span class="tk-clip">${ICON_PLAY}</span>` : ""}</button>`;
+      ${run ? `<span class="tl-run" aria-label="${t("working")}"></span>` : old ? `<span class="tk-old" aria-label="${t("pic_outdated")}">!</span>` : x.clip ? `<span class="tk-clip">${ICON_PLAY}</span>` : ""}</button>`;
   }).join("");
   const slots = edit ? [...S.map((_, j) => j), S.length].map((k) => `<button class="tl-ins ${k === S.length ? "end" : ""}" style="${at(3, edit ? 2 + 2 * k : 0)}" data-ins="${k}" aria-label="${t("add_scene_here", { n: k + 1 })}" title="${t("add_scene_here", { n: k + 1 })}"><span>+</span></button>`).join("") : "";
   const tk_actor = runs((j) => faceOf(j) || "none").map((r) => blk("actor", r.j, r.k === "none" ? "empty" : "", at(4, col(r.j), span(r)),
@@ -1163,6 +1163,15 @@ function drawStudio() {
     if (e.key === "ArrowRight") { e.preventDefault(); studioGo(cur + (rtl ? -1 : 1), true); }
     if (e.key === "ArrowLeft") { e.preventDefault(); studioGo(cur + (rtl ? 1 : -1), true); }
   };
+}
+// A scene's picture made before its actor or place changed (pictures made before this was kept never are).
+function picOutdated(sc) {
+  const m = sc && sc.image && sc.made_from;
+  if (!m) return false;
+  const pls = adPlaces(), k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0, here = pls[k];
+  const actor = (sc.cast && sc.cast.from_actor) || (P.actor && P.actor.from_actor) || null;
+  const place = here ? here.from_place || here.image || null : null;
+  return (m.actor ?? null) !== actor || (m.place ?? null) !== place;
 }
 // The shape of a voice, drawn from the audio itself (read once per file, then kept).
 const WAVES = new Map();
@@ -1832,6 +1841,7 @@ function renderScenes() {
     return `<div class="pipe">
       <section class="pipe-step ${st1}">
         <div class="pipe-head"><span class="pn">${s.image ? CHECK_SM : "1"}</span><b>${t("pipe_pic")}</b>${badge(s.st_image)}</div>
+        ${picOutdated(s) ? `<p class="pipe-old">${t("pic_outdated")}</p>` : ""}
         <p class="pipe-sub">${t(s.type === "talking" ? "pipe_pic_sub" : "pipe_pic_sub_broll")}</p>
         <button class="pipe-thumb ${STAGE_VIEW === "img" ? "on" : ""}" data-view="img" ${s.image ? "" : "disabled"} aria-label="${t("view_picture")}">
           ${s.image ? `<img src="${file(s.image)}" alt="">` : `<span>${imgRun ? t("working") + "…" : waits(j) ? t("waits_clip", { n: j }) : t("pipe_none")}</span>`}</button>

@@ -342,6 +342,17 @@ def actor_from_photo(pid: str, user_id: int, src_rel: str, improve: bool) -> Non
 
 
 # ---- scene image / clip
+def made_from(p: dict, j: int) -> dict:
+    """Who and where a scene's picture shows, as it is now: kept with the picture, so the timeline can tell
+    when the scene's actor or place changed after the picture was made."""
+    sc = p["script"]["scenes"][j]
+    pls = projects.ad_places(p)
+    k = credits.place_of(sc)
+    here = pls[k] if k < len(pls) else (pls[0] if pls else {})
+    return {"actor": credits.actor_of(sc) or (p.get("actor") or {}).get("from_actor"),
+            "place": here.get("from_place") or here.get("image") or None}
+
+
 def _follow_anchor(scenes: list[dict], j: int) -> None:
     """A new picture on the anchor scene: the talking scenes that share it follow."""
     if j != credits.anchor(scenes):
@@ -349,7 +360,7 @@ def _follow_anchor(scenes: list[dict], j: int) -> None:
     rel = scenes[j]["image"]
     for k, sc in enumerate(scenes):
         if credits.shares_anchor(scenes, k) and sc.get("image") and sc["image"] != rel:
-            sc.update(image=rel, clip="", st_clip="idle", err=status("image_changed"))
+            sc.update(image=rel, clip="", st_clip="idle", err=status("image_changed"), made_from=scenes[j].get("made_from"))
 
 
 def pick_image(pid: str, j: int, k: int) -> None:
@@ -382,7 +393,7 @@ def scene_image(pid, j, then=None):
         with projects.edit(pid) as p:
             scenes = p["script"]["scenes"]
             scenes[j].update(image=rels[0], options=rels if len(rels) > 1 else [], st_image="done", err="",
-                             clip="", st_clip="idle")
+                             clip="", st_clip="idle", made_from=made_from(p, j))
             _follow_anchor(scenes, j)
         if then:
             try:

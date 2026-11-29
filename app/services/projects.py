@@ -434,6 +434,7 @@ def set_script(pid: str, script: dict) -> None:
                     for f in ("image", "clip", "st_image", "st_clip"):
                         ns[f] = prev[f]
                     ns["cast"] = prev.get("cast")
+                    ns["made_from"] = prev.get("made_from")
                     ns["options"] = prev.get("options") or []
                     used.add(k)
                     break

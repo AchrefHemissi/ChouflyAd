@@ -162,3 +162,27 @@ def test_each_scene_can_have_its_own_actor_and_only_matching_scenes_share_a_pict
     assert not v["script"]["scenes"][2].get("cast") and credits.shares_anchor(v["script"]["scenes"], 2)
     v = client.put(url.format(1), json={"actor_id": woman["id"], "every": True}).json()
     assert v["actor"]["from_actor"] == woman["id"] and all(not s.get("cast") for s in v["script"]["scenes"])
+
+
+def test_a_scene_picture_keeps_the_actor_and_place_it_was_made_with(client, user):
+    from app.services import projects
+    client.post("/api/library/actor", json={"description": "Photorealistic man, 30"})
+    _wait(client, lambda v: v["actor"]["st"] == "done")
+    client.post("/api/library/place", json={"description": "a sunny street"})
+    _wait(client, lambda v: v["place"].get("st") == "done")
+    man = [a for a in client.get("/api/actors").json() if a["mine"]][0]
+    street = client.get("/api/places").json()[0]
+    ad = new_ad(client)
+    script = {"actor_prompt": "", "lines": [{"text": "l0"}, {"text": "l1"}],
+              "scenes": [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}]}
+    client.put(f"/api/projects/{ad['id']}/script", json=script)
+    client.put(f"/api/projects/{ad['id']}/scenes/0/actor-from-library", json={"actor_id": man["id"]})
+    client.put(f"/api/projects/{ad['id']}/scenes/0/place-from-library", json={"place_id": street["id"]})
+    client.post(f"/api/projects/{ad['id']}/images/all")
+    for _ in range(100):
+        sc = projects.load(ad["id"])["script"]["scenes"]
+        if sc[0]["image"]:
+            break
+        time.sleep(0.05)
+    sc = projects.load(ad["id"])["script"]["scenes"]
+    assert sc[0]["made_from"] == {"actor": man["id"], "place": street["id"]}     # the timeline compares with these
