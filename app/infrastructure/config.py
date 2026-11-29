@@ -96,6 +96,8 @@ FAL_EDIT_EXTRA = _json_env("FAL_EDIT_EXTRA", {"aspect_ratio": "9:16", "output_fo
 # Starting pictures made per scene (1 to 4), the person picks the best before paying for its video:
 # a bad first picture is the main cause of a bad clip. Each picture is one image price.
 SCENE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("SCENE_IMAGE_OPTIONS", "3"))))
+# Credits per scene picture: 2 for Nano Banana ($0.039), 8 for Nano Banana Pro ($0.15).
+CREDITS_PER_SCENE_IMAGE = int(os.getenv("CREDITS_PER_SCENE_IMAGE", "8" if "nano-banana-pro" in FAL_EDIT_MODEL else "2"))
 # A product shot right after a talking scene starts from that clip's last frame (same moment, light and pose),
 # so its picture is made once that video is ready. CHAIN_PRODUCT_SHOTS=0 makes it from scene 1's picture at once.
 CHAIN_PRODUCT_SHOTS = os.getenv("CHAIN_PRODUCT_SHOTS", "1") == "1"
@@ -109,7 +111,9 @@ FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distor
 # reached, and in test mode, to show what a step would have cost.
 FAL_FALLBACK_PRICES = {
     FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", "0.039")), "image"),
-    FAL_EDIT_MODEL: (float(os.getenv("COST_IMAGE", "0.039")), "image"),
+    # scene pictures: Nano Banana $0.039; Nano Banana Pro $0.15 (1K or 2K), $0.30 (4K)
+    FAL_EDIT_MODEL: (float(os.getenv("COST_SCENE_IMAGE", "0.15" if "nano-banana-pro" in FAL_EDIT_MODEL
+                                     else os.getenv("COST_IMAGE", "0.039"))), "image"),
     FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.105" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0.16")), "second"),
     FAL_VIDEO_MODEL: (float(os.getenv("COST_VIDEO_PER_SEC", "0.07")), "second"),
 }
@@ -134,7 +138,10 @@ ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split("
 # How long we wait for one fal result before telling the person to come back (fal keeps working;
 # the next click collects the result without paying again). 1080p talking clips can take minutes.
 FAL_WAIT = int(os.getenv("FAL_WAIT", "1500"))
-WIDTH, HEIGHT, FPS = 1080, 1920, 30
+# The ad's size: 720 x 1280, the size the talking model makes (OmniHuman v2), so nothing is blown up.
+# VIDEO_SIZE=1080 makes 1080 x 1920 (only worth it with 1080p clips, e.g. OmniHuman v1.5 at 1080p).
+WIDTH, HEIGHT = (1080, 1920) if os.getenv("VIDEO_SIZE", "720") == "1080" else (720, 1280)
+FPS = 30
 # Final video encoding. CRF 17 is visually clean for faces and fabric; "medium" packs it better than "veryfast".
 VIDEO_CRF = os.getenv("VIDEO_CRF", "17")
 VIDEO_PRESET = os.getenv("VIDEO_PRESET", "medium")

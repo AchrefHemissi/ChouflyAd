@@ -44,10 +44,10 @@ CREDITS_PER_AD = 160
 
 # ---------------------------------------------------------------- prices
 def broll_seconds(scene: dict, line: dict | None) -> int:
-    """A product shot is made 5 or 10 seconds long, depending on the line it covers. A 5-second clip
-    covers a line up to 7 seconds: it is played a little slower, which a slow camera move hides."""
+    """A product shot is made 5 or 10 seconds long, enough to cover its line at normal speed (it is never
+    slowed down: that stutters). Up to 5.2 s of voice still fits 5 s: the last frame is held a moment."""
     need = line["duration"] if line and line.get("converted") else scene.get("duration", 3)
-    return 10 if need > 7.0 else 5
+    return 10 if need > 5.2 else 5
 
 
 # The longest recordings we convert: a talking clip takes at most 30 s of voice, and a whole ad in one take
@@ -85,7 +85,7 @@ def waits_for_clip(scenes: list[dict], j: int) -> bool:
 
 def image_price(script: dict, j: int) -> int:
     """A scene's starting pictures: one image price each (config.SCENE_IMAGE_OPTIONS of them)."""
-    return 0 if shares_anchor(script["scenes"], j) else PRICE["image"] * config.SCENE_IMAGE_OPTIONS
+    return 0 if shares_anchor(script["scenes"], j) else config.CREDITS_PER_SCENE_IMAGE * config.SCENE_IMAGE_OPTIONS
 
 
 def clip_price(script: dict, j: int) -> int:

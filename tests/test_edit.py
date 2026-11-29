@@ -34,8 +34,8 @@ def test_no_scene_starts_before_the_one_that_sets_the_place(client, user):
     assert sc[2]["image"] == sc[0]["image"] and sc[1]["image"] != sc[0]["image"] and sc[3]["image"]
 
 
-def test_talking_scenes_alternate_wide_and_close():
-    assert assemble.framings(SCENES) == [1.0, None, assemble.CLOSE_UP, 1.0]
+def test_no_scene_is_zoomed_in():
+    assert assemble.framings(SCENES) == [None, None, None, None]     # clips are shown as the model made them
 
 
 def test_subtitles_are_short_and_keep_prices_whole():
@@ -54,9 +54,6 @@ def test_labels_and_subtitles_never_cover_the_face():
     assert assemble.places((0.25, 0.36), talking=True)[0] == 0.10
     # a face reaching the subtitle line: subtitles go lower
     assert assemble.places((0.50, 0.70), talking=True)[1] == assemble.CAPTION_LOW
-    # a close-up moves the face: its band is worked out after the zoom
-    top, bottom = assemble.framed((0.13, 0.29), assemble.CLOSE_UP)
-    assert top < 0.13 and bottom >= 0.28
 
 
 def test_the_label_never_sits_on_the_subtitles_or_the_face():

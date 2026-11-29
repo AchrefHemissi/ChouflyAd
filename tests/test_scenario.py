@@ -99,7 +99,7 @@ def test_the_label_appears_on_its_word():
 
 def test_framed_pictures_get_no_extra_punch_in():
     sc = [{"type": "talking", "shot": "medium"}, {"type": "talking", "shot": "full"}, {"type": "broll"}]
-    assert assemble.framings(sc) == [1.0, 1.0, None]
+    assert assemble.framings(sc) == [None, None, None]
 
 
 def test_recordings_are_brought_to_the_same_loudness():

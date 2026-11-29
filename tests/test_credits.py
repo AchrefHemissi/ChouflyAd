@@ -121,9 +121,9 @@ def test_clip_prices_follow_the_voice_length():
               "scenes": [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}, {"type": "broll", "line": None, "duration": 3},
                          {"type": "broll", "line": 2}]}
     assert credits.clip_price(script, 0) == 28       # 2.6 s is billed as the model's 4-second minimum: 4 × 7
-    assert credits.clip_price(script, 1) == 18       # covers 7 s: a 5-second shot, played a little slower
-    assert credits.clip_price(script, 2) == 18
-    assert credits.clip_price(script, 3) == 35       # over 7 s: a 10-second shot
+    assert credits.clip_price(script, 1) == 35       # 7 s of voice: a 10-second shot (never slowed down)
+    assert credits.clip_price(script, 2) == 18       # a silent 3-second shot: 5 seconds
+    assert credits.clip_price(script, 3) == 35
 
 
 def test_admins_can_give_a_pack(client, user, monkeypatch):

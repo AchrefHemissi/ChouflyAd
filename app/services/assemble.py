@@ -13,6 +13,16 @@ from . import media, projects
 from .errors import AppError
 
 HAS_RAQM = features.check("raqm")  # proper Arabic shaping built into Pillow
+# Labels, subtitles, the end card and the mark are designed on a 1080 x 1920 canvas, then scaled to the
+# video's size (720 x 1280 by default), so they keep the same look whatever the size.
+BASE_W, BASE_H = 1080, 1920
+
+
+def _save(img: Image.Image, dst: Path, rgb: bool = False) -> Path:
+    if img.size != (config.WIDTH, config.HEIGHT):
+        img = img.resize((config.WIDTH, config.HEIGHT), Image.LANCZOS)
+    (img.convert("RGB") if rgb else img).save(dst)
+    return dst
 
 
 def _shape(text: str) -> str:
@@ -23,7 +33,7 @@ def _shape(text: str) -> str:
 
 def watermark_png(dst: Path) -> Path:
     """The chouflyAd mark for ads made with trial credits: two eyes and the name, top left, semi-transparent."""
-    W, H = config.WIDTH, config.HEIGHT
+    W, H = BASE_W, BASE_H
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     f = media.font(46)
@@ -37,8 +47,7 @@ def watermark_png(dst: Path) -> Path:
     px = x + 3 * r + 8
     d.polygon([(px, y + r - 11), (px, y + r + 11), (px + 16, y + r)], fill=(30, 27, 24, 230))
     d.text((x + 4 * r + 26 - box[0], y + r - th // 2 - box[1]), "chouflyAd", font=f, fill=(255, 255, 255, 230))
-    img.save(dst)
-    return dst
+    return _save(img, dst)
 
 
 def _is_arabic(t: str) -> bool:
@@ -58,7 +67,7 @@ def _fit(d: ImageDraw.ImageDraw, text: str, size: int, max_w: int, min_size: int
 def overlay_png(text: str, dst: Path, y_frac: float = 0.10) -> Path:
     """Transparent full-frame PNG with a bold label (a price, "Commandi tawa"); `y_frac` is chosen
     per scene so that it never covers the face (see places())."""
-    W, H = config.WIDTH, config.HEIGHT
+    W, H = BASE_W, BASE_H
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     if text.strip():
         t = _shape(text.strip())
@@ -73,8 +82,7 @@ def overlay_png(text: str, dst: Path, y_frac: float = 0.10) -> Path:
         img = Image.alpha_composite(img, shadow.filter(ImageFilter.GaussianBlur(2)))
         d = ImageDraw.Draw(img)
         d.text((x - box[0], y), t, font=f, fill=(255, 255, 255, 255), **kw)
-    img.save(dst)
-    return dst
+    return _save(img, dst)
 
 
 # ---------------------------------------------------------------- subtitles
@@ -121,7 +129,7 @@ def cue_time(text: str, cue: str, secs: float) -> float:
 
 def caption_png(text: str, dst: Path, y_frac: float = 0.70) -> Path:
     """One subtitle: large bold white letters with a dark outline, readable on any picture."""
-    W, H = config.WIDTH, config.HEIGHT
+    W, H = BASE_W, BASE_H
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     t = _shape(text.strip())
     d = ImageDraw.Draw(img)
@@ -130,8 +138,7 @@ def caption_png(text: str, dst: Path, y_frac: float = 0.70) -> Path:
     x, y = (W - tw) // 2 - box[0], int(H * y_frac)
     d.text((x, y), t, font=f, fill=(255, 255, 255, 255), stroke_width=max(5, f.size // 11),
            stroke_fill=(15, 13, 12, 235), **kw)
-    img.save(dst)
-    return dst
+    return _save(img, dst)
 
 
 # ---------------------------------------------------------------- end card
@@ -141,7 +148,7 @@ END_CARD_SECS = 1.6
 def end_card_png(still: Path, brand: str, cta: str, dst: Path, offer: str = "") -> Path:
     """The last picture of the ad, blurred and darkened: the brand, the last offer shown (a price) and
     the call to action."""
-    W, H = config.WIDTH, config.HEIGHT
+    W, H = BASE_W, BASE_H
     base = Image.open(still).convert("RGB").resize((W, H)).filter(ImageFilter.GaussianBlur(28))
     img = Image.alpha_composite(base.convert("RGBA"), Image.new("RGBA", (W, H), (12, 10, 9, 150)))
     d = ImageDraw.Draw(img)
@@ -160,14 +167,14 @@ def end_card_png(still: Path, brand: str, cta: str, dst: Path, offer: str = "") 
         x, y = (W - tw) // 2, int(H * 0.57)
         d.rounded_rectangle((x - 46, y - 30 + box[1], x + tw + 46, y + th + 30 + box[1]), 60, fill=(249, 205, 168, 255))
         d.text((x - box[0], y), c, font=f, fill=(30, 27, 24, 255), **kw)
-    img.convert("RGB").save(dst)
-    return dst
+    return _save(img, dst, rgb=True)
 
 
 # ---------------------------------------------------------------- one scene
-CLOSE_UP = 1.22         # the "close" framing of a talking scene: a 22 % punch-in on the face
-PUSH_IN = 0.04          # a slow 4 % push-in during every talking shot, so no shot is frozen
-MAX_SLOW = 1.5          # a product shot may be slowed down this much to cover its line (else it loops)
+# Every clip is shown as the model made it: no digital zoom or punch-in (that only magnifies a 720p picture
+# and blurs it), and no slow-down of product shots (it repeats frames and stutters). A clip a little shorter
+# than its line holds its last frame instead.
+
 # Blocks recorded one by one: each is brought to the same loudness, starts and ends with a tiny fade
 # (no click) and is followed by a short natural breath, so the joins sound like one recording.
 BLOCK_GAP = 0.2
@@ -181,15 +188,9 @@ TOP_SAFE, BOTTOM_SAFE = 0.07, 0.84      # TikTok / Reels draw their own buttons 
 GAP = 0.015
 
 
-def framed(band: tuple[float, float] | None, zoom: float | None) -> tuple[float, float] | None:
-    """The face band once a talking scene is framed (zoomed in from the upper third), over the whole push-in."""
-    if not band or not zoom:
-        return band
-    out = []
-    for z in (zoom, zoom * (1 + PUSH_IN)):
-        y0 = (1 - 1 / z) * 0.30
-        out += [(band[0] - y0) * z, (band[1] - y0) * z]
-    return max(0.0, min(out)), min(1.0, max(out))
+def framed(band: tuple[float, float] | None, zoom: float | None = None) -> tuple[float, float] | None:
+    """The face band as it appears on screen: clips are no longer zoomed, so it is the band itself."""
+    return band
 
 
 def _clear(y: float, h: float, busy: list[tuple[float, float]]) -> bool:
@@ -228,8 +229,7 @@ def _frames(secs: float) -> float:
 
 def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | None = None,
              captions: bool = True) -> Path:
-    """One scene: its clip (framed, pushed in or slowed down), its voice, its price label and its subtitles.
-    framing: 1.0 wide or CLOSE_UP for talking scenes; None for product shots."""
+    """One scene: its clip as the model made it, its voice, its price label and its subtitles."""
     clip = d / scene["clip"]
     audio = d / line["converted"] if line and line.get("converted") else None
     if audio:
@@ -244,13 +244,7 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | N
     out = d / "tmp" / f"seg{j}.mov"     # .mov: holds the uncompressed voice, cut to the sample
 
     clip_len = media.duration(clip)
-    slow = 1.0
     cmd = ["ffmpeg", "-y"]
-    if clip_len and clip_len < secs - 0.05:
-        if secs / clip_len <= MAX_SLOW:
-            slow = secs / clip_len             # a slow camera move, slowed a little more: no repeat to see
-        else:
-            cmd += ["-stream_loop", "-1"]      # far too short: loop it
     cmd += ["-i", str(clip)]
     cmd += ["-i", str(audio)] if audio else ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
     label_y, caption_y = places(framed(media.face_band(clip, d / "tmp"), framing), scene["type"] == "talking")
@@ -264,13 +258,8 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | N
         cmd += ["-loop", "1", "-i", str(png)]
 
     fit = f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1"
-    chain = f"[0:v]{'setpts=PTS*%.4f,' % slow if slow > 1.0 else ''}fps={F},{fit}"
-    if framing:
-        # talking scene: its framing, plus a slow push-in; the face sits in the upper third
-        n = max(1, round(secs * F))
-        z0, z1 = framing, framing * (1 + PUSH_IN)
-        chain += (f",zoompan=z='{z0}+({z1 - z0:.4f})*on/{n}':x='iw/2-(iw/zoom/2)':y='(ih-ih/zoom)*0.30'"
-                  f":d=1:s={W}x{H}:fps={F}")
+    hold = max(0.0, secs - clip_len) if clip_len else 0.0       # shorter than its line: hold the last frame
+    chain = f"[0:v]fps={F},{fit}" + (f",tpad=stop_mode=clone:stop_duration={hold + 0.1:.3f}" if hold > 0.01 else "")
     parts = [f"{chain},format=yuv420p[v0]"]
     last = "v0"
     for k, (a, b) in enumerate(timed):
@@ -304,19 +293,9 @@ def _end_segment(d: Path, last_seg: Path, brand: str, cta: str, offer: str = "")
     return out
 
 
-def framings(scenes: list[dict]) -> list[float | None]:
-    """Talking scenes alternate wide and close-up, so a cut between two of them reads as an edit and not
-    as a jump; product shots keep their own framing."""
-    out, k = [], 0
-    for s in scenes:
-        if s["type"] == "talking" and s.get("shot"):
-            out.append(1.0)                    # the scenario framed its picture already: no extra punch-in
-        elif s["type"] == "talking":
-            out.append(1.0 if k % 2 == 0 else CLOSE_UP)
-            k += 1
-        else:
-            out.append(None)
-    return out
+def framings(scenes: list[dict]) -> list[None]:
+    """Kept for the callers: no scene is zoomed any more (see above)."""
+    return [None] * len(scenes)
 
 
 def build(pid: str, ambience: Path | None = None) -> str:
