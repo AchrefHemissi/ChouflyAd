@@ -65,6 +65,10 @@ async function loadUsage() {
 // clip, the player), so it carries no "Ready" label.
 const badge = (s) => s === "running" ? `<span class="badge running">${t("working")}</span>` :
   s === "error" ? `<span class="badge error">${t("failed")}</span>` : "";
+const ICO = (d) => `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON_MIC = ICO('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>');
+const ICON_TAG = ICO('<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3a1.5 1.5 0 0 1 0 2.1l-6.2 6.2a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8" cy="8" r="1.4"/>');
+const ICON_PLAY = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>`;
 const CHECK_SM = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
 
 function confirmBox(title, text, okLabel) {
@@ -1284,7 +1288,7 @@ async function renderActor() {
     $("#body").innerHTML = `
       ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}
       <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("cast_who")}</h3>${ch.html}<button class="pill ghost sm" id="newItem">+ ${t("libp_new_actor")}</button></div>
-        <div class="cast-grid">${gone.map((x) => castCard(x, "actors", { bare: true, sel: true, attrs: `data-use="0"` })).join("")}${list.filter(ch.keep).map((x) => castCard(x, "actors", { bare: true, sel: x.id === a.from_actor, attrs: `data-use="${x.id}"` })).join("")}</div></section>`;
+        <div class="cast-grid">${gone.map((x) => castCard(x, "actors", { bare: true, sel: true, attrs: `data-use="0"` })).join("")}${list.filter(ch.keep).map((x) => castCard(x, "actors", { bare: true, sel: x.id === a.from_actor, attrs: `data-use="${x.id}"` })).join("")}</div>${!list.length && !gone.length ? `<div class="empty">${t("pick_empty_actor")}</div>` : ""}</section>`;
     ch.wire();
     $("#newItem").onclick = () => libCreateFromAd("actors");
     $$("[data-use]").forEach((b) => (b.onclick = act(async () => {
@@ -1316,7 +1320,7 @@ async function renderPlace() {
         <div class="cast-grid">${gone.map(([x, k]) => castCard({ id: 0, src: file(x.image) }, "places", { bare: true, sel: true, attrs: `data-rm-place="${k}"` })).join("")}${list.filter(ch.keep).map((x) => {
           const k = inAd(x);
           return castCard(x, "places", { bare: true, sel: k >= 0, attrs: k >= 0 ? `data-rm-place="${k}"` : `data-use-place="${x.id}"` });
-        }).join("")}</div></section>
+        }).join("")}</div>${!list.length && !gone.length ? `<div class="empty">${t("pick_empty_place")}</div>` : ""}</section>
       ${pls.length && S.length ? `<section class="cast-sec"><h3>${t("pl_per_scene")}</h3><p class="muted small">${t(pls.length > 1 ? "pl_per_scene_sub" : "pl_per_scene_one")}</p>
         <div class="board-strip">${S.map((sc, j) => {
           const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
@@ -1361,20 +1365,21 @@ function renderScenes() {
   const imgPrice = (j) => (shares(j) ? 0 : ((CFG.credits && CFG.credits.scene_image) || PRICE().image) * nOpt);
   const imgCost = S.reduce((n, s, j) => n + (!s.image && s.st_image !== "running" && !waits(j) ? imgPrice(j) : 0), 0);
   const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? clipPrice(j) : waits(j) ? imgPrice(j) + clipPrice(j) : 0), 0);
-  $("#body").innerHTML = `
-    <div class="phases">
-      <div class="phase ${phase === 1 ? "now" : "done"}"><span class="pn">${phase === 1 ? "1" : CHECK_SM}</span><span class="pt">${t("phase_images")}</span>
-        <button class="pill ${phase === 1 ? "dark" : "ghost"} sm" id="allImg" ${missingImg ? "" : "disabled"}>${missingImg ? `${t("make_n_images", { n: missingImg })}<span class="btn-price">${cr(imgCost)}</span>` : t("all_images_done")}</button></div>
-      <div class="phase ${phase === 2 ? "now" : ""}"><span class="pn">2</span><span class="pt">${t("phase_clips")}</span>
-        <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? `${t("make_n_clips", { n: missingClip })}<span class="btn-price">${cr(clipCost)}</span>` : t("all_clips_done")}</button></div>
-    </div>
-    <p class="muted">${phase === 1 ? t("check_product") : t("clips_slow")}</p>
-    <div class="scenes">${S.map((s, j) => {
+  // the timeline: each scene as wide as its seconds (with a minimum so short ones stay easy to click), the open
+  // scene below. The open scene is remembered per ad while the page refreshes.
+  const secs = (j) => { const s = S[j], l = s.line !== null ? L[s.line] : null; return Math.max(1, Math.round(s.duration || (l && l.duration) || 3)); };
+  const starts = S.reduce((a, _, j) => (a.push(j ? a[j - 1] + secs(j - 1) : 0), a), []);
+  const total = S.length ? starts[S.length - 1] + secs(S.length - 1) : 0;
+  const clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+  const key = "scene_open_" + P.id;
+  let cur = Math.min(Math.max(0, +(sessionStorage.getItem(key) || 0) || 0), Math.max(0, S.length - 1));
+  const scene = (j) => {
+      const s = S[j];
       const line = s.line !== null ? L[s.line] : null;
       const needVoice = s.type === "talking" && !(line && line.converted);
-      return `<article class="scene">
-        <div class="sc-top"><b>${t("scene")} ${j + 1}</b><span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span>
-</div>
+      return `<article class="scene open">
+        <div class="sc-top"><b>${t("scene_n_of", { n: j + 1, m: S.length })}</b><span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span>
+          <span class="spacer"></span><button class="icon-btn" data-go="-1" ${j === 0 ? "disabled" : ""} aria-label="${t("prev_scene")}">‹</button><button class="icon-btn" data-go="1" ${j === S.length - 1 ? "disabled" : ""} aria-label="${t("next_scene")}">›</button></div>
         <p class="said" dir="auto">${line ? esc(line.text) : `<span class="muted">${t("no_voice")}, ${s.duration} s</span>`}</p>
         <div class="media">
           <div class="frame">${s.image ? `<img src="${file(s.image)}" alt="${t("scene")} ${j + 1}">` : `<span>${s.st_image === "running" ? t("working") + "…" : waits(j) ? t("waits_clip", { n: j }) : t("image")}</span>`}</div>
@@ -1393,7 +1398,29 @@ function renderScenes() {
             title="${!s.image ? t("need_image") : needVoice ? t("need_voice") : ""}">${s.clip ? t("redo_clip") : t("make_clip")}<small class="price">${cr(clipPrice(j))}</small></button>${badge(s.st_clip)}</span>
         </div>
         ${s.err ? `<div class="err" role="alert">${esc(errText(s.err))}</div>` : ""}</article>`;
-    }).join("")}</div>`;
+  };
+  $("#body").innerHTML = `
+    <div class="phases">
+      <div class="phase ${phase === 1 ? "now" : "done"}"><span class="pn">${phase === 1 ? "1" : CHECK_SM}</span><span class="pt">${t("phase_images")}</span>
+        <button class="pill ${phase === 1 ? "dark" : "ghost"} sm" id="allImg" ${missingImg ? "" : "disabled"}>${missingImg ? `${t("make_n_images", { n: missingImg })}<span class="btn-price">${cr(imgCost)}</span>` : t("all_images_done")}</button></div>
+      <div class="phase ${phase === 2 ? "now" : ""}"><span class="pn">2</span><span class="pt">${t("phase_clips")}</span>
+        <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? `${t("make_n_clips", { n: missingClip })}<span class="btn-price">${cr(clipCost)}</span>` : t("all_clips_done")}</button></div>
+    </div>
+    <p class="muted">${phase === 1 ? t("check_product") : t("clips_slow")}</p>
+    <div class="tl" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
+      <div class="tl-track">${S.map((s, j) => {
+        const st = (s.st_image === "error" || s.st_clip === "error" || s.err) ? "error" : (s.st_image === "running" || s.st_clip === "running") ? "running" : "";
+        const pic = s.image ? `style="--d:${secs(j)};background-image:url('${file(s.image)}')"` : `style="--d:${secs(j)}"`;
+        return `<button class="tl-seg ${j === cur ? "on" : ""} ${s.image ? "has-pic" : ""} ${st}" role="option" aria-selected="${j === cur}" data-seg="${j}" ${pic}
+            aria-label="${t("scene")} ${j + 1}, ${s.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s">
+          <span class="tl-n">${j + 1}</span><span class="tl-kind" title="${s.type === "talking" ? t("talking") : t("broll")}">${s.type === "talking" ? ICON_MIC : ICON_TAG}</span>
+          ${s.image ? "" : `<span class="tl-empty">${waits(j) ? t("waits_clip", { n: j }) : t("image")}</span>`}
+          <span class="tl-foot"><span>${secs(j)} s</span>${st === "running" ? `<span class="tl-run" aria-label="${t("working")}"></span>` : s.clip ? `<span class="tl-clip" title="${t("clip")}">${ICON_PLAY}</span>` : ""}</span>
+        </button>`;
+      }).join("")}</div>
+      <div class="tl-times" aria-hidden="true">${S.map((s, j) => `<span style="--d:${secs(j)}">${clock(starts[j])}</span>`).join("")}<span class="tl-end">${clock(total)}</span></div>
+    </div>
+    <div class="tl-open">${scene(cur)}</div>`;
   $$("[data-img]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.img}/image`))));
   $$("[data-clip]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.clip}/clip`))));
   $$("[data-pick]").forEach((b) => (b.onclick = quiet(async () => {
@@ -1402,6 +1429,19 @@ function renderScenes() {
     if (s.clip && !(await confirmBox(t("pick_q"), t("pick_text"), t("pick_ok")))) return;
     await post(`/api/projects/${P.id}/scenes/${b.dataset.pick}/pick/${b.dataset.k}`); await refresh();
   })));
+  const open = (j, focus) => {
+    if (j < 0 || j >= S.length || j === cur) return;
+    sessionStorage.setItem(key, String(j)); renderScenes();
+    const seg = $(`[data-seg="${j}"]`);
+    if (seg) { seg.scrollIntoView({ behavior: (document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth", block: "nearest", inline: "nearest" }); if (focus) seg.focus({ preventScroll: true }); }
+  };
+  $$("[data-seg]").forEach((b) => (b.onclick = () => open(+b.dataset.seg)));
+  $$("[data-go]").forEach((b) => (b.onclick = () => open(cur + +b.dataset.go)));
+  $("#tl").onkeydown = (e) => {
+    const rtl = document.dir === "rtl";
+    if (e.key === "ArrowRight") { e.preventDefault(); open(cur + (rtl ? -1 : 1), true); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); open(cur + (rtl ? 1 : -1), true); }
+  };
   $("#allImg").onclick = act(() => post(`/api/projects/${P.id}/images/all`));
   $("#allClip").onclick = act(() => post(`/api/projects/${P.id}/clips/all`));
 }

@@ -725,3 +725,38 @@ body.pro .drop{background:var(--field)}
 .cast-head #newItem{flex:none}
 .card-head h1{font-size:clamp(28px,3vw,36px)}
 .card-head p{max-width:62ch}
+
+/* ---------------------------------------------------------------- Scenes step: the timeline
+   Each scene is a block as wide as its seconds (at least 116 px, so short shots stay easy to hit), joined like
+   a video edit, with its start time under it. The chosen block opens below. Scrolls sideways when long. */
+.tl{position:relative;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:4px 3px 2px;margin:4px -3px 0;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;outline:none}
+.tl:focus-visible{box-shadow:0 0 0 2px var(--acc-line);border-radius:12px}
+.tl-track,.tl-times{display:flex;gap:4px;min-width:100%}
+.tl-seg{flex:var(--d) 1 0;min-width:116px;height:156px;position:relative;padding:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer;
+  background:var(--field) center 22%/cover no-repeat;color:#F4F5F2;font:inherit;text-align:start;scroll-snap-align:start;transition:transform .15s ease,box-shadow .15s ease}
+.tl-seg.has-pic::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.42),rgba(0,0,0,0) 32%,rgba(0,0,0,0) 62%,rgba(0,0,0,.62));pointer-events:none}
+.tl-seg:hover{border-color:var(--line-strong)}
+.tl-seg.on{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.tl-seg.error{border-color:var(--bad)}
+.tl-n,.tl-kind,.tl-foot{position:absolute;z-index:1}
+.tl-n{top:8px;inset-inline-start:8px;min-width:22px;height:22px;padding:0 6px;border-radius:6px;display:grid;place-items:center;font-size:12px;font-weight:500;background:rgba(15,16,17,.72);color:#F4F5F2}
+.tl-seg.on .tl-n{background:var(--acc);color:var(--on-acc)}
+.tl-kind{top:8px;inset-inline-end:8px;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;background:rgba(15,16,17,.6);color:#D2D5D6}
+.tl-foot{inset-inline:9px;bottom:8px;display:flex;align-items:center;gap:6px;font-size:12px;font-variant-numeric:tabular-nums;color:#F4F5F2}
+.tl-seg:not(.has-pic) .tl-foot{color:var(--muted)}
+.tl-clip{margin-inline-start:auto;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:rgba(244,245,242,.92);color:#0F1011}
+.tl-run{margin-inline-start:auto;width:9px;height:9px;border-radius:50%;background:var(--acc);animation:pulse 1.2s infinite}
+.tl-empty{position:absolute;inset:0;display:grid;place-items:center;padding:0 10px;text-align:center;font-size:12.5px;color:var(--muted)}
+.tl-times{margin-top:6px;position:relative;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl-times span{flex:var(--d) 1 0;min-width:116px;padding-inline-start:2px}
+.tl-times .tl-end{position:absolute;inset-inline-end:2px;min-width:0;flex:none}
+.tl-open{margin-top:18px}
+.scene.open{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:18px 20px}
+.scene.open .media{display:grid;grid-template-columns:repeat(2,minmax(0,220px));gap:12px}
+.scene.open .said{font-size:17px;line-height:1.6;max-width:70ch}
+.scene.open .sc-top{display:flex;align-items:center;gap:10px}
+.scene.open .sc-top .icon-btn{width:34px;height:34px;font-size:20px;line-height:1}
+.scene.open .sc-acts{display:flex;gap:28px;justify-content:flex-start}
+@media (prefers-reduced-motion:reduce){.tl-seg{transition:none}}
+html[data-motion=off] .tl-run{animation:none}
+.scene.open .sc-top{justify-content:flex-start}
