@@ -94,20 +94,13 @@ async function loadUser() {
   $("#openAdmin").classList.toggle("hidden", !me.is_admin);
   const btn = $("#userBtn"), menu = $("#userMenu");
   const close = () => { menu.classList.add("hidden"); btn.setAttribute("aria-expanded", "false"); };
-  btn.onclick = (e) => { e.stopPropagation(); const open = !menu.classList.toggle("hidden"); btn.setAttribute("aria-expanded", String(open)); if (open) syncTheme(); };
+  btn.onclick = (e) => { e.stopPropagation(); const open = !menu.classList.toggle("hidden"); btn.setAttribute("aria-expanded", String(open)); };
   document.addEventListener("click", (e) => { if (!e.target.closest("#user")) close(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   $("#logout").onclick = logout;
   $("#openSettings").onclick = () => close();
   $("#openHelp").onclick = () => { close(); closeSide(); $("#helpDlg").showModal(); };
   $$("[data-pick-lang]", menu).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); changeLang(b.dataset.pickLang); }));
-  const syncTheme = () => $$("[data-menu-theme]", menu).forEach((b) => b.setAttribute("aria-checked", String(window.DISPLAY && DISPLAY.get().theme === b.dataset.menuTheme)));
-  $$("[data-menu-theme]", menu).forEach((b) => (b.onclick = (e) => {
-    e.stopPropagation(); if (!window.DISPLAY) return;
-    DISPLAY.set("theme", b.dataset.menuTheme); syncTheme();
-    if (location.hash === "#settings") renderSettings();
-  }));
-  syncTheme();
   syncLangPick();
 }
 
@@ -244,7 +237,6 @@ function renderSettings() {
       <h2 id="secLook">${t("appearance")}</h2>
       ${row(t("language"), t("language_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("language")}">${LANGS.map((l) =>
         `<button type="button" role="radio" data-pick-lang="${l.code}" lang="${l.code}" aria-checked="${LANG === l.code}">${l.name}</button>`).join("")}</div>`)}
-      ${row(t("disp_theme"), t("disp_theme_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("disp_theme")}">${["light", "dark", "auto"].map((v) => `<button type="button" role="radio" data-disp="theme" data-v="${v}" aria-checked="${D.theme === v}">${t("disp_theme_" + v)}</button>`).join("")}</div>`)}
       ${row(t("disp_size"), t("disp_size_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("disp_size")}">${["m", "l", "xl"].map((v) => `<button type="button" role="radio" data-disp="size" data-v="${v}" aria-checked="${D.size === v}">${t("disp_size_" + v)}</button>`).join("")}</div>`)}
       ${row(t("disp_motion"), t("disp_motion_sub"), `<input type="checkbox" class="sw" role="switch" id="dispMotion" ${D.motion === "off" ? "checked" : ""} aria-label="${t("disp_motion")}">`)}
     </section>
