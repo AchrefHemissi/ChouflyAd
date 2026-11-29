@@ -35,11 +35,14 @@ MOTION = {
 MOTION_FALLBACK = "slow cinematic camera push-in"
 
 # --- quality instructions, always added ---------------------------------------------------------
-_ACTOR_STYLE = ", vertical portrait photo, plain background, looking at camera, photorealistic"
+# what keeps a face from looking "AI": real skin, no retouching, a phone photo, not a studio render
+_REAL_SKIN = ("natural skin texture with visible pores and small imperfections, no retouching, no beauty filter, "
+              "not airbrushed, candid phone photo")
+_ACTOR_STYLE = f", vertical portrait photo, plain background, looking at camera, photorealistic, {_REAL_SKIN}"
 _SAME_PERSON = "The person must be exactly the same person as in the first reference image. "
 _SAME_PRODUCT = ("Any clothing or product shown must match the product reference images exactly "
                  "(same cut, colour, seams, piping and details). Photorealistic, vertical 9:16 phone photo, "
-                 "no text, no logos.")
+                 f"{_REAL_SKIN}, no text, no logos.")
 _MOTION_STYLE = (", photorealistic, smooth motion, keep the clothes exactly as in the image, "
                  "nobody talks on screen (the voice is added later)")
 # the framing a scenario block asks for, in the words the image model understands

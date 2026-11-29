@@ -32,7 +32,7 @@ PRICE = {
     "script": 2,             # Claude writes the script
     "plan": 2,               # Claude plans the person's own text into blocks (the scenario)
     "voice_line": 1,         # voice conversion, per started 10 seconds of recording (at least 1)
-    "image": 2,              # actor or scene image
+    "image": config.CREDITS_PER_ACTOR_IMAGE,    # a new actor's face (scene pictures: config.CREDITS_PER_SCENE_IMAGE)
     "talking_per_sec": 7,    # talking clip (lip sync), per second of voice
     "broll_5": 18,           # 5-second product shot
     "broll_10": 35,          # 10-second product shot

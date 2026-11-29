@@ -99,7 +99,7 @@ def test_text_ai_cost_falls_back_to_the_token_price(client, user, live):
 def test_test_mode_records_but_charges_nothing(client, user, admin):
     ad = new_ad(client)
     row = costs.fal_call(ad["id"], "actor image", config.FAL_IMAGE_MODEL, None, images=1)
-    assert row["status"] == "test" and row["cost_usd"] == pytest.approx(0.039)
+    assert row["status"] == "test" and row["cost_usd"] == pytest.approx(0.15)          # Nano Banana Pro
     assert client.get(f"/api/projects/{ad['id']}").json()["total_usd"] == 0
 
 
@@ -163,7 +163,7 @@ def test_only_admins_see_the_cost_page(client, user, monkeypatch):
     r = client.get("/api/admin/costs?days=1")
     assert r.status_code == 200
     me = next(u for u in r.json()["users"] if u["user_id"] == user["id"])
-    assert me["calls"] == 1 and me["test_usd"] == pytest.approx(0.039)
+    assert me["calls"] == 1 and me["test_usd"] == pytest.approx(0.15)
     assert client.get("/admin").status_code == 200
     assert client.get("/api/auth/me").json()["is_admin"] is True
 

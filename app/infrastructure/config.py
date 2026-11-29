@@ -68,8 +68,10 @@ ELEVENLABS_STS_MODEL = os.getenv("ELEVENLABS_STS_MODEL", "eleven_multilingual_st
 
 # --- fal.ai models ----------------------------------------------------------
 # Model IDs change often. If fal.ai renames one, change it here (or in .env).
-FAL_IMAGE_MODEL = os.getenv("FAL_IMAGE_MODEL", "fal-ai/nano-banana")            # text -> image (actor)
-FAL_EDIT_MODEL = os.getenv("FAL_EDIT_MODEL", "fal-ai/nano-banana/edit")         # actor + product photos -> scene image
+# Nano Banana Pro: more natural skin and finer product detail than Nano Banana ($0.15 a picture instead of
+# $0.039). 1K is enough for a 720p video (and 2K costs the same, if ever wanted).
+FAL_IMAGE_MODEL = os.getenv("FAL_IMAGE_MODEL", "fal-ai/nano-banana-pro")            # text -> image (actor)
+FAL_EDIT_MODEL = os.getenv("FAL_EDIT_MODEL", "fal-ai/nano-banana-pro/edit")         # actor + product photos -> scene image
 # image + audio (+ acting prompt) -> talking video. OmniHuman v2: newer than v1.5, about a third cheaper,
 # expressive; 720p (the app scales it to 1080p). v1.5: "fal-ai/bytedance/omnihuman/v1.5" with
 # FAL_LIPSYNC_EXTRA={"resolution":"1080p"} and FAL_LIPSYNC_MIN_SECS=0.
@@ -91,13 +93,17 @@ def _json_env(name, default):
         logging.getLogger("choufly.config").warning("%s is not valid JSON, ignoring it", name)
         return default
 
-FAL_IMAGE_EXTRA = _json_env("FAL_IMAGE_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg"})
-FAL_EDIT_EXTRA = _json_env("FAL_EDIT_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg"})
+_PRO_SIZE = {"resolution": "1K"}
+FAL_IMAGE_EXTRA = _json_env("FAL_IMAGE_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg",
+                                                **(_PRO_SIZE if "nano-banana-pro" in FAL_IMAGE_MODEL else {})})
+FAL_EDIT_EXTRA = _json_env("FAL_EDIT_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg",
+                                              **(_PRO_SIZE if "nano-banana-pro" in FAL_EDIT_MODEL else {})})
 # Starting pictures made per scene (1 to 4), the person picks the best before paying for its video:
 # a bad first picture is the main cause of a bad clip. Each picture is one image price.
 SCENE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("SCENE_IMAGE_OPTIONS", "3"))))
-# Credits per scene picture: 2 for Nano Banana ($0.039), 8 for Nano Banana Pro ($0.15).
+# Credits per picture: 2 for Nano Banana ($0.039), 8 for Nano Banana Pro ($0.15).
 CREDITS_PER_SCENE_IMAGE = int(os.getenv("CREDITS_PER_SCENE_IMAGE", "8" if "nano-banana-pro" in FAL_EDIT_MODEL else "2"))
+CREDITS_PER_ACTOR_IMAGE = int(os.getenv("CREDITS_PER_ACTOR_IMAGE", "8" if "nano-banana-pro" in FAL_IMAGE_MODEL else "2"))
 # A product shot right after a talking scene starts from that clip's last frame (same moment, light and pose),
 # so its picture is made once that video is ready. CHAIN_PRODUCT_SHOTS=0 makes it from scene 1's picture at once.
 CHAIN_PRODUCT_SHOTS = os.getenv("CHAIN_PRODUCT_SHOTS", "1") == "1"
@@ -110,7 +116,7 @@ FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distor
 # fal.ai: the live price comes from fal's pricing API. These are only used if that API can't be
 # reached, and in test mode, to show what a step would have cost.
 FAL_FALLBACK_PRICES = {
-    FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", "0.039")), "image"),
+    FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", "0.15" if "nano-banana-pro" in FAL_IMAGE_MODEL else "0.039")), "image"),
     # scene pictures: Nano Banana $0.039; Nano Banana Pro $0.15 (1K or 2K), $0.30 (4K)
     FAL_EDIT_MODEL: (float(os.getenv("COST_SCENE_IMAGE", "0.15" if "nano-banana-pro" in FAL_EDIT_MODEL
                                      else os.getenv("COST_IMAGE", "0.039"))), "image"),
