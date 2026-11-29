@@ -896,3 +896,31 @@ main.ad.studio-on .steps{margin:4px 0 14px}
 .pipe-arrow{display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--muted);font-size:12.5px}
 .stage-head .seg button:disabled{opacity:.4;cursor:not-allowed}
 .pipe-btn{max-width:100%;white-space:normal;text-align:start;line-height:1.3}
+
+/* ---------------------------------------------------------------- Script on the timeline: + between scenes, drag to move */
+.tlbar{position:relative}
+.tl-ins{flex:none;width:18px;height:96px;padding:0;border:0;background:none;cursor:pointer;position:relative;color:var(--muted);border-radius:6px}
+.tl-ins::before{content:"";position:absolute;top:10px;bottom:10px;left:50%;width:2px;margin-left:-1px;border-radius:1px;background:var(--line);transition:background .15s}
+.tl-ins span{position:absolute;top:50%;left:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;display:grid;place-items:center;
+  background:var(--paper);border:1px solid var(--line-strong);font-size:14px;line-height:1;opacity:0;transform:scale(.8);transition:opacity .15s,transform .15s}
+.tl-ins:hover span,.tl-ins:focus-visible span,.tl-ins.open span,.tl-ins.end span{opacity:1;transform:none}
+.tl-ins:hover::before,.tl-ins.open::before{background:var(--acc)}
+.tl-ins:hover span,.tl-ins.open span{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.tl-ins.end{width:56px;border:1.5px dashed var(--line-strong);border-radius:10px}
+.tl-ins.end::before{display:none}
+.tl-ins.end:hover{border-color:var(--acc)}
+.tl-times .tl-gap{flex:none;width:18px}
+.tl-times .tl-gap.end{width:56px}
+.tl.editing .tl-seg{cursor:grab}
+.tl-seg.dragging{opacity:.45}
+.tl-seg.drop-before{box-shadow:-4px 0 0 0 var(--acc)}
+.tl-seg.drop-after{box-shadow:4px 0 0 0 var(--acc)}
+[dir=rtl] .tl-seg.drop-before{box-shadow:4px 0 0 0 var(--acc)}
+[dir=rtl] .tl-seg.drop-after{box-shadow:-4px 0 0 0 var(--acc)}
+.tl-menu{position:absolute;z-index:20;display:flex;flex-direction:column;gap:2px;padding:6px;min-width:250px;background:var(--paper);border:1px solid var(--line-strong);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.45)}
+.tl-menu[hidden]{display:none}
+.tl-menu button{display:flex;align-items:flex-start;gap:10px;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:start;cursor:pointer}
+.tl-menu button:hover,.tl-menu button:focus-visible{background:var(--hover);outline:none}
+.tl-menu button svg{margin-top:2px;color:var(--acc)}
+.tl-menu b{display:block;font-weight:500;font-size:14px}
+.tl-menu small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}

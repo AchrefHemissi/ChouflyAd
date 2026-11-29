@@ -910,6 +910,61 @@ function studioCur(n) {
   const v = +(sessionStorage.getItem("scene_open_" + P.id) || 0) || 0;
   return Math.min(Math.max(0, v), Math.max(0, n - 1));
 }
+// Script on the timeline: a + between scenes adds one exactly there; dragging a scene moves it.
+function scriptInsert(at, type) {
+  const cards = cardsOf(draft);
+  cards.splice(at, 0, { s: blankScene(type), text: "" });
+  draft = fromCards(cards); dirty = true;
+  sessionStorage.setItem("scene_open_" + P.id, String(at));
+  renderAd();
+  const f = $(`[data-say='${at}']`); if (f) f.focus();
+}
+function scriptMove(from, to) {
+  if (from === to) return;
+  const cards = cardsOf(draft);
+  const [c] = cards.splice(from, 1);
+  cards.splice(to, 0, c);
+  draft = fromCards(cards); dirty = true;
+  sessionStorage.setItem("scene_open_" + P.id, String(to));
+  renderAd();
+}
+function wireTimelineEdit(n) {
+  const menu = $("#tlMenu"), bar = $("#tlbar");
+  let at = null;
+  const close = () => { menu.hidden = true; $$(".tl-ins.open").forEach((x) => x.classList.remove("open")); at = null; };
+  $$("[data-ins]").forEach((b) => (b.onclick = (e) => {
+    e.stopPropagation();
+    if (at === +b.dataset.ins && !menu.hidden) { close(); return; }
+    close(); at = +b.dataset.ins; b.classList.add("open");
+    const r = b.getBoundingClientRect(), base = bar.getBoundingClientRect();
+    menu.hidden = false;
+    const left = Math.min(Math.max(8, r.left - base.left + r.width / 2 - menu.offsetWidth / 2), base.width - menu.offsetWidth - 8);
+    menu.style.left = left + "px"; menu.style.top = (r.top - base.top - menu.offsetHeight - 8) + "px";
+    menu.querySelector("button").focus();
+  }));
+  $$("[data-new]", menu).forEach((b) => (b.onclick = () => { const k = at; close(); scriptInsert(k, b.dataset.new); }));
+  menu.onkeydown = (e) => { if (e.key === "Escape") { close(); } };
+  document.addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target)) close(); }, { once: true });
+  // drag a scene onto another place on the timeline
+  let from = null;
+  $$(".tl-seg[draggable]").forEach((seg) => {
+    seg.ondragstart = (e) => { from = +seg.dataset.seg; seg.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(from)); };
+    seg.ondragend = () => { seg.classList.remove("dragging"); $$(".tl-seg.drop-before,.tl-seg.drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after")); };
+    seg.ondragover = (e) => {
+      if (from === null) return; e.preventDefault();
+      const r = seg.getBoundingClientRect(), after = (e.clientX - r.left) > r.width / 2;
+      seg.classList.toggle("drop-after", after); seg.classList.toggle("drop-before", !after);
+    };
+    seg.ondragleave = () => seg.classList.remove("drop-before", "drop-after");
+    seg.ondrop = (e) => {
+      e.preventDefault();
+      const j = +seg.dataset.seg, after = seg.classList.contains("drop-after");
+      let to = after ? j + 1 : j;
+      if (from < to) to -= 1;
+      const f = from; from = null; scriptMove(f, Math.max(0, Math.min(n - 1, to)));
+    };
+  });
+}
 let STAGE_VIEW = "auto";      // what the preview shows: "auto" (the clip when there is one), "img" or "clip"
 function studioGo(j, focus) {
   const S = studioScenes().scenes;
@@ -964,19 +1019,25 @@ function drawStudio() {
   const total = starts[S.length - 1] + secs(S.length - 1);
   const clock = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
   const scroll = $("#tl") ? $("#tl").scrollLeft : 0;
-  $("#tlwrap").innerHTML = `<div class="tl" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
-      <div class="tl-track">${S.map((x, j) => {
+  const edit = STEP_KEYS[step] === "script" && !!$("#stage");
+  const slot = (at) => edit ? `<button class="tl-ins ${at === S.length ? "end" : ""}" data-ins="${at}" aria-label="${t("add_scene_here", { n: at + 1 })}" title="${t("add_scene_here", { n: at + 1 })}"><span>+</span></button>` : "";
+  $("#tlwrap").innerHTML = `<div class="tl ${edit ? "editing" : ""}" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
+      <div class="tl-track">${edit ? slot(0) : ""}${S.map((x, j) => {
         const l = x.line != null ? L[x.line] : null;
         const bad = x.st_image === "error" || x.st_clip === "error" || x.err || (l && l.st === "error");
         const run = x.st_image === "running" || x.st_clip === "running" || (l && l.st === "running");
-        return `<button class="tl-seg ${j === cur ? "on" : ""} ${x.image ? "has-pic" : ""} ${bad ? "error" : ""} ${todo(j) ? "todo" : ""}" role="option" aria-selected="${j === cur}" data-seg="${j}"
+        return `${j ? slot(j) : ""}<button class="tl-seg ${j === cur ? "on" : ""} ${x.image ? "has-pic" : ""} ${bad ? "error" : ""} ${todo(j) ? "todo" : ""}" role="option" aria-selected="${j === cur}" data-seg="${j}" ${edit ? 'draggable="true"' : ""}
             style="--d:${secs(j)};${x.image ? `background-image:url('${file(x.image)}')` : ""}" aria-label="${t("scene")} ${j + 1}, ${x.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s">
           <span class="tl-n">${j + 1}</span><span class="tl-kind">${x.type === "talking" ? ICON_MIC : ICON_TAG}</span>
           ${x.image ? "" : `<span class="tl-empty" dir="auto">${esc((l ? l.text : "").slice(0, 46))}</span>`}
           <span class="tl-foot"><span>${secs(j)} s</span>${run ? `<span class="tl-run" aria-label="${t("working")}"></span>` : x.clip ? `<span class="tl-clip">${ICON_PLAY}</span>` : ""}</span></button>`;
-      }).join("")}</div>
-      <div class="tl-times" aria-hidden="true">${S.map((_, j) => `<span style="--d:${secs(j)}">${clock(starts[j])}${j === S.length - 1 ? `<em class="tl-end">${clock(total)}</em>` : ""}</span>`).join("")}</div></div>`;
+      }).join("")}${slot(S.length)}</div>
+      <div class="tl-times" aria-hidden="true">${edit ? `<i class="tl-gap"></i>` : ""}${S.map((_, j) => `${j && edit ? `<i class="tl-gap"></i>` : ""}<span style="--d:${secs(j)}">${clock(starts[j])}${j === S.length - 1 ? `<em class="tl-end">${clock(total)}</em>` : ""}</span>`).join("")}${edit ? `<i class="tl-gap end"></i>` : ""}</div></div>
+      <div class="tl-menu" id="tlMenu" role="menu" hidden>
+        <button role="menuitem" data-new="talking">${ICON_MIC}<span><b>${t("blk_talking")}</b><small>${t("add_talking_sub")}</small></span></button>
+        <button role="menuitem" data-new="broll">${ICON_TAG}<span><b>${t("blk_broll")}</b><small>${t("add_broll_sub")}</small></span></button></div>`;
   $("#tl").scrollLeft = scroll;
+  if (edit) wireTimelineEdit(S.length);
   $$("[data-seg]").forEach((b) => (b.onclick = () => studioGo(+b.dataset.seg)));
   $("#tl").onkeydown = (e) => {
     const rtl = document.dir === "rtl";
@@ -1151,7 +1212,7 @@ function renderScript() {
   const sheetFields = `<label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></label>
         ${["wardrobe", "place", "light"].map((k) => `<label>${t("sheet_" + k)}<textarea data-sheet="${k}" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc((draft.sheet || {})[k] || "")}</textarea></label>`).join("")}
         <label>${t("sheet_ambience")}<select data-sheet="ambience">${["", "street", "market", "shop", "cafe", "gym", "home", "beach", "none"].map((v) => `<option value="${v}" ${((draft.sheet || {}).ambience || "") === v ? "selected" : ""}>${v || t("shot_auto")}</option>`).join("")}</select></label>`;
-  if (studioOn) adbar(`${newBtn}${addRow}${admin ? `<button class="pill ghost sm" id="sheetBtn">${t("sheet_title")}</button>` : ""}<span class="spacer"></span>${totalTxt}`);
+  if (studioOn) adbar(`${newBtn}${admin ? `<button class="pill ghost sm" id="sheetBtn">${t("sheet_title")}</button>` : ""}<span class="adbar-hint muted">${t("drag_hint")}</span>${totalTxt}`);
   $("#body").innerHTML = studioOn ? `<div class="scene-list">${card(cards[cur], cur)}</div>`
     : has ? `
       <div class="new-script">${newBtn}</div>
