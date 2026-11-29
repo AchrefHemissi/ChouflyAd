@@ -452,3 +452,4 @@ main.settings{max-width:860px}
 .direction label{display:block;margin-top:8px}
 .direction textarea,.direction input,.direction select{width:100%}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.hint.small{font-size:13px;margin:6px 0 0;color:var(--ink-2);background:rgba(249,205,168,.3);padding:6px 10px;border-radius:10px}

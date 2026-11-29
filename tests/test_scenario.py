@@ -45,12 +45,24 @@ def test_gaps_and_overlaps_are_closed():
     assert len(" ".join(l["text"] for l in sc["lines"]).split()) == len(ws)
 
 
-def test_two_talking_blocks_in_a_row_get_different_framings():
+def test_talking_blocks_in_a_row_become_one_clip():
     ws, blocks = _blocks()
-    blocks[1]["type"] = "talking"
+    blocks[1]["type"] = "talking"            # three talking blocks: 1+2 fit in 12 s, 3 doesn't fit with them
     sc = scenario.to_script(ws, blocks)
-    shots = [s["shot"] for s in sc["scenes"]]
-    assert shots[0] != shots[1] and shots[1] != shots[2]
+    assert [s["type"] for s in sc["scenes"]] == ["talking", "talking"]
+    first = sc["scenes"][0]
+    assert sc["lines"][0]["text"].startswith("Asma3") and "kalima" in sc["lines"][0]["text"]
+    assert first["motion_prompt"] == "points at the camera, then opens his arms, then slow pan"
+    assert first["overlay"] == "BAGGY 49 DT" and first["cue"] == "49"     # the label came along
+    assert sc["scenes"][0]["shot"] != sc["scenes"][1]["shot"]            # still two framings for two clips
+
+
+def test_talking_blocks_too_long_together_stay_apart():
+    ws = ("w " * 25 + "a.").split() + ("b " * 25 + "c.").split()
+    k = 26
+    sc = scenario.to_script(ws, [{"first": 0, "last": k - 1, "type": "talking"},
+                                 {"first": k, "last": len(ws) - 1, "type": "talking"}])
+    assert len(sc["scenes"]) == 2
 
 
 def test_a_block_too_long_for_one_clip_is_cut():

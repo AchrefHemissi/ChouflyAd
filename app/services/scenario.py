@@ -34,6 +34,7 @@ with no gap and no overlap. A block is given by the number of its first and last
 BLOCK TYPES
 - "talking": the actor says these words to the camera (lip-synced). Consecutive talking sentences stay in ONE
   block so the speech flows: about 4 to {TALKING_MAX:.0f} seconds ({script_writer.WORDS_PER_SEC} words per second).
+  NEVER put two talking blocks next to each other unless together they are longer than that: merge them.
   Split a longer passage at the end of a sentence. The first block (the hook) and the last block (call to action)
   are talking.
 - "broll": the words describe a product detail (fabric, cut, fit, colour, a price of one item). We show the
@@ -99,6 +100,7 @@ def to_script(ws: list[str], blocks: list[dict]) -> dict:
             break
     if not spans:
         spans = [(0, n - 1, {"type": "talking"})]
+    spans = merge_talking(ws, spans)
 
     lines, scenes = [], []
     for a, z, b in spans:
@@ -127,6 +129,32 @@ def to_script(ws: list[str], blocks: list[dict]) -> dict:
     _vary_shots(scenes)
     secs = sum(script_writer.seconds(l["text"]) for l in lines)
     return {"actor_prompt": "", "lines": lines, "scenes": scenes, "seconds": round(secs, 1)}
+
+
+def _join(a: str, b: str, sep: str) -> str:
+    a, b = (a or "").strip().rstrip("."), (b or "").strip()
+    return f"{a}{sep}{b}" if a and b else a or b
+
+
+def merge_talking(ws: list[str], spans: list[tuple]) -> list[tuple]:
+    """Talking blocks that follow each other become one block (one lip-sync clip for the whole passage),
+    as long as it stays within TALKING_MAX. The merged block starts from the first one's pose and framing;
+    its actions are done one after the other."""
+    out: list[tuple] = []
+    for a, z, b in spans:
+        if out:
+            pa, pz, pb = out[-1]
+            both = pb.get("type") == "talking" and b.get("type") == "talking"
+            if both and script_writer.seconds(" ".join(ws[pa:z + 1])) <= TALKING_MAX:
+                m = {**pb}
+                m["action"] = _join(pb.get("action"), b.get("action"), ", then ")
+                m["meaning"] = _join(pb.get("meaning"), b.get("meaning"), " ")
+                if not (pb.get("overlay") or "").strip() and (b.get("overlay") or "").strip():
+                    m["overlay"], m["cue"] = b.get("overlay"), b.get("cue")
+                out[-1] = (pa, z, m)
+                continue
+        out.append((a, z, b))
+    return out
 
 
 def _vary_shots(scenes: list[dict]) -> None:

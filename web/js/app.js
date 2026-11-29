@@ -533,6 +533,9 @@ function renderScript() {
   const planBox = `
       <textarea id="pasteText" rows="8" dir="auto" placeholder="${t("paste_ph")}"></textarea>
       <div class="row"><button class="pill dark" id="planText">${t("plan_ai", { n: cr(PRICE().plan || 2) })}</button></div>`;
+  // two to-the-camera scenes in a row that fit in one clip: suggest making them one (one take, smoother)
+  const joinable = (j) => j < cards.length - 1 && cards[j].s.type === "talking" && cards[j + 1].s.type === "talking"
+    && secsOf(cards[j].text + " " + cards[j + 1].text) <= SCENE_SECS.talking;
   const card = (c, j) => {
     const secs = c.text.trim() ? secsOf(c.text) : 0;
     const long = secs > SCENE_SECS[c.s.type];
@@ -550,12 +553,13 @@ function renderScript() {
       <label class="sr-only" for="say${j}">${t("sc_words")}</label>
       <textarea id="say${j}" class="derja" data-say="${j}" rows="2" dir="auto" placeholder="${t(c.s.type === "talking" ? "sc_words_ph" : "sc_voiceover_ph")}">${esc(c.text)}</textarea>
       ${long ? `<p class="warn small">${t("sc_too_long", { n: SCENE_SECS[c.s.type] })}</p>` : ""}
+      ${joinable(j) ? `<p class="hint small">${t("sc_join_hint")} <button class="link" data-merge="${j}">${t("sc_merge")}</button></p>` : ""}
       <div class="sc-row">
         <label class="sc-label">${t("on_screen")}<input data-ov="${j}" value="${esc(c.s.overlay)}" placeholder="${t("ov_ph")}" dir="auto"></label>
         ${silent ? `<label class="sc-label">${t("seconds")}<input data-dur="${j}" type="number" step="0.5" min="1" max="10" value="${c.s.duration ?? 3}"></label>` : ""}
         <span class="spacer"></span>
         <button class="link" data-split="${j}" ${c.text.trim().split(/\s+/).length < 4 ? "disabled" : ""}>${t("sc_split")}</button>
-        ${j < cards.length - 1 ? `<button class="link" data-merge="${j}">${t("sc_merge")}</button>` : ""}</div>
+        ${j < cards.length - 1 && !joinable(j) ? `<button class="link" data-merge="${j}">${t("sc_merge")}</button>` : ""}</div>
       ${admin ? `<details class="direction"><summary>${t("sc_direction")}</summary>
         <label>${t("blk_meaning")}<textarea data-f="meaning" data-c="${j}" rows="1" dir="ltr">${esc(c.s.meaning || "")}</textarea></label>
         <label>${t(c.s.type === "broll" ? "how_moves" : "how_acts")}<textarea data-f="motion_prompt" data-c="${j}" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(c.s.motion_prompt)}</textarea></label>
