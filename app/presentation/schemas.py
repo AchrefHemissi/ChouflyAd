@@ -69,6 +69,7 @@ class ProjectUpdate(BaseModel):
     format: Literal["auto", "try_on", "review", "unboxing", "offer"] | None = None
     ambience: bool | None = None
     brand_id: int | None = Field(None, ge=0)      # one of the account's brands (0: none)
+    place_skip: bool | None = None                # went on without choosing a place
 
 
 class LineIn(BaseModel):

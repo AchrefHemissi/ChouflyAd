@@ -102,7 +102,7 @@ def new_media_file(pid: str, folder: str, ext: str, stem: str | None = None) -> 
 
 
 def update_details(pid: str, fields: dict) -> None:
-    allowed = {"name", "brand", "info", "voice_id", "captions", "end_card", "format", "ambience", "brand_id"}
+    allowed = {"name", "brand", "info", "voice_id", "captions", "end_card", "format", "ambience", "brand_id", "place_skip"}
     with edit(pid) as p:
         for k, v in fields.items():
             if k in allowed and v is not None:
@@ -257,6 +257,7 @@ def summary(p: dict) -> dict:
         bool(sc),
         bool(lines) and all(l.get("converted") for l in lines),
         bool(p.get("actor", {}).get("image")),
+        bool((p.get("place") or {}).get("image")) or bool(p.get("place_skip")),     # optional step
         bool(scenes) and all(s.get("clip") for s in scenes),
         bool(p.get("final", {}).get("video")),
     ]

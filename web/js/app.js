@@ -6,8 +6,9 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 let CFG = {}, ME = null, P = null, draft = null, dirty = false, timer = null, step = 0;
 let recorder = null, recLine = null, recStart = 0, recTick = null;
 
-const STEP_KEYS = ["product", "script", "voice", "actor", "scenes", "video"];
-const STEP_TINT = ["sand", "lavender", "peach", "mint", "sky", "rose"];
+const STEP_KEYS = ["product", "script", "voice", "actor", "place", "scenes", "video"];
+const STEP_TINT = ["sand", "lavender", "peach", "mint", "sky", "lavender", "rose"];
+const LAST_STEP = STEP_KEYS.length - 1;
 // ------------------------------------------------------------------ helpers
 function toast(msg, bad = false) {
   const el = document.createElement("div");
@@ -563,7 +564,7 @@ async function renderHome() {
       <div class="ad-info">
         <h3>${esc(a.name)}</h3>
         <p class="muted">${esc(a.brand || "")}${a.brand ? " · " : ""}${new Date(a.created * 1000).toLocaleDateString(LOCALE())}</p>
-        <div class="mini-steps" title="${n}/6">${a.done.map((d) => `<i class="${d ? "on" : ""}"></i>`).join("")}</div>
+        <div class="mini-steps" title="${n}/${a.done.length}">${a.done.map((d) => `<i class="${d ? "on" : ""}"></i>`).join("")}</div>
         <p class="next">${next === -1 ? t("ad_ready") : `${t("next_step")} ${t("step_" + STEP_KEYS[next])}`}</p>
       </div>
       <button class="icon-btn del" data-del="${a.id}" data-name="${esc(a.name)}" title="${t("delete_ad")}" aria-label="${t("delete_ad")}">✕</button>
@@ -599,10 +600,11 @@ function progress() {
     !!sc,
     !!sc && sc.lines.length > 0 && sc.lines.every((l) => l.converted),
     !!P.actor.image,
+    !!(P.place && P.place.image) || !!P.place_skip,          // optional: a place picked, or "without a place"
     !!sc && sc.scenes.length > 0 && sc.scenes.every((s) => s.clip),
     !!P.final.video,
   ];
-  const busy = [false, P.script_st === "running", !!sc && sc.lines.some((l) => l.st === "running"), P.actor.st === "running",
+  const busy = [false, P.script_st === "running", !!sc && sc.lines.some((l) => l.st === "running"), P.actor.st === "running", false,
     !!sc && sc.scenes.some((s) => s.st_image === "running" || s.st_clip === "running"), P.final.st === "running"];
   return { done, busy, first: done.findIndex((d) => !d) };
 }
@@ -614,9 +616,9 @@ async function openAd(id, n) {
   draft = P.script ? JSON.parse(JSON.stringify(P.script)) : null;
   dirty = false;
   const { first } = progress();
-  const last = first === -1 ? 5 : first;
+  const last = first === -1 ? LAST_STEP : first;
   step = n ?? last;
-  if (step < 0 || step > 5 || !reachable(step)) step = last;
+  if (step < 0 || step > LAST_STEP || !reachable(step)) step = last;
   if (location.hash !== `#${P.id}/${step + 1}`) history.replaceState(null, "", `#${P.id}/${step + 1}`);
   $("#main").dataset.pid = ""; $("#barMid").innerHTML = "";
   renderAd(); poll(); refreshSide();
@@ -674,7 +676,7 @@ function renderAd(fromPoll = false) {
       <span class="n">${done[i] ? "✓" : i + 1}</span><span class="l">${t("step_" + k)}</span></button>`).join("");
   $$("[data-go]").forEach((b) => (b.onclick = () => goStep(+b.dataset.go)));
 
-  const renderers = [renderProduct, renderScript, renderVoice, renderActor, renderScenes, renderVideo];
+  const renderers = [renderProduct, renderScript, renderVoice, renderActor, renderPlace, renderScenes, renderVideo];
   const skip = (step === 0 && fromPoll) || (step === 1 && fromPoll && dirty) || (step === 2 && recorder);
   if (!skip) renderers[step]();
   renderFoot();
@@ -684,16 +686,18 @@ function renderFoot() {
   if (!$("#foot")) return;
   const { done } = progress();
   const isScript = step === 1;
-  const canNext = isScript ? !!(draft && draft.scenes.length) : done[step];
-  const last = step === 5;
+  const isPlace = STEP_KEYS[step] === "place";
+  const canNext = isScript ? !!(draft && draft.scenes.length) : isPlace ? true : done[step];
+  const last = step === LAST_STEP;
   $("#foot").innerHTML = `${step > 0 ? `<button class="pill ghost" id="prev">${t("back")}</button>` : "<span></span>"}
     <span class="foot-hint">${!canNext && !last ? t("hint_" + STEP_KEYS[step]) : ""}</span>
     ${last ? `<button class="pill ghost" id="toHome">${t("my_ads")}</button>`
-      : `<button class="pill dark" id="next" ${canNext ? "" : "disabled"}>${isScript && dirty ? t("save_continue") : t("continue")}</button>`}`;
+      : `<button class="pill dark" id="next" ${canNext ? "" : "disabled"}>${isScript && dirty ? t("save_continue") : isPlace && !(P.place && P.place.image) ? t("pl_skip") : t("continue")}</button>`}`;
   if ($("#prev")) $("#prev").onclick = () => goStep(step - 1);
   if ($("#toHome")) $("#toHome").onclick = goHome;
   if ($("#next")) $("#next").onclick = quiet(async () => {
     if (isScript && dirty && !(await saveScript())) return;
+    if (isPlace && !done[step]) P = await putJSON(`/api/projects/${P.id}`, { place_skip: true });   // goes on without a place
     goStep(step + 1);
   });
 }
@@ -1092,7 +1096,6 @@ async function loadActors(force) {
 }
 function renderActor() {
   const a = P.actor;
-  const pl = P.place || { image: "", description: "" };
   const running = a.st === "running";
   $("#body").innerHTML = `<div class="actor">
     <div class="actor-main"><div class="frame big">${a.image ? `<img src="${file(a.image)}" alt="${t("step_actor")}">` : `<span>${running ? t("working") + "…" : t("no_actor")}</span>`}</div></div>
@@ -1102,13 +1105,22 @@ function renderActor() {
       <button class="pill ghost sm" id="newActor">+ ${t("libp_new_actor")}</button>
       <div>${badge(a.st)}</div>
       ${a.image ? `<p class="muted">${t("actor_note")}</p>` : ""}
-      ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}
-      <section class="place-box" aria-labelledby="plTitle">
-        <h3 id="plTitle">${t("pl_title")}</h3><p class="muted small">${t("pl_sub_pick")}</p>
-        <div class="actor-lib" id="placeLib" role="radiogroup" aria-labelledby="plTitle"><span class="muted">${t("loading")}</span></div>
-        <button class="pill ghost sm" id="newPlace">+ ${t("libp_new_place")}</button>
-      </section></div></div>`;
+      ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</div></div>`;
   $("#newActor").onclick = () => libCreateFromAd("actors");
+  drawLibrary(running);
+}
+
+// ------------------------------------------------------------------ 5 · where it's filmed (optional)
+function renderPlace() {
+  const pl = P.place || { image: "" };
+  $("#body").innerHTML = `<div class="actor">
+    <div class="actor-main"><div class="frame big">${pl.image ? `<img src="${file(pl.image)}" alt="${t("step_place")}">` : `<span>${t("pl_no_place")}</span>`}</div></div>
+    <div class="actor-side">
+      <h3 id="plTitle">${t("pl_choose")}</h3><p class="muted">${t("pl_choose_sub")}</p>
+      <div class="actor-lib" id="placeLib" role="radiogroup" aria-labelledby="plTitle"><span class="muted">${t("loading")}</span></div>
+      <button class="pill ghost sm" id="newPlace">+ ${t("libp_new_place")}</button>
+      ${pl.image ? `<p class="muted">${t("pl_note")}</p>` : ""}
+    </div></div>`;
   $("#newPlace").onclick = () => libCreateFromAd("places");
   api("/api/places").then((list) => {      // the account's places: one click puts one in this ad, free
     const box = $("#placeLib"); if (!box) return;
@@ -1119,11 +1131,10 @@ function renderActor() {
     $$("[data-use-place]").forEach((b) => (b.onclick = quiet(async () => {
       if (b.getAttribute("aria-checked") === "true") return;
       P = await api(`/api/projects/${P.id}/place/use`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ place_id: +b.dataset.usePlace }) });
-      renderActor(); toast(t("lib_used"));
+      renderAd(); toast(t("lib_used"));
       if (P.script && P.script.scenes.some((s) => s.image)) toast(t("place_changed_redo"));
     })));
   }).catch(() => {});
-  drawLibrary(running);
 }
 async function drawLibrary(running) {
   const list = await loadActors();
@@ -1147,7 +1158,7 @@ async function drawLibrary(running) {
   })));
 }
 
-// ------------------------------------------------------------------ 5 · scenes
+// ------------------------------------------------------------------ 6 · scenes
 function renderScenes() {
   const L = P.script.lines, S = P.script.scenes;
   // same rule as the server (credits.waits_for_clip): a product shot after a talking scene starts from the
@@ -1209,7 +1220,7 @@ function renderScenes() {
   $("#allClip").onclick = act(() => post(`/api/projects/${P.id}/clips/all`));
 }
 
-// ------------------------------------------------------------------ 6 · video
+// ------------------------------------------------------------------ 7 · video
 // Video options: a row with an icon, a title, one line about it, and a switch.
 const ICON_CC = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11.5h4M13 11.5h4M7 15h7"/></svg>`;
 const ICON_END = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 10h6M8 14.5h8"/></svg>`;
