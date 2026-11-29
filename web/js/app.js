@@ -787,7 +787,8 @@ function progress() {
     !!sc && sc.scenes.some((s) => s.st_image === "running" || s.st_clip === "running"), P.final.st === "running"];
   return { done, busy, first: done.findIndex((d) => !d) };
 }
-const reachable = (i) => progress().done.slice(0, i).every(Boolean);
+// a step opens once the steps before it are done; Places is optional, so it never locks the steps after it
+const reachable = (i) => progress().done.slice(0, i).every((d, k) => d || STEP_KEYS[k] === "place");
 
 async function openAd(id, n) {
   if (recorder) recorder.stop();
@@ -1379,7 +1380,7 @@ function renderScenes() {
       const needVoice = s.type === "talking" && !(line && line.converted);
       return `<article class="scene open">
         <div class="sc-top"><b>${t("scene_n_of", { n: j + 1, m: S.length })}</b><span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span>
-          <span class="spacer"></span><button class="icon-btn" data-go="-1" ${j === 0 ? "disabled" : ""} aria-label="${t("prev_scene")}">‹</button><button class="icon-btn" data-go="1" ${j === S.length - 1 ? "disabled" : ""} aria-label="${t("next_scene")}">›</button></div>
+          <span class="spacer"></span><button class="icon-btn" data-scene-go="-1" ${j === 0 ? "disabled" : ""} aria-label="${t("prev_scene")}">‹</button><button class="icon-btn" data-scene-go="1" ${j === S.length - 1 ? "disabled" : ""} aria-label="${t("next_scene")}">›</button></div>
         <p class="said" dir="auto">${line ? esc(line.text) : `<span class="muted">${t("no_voice")}, ${s.duration} s</span>`}</p>
         <div class="media">
           <div class="frame">${s.image ? `<img src="${file(s.image)}" alt="${t("scene")} ${j + 1}">` : `<span>${s.st_image === "running" ? t("working") + "…" : waits(j) ? t("waits_clip", { n: j }) : t("image")}</span>`}</div>
@@ -1436,7 +1437,7 @@ function renderScenes() {
     if (seg) { seg.scrollIntoView({ behavior: (document.documentElement.dataset.motion === "off" || matchMedia("(prefers-reduced-motion: reduce)").matches) ? "auto" : "smooth", block: "nearest", inline: "nearest" }); if (focus) seg.focus({ preventScroll: true }); }
   };
   $$("[data-seg]").forEach((b) => (b.onclick = () => open(+b.dataset.seg)));
-  $$("[data-go]").forEach((b) => (b.onclick = () => open(cur + +b.dataset.go)));
+  $$("[data-scene-go]").forEach((b) => (b.onclick = () => open(cur + +b.dataset.sceneGo)));
   $("#tl").onkeydown = (e) => {
     const rtl = document.dir === "rtl";
     if (e.key === "ArrowRight") { e.preventDefault(); open(cur + (rtl ? -1 : 1), true); }
