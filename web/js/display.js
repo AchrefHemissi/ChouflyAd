@@ -1,7 +1,8 @@
 // chouflyAd · display settings (mode, text size, animations), kept in this browser and applied on <html>
 // before the page draws, so there is no flash. Settings > Appearance changes them through window.DISPLAY.
 (function () {
-  var KEY = "chouflyDisplay", DEF = { theme: "light", size: "m", motion: "on" };
+  var KEY = "chouflyDisplay", DEF = { theme: "dark",   // the working area opens dark; Light stays one click away
+              size: "m", motion: "on" };
   var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   function get() {
     var d = {}; try { d = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (_) {}

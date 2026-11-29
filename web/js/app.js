@@ -487,7 +487,7 @@ function renderLibrary(kind, sub) {
   if (!sub) return libList(kind);
   m.className = "ad lib-page";
   const editing = kind === "brands" && sub !== "new";
-  m.innerHTML = `<section class="card tint-${LIB_TINT[kind]}">
+  m.innerHTML = `<section class="card tint-${LIB_TINT[kind]}" style="--acc:var(--acc-${LIB_TINT[kind]})">
       <div class="card-head"><span class="kicker">${t("my_" + kind)}</span>
         <h1>${t(editing ? "libp_edit_brand" : "libp_new_" + LIB_ONE[kind])}</h1><p>${t("libp_new_" + LIB_ONE[kind] + "_sub")}</p></div>
       <div class="card-body" id="libBody"><span class="muted">${t("loading")}</span></div>
@@ -842,7 +842,7 @@ function renderAd(fromPoll = false) {
     if (recorder) recorder.stop();
     m.dataset.pid = P.id; m.dataset.step = String(step);
     m.innerHTML = `<nav class="steps" id="steps" aria-label="${t("steps")}"></nav>
-      <section class="card tint-${STEP_TINT[step]}" id="card">
+      <section class="card tint-${STEP_TINT[step]}" id="card" style="--acc:var(--acc-${STEP_TINT[step]})">
         <div class="card-head"><span class="kicker">${t("step_of", { n: step + 1 })}</span>
           <h1>${t("title_" + STEP_KEYS[step])}</h1><p>${t("intro_" + STEP_KEYS[step])}</p></div>
         <div class="card-body" id="body"></div>

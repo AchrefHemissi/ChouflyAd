@@ -10,20 +10,29 @@
   --r-card:30px; --r-box:18px; --r-ctl:12px;
   --font:"Readex Pro",system-ui,"Segoe UI",Tahoma,Arial,sans-serif;
   --shadow:0 1px 2px rgba(30,27,24,.05),0 8px 30px rgba(30,27,24,.06);
+  /* the working area (app pages): one quiet page tone, white surfaces, light grey fields, step colour as an accent only */
+  --work:#ECEAE6; --field:#F6F5F2;
+  --acc-sand:#C29A5E; --acc-lavender:#9483C2; --acc-peach:#DC8F5C; --acc-mint:#6FA85B; --acc-sky:#5F93C7; --acc-rose:#CB7D88;
   color-scheme:light;
 }
 /* Display settings (Settings > Appearance), set on <html> by display.js before the page draws */
 
 html[data-theme=dark]{
-  --canvas:#191816; --paper:#24221F; --ink:#EEEBE6; --ink-2:#D2CCC4; --muted:#ABA49B; --line:#3D3A35; --line-2:#2F2D29;
-  --line-strong:#5E5851; --dash:#5E5851; --hover:#2D2B27; --ink-hover:#D8D3CC; --on-ink:#191816; --glass:44 41 37; --ink-rgb:238 235 230;
+  /* dark, built for long hours: deep warm greys (never pure black), soft off-white text, clear but quiet edges */
+  --canvas:#161514; --work:#141312; --paper:#1F1E1C; --field:#282624;
+  --ink:#ECE8E2; --ink-2:#D0CAC1; --muted:#A39C92; --line:#36332F; --line-2:#2B2926;
+  --line-strong:#524C46; --dash:#5A544D; --hover:#292724; --ink-hover:#D8D3CC; --on-ink:#161514; --glass:40 38 35; --ink-rgb:236 232 226;
   --sand:#2B2722; --lavender:#29262F; --peach:#2E2620; --mint:#232A22; --sky:#212833; --rose:#2E2426;
   --sand-2:#24211D; --lavender-2:#232128; --peach-2:#27211C; --mint-2:#1F241E; --sky-2:#1E232B; --rose-2:#272022;
+  --acc-sand:#D6B27A; --acc-lavender:#AA9BD6; --acc-peach:#E8A578; --acc-mint:#8BC478; --acc-sky:#7FAEDC; --acc-rose:#DC97A1;
   --ok:#86C994; --ok-bg:#1F3324; --bad:#F2917C; --bad-bg:#3B2420; --run:#93B4EC; --run-bg:#1F2A3D;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 30px rgba(0,0,0,.25);
+  --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 30px rgba(0,0,0,.28);
   color-scheme:dark;
 }
 html[data-theme=dark] .glow{display:none}
+.logo-d{display:none}
+html[data-theme=dark] .logo-l{display:none}
+html[data-theme=dark] .logo-d{display:inline-block}
 html[data-theme=dark] :focus-visible{outline-color:#93B4EC}
 html[data-size=l]{zoom:1.12}
 html[data-size=xl]{zoom:1.25}
