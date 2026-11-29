@@ -541,3 +541,5 @@ main.settings{max-width:860px}
 .lib-card.ghost{border:1.5px dashed var(--line);background:transparent;grid-column:span 2}
 .lib-card.ghost .ph{font-size:13.5px;padding:16px}
 #inAd,#fromLib{grid-auto-rows:1fr}
+.field-err{color:#b4542b;font-size:13.5px;margin:4px 0 0}
+textarea.bad,input.bad,.drop.bad{border-color:#b4542b!important;box-shadow:0 0 0 3px rgba(180,84,43,.12)}

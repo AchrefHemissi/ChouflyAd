@@ -310,6 +310,15 @@ async function boot() {
 }
 
 // ------------------------------------------------------------------ shared form pieces
+// An empty field the person must fill: say so right under it, never fail in silence.
+function needText(el, msg) {
+  if (!el) return;
+  let tip = el.nextElementSibling && el.nextElementSibling.classList.contains("field-err") ? el.nextElementSibling : null;
+  if (!tip) { tip = document.createElement("p"); tip.className = "field-err"; tip.setAttribute("role", "alert"); el.after(tip); }
+  tip.textContent = msg;
+  el.classList.add("bad"); el.focus();
+  el.addEventListener("input", function clear() { el.classList.remove("bad"); tip.remove(); el.removeEventListener("input", clear); });
+}
 // The same look everywhere (ad steps and library pages): a drop zone with a preview for a picture,
 // and a switch row for a confirmation.
 const ICON_OK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>`;
@@ -482,14 +491,14 @@ async function libMake(kind) {
   });
   if ($("#libMakeBtn")) $("#libMakeBtn").onclick = start(async () => {
     const description = $("#libDesc").value.trim();
-    if (!description) { $("#libDesc").focus(); return false; }
+    if (!description) { needText($("#libDesc"), t(kind === "actors" ? "need_actor_text" : "need_place_text")); return false; }
     await api(`/api/library/${LIB_ONE[kind]}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description }) });
   });
   if ($("#rpPhoto")) {
     wireDrop("rpPhoto");
     const send = (improve) => start(async () => {
       const f = $("#rpPhoto").files[0];
-      if (!f) { toast(t("rp_pick"), true); return false; }
+      if (!f) { needText($("#rpPhotoBox"), t("rp_pick")); return false; }
       if (!$("#rpConsent").checked) { toast(t("err_person_consent_required"), true); $("#rpConsent").focus(); return false; }
       const fd = new FormData(); fd.append("photo", f); fd.append("consent", "true"); fd.append("improve", improve ? "true" : "false");
       await api("/api/library/actor/photo", { method: "POST", body: fd }); ACTORS = null;
@@ -524,7 +533,7 @@ async function brandForm(id) {
   $("#nbSave").onclick = quiet(async (e) => {
     const btn = e.currentTarget; if (btn.disabled) return;
     const name = $("#nbName").value.trim();
-    if (!name) { $("#nbName").focus(); toast(t("err_brand_name_needed"), true); return; }
+    if (!name) { needText($("#nbName"), t("err_brand_name_needed")); return; }
     btn.disabled = true;
     try {
       const fd = new FormData(); fd.append("name", name); fd.append("description", $("#nbDesc").value.trim());
@@ -869,7 +878,7 @@ function renderScript() {
   const paste = $("#pasteText");
   if (paste) {
     $("#planText").onclick = act(async () => {
-      if (!paste.value.trim()) { paste.focus(); return; }
+      if (!paste.value.trim()) { needText(paste, t("need_script_text")); return; }
       toast(t("plan_wait"));
       const sc = await api(`/api/projects/${P.id}/script/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value }) });
       draft = { actor_prompt: draft.actor_prompt || "", lines: sc.lines, scenes: sc.scenes };
