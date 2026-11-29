@@ -309,6 +309,36 @@ async function boot() {
   route();
 }
 
+// ------------------------------------------------------------------ the picture viewer
+// A picture full screen at its own quality (never cropped), its details and actions on the left,
+// ← → (or the arrow keys) between pictures. items: [{src, title, lines: [..], actions: [{label, dark, run}]}]
+let VW = { items: [], at: 0 };
+function openViewer(items, at = 0) {
+  VW = { items, at };
+  const d = $("#viewer");
+  const draw = () => {
+    const it = VW.items[VW.at];
+    $("#vwImg").src = it.src;
+    $("#vwImg").alt = it.title || "";
+    $("#vwInfo").innerHTML = `<h2 id="vwTitle">${esc(it.title || "")}</h2>${(it.lines || []).filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join("")}`;
+    $("#vwActions").innerHTML = (it.actions || []).map((a, k) => `<button class="pill ${a.dark ? "dark" : "ghost"}" data-vw="${k}">${a.label}</button>`).join("");
+    $$("[data-vw]").forEach((b) => (b.onclick = quiet(async () => {
+      const a = it.actions[+b.dataset.vw];
+      b.disabled = true;
+      try { const keep = await a.run(); if (keep !== true) d.close(); } finally { b.disabled = false; }
+    })));
+    const many = VW.items.length > 1;
+    $("#vwPrev").hidden = $("#vwNext").hidden = !many;
+    $("#vwCount").textContent = many ? `${VW.at + 1} / ${VW.items.length}` : "";
+  };
+  const step = (k) => { VW.at = (VW.at + k + VW.items.length) % VW.items.length; draw(); };
+  $("#vwPrev").onclick = () => step(-1); $("#vwNext").onclick = () => step(1);
+  $("#vwClose").onclick = () => d.close();
+  d.onkeydown = (e) => { if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); };
+  d.onclick = (e) => { if (e.target === d) d.close(); };
+  draw(); d.showModal();
+}
+
 // ------------------------------------------------------------------ shared form pieces
 // An empty field the person must fill: say so right under it, never fail in silence.
 function needText(el, msg) {
@@ -419,6 +449,32 @@ async function libList(kind) {
   $("#libNew").onclick = () => { try { sessionStorage.removeItem("libReturn"); } catch (_) {} location.hash = `${kind}/new`; };
   const list = kind === "actors" ? await loadActors(true) : await api(`/api/${kind}`);
   if (location.hash.slice(1) !== kind || !$("#libGrid")) return;
+  if (kind !== "brands") {          // actors and places: the pictures themselves, big; click one to open it
+    const grid = $("#libGrid"); grid.className = "gallery";
+    const src = (x) => `/api/${kind}/${x.id}/image`;
+    grid.innerHTML = list.length ? list.map((x, k) => `<button class="gal-item" data-view="${k}" aria-label="${esc(kind === "places" ? x.description : t("lib_mine"))}">
+        <img src="${src(x)}" alt="" loading="lazy">${kind === "actors" && x.shared ? `<span class="gal-tag">${t("lib_ready")}</span>` : ""}</button>`).join("")
+      : `<div class="empty">${t("libp_none_" + kind)}</div>`;
+    const items = list.map((x) => ({
+      src: src(x),
+      title: kind === "places" ? x.description : (x.shared ? t("lib_ready") : t("lib_mine")),
+      lines: [kind === "actors" ? x.prompt : "", x.created ? new Date(x.created * 1000).toLocaleDateString(LOCALE()) : ""],
+      actions: [
+        ...(kind === "actors" && x.mine && ME && ME.is_admin ? [{ label: t(x.shared ? "lib_unshare" : "lib_share"), run: async () => {
+          ACTORS = await api(`/api/actors/${x.id}/share`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: !x.shared }) });
+          libList(kind);
+        } }] : []),
+        ...(kind !== "actors" || x.mine ? [{ label: t("lib_delete"), run: async () => {
+          const q = kind === "actors" ? ["lib_delete_q", "lib_delete_text"] : ["libp_del_place_q", "libp_del_text"];
+          $("#viewer").close();
+          if (!(await confirmBox(t(q[0]), t(q[1]), t("lib_delete")))) return;
+          await del(`/api/${kind}/${x.id}`); ACTORS = null; libList(kind);
+        } }] : []),
+      ],
+    }));
+    $$("[data-view]").forEach((b) => (b.onclick = () => openViewer(items, +b.dataset.view)));
+    return;
+  }
   const pic = (x) => kind === "brands" ? (x.has_logo ? `<img class="contain" src="/api/brands/${x.id}/logo?v=${Math.round(x.created)}" alt="">` : `<span>${esc((x.name[0] || "?").toUpperCase())}</span>`)
     : `<img src="/api/${kind}/${x.id}/image" alt="" loading="lazy">`;
   const title = (x) => kind === "brands" ? x.name : kind === "places" ? x.description : (x.shared ? t("lib_ready") : t("lib_mine"));
@@ -470,13 +526,18 @@ async function libMake(kind) {
   const form = !actorsPage || libMode === "describe" ? `<div class="lib-form">
       <label class="field-label" for="libDesc">${t(actorsPage ? "libp_describe_actor" : "libp_describe_place")}</label>
       <textarea id="libDesc" rows="3" dir="auto" placeholder="${esc(t(actorsPage ? "new_actor_ph" : "pl_ph"))}"></textarea>
-      <div class="row"><button class="pill dark" id="libMakeBtn" ${running ? "disabled" : ""}>${t(done ? (actorsPage ? "libp_again_faces" : "pl_again") : (actorsPage ? "new_actor_go_n" : "pl_go"), { k: n, n: cr(PRICE().image * n) })}</button>${mine ? badge(item.st) : ""}</div></div>`
-    : `<div class="lib-form">${realPersonBlock(running)}${mine ? badge(item.st) : ""}</div>`;
-  const choices = done && (item.options || []).length > 1 ? `<div class="pick-row lib-pick-big" role="radiogroup" aria-label="${t("libp_keep")}">
-      <span class="muted pick-label">${t("libp_keep")}</span>
-      ${item.options.map((o, k) => `<button role="radio" class="pick-opt big" aria-checked="${o === item.image}" data-keep="${k}"
-        aria-label="${t("option_n", { n: k + 1 })}"><img src="${fileOf(ws.pid, o)}" alt=""></button>`).join("")}</div>`
-    : done ? `<div class="pick-row lib-pick-big"><span class="pick-opt big" aria-checked="true"><img src="${fileOf(ws.pid, item.image)}" alt=""></span></div>` : "";
+      <div class="row"><button class="pill dark" id="libMakeBtn" ${running ? "disabled" : ""}>${t(done ? (actorsPage ? "libp_again_faces" : "pl_again") : (actorsPage ? "new_actor_go_n" : "pl_go"), { k: n, n: cr(PRICE().image * n) })}</button>${mine && item.st !== "done" ? badge(item.st) : ""}</div></div>`
+    : `<div class="lib-form">${realPersonBlock(running)}${mine && item.st !== "done" ? badge(item.st) : ""}</div>`;
+  const opts = done ? ((item.options || []).length ? item.options : [item.image]) : [];
+  const choices = opts.length ? `<h3 class="choose-title">${t(opts.length > 1 ? "libp_choose_one" : "libp_result")}</h3>
+    <div class="choose-grid">${opts.map((o, k) => {
+      const kept = o === item.image;
+      return `<figure class="choose ${kept ? "kept" : ""}">
+        <button class="choose-pic" data-zoom="${k}" aria-label="${t("libp_open")} ${k + 1}"><img src="${fileOf(ws.pid, o)}" alt=""></button>
+        <figcaption><span>${opts.length > 1 ? t("option_n", { n: k + 1 }) : ""}</span>
+          ${opts.length > 1 ? (kept ? `<span class="kept-tag">✓ ${t("libp_kept_tag")}</span>`
+            : `<button class="pill ghost sm" data-keep="${k}">${t("libp_keep_this")}</button>`) : ""}</figcaption></figure>`;
+    }).join("")}</div>` : "";
   body.innerHTML = `${ways}${form}
     ${running ? `<p class="muted">${t("working")}… ${t(actorsPage ? "libp_making_faces" : "libp_making_places")}</p>` : ""}
     ${mine && item.err ? `<div class="err" role="alert">${esc(errText(item.err))}</div>` : ""}
@@ -505,10 +566,13 @@ async function libMake(kind) {
     });
     $("#rpImprove").onclick = send(true); $("#rpAsIs").onclick = send(false);
   }
-  $$("[data-keep]").forEach((b) => (b.onclick = quiet(async () => {
-    if (b.getAttribute("aria-checked") === "true") return;
-    await post(`/api/library/${LIB_ONE[kind]}/pick/${b.dataset.keep}`); ACTORS = null; renderLibrary(kind, "new");
-  })));
+  const keep = async (k) => { await post(`/api/library/${LIB_ONE[kind]}/pick/${k}`); ACTORS = null; renderLibrary(kind, "new"); };
+  $$("[data-keep]").forEach((b) => (b.onclick = quiet(() => keep(+b.dataset.keep))));
+  $$("[data-zoom]").forEach((b) => (b.onclick = () => openViewer(opts.map((o, k) => ({
+    src: fileOf(ws.pid, o), title: opts.length > 1 ? t("option_n", { n: k + 1 }) : t("libp_result"),
+    lines: [o === item.image && opts.length > 1 ? "✓ " + t("libp_kept_tag") : ""],
+    actions: opts.length > 1 && o !== item.image ? [{ label: t("libp_keep_this"), dark: true, run: () => keep(k) }] : [],
+  })), +b.dataset.zoom)));
   if ($("#libDone")) $("#libDone").onclick = quiet(async () => {
     const st = (await api("/api/library"))[LIB_ONE[kind]];
     ACTORS = null; await libFinish(kind, st.made || st.from_actor || st.from_place);
