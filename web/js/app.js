@@ -600,7 +600,7 @@ function progress() {
     !!sc,
     !!sc && sc.lines.length > 0 && sc.lines.every((l) => l.converted),
     !!P.actor.image,
-    !!(P.place && P.place.image) || !!P.place_skip,          // optional: a place picked, or "without a place"
+    adPlaces().length > 0 || !!P.place_skip,          // optional: places picked, or "without a place"
     !!sc && sc.scenes.length > 0 && sc.scenes.every((s) => s.clip),
     !!P.final.video,
   ];
@@ -692,7 +692,7 @@ function renderFoot() {
   $("#foot").innerHTML = `${step > 0 ? `<button class="pill ghost" id="prev">${t("back")}</button>` : "<span></span>"}
     <span class="foot-hint">${!canNext && !last ? t("hint_" + STEP_KEYS[step]) : ""}</span>
     ${last ? `<button class="pill ghost" id="toHome">${t("my_ads")}</button>`
-      : `<button class="pill dark" id="next" ${canNext ? "" : "disabled"}>${isScript && dirty ? t("save_continue") : isPlace && !(P.place && P.place.image) ? t("pl_skip") : t("continue")}</button>`}`;
+      : `<button class="pill dark" id="next" ${canNext ? "" : "disabled"}>${isScript && dirty ? t("save_continue") : isPlace && !adPlaces().length ? t("pl_skip") : t("continue")}</button>`}`;
   if ($("#prev")) $("#prev").onclick = () => goStep(step - 1);
   if ($("#toHome")) $("#toHome").onclick = goHome;
   if ($("#next")) $("#next").onclick = quiet(async () => {
@@ -933,7 +933,8 @@ async function saveScript() {
   const clean = { actor_prompt: draft.actor_prompt, sheet: { wardrobe: sh.wardrobe || "", place: sh.place || "", light: sh.light || "", ambience: sh.ambience || "" },
     lines: draft.lines.map((l) => ({ text: l.text })),
     scenes: draft.scenes.map((s) => ({ type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration,
-      meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "", camera: s.camera || "", setting: s.setting || "", subtitles: s.subtitles !== false })) };
+      meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "", camera: s.camera || "", setting: s.setting || "", subtitles: s.subtitles !== false,
+      place: Number.isInteger(s.place) && s.place > 0 ? s.place : null })) };
   try {
     P = await putJSON(`/api/projects/${P.id}/script`, clean);
     draft = JSON.parse(JSON.stringify(P.script)); dirty = false; toast(t("script_saved")); return true;
@@ -1111,51 +1112,56 @@ function renderActor() {
 }
 
 // ------------------------------------------------------------------ 5 · where it's filmed (optional)
+const adPlaces = () => P.places || (P.place && P.place.image ? [{ image: P.place.image, description: P.place.description || "", from_place: P.place.from_place }] : []);
 function renderPlace() {
-  const pl = P.place || { image: "" };
-  $("#body").innerHTML = `<div class="actor">
-    <div class="actor-main"><div class="frame big">${pl.image ? `<img src="${file(pl.image)}" alt="${t("step_place")}">` : `<span>${t("pl_no_place")}</span>`}</div></div>
-    <div class="actor-side">
-      <h3 id="plTitle">${t("pl_choose")}</h3><p class="muted">${t("pl_choose_sub")}</p>
-      <div class="actor-lib" id="placeLib" role="radiogroup" aria-labelledby="plTitle"><span class="muted">${t("loading")}</span></div>
-      <button class="pill ghost sm" id="newPlace">+ ${t("libp_new_place")}</button>
-      ${pl.image ? `<p class="muted">${t("pl_note")}</p>` : ""}
-    </div></div>`;
+  const pls = adPlaces();
+  const S = (P.script && P.script.scenes) || [];
+  const L = (P.script && P.script.lines) || [];
+  $("#body").innerHTML = `
+    <section class="lib-sec"><h3>${t("pl_in_ad")}</h3>
+      ${pls.length ? `<div class="actor-lib lib-wide">${pls.map((x, k) => `<div class="lib-card on">
+          <div class="lib-pick"><img src="${file(x.image)}" alt=""><span>${k === 0 ? `<b>${t("pl_main")}</b> · ` : ""}${esc(x.description)}</span></div>
+          <button class="lib-del" data-rm-place="${k}" aria-label="${t("pl_remove")}" title="${t("pl_remove")}">×</button></div>`).join("")}</div>`
+        : `<p class="muted">${t("pl_no_place")}</p>`}</section>
+    <section class="lib-sec"><h3>${t("pl_add")}</h3><p class="muted small">${t("pl_choose_sub")}</p>
+      <div class="actor-lib lib-wide" id="placeLib"><span class="muted">${t("loading")}</span></div>
+      <button class="pill ghost sm" id="newPlace">+ ${t("libp_new_place")}</button></section>
+    ${pls.length > 1 && S.length ? `<section class="lib-sec"><h3>${t("pl_per_scene")}</h3><p class="muted small">${t("pl_per_scene_sub")}</p>
+      <div class="scene-places">${S.map((sc, j) => {
+        const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
+        const words = sc.line != null && L[sc.line] ? L[sc.line].text : "";
+        return `<div class="sp-row"><span class="n">${j + 1}</span>
+          <span class="chip ${sc.type}">${t(sc.type === "talking" ? "blk_talking" : "blk_broll")}</span>
+          <span class="sp-words" dir="auto">${esc(words.length > 70 ? words.slice(0, 70) + "…" : words)}</span>
+          <div class="sp-pick" role="radiogroup" aria-label="${t("scene")} ${j + 1}">${pls.map((x, i) => `<button role="radio" class="pick-opt" aria-checked="${i === k}"
+            data-sp="${j}" data-k="${i}" title="${esc(x.description)}"><img src="${file(x.image)}" alt=""></button>`).join("")}</div></div>`;
+      }).join("")}</div></section>` : ""}
+    ${pls.length ? `<p class="muted">${t("pl_note")}</p>` : ""}`;
   $("#newPlace").onclick = () => libCreateFromAd("places");
-  api("/api/places").then((list) => {      // the account's places: one click puts one in this ad, free
+  $$("[data-rm-place]").forEach((b) => (b.onclick = quiet(async () => {
+    P = await del(`/api/projects/${P.id}/places/${b.dataset.rmPlace}`); renderAd();
+  })));
+  $$("[data-sp]").forEach((b) => (b.onclick = quiet(async () => {
+    if (b.getAttribute("aria-checked") === "true") return;
+    const j = +b.dataset.sp;
+    P = await putJSON(`/api/projects/${P.id}/scenes/${j}/place`, { place: +b.dataset.k || null });
+    if (P.script.scenes[j].image) toast(t("place_changed_redo"));
+    renderAd();
+  })));
+  api("/api/places").then((list) => {      // the account's places: one click adds one to this ad, free
     const box = $("#placeLib"); if (!box) return;
-    box.innerHTML = list.length ? list.map((x) => `<div class="lib-card ${pl.from_place === x.id ? "on" : ""}">
-        <button class="lib-pick" role="radio" aria-checked="${pl.from_place === x.id}" data-use-place="${x.id}" title="${esc(x.description)}">
-          <img src="/api/places/${x.id}/image" alt="" loading="lazy"><span>${pl.from_place === x.id ? "✓ " + t("lib_chosen") : esc(x.description)}</span></button></div>`).join("")
-      : `<p class="muted small">${t("pl_none_yet")}</p>`;
+    const inAd = new Set(pls.map((x) => x.from_place));
+    const free = list.filter((x) => !inAd.has(x.id));
+    if (!free.length) box.className = "";          // a sentence, not a grid
+    box.innerHTML = free.length ? free.map((x) => `<div class="lib-card">
+        <button class="lib-pick" data-use-place="${x.id}" title="${esc(x.description)}">
+          <img src="/api/places/${x.id}/image" alt="" loading="lazy"><span>+ ${esc(x.description)}</span></button></div>`).join("")
+      : `<p class="muted small">${t(list.length ? "pl_all_added" : "pl_none_yet")}</p>`;
     $$("[data-use-place]").forEach((b) => (b.onclick = quiet(async () => {
-      if (b.getAttribute("aria-checked") === "true") return;
       P = await api(`/api/projects/${P.id}/place/use`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ place_id: +b.dataset.usePlace }) });
-      renderAd(); toast(t("lib_used"));
-      if (P.script && P.script.scenes.some((s) => s.image)) toast(t("place_changed_redo"));
+      renderAd(); toast(t("pl_added"));
     })));
   }).catch(() => {});
-}
-async function drawLibrary(running) {
-  const list = await loadActors();
-  const box = $("#actorLib"); if (!box) return;
-  const cards = list.map((x) => `<div class="lib-card ${P.actor.from_actor === x.id ? "on" : ""}">
-      <button class="lib-pick" role="radio" aria-checked="${P.actor.from_actor === x.id}" data-use="${x.id}" ${running ? "disabled" : ""}
-        title="${esc(x.prompt || "")}"><img src="/api/actors/${x.id}/image" alt="" loading="lazy">
-        <span>${x.shared ? t("lib_ready") : t("lib_mine")} · ${P.actor.from_actor === x.id ? "✓ " + t("lib_chosen") : t("lib_free")}</span></button>
-      ${x.mine ? `<button class="lib-del" data-del-actor="${x.id}" aria-label="${t("lib_delete")}" title="${t("lib_delete")}">×</button>` : ""}
-      ${x.mine && ME && ME.is_admin ? `<button class="link lib-share" data-share="${x.id}" data-on="${x.shared ? 0 : 1}">${t(x.shared ? "lib_unshare" : "lib_share")}</button>` : ""}</div>`);
-  box.innerHTML = cards.length ? cards.join("") : `<p class="muted small">${t("actor_none_yet")}</p>`;
-  $$("[data-use]").forEach((b) => (b.onclick = act(async () => {
-    P = await api(`/api/projects/${P.id}/actor/use`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ actor_id: +b.dataset.use }) });
-    toast(t("lib_used"));
-  })));
-  $$("[data-del-actor]").forEach((b) => (b.onclick = quiet(async () => {
-    if (!(await confirmBox(t("lib_delete_q"), t("lib_delete_text"), t("lib_delete")))) return;
-    await del(`/api/actors/${b.dataset.delActor}`);
-    await loadActors(true); drawLibrary(false);
-  })));
 }
 
 // ------------------------------------------------------------------ 6 · scenes
