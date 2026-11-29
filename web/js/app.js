@@ -320,7 +320,16 @@ function openViewer(items, at = 0) {
     const it = VW.items[VW.at];
     $("#vwImg").src = it.src;
     $("#vwImg").alt = it.title || "";
-    $("#vwInfo").innerHTML = `<h2 id="vwTitle">${esc(it.title || "")}</h2>${(it.lines || []).filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join("")}`;
+    $("#vwInfo").innerHTML = it.edit ? `<h2 id="vwTitle" class="sr-only">${esc(it.title || "")}</h2>
+        <label class="vw-field">${t("cast_name")}<input id="vwName" maxlength="80" value="${esc(it.edit.name || "")}"></label>
+        <label class="vw-field">${t("cast_tags")}<input id="vwTags" maxlength="200" value="${esc((it.edit.tags || []).join(", "))}" placeholder="${esc(t("cast_tags_ph"))}"></label>
+        ${(it.lines || []).filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join("")}
+        <button class="pill dark sm" id="vwSave">${t("libp_save")}</button>`
+      : `<h2 id="vwTitle">${esc(it.title || "")}</h2>${(it.lines || []).filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join("")}`;
+    if (it.edit) $("#vwSave").onclick = quiet(async () => {
+      await it.edit.save($("#vwName").value.trim(), $("#vwTags").value.split(",").map((x) => x.trim()).filter(Boolean));
+      toast(t("saved")); d.close();
+    });
     $("#vwActions").innerHTML = (it.actions || []).map((a, k) => `<button class="pill ${a.dark ? "dark" : "ghost"}" data-vw="${k}">${a.label}</button>`).join("");
     $$("[data-vw]").forEach((b) => (b.onclick = quiet(async () => {
       const a = it.actions[+b.dataset.vw];
@@ -337,6 +346,47 @@ function openViewer(items, at = 0) {
   d.onkeydown = (e) => { if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); };
   d.onclick = (e) => { if (e.target === d) d.close(); };
   draw(); d.showModal();
+}
+
+// ------------------------------------------------------------------ casting: actors and places with a meaning
+// Each actor and place shows its name and a few tags ("Amine · man · about 30"), can be filtered, and opens
+// full size. The same pieces build the Actors and Places steps and the My actors / My places pages.
+const castName = (x, kind) => x.name || (kind === "places" ? x.description : (x.shared ? t("lib_ready") : t("lib_mine")));
+const castTags = (x, kind) => [...(kind === "actors" && x.gender ? [t("cast_" + x.gender)] : []), ...(x.tags || [])];
+const castImg = (x, kind) => `/api/${kind}/${x.id}/image`;
+function castCard(x, kind, { sel = false, attrs = "" } = {}) {
+  const tags = castTags(x, kind);
+  return `<button class="cast ${sel ? "sel" : ""}" ${attrs} aria-pressed="${sel}">
+    <span class="cast-pic"><img src="${castImg(x, kind)}" alt="" loading="lazy">${sel ? `<span class="cast-check"><i class="ti-check-mark" aria-hidden="true">✓</i></span>` : ""}
+      ${kind === "actors" && x.shared ? `<span class="gal-tag">${t("lib_ready")}</span>` : ""}</span>
+    <span class="cast-meta"><b>${esc(castName(x, kind))}</b>${tags.length ? `<span>${esc(tags.join(" · "))}</span>` : ""}</span></button>`;
+}
+const newCard = (label, id) => `<button class="cast new" id="${id}"><span class="cast-pic"><span class="plus">+</span><span>${label}</span></span></button>`;
+// the filters that have something behind them
+function castFilters(kind, list) {
+  const f = [["all", () => true]];
+  if (kind === "actors") {
+    if (list.some((x) => x.mine) && list.some((x) => x.shared)) f.push(["mine", (x) => x.mine], ["ready", (x) => x.shared]);
+    if (list.some((x) => x.gender === "man") && list.some((x) => x.gender === "woman")) f.push(["men", (x) => x.gender === "man"], ["women", (x) => x.gender === "woman"]);
+  } else {
+    const has = (tg) => list.some((x) => (x.tags || []).includes(tg));
+    if (has("outdoor") && has("indoor")) f.push(["outdoor", (x) => (x.tags || []).includes("outdoor")], ["indoor", (x) => (x.tags || []).includes("indoor")]);
+  }
+  return f;
+}
+let castFilter = { actors: "all", places: "all" };
+function chips(kind, list, redraw) {
+  const f = castFilters(kind, list);
+  if (!f.some(([k]) => k === castFilter[kind])) castFilter[kind] = "all";
+  const html = f.length > 1 ? `<div class="chips" role="group" aria-label="${t("cast_filter")}">${f.map(([k]) => `<button class="chip ${castFilter[kind] === k ? "on" : ""}" data-chip="${k}" aria-pressed="${castFilter[kind] === k}">${t("cast_f_" + k)}</button>`).join("")}</div>` : "";
+  const keep = (f.find(([k]) => k === castFilter[kind]) || f[0])[1];
+  return { html, keep, wire: () => $$("[data-chip]").forEach((b) => (b.onclick = () => { castFilter[kind] = b.dataset.chip; redraw(); })) };
+}
+// the big card at the top: what this ad uses
+function leadCard(img, name, tags, buttons) {
+  return `<div class="lead"><button class="lead-pic" data-lead-zoom><img src="${img}" alt=""></button>
+    <div class="lead-info"><b>${esc(name)}</b>${tags.length ? `<div class="pills">${tags.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
+      <div class="row">${buttons}</div></div></div>`;
 }
 
 // ------------------------------------------------------------------ shared form pieces
@@ -449,30 +499,44 @@ async function libList(kind) {
   $("#libNew").onclick = () => { try { sessionStorage.removeItem("libReturn"); } catch (_) {} location.hash = `${kind}/new`; };
   const list = kind === "actors" ? await loadActors(true) : await api(`/api/${kind}`);
   if (location.hash.slice(1) !== kind || !$("#libGrid")) return;
-  if (kind !== "brands") {          // actors and places: the pictures themselves, big; click one to open it
-    const grid = $("#libGrid"); grid.className = "gallery";
-    const src = (x) => `/api/${kind}/${x.id}/image`;
-    grid.innerHTML = list.length ? list.map((x, k) => `<button class="gal-item" data-view="${k}" aria-label="${esc(kind === "places" ? x.description : t("lib_mine"))}">
-        <img src="${src(x)}" alt="" loading="lazy">${kind === "actors" && x.shared ? `<span class="gal-tag">${t("lib_ready")}</span>` : ""}</button>`).join("")
-      : `<div class="empty">${t("libp_none_" + kind)}</div>`;
-    const items = list.map((x) => ({
-      src: src(x),
-      title: kind === "places" ? x.description : (x.shared ? t("lib_ready") : t("lib_mine")),
-      lines: [kind === "actors" ? x.prompt : "", x.created ? new Date(x.created * 1000).toLocaleDateString(LOCALE()) : ""],
-      actions: [
-        ...(kind === "actors" && x.mine && ME && ME.is_admin ? [{ label: t(x.shared ? "lib_unshare" : "lib_share"), run: async () => {
-          ACTORS = await api(`/api/actors/${x.id}/share`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: !x.shared }) });
-          libList(kind);
-        } }] : []),
-        ...(kind !== "actors" || x.mine ? [{ label: t("lib_delete"), run: async () => {
-          const q = kind === "actors" ? ["lib_delete_q", "lib_delete_text"] : ["libp_del_place_q", "libp_del_text"];
-          $("#viewer").close();
-          if (!(await confirmBox(t(q[0]), t(q[1]), t("lib_delete")))) return;
-          await del(`/api/${kind}/${x.id}`); ACTORS = null; libList(kind);
-        } }] : []),
-      ],
-    }));
-    $$("[data-view]").forEach((b) => (b.onclick = () => openViewer(items, +b.dataset.view)));
+  if (kind !== "brands") {          // actors and places: named cards with filters; click one to open it
+    const drawGallery = () => {
+      const ch = chips(kind, list, drawGallery);
+      const shown = list.filter(ch.keep);
+      const sec = $("#libGrid").parentElement;
+      sec.querySelector(".chips") && sec.querySelector(".chips").remove();
+      if (ch.html) $("#libGrid").insertAdjacentHTML("beforebegin", ch.html);
+      const grid = $("#libGrid"); grid.className = "cast-grid";
+      grid.innerHTML = shown.length ? shown.map((x, k) => castCard(x, kind, { attrs: `data-view="${k}"` })).join("")
+        : `<div class="empty">${t("libp_none_" + kind)}</div>`;
+      ch.wire();
+      const items = shown.map((x) => {
+        const mine = kind !== "actors" || x.mine;
+        return {
+          src: castImg(x, kind), title: castName(x, kind),
+          lines: [kind === "actors" ? x.prompt : x.description, x.created ? new Date(x.created * 1000).toLocaleDateString(LOCALE()) : ""],
+          edit: mine ? { name: x.name, tags: x.tags, save: async (name, tags) => {
+            const out = await api(`/api/${kind}/${x.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, tags }) });
+            if (kind === "actors") ACTORS = out;
+            libList(kind);
+          } } : null,
+          actions: [
+            ...(kind === "actors" && x.mine && ME && ME.is_admin ? [{ label: t(x.shared ? "lib_unshare" : "lib_share"), run: async () => {
+              ACTORS = await api(`/api/actors/${x.id}/share`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: !x.shared }) });
+              libList(kind);
+            } }] : []),
+            ...(mine ? [{ label: t("lib_delete"), run: async () => {
+              const q = kind === "actors" ? ["lib_delete_q", "lib_delete_text"] : ["libp_del_place_q", "libp_del_text"];
+              $("#viewer").close();
+              if (!(await confirmBox(t(q[0]), t(q[1]), t("lib_delete")))) return;
+              await del(`/api/${kind}/${x.id}`); ACTORS = null; libList(kind);
+            } }] : []),
+          ],
+        };
+      });
+      $$("[data-view]").forEach((b) => (b.onclick = () => openViewer(items, +b.dataset.view)));
+    };
+    drawGallery();
     return;
   }
   const pic = (x) => kind === "brands" ? (x.has_logo ? `<img class="contain" src="/api/brands/${x.id}/logo?v=${Math.round(x.created)}" alt="">` : `<span>${esc((x.name[0] || "?").toUpperCase())}</span>`)
@@ -1168,89 +1232,85 @@ async function loadActors(force) {
   if (!ACTORS || force) { try { ACTORS = await api("/api/actors"); } catch (_) { ACTORS = []; } }
   return ACTORS;
 }
-// Steps 4 and 5 share one structure: "In this ad" (what the ad uses), then "From your library" (a card per
-// actor or place, one click to use it, and a "+ New" card that opens the creation page).
-function pickStep({ inAd, emptyText, libTitle, libSub, newLabel, extra = "" }) {
-  return `
-    <section class="lib-sec"><h3>${t("in_this_ad")}</h3>
-      <div class="actor-lib lib-wide" id="inAd">${inAd || `<div class="lib-card ghost"><div class="lib-pick"><span class="ph">${emptyText}</span></div></div>`}</div></section>
-    <section class="lib-sec"><h3>${libTitle}</h3><p class="muted small">${libSub}</p>
-      <div class="actor-lib lib-wide" id="fromLib">
-        <div class="lib-card new"><button class="lib-pick" id="newItem"><span class="ph"><span class="plus">+</span>${newLabel}</span></button></div>
-      </div></section>
-    ${extra}`;
-}
-const libCard = (img, label, attrs = "", on = false, removable = "") => `<div class="lib-card ${on ? "on" : ""}">
-    <button class="lib-pick" ${attrs} ${on ? 'aria-checked="true"' : ""}><img src="${img}" alt="" loading="lazy"><span>${label}</span></button>
-    ${removable ? `<button class="lib-del" ${removable} aria-label="${t("remove")}" title="${t("remove")}">×</button>` : ""}</div>`;
-
 // ------------------------------------------------------------------ 4 · actors
-function renderActor() {
+async function renderActor() {
   const a = P.actor;
-  $("#body").innerHTML = pickStep({
-    inAd: a.image ? libCard(file(a.image), "✓ " + t("lib_chosen"), "", true) : "",
-    emptyText: t("actor_pick_below"), libTitle: t("lib_title"), libSub: t("lib_sub"), newLabel: t("libp_new_actor"),
-    extra: a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : "",
-  });
-  $("#newItem").onclick = () => libCreateFromAd("actors");
-  loadActors().then((list) => {
-    const box = $("#fromLib"); if (!box) return;
-    box.insertAdjacentHTML("afterbegin", list.map((x) => libCard(`/api/actors/${x.id}/image`,
-      a.from_actor === x.id ? "✓ " + t("lib_chosen") : (x.shared ? t("lib_ready") : t("lib_mine")),
-      `role="radio" aria-checked="${a.from_actor === x.id}" data-use="${x.id}"`, a.from_actor === x.id)).join(""));
+  const list = await loadActors();
+  if (STEP_KEYS[step] !== "actor" || !$("#body")) return;
+  const cur = list.find((x) => x.id === a.from_actor);
+  const draw = () => {
+    const ch = chips("actors", list, draw);
+    $("#body").innerHTML = `
+      <section class="cast-sec"><h3>${t("in_this_ad")}</h3>
+        ${a.image ? leadCard(file(a.image), cur ? castName(cur, "actors") : t("lib_mine"), cur ? castTags(cur, "actors") : [],
+          `<button class="pill ghost sm" data-lead-zoom>${t("cast_full")}</button><button class="pill ghost sm" id="toGallery">${t("cast_change_actor")}</button>`)
+          : `<div class="lead empty">${t("actor_pick_below")}</div>`}
+        ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</section>
+      <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("cast_who")}</h3>${ch.html}</div>
+        <div class="cast-grid">${newCard(t("libp_new_actor"), "newItem")}${list.filter(ch.keep).map((x) => castCard(x, "actors", { sel: x.id === a.from_actor, attrs: `data-use="${x.id}"` })).join("")}</div></section>`;
+    ch.wire();
+    $("#newItem").onclick = () => libCreateFromAd("actors");
+    if ($("#toGallery")) $("#toGallery").onclick = () => $("#gallery").scrollIntoView({ behavior: "smooth" });
+    $$("[data-lead-zoom]").forEach((b) => (b.onclick = () => openViewer([{ src: file(a.image), title: cur ? castName(cur, "actors") : t("lib_mine"), lines: [cur ? castTags(cur, "actors").join(" · ") : ""] }])));
     $$("[data-use]").forEach((b) => (b.onclick = act(async () => {
-      if (b.getAttribute("aria-checked") === "true") return;
-      const had = P.script && P.script.scenes.some((s) => s.image);
+      if (+b.dataset.use === a.from_actor) return;
+      const had = P.script && P.script.scenes.some((sc) => sc.image);
       P = await api(`/api/projects/${P.id}/actor/use`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ actor_id: +b.dataset.use }) });
       toast(t(had ? "face_changed_redo" : "lib_used"));
     })));
-  });
+  };
+  draw();
 }
 
 // ------------------------------------------------------------------ 5 · places (optional)
 const adPlaces = () => P.places || (P.place && P.place.image ? [{ image: P.place.image, description: P.place.description || "", from_place: P.place.from_place }] : []);
-function renderPlace() {
+async function renderPlace() {
+  let list = [];
+  try { list = await api("/api/places"); } catch (_) {}
+  if (STEP_KEYS[step] !== "place" || !$("#body")) return;
   const pls = adPlaces();
+  const meta = (x) => list.find((y) => y.id === x.from_place) || { name: x.name || "", description: x.description, tags: [] };
   const S = (P.script && P.script.scenes) || [];
   const L = (P.script && P.script.lines) || [];
-  const perScene = pls.length && S.length ? `<section class="lib-sec"><h3>${t("pl_per_scene")}</h3>
-      <p class="muted small">${t(pls.length > 1 ? "pl_per_scene_sub" : "pl_per_scene_one")}</p>
-      <div class="scene-places">${S.map((sc, j) => {
-        const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
-        const words = sc.line != null && L[sc.line] ? L[sc.line].text : "";
-        return `<div class="sp-row"><span class="n">${j + 1}</span>
-          <span class="chip ${sc.type}">${t(sc.type === "talking" ? "blk_talking" : "blk_broll")}</span>
-          <span class="sp-words" dir="auto">${esc(words.length > 70 ? words.slice(0, 70) + "…" : words)}</span>
-          <div class="sp-pick" role="radiogroup" aria-label="${t("scene")} ${j + 1}">${pls.map((x, i) => `<button role="radio" class="pick-opt" aria-checked="${i === k}"
-            data-sp="${j}" data-k="${i}" title="${esc(x.description)}"><img src="${file(x.image)}" alt=""></button>`).join("")}</div></div>`;
-      }).join("")}</div></section>` : "";
-  $("#body").innerHTML = pickStep({
-    inAd: pls.map((x, k) => libCard(file(x.image), (k === 0 && pls.length > 1 ? `<b>${t("pl_main")}</b> · ` : "") + esc(x.description), "", true,
-      `data-rm-place="${k}"`)).join(""),
-    emptyText: t("pl_pick_below"), libTitle: t("pl_lib_title"), libSub: t("pl_choose_sub"), newLabel: t("libp_new_place"),
-    extra: perScene,
-  });
-  $("#newItem").onclick = () => libCreateFromAd("places");
-  $$("[data-rm-place]").forEach((b) => (b.onclick = quiet(async () => {
-    P = await del(`/api/projects/${P.id}/places/${b.dataset.rmPlace}`); renderAd();
-  })));
-  $$("[data-sp]").forEach((b) => (b.onclick = quiet(async () => {
-    if (b.getAttribute("aria-checked") === "true") return;
-    const j = +b.dataset.sp;
-    P = await putJSON(`/api/projects/${P.id}/scenes/${j}/place`, { place: +b.dataset.k || null });
-    if (P.script.scenes[j].image) toast(t("place_changed_redo"));
-    renderAd();
-  })));
-  api("/api/places").then((list) => {      // your places not in the ad yet: one click adds one, free
-    const box = $("#fromLib"); if (!box) return;
-    const inAd = new Set(pls.map((x) => x.from_place));
-    box.insertAdjacentHTML("afterbegin", list.filter((x) => !inAd.has(x.id)).map((x) =>
-      libCard(`/api/places/${x.id}/image`, "+ " + esc(x.description), `data-use-place="${x.id}" title="${esc(x.description)}"`)).join(""));
+  const draw = () => {
+    const free = list.filter((x) => !pls.some((y) => y.from_place === x.id));
+    const ch = chips("places", free, draw);
+    $("#body").innerHTML = `
+      <section class="cast-sec"><h3>${t("in_this_ad")}</h3>
+        ${pls.length ? `<div class="lead-list">${pls.map((x, k) => {
+          const m = meta(x);
+          return leadCard(file(x.image), castName(m, "places"), [...(k === 0 && pls.length > 1 ? [t("pl_main")] : []), ...(m.tags || [])],
+            `<button class="pill ghost sm" data-zoom-place="${k}">${t("cast_full")}</button><button class="pill ghost sm" data-rm-place="${k}">${t("pl_remove")}</button>`);
+        }).join("")}</div>` : `<div class="lead empty">${t("pl_pick_below")}</div>`}</section>
+      <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("pl_lib_title")}</h3>${ch.html}</div>
+        <div class="cast-grid">${newCard(t("libp_new_place"), "newItem")}${free.filter(ch.keep).map((x) => castCard(x, "places", { attrs: `data-use-place="${x.id}"` })).join("")}</div></section>
+      ${pls.length && S.length ? `<section class="cast-sec"><h3>${t("pl_per_scene")}</h3><p class="muted small">${t(pls.length > 1 ? "pl_per_scene_sub" : "pl_per_scene_one")}</p>
+        <div class="board-strip">${S.map((sc, j) => {
+          const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
+          const words = sc.line != null && L[sc.line] ? L[sc.line].text : "";
+          return `<div class="shot"><div class="shot-pic"><img src="${file(pls[k].image)}" alt=""><span class="n">${j + 1}</span></div>
+            <span class="chip ${sc.type}">${t(sc.type === "talking" ? "blk_talking" : "blk_broll")}</span>
+            <p class="shot-words" dir="auto">${esc(words.length > 60 ? words.slice(0, 60) + "…" : words)}</p>
+            ${pls.length > 1 ? `<div class="shot-places" role="radiogroup" aria-label="${t("scene")} ${j + 1}">${pls.map((x, i) => `<button class="chip ${i === k ? "on" : ""}" role="radio" aria-checked="${i === k}" data-sp="${j}" data-k="${i}">${esc(castName(meta(x), "places"))}</button>`).join("")}</div>` : ""}</div>`;
+        }).join("")}</div></section>` : ""}`;
+    ch.wire();
+    $("#newItem").onclick = () => libCreateFromAd("places");
+    $$("[data-zoom-place]").forEach((b) => (b.onclick = () => openViewer(pls.map((x) => ({ src: file(x.image), title: castName(meta(x), "places"), lines: [(meta(x).tags || []).join(" · ")] })), +b.dataset.zoomPlace)));
+    $$("[data-lead-zoom]").forEach((b, k) => (b.onclick = () => openViewer(pls.map((x) => ({ src: file(x.image), title: castName(meta(x), "places") })), k)));
+    $$("[data-rm-place]").forEach((b) => (b.onclick = quiet(async () => { P = await del(`/api/projects/${P.id}/places/${b.dataset.rmPlace}`); renderAd(); })));
+    $$("[data-sp]").forEach((b) => (b.onclick = quiet(async () => {
+      if (b.getAttribute("aria-checked") === "true") return;
+      const j = +b.dataset.sp;
+      P = await putJSON(`/api/projects/${P.id}/scenes/${j}/place`, { place: +b.dataset.k || null });
+      if (P.script.scenes[j].image) toast(t("place_changed_redo"));
+      renderAd();
+    })));
     $$("[data-use-place]").forEach((b) => (b.onclick = act(async () => {
       P = await api(`/api/projects/${P.id}/place/use`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ place_id: +b.dataset.usePlace }) });
       toast(t("pl_added"));
     })));
-  }).catch(() => {});
+  };
+  draw();
 }
 
 // ------------------------------------------------------------------ 6 · scenes

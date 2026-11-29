@@ -45,8 +45,9 @@ def _guess_actor(desc: str, n: int) -> dict:
 
 
 def _guess_place(desc: str) -> dict:
-    words = re.sub(r"^(a|an|the)\s+", "", (desc or "").strip(), flags=re.I).split()
-    name = " ".join(words[:4]).strip(" ,.") or "Place"
+    text = re.sub(r"^(a|an|the)\s+", "", (desc or "").strip(), flags=re.I)
+    text = re.split(r"\s+(?:in|at|with|near|on|by|of)\s+|,", text, maxsplit=1)[0]
+    name = " ".join(text.split()[:4]).strip(" ,.") or "Place"
     return {"name": name[:1].upper() + name[1:], "tags": ["outdoor" if _OUTDOOR.search(desc or "") else "indoor"]}
 
 
