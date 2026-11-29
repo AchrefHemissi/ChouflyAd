@@ -278,23 +278,7 @@ main.settings{max-width:860px}
 .set-ctl{flex:none;display:flex;justify-content:flex-end}
 .set-val{color:var(--ink-2);font-size:14.5px;text-align:end;display:block}
 .set-val a{color:var(--ink-2)}
-.style-opts{display:flex;gap:12px}
-.style-opt{width:168px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 10px 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--paper);cursor:pointer;text-align:start}
-.style-opt:hover{border-color:var(--dash)}
-.style-opt[aria-checked=true]{border-color:var(--ink);box-shadow:0 0 0 3px rgba(30,27,24,.06)}
-.so-name{font-weight:500;font-size:14.5px;margin-top:6px}
-.so-desc{font-size:12.5px;color:var(--muted);line-height:1.4}
 /* tiny drawings of each style */
-.sp{position:relative;width:100%;height:78px;border-radius:9px;background:var(--canvas);border:1px solid var(--line-2);overflow:hidden;display:block}
-.sp i,.sp b{position:absolute;display:block;border-radius:3px}
-.sp-pro i{inset-block:0;inset-inline-start:0;width:30%;border-radius:0;background:var(--paper);border-inline-end:1px solid var(--line)}
-.sp-pro b{inset-inline-start:36%;height:16px;width:26%;background:var(--line)}
-.sp-pro b:nth-of-type(1){top:12px;width:40%;height:7px;background:var(--dash)}
-.sp-pro b:nth-of-type(2){top:30px}.sp-pro b:nth-of-type(3){top:30px;inset-inline-start:66%}
-.sp-cool i{top:8px;inset-inline:10px;height:7px;background:var(--line)}
-.sp-cool b:nth-of-type(1){top:26px;inset-inline:22%;height:9px;background:var(--dash)}
-.sp-cool b:nth-of-type(2){top:42px;inset-inline:38%;height:9px;border-radius:9px;background:var(--ink)}
-.sp-cool b:nth-of-type(3){top:58px;inset-inline:12px;height:12px;background:var(--line)}
 .danger-sec{border-color:var(--bad);background:var(--bad-bg)}
 .danger-sec h2{color:var(--bad)}
 .set-note{color:var(--ink-2);font-size:14px;max-width:60ch}
@@ -305,7 +289,6 @@ main.settings{max-width:860px}
   .set-row{flex-direction:column;align-items:stretch;gap:10px}
   .set-ctl{justify-content:flex-start}
   .set-val{text-align:start}
-  .style-opt{width:auto;flex:1}
   .set-sec{padding:18px}
 }
 

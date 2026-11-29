@@ -5,6 +5,7 @@
   var mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   function get() {
     var d = {}; try { d = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (_) {}
+    if (d.theme === "contrast") d.theme = "light";   // a mode that no longer exists
     return { theme: d.theme || DEF.theme, size: d.size || DEF.size, motion: d.motion || DEF.motion };
   }
   function apply(d) {

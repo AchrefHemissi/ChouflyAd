@@ -118,7 +118,7 @@ async function logout() { await fetch("/api/auth/logout", { method: "POST" }); l
 // the top bar (Cool) and the bottom of the sidebar (Pro).
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } },
                 set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
-let LAYOUT = store.get("layout") === "cool" ? "cool" : "pro";
+const LAYOUT = "pro";                     // one layout: the menu on the left
 let SIDE_LIST = [];
 const NARROW = matchMedia("(max-width: 900px)");
 
@@ -242,14 +242,9 @@ function renderSettings() {
     </section>
     <section class="set-sec" aria-labelledby="secLook">
       <h2 id="secLook">${t("appearance")}</h2>
-      ${row(t("style"), t("style_sub"), `<div class="style-opts" role="radiogroup" aria-label="${t("style")}">${["pro", "cool"].map((k) => `
-        <button type="button" role="radio" class="style-opt" data-layout="${k}" aria-checked="${LAYOUT === k}">
-          <span class="sp sp-${k}" aria-hidden="true"><i></i><b></b><b></b><b></b></span>
-          <span class="so-name">${t("style_" + k)}</span><span class="so-desc">${t("style_" + k + "_d")}</span>
-        </button>`).join("")}</div>`)}
       ${row(t("language"), t("language_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("language")}">${LANGS.map((l) =>
         `<button type="button" role="radio" data-pick-lang="${l.code}" lang="${l.code}" aria-checked="${LANG === l.code}">${l.name}</button>`).join("")}</div>`)}
-      ${row(t("disp_theme"), t("disp_theme_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("disp_theme")}">${["light", "contrast", "dark", "auto"].map((v) => `<button type="button" role="radio" data-disp="theme" data-v="${v}" aria-checked="${D.theme === v}">${t("disp_theme_" + v)}</button>`).join("")}</div>`)}
+      ${row(t("disp_theme"), t("disp_theme_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("disp_theme")}">${["light", "dark", "auto"].map((v) => `<button type="button" role="radio" data-disp="theme" data-v="${v}" aria-checked="${D.theme === v}">${t("disp_theme_" + v)}</button>`).join("")}</div>`)}
       ${row(t("disp_size"), t("disp_size_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("disp_size")}">${["m", "l", "xl"].map((v) => `<button type="button" role="radio" data-disp="size" data-v="${v}" aria-checked="${D.size === v}">${t("disp_size_" + v)}</button>`).join("")}</div>`)}
       ${row(t("disp_motion"), t("disp_motion_sub"), `<input type="checkbox" class="sw" role="switch" id="dispMotion" ${D.motion === "off" ? "checked" : ""} aria-label="${t("disp_motion")}">`)}
     </section>
@@ -271,9 +266,6 @@ function renderSettings() {
       <p class="form-err hidden" id="delErr" role="alert"></p>
     </section>`;
 
-  $$("[data-layout]", m).forEach((b) => (b.onclick = () => {
-    LAYOUT = b.dataset.layout; store.set("layout", LAYOUT); applyLayout();
-  }));
   $$("[data-pick-lang]", m).forEach((b) => (b.onclick = () => changeLang(b.dataset.pickLang)));
   $$("[data-disp]", m).forEach((b) => (b.onclick = () => {
     if (!window.DISPLAY) return;
