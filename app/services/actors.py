@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ..infrastructure import config
 from ..repositories import actors as repo
-from . import prompts, projects
+from . import naming, prompts, projects
 from .errors import AppError
 
 LIBRARY = config.MEDIA_DIR / "actors"
@@ -22,7 +22,24 @@ def _path(a: dict) -> Path:
 
 def visible_to(user_id: int) -> list[dict]:
     return [{"id": a["id"], "shared": a["shared"], "mine": a["owner_id"] == user_id, "prompt": a["prompt"],
-             "created": a["created_at"]} for a in repo.visible_to(user_id) if _path(a).exists()]
+             "created": a["created_at"], "name": a.get("name", ""), "tags": naming.tags_list(a.get("tags", "")),
+             "gender": a.get("gender", "")} for a in repo.visible_to(user_id) if _path(a).exists()]
+
+
+def rename(user_id: int, actor_id: int, name: str | None, tags, gender: str | None) -> None:
+    """The person's own words for one of their actors."""
+    a = repo.get(actor_id)
+    if not a or a["owner_id"] != user_id:
+        raise AppError("not_found")
+    fields = {}
+    if name is not None:
+        fields["name"] = name.strip()[:80]
+    if tags is not None:
+        fields["tags"] = naming.clean_tags(tags)
+    if gender in ("man", "woman", ""):
+        fields["gender"] = gender
+    if fields:
+        repo.update(actor_id, **fields)
 
 
 def file_for(user_id: int, actor_id: int) -> Path:

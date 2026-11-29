@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ..infrastructure import config
-from . import actors, assemble, brands, credits, generators, places, projects, prompts, scenario, script_writer
+from . import actors, assemble, brands, credits, generators, naming, places, projects, prompts, scenario, script_writer
 from .errors import ALERTS, AppError, new_ref, raise_alert, status
 
 log = logging.getLogger("choufly.jobs")
@@ -222,6 +222,7 @@ def actor(pid, description: str | None = None):
         with projects.edit(pid) as q:
             q["actor"].update(image=rels[0], st="done", err="", from_actor=kept, made=kept,
                               options=rels if len(rels) > 1 else [])
+        _name_later("actor", pid, kept, rels[0])
 
     _start(pid, "actor", st, work,
            lambda: credits.hold(pid, "actor image", credits.PRICE["image"] * config.ACTOR_IMAGE_OPTIONS))
@@ -242,6 +243,20 @@ def pick_actor(pid: str, k: int) -> None:
             actors.replace_picture(pid, made, opts[k])
         except Exception:  # noqa: BLE001
             log.exception("library face not replaced ad=%s", pid)
+
+
+def _name_later(kind: str, pid: str, item_id, rel: str) -> None:
+    """Names a just-kept actor or place in the background: the person never waits for it."""
+    if not item_id:
+        return
+    picture = projects.pdir(pid) / rel
+
+    def work():
+        try:
+            (naming.name_actor if kind == "actor" else naming.name_place)(pid, item_id, picture)
+        except Exception:  # noqa: BLE001
+            log.warning("could not name %s %s", kind, item_id, exc_info=True)
+    pool.submit(work)
 
 
 # ---- the place
@@ -268,6 +283,7 @@ def place(pid: str, description: str | None = None) -> None:
         with projects.edit(pid) as q:
             q["place"].update(image=rels[0], options=rels if len(rels) > 1 else [], st="done", err="",
                               made=kept, from_place=kept)
+        _name_later("place", pid, kept, rels[0])
 
     _start(pid, "place", st, work,
            lambda: credits.hold(pid, "place image", credits.PRICE["image"] * config.PLACE_IMAGE_OPTIONS))
@@ -308,6 +324,7 @@ def actor_from_photo(pid: str, user_id: int, src_rel: str, improve: bool) -> Non
             q["actor"].update(image=rel, st="done", err="", from_actor=kept, consent=consent)
             if q.get("script"):
                 q["script"]["actor_prompt"] = label
+        _name_later("actor", pid, kept, rel)
 
     if not improve:
         done(generators.actor_photo(pid, projects.pdir(pid) / src_rel))

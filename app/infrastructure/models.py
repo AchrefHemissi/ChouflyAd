@@ -113,6 +113,9 @@ class Actor(Base):
     shared: Mapped[int] = mapped_column(Integer, default=0, index=True)    # 1: offered to every account
     prompt: Mapped[str] = mapped_column(String(1000), default="")
     file: Mapped[str] = mapped_column(String(200))                         # under MEDIA_DIR/actors
+    name: Mapped[str] = mapped_column(String(80), default="")              # "Amine": shown to the person
+    tags: Mapped[str] = mapped_column(String(300), default="")             # "about 30, casual, smiling"
+    gender: Mapped[str] = mapped_column(String(10), default="")            # "man" / "woman" (for the filters)
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
 
 
@@ -134,4 +137,6 @@ class Place(Base):
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     description: Mapped[str] = mapped_column(String(300), default="")
     file: Mapped[str] = mapped_column(String(200))                          # under MEDIA_DIR/places
+    name: Mapped[str] = mapped_column(String(80), default="")               # "La Marsa street"
+    tags: Mapped[str] = mapped_column(String(300), default="")              # "outdoor, street, sunny"
     created_at: Mapped[float] = mapped_column(Float, default=time.time)

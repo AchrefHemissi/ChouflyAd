@@ -5,7 +5,7 @@ from pathlib import Path
 
 from ..infrastructure import config
 from ..repositories import places as repo
-from . import projects
+from . import naming, projects
 from .errors import AppError
 
 LIBRARY = config.MEDIA_DIR / "places"
@@ -16,8 +16,21 @@ def _path(p: dict) -> Path:
 
 
 def of_user(user_id: int) -> list[dict]:
-    return [{"id": p["id"], "description": p["description"], "created": p["created_at"]}
-            for p in repo.of_owner(user_id) if _path(p).exists()]
+    return [{"id": p["id"], "description": p["description"], "created": p["created_at"], "name": p.get("name", ""),
+             "tags": naming.tags_list(p.get("tags", ""))} for p in repo.of_owner(user_id) if _path(p).exists()]
+
+
+def rename(user_id: int, place_id: int, name: str | None, tags) -> None:
+    p = repo.get(place_id)
+    if not p or p["owner_id"] != user_id:
+        raise AppError("not_found")
+    fields = {}
+    if name is not None:
+        fields["name"] = name.strip()[:80]
+    if tags is not None:
+        fields["tags"] = naming.clean_tags(tags)
+    if fields:
+        repo.update(place_id, **fields)
 
 
 def file_for(user_id: int, place_id: int) -> Path:
@@ -56,7 +69,7 @@ def use(pid: str, user_id: int, place_id: int) -> str:
         pls = list(projects.ad_places(st))
         if any(x.get("from_place") == place_id for x in pls):
             return rel                                   # already in this ad
-        pls.append({"image": rel, "description": p["description"], "from_place": place_id})
+        pls.append({"image": rel, "description": p["description"], "from_place": place_id, "name": p.get("name", "")})
         projects.set_places(st, pls)
     return rel
 

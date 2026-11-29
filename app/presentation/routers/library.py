@@ -5,6 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 from ..deps import current_user
 from ..schemas import ActorIn, PlaceIn
@@ -86,6 +87,17 @@ def my_places(user: dict = Depends(current_user)):
 @router.get("/api/places/{place_id}/image")
 def place_picture(place_id: int, user: dict = Depends(current_user)):
     return FileResponse(places.file_for(user["id"], place_id), headers={"Cache-Control": "private, max-age=60"})
+
+
+class PlaceRenameIn(BaseModel):
+    name: str | None = None
+    tags: list[str] | None = None
+
+
+@router.patch("/api/places/{place_id}")
+def rename_place(place_id: int, body: PlaceRenameIn, user: dict = Depends(current_user)):
+    places.rename(user["id"], place_id, body.name, body.tags)
+    return places.of_user(user["id"])
 
 
 @router.delete("/api/places/{place_id}")

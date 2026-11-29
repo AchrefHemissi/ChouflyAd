@@ -80,3 +80,35 @@ def test_an_ad_can_have_several_places_one_per_scene(client, user):
     v = client.delete(f"/api/projects/{ad['id']}/places/0").json()
     assert len(v["places"]) == 1 and v["script"]["scenes"][2]["place"] is None     # its place moved up to first
     assert "Place: a small clothing shop" in prompts.sheet_text({"sheet": {"place": "x"}}, "a small clothing shop")
+
+
+def test_kept_actors_and_places_get_a_name_and_tags_that_can_be_changed(client, user):
+    client.post("/api/library/actor", json={"description": "Photorealistic young Tunisian woman, 27, casual, smiling"})
+    _wait(client, lambda v: v["actor"]["st"] == "done")
+    for _ in range(100):
+        mine = [a for a in client.get("/api/actors").json() if a["mine"]]
+        if mine and mine[0]["name"]:
+            break
+        time.sleep(0.05)
+    a = mine[0]
+    assert a["gender"] == "woman" and a["name"] and "about 27" in a["tags"]
+    out = client.patch(f"/api/actors/{a['id']}", json={"name": "Sarra", "tags": ["Sporty", " about 25 "]}).json()
+    me = next(x for x in out if x["id"] == a["id"])
+    assert me["name"] == "Sarra" and me["tags"] == ["sporty", "about 25"]
+
+    client.post("/api/library/place", json={"description": "a sunny street in La Marsa"})
+    _wait(client, lambda v: v["place"].get("st") == "done")
+    for _ in range(100):
+        pl = client.get("/api/places").json()
+        if pl and pl[0]["name"]:
+            break
+        time.sleep(0.05)
+    assert pl[0]["name"].startswith("Sunny street") and pl[0]["tags"] == ["outdoor"]
+    assert client.patch(f"/api/places/{pl[0]['id']}", json={"name": "La Marsa"}).json()[0]["name"] == "La Marsa"
+
+
+def test_only_the_owner_renames(client, user, second_user):
+    client.post("/api/library/place", json={"description": "a gym"})
+    _wait(client, lambda v: v["place"].get("st") == "done")
+    pid = client.get("/api/places").json()[0]["id"]
+    assert second_user().patch(f"/api/places/{pid}", json={"name": "x"}).status_code == 404

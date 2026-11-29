@@ -11,7 +11,7 @@ def _to_dict(a: Actor | None) -> dict | None:
     if a is None:
         return None
     return {"id": a.id, "owner_id": a.owner_id, "shared": bool(a.shared), "prompt": a.prompt, "file": a.file,
-            "created_at": a.created_at}
+            "created_at": a.created_at, "name": a.name, "tags": a.tags, "gender": a.gender}
 
 
 def insert(file: str, prompt: str, owner_id: int | None, shared: bool) -> dict:
@@ -38,6 +38,13 @@ def visible_to(user_id: int) -> list[dict]:
 def shared_default() -> dict | None:
     with db.session() as s:
         return _to_dict(s.scalars(select(Actor).where(Actor.shared == 1).order_by(Actor.id).limit(1)).first())
+
+
+def update(actor_id: int, **fields) -> None:
+    with db.session() as s:
+        a = s.get(Actor, actor_id)
+        for k, v in fields.items():
+            setattr(a, k, v)
 
 
 def set_shared(actor_id: int, shared: bool) -> None:

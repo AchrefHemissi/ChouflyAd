@@ -34,3 +34,16 @@ def share(actor_id: int, body: ShareIn, user: dict = Depends(admin_user)):
     """Admins: put one of your actors in the ready-made gallery every account can pick (or take it out)."""
     actors.share(user["id"], actor_id, body.shared)
     return actors.visible_to(user["id"])
+
+
+class RenameIn(BaseModel):
+    name: str | None = None
+    tags: list[str] | None = None
+    gender: str | None = None
+
+
+@router.patch("/{actor_id}")
+def rename(actor_id: int, body: RenameIn, user: dict = Depends(current_user)):
+    """Your own name and tags for one of your actors."""
+    actors.rename(user["id"], actor_id, body.name, body.tags, body.gender)
+    return actors.visible_to(user["id"])
