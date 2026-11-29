@@ -522,7 +522,7 @@ function fromCards(cards) {
   }
   return { actor_prompt: draft ? draft.actor_prompt || "" : "", sheet: draft ? draft.sheet || {} : {}, lines, scenes };
 }
-const blankScene = (type) => ({ type, line: null, image_prompt: "", motion_prompt: "", overlay: "", duration: 3, meaning: "", emotion: "", shot: "", cue: "", camera: "", setting: "" });
+const blankScene = (type) => ({ type, line: null, image_prompt: "", motion_prompt: "", overlay: "", duration: 3, meaning: "", emotion: "", shot: "", cue: "", camera: "", setting: "", subtitles: true });
 const CAMERAS = ["", "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking"];
 
 function renderScript() {
@@ -572,7 +572,8 @@ function renderScript() {
           <label>${t("blk_shot")}<select data-f="shot" data-c="${j}">${["", "medium", "full", "close"].map((v) => `<option value="${v}" ${(c.s.shot || "") === v ? "selected" : ""}>${v ? t("shot_" + v) : t("shot_auto")}</option>`).join("")}</select></label>
           <label>${t("blk_cue")}<input data-f="cue" data-c="${j}" value="${esc(c.s.cue || "")}" dir="auto"></label></div>
         <div class="two"><label>${t("blk_camera")}<select data-f="camera" data-c="${j}">${CAMERAS.map((v) => `<option value="${v}" ${(c.s.camera || "") === v ? "selected" : ""}>${v || t("shot_auto")}</option>`).join("")}</select></label>
-          <label>${t("blk_setting")}<input data-f="setting" data-c="${j}" value="${esc(c.s.setting || "")}" dir="ltr"></label></div></details>` : ""}
+          <label>${t("blk_setting")}<input data-f="setting" data-c="${j}" value="${esc(c.s.setting || "")}" dir="ltr"></label></div>
+        <label class="rp-consent"><input type="checkbox" data-subs="${j}" ${c.s.subtitles !== false ? "checked" : ""}> <span>${t("blk_subtitles")}</span></label></details>` : ""}
     </div>`;
   };
   $("#body").innerHTML = has ? `
@@ -625,6 +626,7 @@ function renderScript() {
   $$("[data-dur]").forEach((x) => (x.oninput = () => { cards[+x.dataset.dur].s.duration = +x.value || 3; commit(cards, false); }));
   $$("[data-f]").forEach((x) => (x.oninput = x.onchange = () => { cards[+x.dataset.c].s[x.dataset.f] = x.value; commit(cards, false); }));
   $$("[data-k]").forEach((x) => (x.oninput = () => { draft.actor_prompt = x.value; dirty = true; renderFoot(); }));
+  $$("[data-subs]").forEach((x) => (x.onchange = () => { cards[+x.dataset.subs].s.subtitles = x.checked; commit(cards, false); }));
   $$("[data-sheet]").forEach((x) => (x.oninput = x.onchange = () => { draft.sheet = { ...(draft.sheet || {}), [x.dataset.sheet]: x.value }; dirty = true; renderFoot(); }));
   $$("[data-type]").forEach((b) => (b.onclick = () => {
     const c = cards[+b.dataset.type]; if (c.s.type === b.dataset.v) return;
@@ -670,7 +672,7 @@ async function saveScript() {
   const clean = { actor_prompt: draft.actor_prompt, sheet: { wardrobe: sh.wardrobe || "", place: sh.place || "", light: sh.light || "", ambience: sh.ambience || "" },
     lines: draft.lines.map((l) => ({ text: l.text })),
     scenes: draft.scenes.map((s) => ({ type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration,
-      meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "", camera: s.camera || "", setting: s.setting || "" })) };
+      meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "", camera: s.camera || "", setting: s.setting || "", subtitles: s.subtitles !== false })) };
   try {
     P = await putJSON(`/api/projects/${P.id}/script`, clean);
     draft = JSON.parse(JSON.stringify(P.script)); dirty = false; toast(t("script_saved")); return true;

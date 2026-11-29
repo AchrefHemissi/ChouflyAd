@@ -287,3 +287,18 @@ def test_a_product_shot_after_a_talking_scene_starts_from_the_end_of_its_video(c
     v = _wait(client, pid, lambda v: all(s["clip"] for s in v["script"]["scenes"]))
     from app.services import projects as pj
     assert list((pj.pdir(pid) / "images").glob("scene1_from_scene0_*.jpg"))        # the last frame it started from
+
+
+def test_the_screen_stays_clean():
+    ws = ("a b c. " * 18).split()
+    n = len(ws)
+    blocks = [{"first": k * 9, "last": k * 9 + 8, "type": "talking" if k % 2 == 0 else "broll",
+               "overlay": o, "subtitles": k != 1} for k, o in
+              enumerate(["HOOK", "49 DT", "39 DT", "COOL", "99 DT", "Commandi tawa"])]
+    blocks[-1]["last"] = n - 1
+    sc = scenario.to_script(ws, blocks)
+    shown = [s["overlay"] for s in sc["scenes"]]
+    assert sum(bool(o) for o in shown) <= scenario.MAX_LABELS
+    assert not any(shown[j] and shown[j + 1] for j in range(len(shown) - 1))      # never two in a row
+    assert "49 DT" in shown and "99 DT" in shown                                     # prices come first
+    assert sc["scenes"][1]["subtitles"] is False and sc["scenes"][0]["subtitles"] is True

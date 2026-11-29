@@ -59,8 +59,11 @@ FOR EACH BLOCK (all in English except overlay/cue):
   "slow push-in"; talking blocks "static", "slow push-in" or "handheld".
 - setting: where in the place this block happens, a few words (e.g. "by the shop window", "walking past a blue
   door"). Same place as the sheet, a different spot is fine.
-- overlay: a short on-screen label in Latin letters/numbers when the block gives a price or an offer
-  (e.g. "BAGGY 49 DT", "131 DT → 99 DT", "Commandi tawa"), else "".
+- overlay: a short on-screen label in Latin letters/numbers, ONLY for a price, the offer or the final call to action
+  (e.g. "BAGGY 49 DT", "131 DT → 99 DT", "Commandi tawa"), else "". Keep the screen clean: at most 3 labels in the
+  whole ad, never on two blocks in a row; most blocks have none.
+- subtitles: true or false. Subtitles help people watching without sound, so talking blocks usually keep them;
+  turn them off on a block that already shows a label, and on product shots where the picture should speak.
 - cue: the exact word from the block where the overlay should appear (e.g. the price number), else "".
 
 ALSO, ONE SHEET FOR THE WHOLE AD (English), pasted unchanged into every image and video prompt so nothing drifts:
@@ -74,7 +77,8 @@ ALSO, ONE SHEET FOR THE WHOLE AD (English), pasted unchanged into every image an
 Return ONLY valid JSON, no markdown:
 {{"sheet": {{"wardrobe": "...", "place": "...", "light": "...", "ambience": "street"}},
  "blocks": [{{"first": 0, "last": 14, "type": "talking", "meaning": "...", "emotion": "...", "action": "...",
-  "pose": "...", "shot": "medium", "camera": "static", "setting": "...", "overlay": "", "cue": ""}}]}}
+  "pose": "...", "shot": "medium", "camera": "static", "setting": "...", "overlay": "", "cue": "",
+  "subtitles": true}}]}}
 """
 
 
@@ -163,6 +167,7 @@ def to_script(ws: list[str], blocks: list[dict], sheet: dict | None = None) -> d
                 "meaning": _clean(b.get("meaning"), 500), "emotion": _clean(b.get("emotion"), 60),
                 "shot": shot, "duration": 3,
                 "camera": b.get("camera") if b.get("camera") in CAMERAS else "",
+                "subtitles": b.get("subtitles") is not False,
                 "setting": _clean(b.get("setting"), 200),
             })
     # the hook and the call to action are said to the camera
@@ -170,6 +175,7 @@ def to_script(ws: list[str], blocks: list[dict], sheet: dict | None = None) -> d
         if scenes[j]["type"] != "talking":
             scenes[j]["type"] = "talking"
     _vary_shots(scenes)
+    _few_labels(scenes)
     secs = sum(script_writer.seconds(l["text"]) for l in lines)
     return {"actor_prompt": "", "sheet": clean_sheet(sheet), "lines": lines, "scenes": scenes,
             "seconds": round(secs, 1)}
@@ -201,6 +207,24 @@ def merge_talking(ws: list[str], spans: list[tuple]) -> list[tuple]:
     return out
 
 
+MAX_LABELS = 3
+
+
+def _few_labels(scenes: list[dict]) -> None:
+    """A clean screen: at most MAX_LABELS labels, never on two scenes in a row. Prices are kept first,
+    then the last label (the call to action)."""
+    have = [j for j, s in enumerate(scenes) if s["overlay"]]
+    prices = [j for j in have if re.search(r"\d", scenes[j]["overlay"])]
+    order = prices + [j for j in reversed(have) if j not in prices]
+    keep: list[int] = []
+    for j in order:
+        if len(keep) < MAX_LABELS and j - 1 not in keep and j + 1 not in keep:
+            keep.append(j)
+    for j in have:
+        if j not in keep:
+            scenes[j]["overlay"], scenes[j]["cue"] = "", ""
+
+
 def _vary_shots(scenes: list[dict]) -> None:
     """Two talking blocks in a row with the same framing look like a jump, not an edit."""
     prev, last = None, None        # the talking block just before / the last talking block at all
@@ -226,7 +250,8 @@ def _mock_blocks(ws: list[str]) -> list[dict]:
         price = re.search(r"\d+", s["overlay"] or "")
         blocks.append({"first": at, "last": at + k - 1, "type": s["type"], "meaning": "", "emotion": "",
                        "action": prompts.ACTING[pos] if s["type"] == "talking" else "", "pose": "",
-                       "shot": "", "overlay": s["overlay"], "cue": price.group(0) if price else ""})
+                       "shot": "", "overlay": s["overlay"], "cue": price.group(0) if price else "",
+                       "subtitles": s["type"] == "talking" or not s["overlay"]})
         at += k
     return blocks
 

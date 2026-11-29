@@ -310,7 +310,7 @@ def fresh_scene(s: dict) -> dict:
         "duration": float(s.get("duration") or 3),
         "meaning": s.get("meaning", ""), "emotion": s.get("emotion", ""),
         "shot": s.get("shot", ""), "cue": s.get("cue", ""),
-        "camera": s.get("camera", ""), "setting": s.get("setting", ""),
+        "camera": s.get("camera", ""), "setting": s.get("setting", ""), "subtitles": s.get("subtitles", True) is not False,
         "image": "", "clip": "", "options": [],          # options: the starting pictures to choose from
         "st_image": "idle", "st_clip": "idle", "err": "",
     }

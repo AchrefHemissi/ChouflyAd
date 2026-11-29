@@ -250,7 +250,7 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | N
     label_y, caption_y = places(framed(media.face_band(clip, d / "tmp"), framing), scene["type"] == "talking")
     layers = [overlay_png(scene.get("overlay", ""), d / "tmp" / f"ov{j}.png", label_y)]
     timed = [(cue_time(line["text"] if line else "", scene.get("cue", ""), secs), secs)]
-    if captions and line and line.get("text", "").strip():
+    if captions and scene.get("subtitles", True) is not False and line and line.get("text", "").strip():
         for k, (txt, a, b) in enumerate(caption_chunks(line["text"], secs)):
             layers.append(caption_png(txt, d / "tmp" / f"cap{j}_{k}.png", caption_y))
             timed.append((a, b))

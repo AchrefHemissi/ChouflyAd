@@ -89,6 +89,7 @@ class SceneIn(BaseModel):
     cue: str = Field("", max_length=60)
     camera: str = Field("", max_length=40)        # the camera move (static, slow orbit…)
     setting: str = Field("", max_length=200)      # where in the place the scene happens
+    subtitles: bool = True                        # the scenario turns them off where the screen should stay clean
 
 
 class ActorIn(BaseModel):
