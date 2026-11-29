@@ -308,129 +308,165 @@ async function boot() {
   route();
 }
 
+// ------------------------------------------------------------------ shared form pieces
+// The same look everywhere (ad steps and library pages): a drop zone with a preview for a picture,
+// and a switch row for a confirmation.
+const ICON_OK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>`;
+function dropBox(id, label, accept = "image/png,image/jpeg,image/webp") {
+  return `<label class="drop" id="${id}Box"><input type="file" id="${id}" accept="${accept}">
+    <span class="drop-prev" id="${id}Prev" aria-hidden="true"></span>
+    <span class="drop-txt"><span class="plus">+</span><span id="${id}Name">${esc(label)}</span></span></label>`;
+}
+function wireDrop(id) {
+  const inp = $("#" + id), box = $("#" + id + "Box"); if (!inp) return;
+  const label = $("#" + id + "Name").textContent;
+  ["dragenter", "dragover"].forEach((e) => box.addEventListener(e, () => box.classList.add("over")));
+  ["dragleave", "drop"].forEach((e) => box.addEventListener(e, () => box.classList.remove("over")));
+  inp.onchange = () => {
+    const f = inp.files[0];
+    $("#" + id + "Prev").innerHTML = f ? `<img src="${URL.createObjectURL(f)}" alt="">` : "";
+    $("#" + id + "Name").textContent = f ? f.name : label;
+    box.classList.toggle("has", !!f);
+  };
+}
+function consentRow(id, title, text) {
+  return `<div class="opt-list"><label class="opt-row">
+    <span class="opt-ic">${ICON_OK}</span>
+    <span class="opt-txt"><b>${title}</b><small>${text}</small></span>
+    <input type="checkbox" class="sw" role="switch" id="${id}"></label></div>`;
+}
+// The real person's photo: same block on the Actor step and on My actors.
+function realPersonBlock(running) {
+  return `<p class="muted small">${t("rp_tips")}</p>
+    ${dropBox("rpPhoto", t("rp_drop"))}
+    ${consentRow("rpConsent", t("rp_consent_title"), t("rp_consent"))}
+    <div class="row"><button class="pill dark sm" id="rpImprove" ${running ? "disabled" : ""}>${t("rp_improve", { n: cr((CFG.credits && CFG.credits.scene_image) || PRICE().image) })}</button>
+      <button class="pill ghost sm" id="rpAsIs" ${running ? "disabled" : ""}>${t("rp_as_is")}</button></div>`;
+}
+
 // ------------------------------------------------------------------ my actors, my places, my brands
 // Made once, reused in every ad. Actors and places are made in the account's hidden workspace.
 const LIBS = ["actors", "places", "brands"];
 let libTimer = null;
+// Like act() on the ad steps (the button greys out until the server answers, a second click does nothing),
+// then the library page is drawn again.
+const libAct = (fn, kind) => quiet(async (e) => {
+  const b = e && e.currentTarget;
+  if (b) { if (b.disabled || b.dataset.wait) return; b.disabled = true; b.dataset.wait = "1"; b.setAttribute("aria-busy", "true"); }
+  try { await fn(); } finally {
+    if (b) { b.disabled = false; delete b.dataset.wait; b.removeAttribute("aria-busy"); }
+    if (kind === "brands") drawBrandsPage(); else if (location.hash.slice(1) === kind) renderLibrary(kind);
+  }
+});
 async function renderLibrary(kind) {
   clearTimeout(libTimer);
   $("#barMid").innerHTML = "";
   const m = $("#main");
-  m.className = "library"; m.dataset.pid = "";
-  m.innerHTML = `<section class="lib-head"><h1>${t("my_" + kind)}</h1><p class="muted">${t("libp_" + kind + "_sub")}</p></section>
-    <div id="libBody"><span class="muted">${t("loading")}</span></div>`;
+  m.className = "ad lib-page"; m.dataset.pid = ""; m.dataset.step = "";
+  const tint = { actors: "mint", places: "sky", brands: "sand" }[kind];
+  m.innerHTML = `<section class="card tint-${tint}">
+      <div class="card-head"><span class="kicker">${t("libp_kicker")}</span><h1>${t("my_" + kind)}</h1><p>${t("libp_" + kind + "_sub")}</p></div>
+      <div class="card-body" id="libBody"><span class="muted">${t("loading")}</span></div></section>`;
   if (kind === "brands") return drawBrandsPage();
   const ws = await api("/api/library");
   if (location.hash.slice(1) !== kind) return;
-  const item = kind === "actors" ? ws.actor : ws.place;
+  const actorsPage = kind === "actors";
+  const item = (actorsPage ? ws.actor : ws.place) || {};
   const running = item.st === "running";
-  const n = (CFG.credits && CFG.credits[kind === "actors" ? "actor_options" : "place_options"]) || 1;
+  const n = (CFG.credits && CFG.credits[actorsPage ? "actor_options" : "place_options"]) || 1;
   const price = cr(PRICE().image * n);
-  const choices = item && (item.options || []).length > 1 && !running ? `<div class="pick-row lib-choices" role="radiogroup" aria-label="${t("libp_keep")}">
+  const choices = (item.options || []).length > 1 && !running ? `<div class="pick-row" role="radiogroup" aria-label="${t("libp_keep")}">
       <span class="muted pick-label">${t("libp_keep")}</span>
       ${item.options.map((o, k) => `<button role="radio" class="pick-opt big" aria-checked="${o === item.image}" data-keep="${k}"
         aria-label="${t("option_n", { n: k + 1 })}"><img src="${fileOf(ws.pid, o)}" alt=""></button>`).join("")}</div>` : "";
-  $("#libBody").innerHTML = `<section class="lib-make">
-      <h2>${t("libp_" + kind + "_new")}</h2>
-      <textarea id="libDesc" rows="2" dir="auto" placeholder="${esc(t(kind === "actors" ? "new_actor_ph" : "pl_ph"))}"></textarea>
-      <div class="row"><button class="pill dark sm" id="libMake" ${running ? "disabled" : ""}>${t(kind === "actors" ? "new_actor_go_n" : "pl_go", { k: n, n: price })}</button>${badge(item.st)}
-        ${running ? `<span class="muted">${t("working")}…</span>` : ""}</div>
+  $("#libBody").innerHTML = `
+    <section class="lib-sec"><h3>${t("libp_saved")}</h3><div class="actor-lib lib-wide" id="libGrid"><span class="muted">${t("loading")}</span></div></section>
+    <section class="lib-sec"><h3>${t("libp_" + kind + "_new")}</h3>
+      <textarea id="libDesc" rows="3" dir="auto" placeholder="${esc(t(actorsPage ? "new_actor_ph" : "pl_ph"))}"></textarea>
+      <div class="row"><button class="pill dark" id="libMake" ${running ? "disabled" : ""}>${t(actorsPage ? "new_actor_go_n" : "pl_go", { k: n, n: price })}</button>${badge(item.st)}</div>
       ${item.err ? `<div class="err" role="alert">${esc(errText(item.err))}</div>` : ""}
       ${choices}
-      ${kind === "actors" ? `<details class="new-actor real-person"><summary>${t("rp_title")}</summary>
-        <p class="muted small">${t("rp_tips")}</p>
-        <input type="file" id="rpPhoto" accept="image/jpeg,image/png,image/webp">
-        <label class="rp-consent"><input type="checkbox" id="rpConsent"> <span>${t("rp_consent")}</span></label>
-        <div class="row"><button class="pill dark sm" id="rpImprove" ${running ? "disabled" : ""}>${t("rp_improve", { n: cr((CFG.credits && CFG.credits.scene_image) || PRICE().image) })}</button>
-          <button class="pill ghost sm" id="rpAsIs" ${running ? "disabled" : ""}>${t("rp_as_is")}</button></div></details>` : ""}
     </section>
-    <section><h2>${t("libp_saved")}</h2><div class="lib-grid" id="libGrid"><span class="muted">${t("loading")}</span></div></section>`;
-  $("#libMake").onclick = quiet(async (e) => {
+    ${actorsPage ? `<section class="lib-sec"><h3>${t("rp_title")}</h3>${realPersonBlock(running)}</section>` : ""}`;
+  $("#libMake").onclick = libAct(async () => {
     const description = $("#libDesc").value.trim();
     if (!description) { $("#libDesc").focus(); return; }
-    e.currentTarget.disabled = true;
-    try { await api(`/api/library/${kind === "actors" ? "actor" : "place"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description }) }); }
-    finally { renderLibrary(kind); }
-  });
+    await api(`/api/library/${actorsPage ? "actor" : "place"}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description }) });
+  }, kind);
   $$("[data-keep]").forEach((b) => (b.onclick = quiet(async () => {
-    await post(`/api/library/${kind === "actors" ? "actor" : "place"}/pick/${b.dataset.keep}`); ACTORS = null; toast(t("libp_kept")); renderLibrary(kind);
+    await post(`/api/library/${actorsPage ? "actor" : "place"}/pick/${b.dataset.keep}`); ACTORS = null; toast(t("libp_kept")); renderLibrary(kind);
   })));
-  if (kind === "actors") {
-    const send = (improve) => quiet(async () => {
+  if (actorsPage) {
+    wireDrop("rpPhoto");
+    const send = (improve) => libAct(async () => {
       const f = $("#rpPhoto").files[0];
       if (!f) { toast(t("rp_pick"), true); return; }
-      if (!$("#rpConsent").checked) { toast(t("err_person_consent_required"), true); return; }
+      if (!$("#rpConsent").checked) { toast(t("err_person_consent_required"), true); $("#rpConsent").focus(); return; }
       const fd = new FormData(); fd.append("photo", f); fd.append("consent", "true"); fd.append("improve", improve ? "true" : "false");
       await api("/api/library/actor/photo", { method: "POST", body: fd }); ACTORS = null;
-      toast(t(improve ? "rp_working" : "rp_done")); renderLibrary(kind);
-    });
+      toast(t(improve ? "rp_working" : "rp_done"));
+    }, kind);
     $("#rpImprove").onclick = send(true); $("#rpAsIs").onclick = send(false);
   }
+  // the saved ones: the same cards as on the Actor step
   const grid = $("#libGrid");
-  if (kind === "actors") {
-    const list = await loadActors(true);
-    grid.innerHTML = list.length ? list.map((x) => `<figure class="lib-item">
-        <img src="/api/actors/${x.id}/image?v=${Date.now() % 1e6}" alt="" loading="lazy">
-        <figcaption>${x.shared ? t("lib_ready") : t("lib_mine")}
-          ${x.mine && ME && ME.is_admin ? `<button class="link" data-share="${x.id}" data-on="${x.shared ? 0 : 1}">${t(x.shared ? "lib_unshare" : "lib_share")}</button>` : ""}
-          ${x.mine ? `<button class="link" data-del-actor="${x.id}">${t("lib_delete")}</button>` : ""}</figcaption></figure>`).join("")
-      : `<div class="empty">${t("libp_empty")}</div>`;
-    $$("[data-share]").forEach((b) => (b.onclick = quiet(async () => {
-      ACTORS = await api(`/api/actors/${b.dataset.share}/share`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: b.dataset.on === "1" }) });
-      renderLibrary(kind);
-    })));
-    $$("[data-del-actor]").forEach((b) => (b.onclick = quiet(async () => {
-      if (!(await confirmBox(t("lib_delete_q"), t("lib_delete_text"), t("lib_delete")))) return;
-      await del(`/api/actors/${b.dataset.delActor}`); ACTORS = null; renderLibrary(kind);
-    })));
-  } else {
-    const list = await api("/api/places");
-    grid.innerHTML = list.length ? list.map((x) => `<figure class="lib-item">
-        <img src="/api/places/${x.id}/image?v=${Date.now() % 1e6}" alt="" loading="lazy">
-        <figcaption><small>${esc(x.description)}</small><button class="link" data-del-place="${x.id}">${t("lib_delete")}</button></figcaption></figure>`).join("")
-      : `<div class="empty">${t("libp_empty")}</div>`;
-    $$("[data-del-place]").forEach((b) => (b.onclick = quiet(async () => {
-      if (!(await confirmBox(t("libp_del_place_q"), t("libp_del_text"), t("lib_delete")))) return;
-      await del(`/api/places/${b.dataset.delPlace}`); renderLibrary(kind);
-    })));
-  }
+  const list = actorsPage ? await loadActors(true) : await api("/api/places");
+  if (!grid || location.hash.slice(1) !== kind) return;
+  grid.innerHTML = list.length ? list.map((x) => `<div class="lib-card">
+      <div class="lib-pick"><img src="/api/${kind}/${x.id}/image?v=${Date.now() % 1e6}" alt="" loading="lazy">
+        <span>${actorsPage ? (x.shared ? t("lib_ready") : t("lib_mine")) : esc(x.description)}</span></div>
+      ${(actorsPage ? x.mine : true) ? `<button class="lib-del" data-del-item="${x.id}" aria-label="${t("lib_delete")}" title="${t("lib_delete")}">×</button>` : ""}
+      ${actorsPage && x.mine && ME && ME.is_admin ? `<button class="link lib-share" data-share="${x.id}" data-on="${x.shared ? 0 : 1}">${t(x.shared ? "lib_unshare" : "lib_share")}</button>` : ""}
+    </div>`).join("") : `<div class="empty">${t("libp_empty")}</div>`;
+  $$("[data-share]").forEach((b) => (b.onclick = quiet(async () => {
+    ACTORS = await api(`/api/actors/${b.dataset.share}/share`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: b.dataset.on === "1" }) });
+    renderLibrary(kind);
+  })));
+  $$("[data-del-item]").forEach((b) => (b.onclick = quiet(async () => {
+    if (!(await confirmBox(t(actorsPage ? "lib_delete_q" : "libp_del_place_q"), t(actorsPage ? "lib_delete_text" : "libp_del_text"), t("lib_delete")))) return;
+    await del(`/api/${kind}/${b.dataset.delItem}`); ACTORS = null; renderLibrary(kind);
+  })));
   if (running) libTimer = setTimeout(() => { if (location.hash.slice(1) === kind) renderLibrary(kind); }, 2500);
 }
 
 async function drawBrandsPage() {
   const list = await api("/api/brands");
   if (location.hash.slice(1) !== "brands") return;
-  $("#libBody").innerHTML = `<section class="lib-make">
-      <h2>${t("br_new")}</h2>
-      <div class="new-brand open">
+  $("#libBody").innerHTML = `
+    <section class="lib-sec"><h3>${t("libp_saved")}</h3><div class="brand-list">${list.length ? list.map((b) => `<article class="brand-card" data-brand="${b.id}">
+        <label class="brand-logo drop-mini" title="${t(b.has_logo ? "libp_new_logo" : "libp_add_logo")}">
+          ${b.has_logo ? `<img src="/api/brands/${b.id}/logo?v=${Date.now() % 1e6}" alt="">` : `<span class="plus">+</span>`}
+          <input type="file" data-blogo accept="image/png,image/jpeg,image/webp" aria-label="${t(b.has_logo ? "libp_new_logo" : "libp_add_logo")}"></label>
+        <div class="fields brand-fields">
+          <label>${t("br_name")}<input data-bname value="${esc(b.name)}" maxlength="120"></label>
+          <label>${t("br_desc")}<textarea data-bdesc rows="2" dir="auto" maxlength="1000" placeholder="${esc(t("br_desc_ph"))}">${esc(b.description)}</textarea></label>
+          <div class="row"><button class="pill ghost sm" data-bsave>${t("libp_save")}</button><span class="spacer"></span><button class="link" data-bdel>${t("br_delete")}</button></div>
+        </div></article>`).join("") : `<div class="empty">${t("libp_empty")}</div>`}</div></section>
+    <section class="lib-sec"><h3>${t("br_new")}</h3>
+      <div class="fields brand-new">
         <label>${t("br_name")}<input id="nbName" maxlength="120" placeholder="Hares"></label>
-        <label>${t("br_desc")}<textarea id="nbDesc" rows="2" dir="auto" maxlength="1000" placeholder="${esc(t("br_desc_ph"))}"></textarea></label>
-        <label>${t("br_logo")}<input type="file" id="nbLogo" accept="image/png,image/jpeg,image/webp"></label>
-        <small class="muted">${t("br_logo_tip")}</small>
-        <button class="pill dark sm" id="nbSave">${t("br_save")}</button></div></section>
-    <section><h2>${t("libp_saved")}</h2><div class="brand-list">${list.length ? list.map((b) => `<article class="brand-card" data-brand="${b.id}">
-        <div class="brand-logo">${b.has_logo ? `<img src="/api/brands/${b.id}/logo?v=${Date.now() % 1e6}" alt="">` : `<span>${esc(b.name[0] || "?")}</span>`}</div>
-        <div class="brand-fields">
-          <input data-bname value="${esc(b.name)}" maxlength="120" aria-label="${t("br_name")}">
-          <textarea data-bdesc rows="2" dir="auto" maxlength="1000" aria-label="${t("br_desc")}" placeholder="${esc(t("br_desc_ph"))}">${esc(b.description)}</textarea>
-          <label class="link file-link">${t(b.has_logo ? "libp_new_logo" : "libp_add_logo")}<input type="file" data-blogo accept="image/png,image/jpeg,image/webp"></label>
-          <div class="row"><button class="pill ghost sm" data-bsave>${t("libp_save")}</button><button class="link" data-bdel>${t("br_delete")}</button></div>
-        </div></article>`).join("") : `<div class="empty">${t("libp_empty")}</div>`}</div></section>`;
-  $("#nbSave").onclick = quiet(async () => {
+        <label>${t("br_desc")}<textarea id="nbDesc" rows="3" dir="auto" maxlength="1000" placeholder="${esc(t("br_desc_ph"))}"></textarea></label>
+      </div>
+      <label class="field-label">${t("br_logo")}</label>${dropBox("nbLogo", t("br_logo_drop"))}
+      <small class="muted">${t("br_logo_tip")}</small>
+      <div class="row"><button class="pill dark" id="nbSave">${t("br_save")}</button></div></section>`;
+  wireDrop("nbLogo");
+  $("#nbSave").onclick = libAct(async () => {
     const name = $("#nbName").value.trim();
     if (!name) { $("#nbName").focus(); toast(t("err_brand_name_needed"), true); return; }
     const fd = new FormData(); fd.append("name", name); fd.append("description", $("#nbDesc").value.trim());
     if ($("#nbLogo").files[0]) fd.append("logo", $("#nbLogo").files[0]);
-    await api("/api/brands", { method: "POST", body: fd }); toast(t("br_saved")); drawBrandsPage();
-  });
+    await api("/api/brands", { method: "POST", body: fd }); toast(t("br_saved"));
+  }, "brands");
   $$("[data-brand]").forEach((card) => {
     const id = card.dataset.brand;
-    $("[data-bsave]", card).onclick = quiet(async () => {
+    const save = quiet(async () => {
       const fd = new FormData(); fd.append("name", $("[data-bname]", card).value.trim()); fd.append("description", $("[data-bdesc]", card).value.trim());
       const f = $("[data-blogo]", card).files[0]; if (f) fd.append("logo", f);
       await api(`/api/brands/${id}`, { method: "PUT", body: fd }); toast(t("saved")); drawBrandsPage();
     });
-    $("[data-blogo]", card).onchange = () => $("[data-bsave]", card).click();
+    $("[data-bsave]", card).onclick = save;
+    $("[data-blogo]", card).onchange = save;
     $("[data-bdel]", card).onclick = quiet(async () => {
       if (!(await confirmBox(t("br_delete_q"), t("br_delete_text"), t("br_delete")))) return;
       await del(`/api/brands/${id}`); drawBrandsPage();
@@ -614,7 +650,7 @@ function renderProduct() {
         <details class="new-brand" id="newBrand"><summary>+ ${t("br_new")}</summary>
           <label>${t("br_name")}<input id="nbName" maxlength="120" placeholder="Hares"></label>
           <label>${t("br_desc")}<textarea id="nbDesc" rows="3" dir="auto" maxlength="1000" placeholder="${esc(t("br_desc_ph"))}"></textarea></label>
-          <label>${t("br_logo")}<input type="file" id="nbLogo" accept="image/png,image/jpeg,image/webp"></label>
+          <label>${t("br_logo")}</label>${dropBox("nbLogo", t("br_logo_drop"))}
           <small class="muted">${t("br_logo_tip")}</small>
           <button class="pill dark sm" id="nbSave">${t("br_save")}</button></details>
       </div>
@@ -664,6 +700,7 @@ async function drawBrands() {
     await del(`/api/brands/${cur.id}`);
     P = await putJSON(`/api/projects/${P.id}`, { brand_id: 0 }); drawBrands();
   });
+  wireDrop("nbLogo");
   $("#nbSave").onclick = act(async () => {
     const name = $("#nbName").value.trim();
     if (!name) { $("#nbName").focus(); toast(t("err_brand_name_needed"), true); return; }
@@ -671,7 +708,7 @@ async function drawBrands() {
     if ($("#nbLogo").files[0]) fd.append("logo", $("#nbLogo").files[0]);
     const b = await api("/api/brands", { method: "POST", body: fd });
     P = await putJSON(`/api/projects/${P.id}`, { brand_id: b.id });
-    $("#newBrand").open = false; $("#nbName").value = ""; $("#nbDesc").value = ""; $("#nbLogo").value = "";
+    $("#newBrand").open = false; $("#nbName").value = ""; $("#nbDesc").value = ""; $("#nbLogo").value = ""; $("#nbLogo").onchange();
     toast(t("br_saved")); await drawBrands(); refreshSide();
   });
 }
@@ -748,7 +785,7 @@ function renderScript() {
           <label>${t("blk_cue")}<input data-f="cue" data-c="${j}" value="${esc(c.s.cue || "")}" dir="auto"></label></div>
         <div class="two"><label>${t("blk_camera")}<select data-f="camera" data-c="${j}">${CAMERAS.map((v) => `<option value="${v}" ${(c.s.camera || "") === v ? "selected" : ""}>${v || t("shot_auto")}</option>`).join("")}</select></label>
           <label>${t("blk_setting")}<input data-f="setting" data-c="${j}" value="${esc(c.s.setting || "")}" dir="ltr"></label></div>
-        <label class="rp-consent"><input type="checkbox" data-subs="${j}" ${c.s.subtitles !== false ? "checked" : ""}> <span>${t("blk_subtitles")}</span></label></details>` : ""}
+        <label class="sw-row"><span>${t("blk_subtitles")}</span><input type="checkbox" class="sw" role="switch" data-subs="${j}" ${c.s.subtitles !== false ? "checked" : ""}></label></details>` : ""}
     </div>`;
   };
   $("#body").innerHTML = has ? `
@@ -1030,11 +1067,7 @@ function renderActor() {
       </details>
       <details class="new-actor real-person">
         <summary>${t("rp_title")}</summary>
-        <p class="muted small">${t("rp_tips")}</p>
-        <input type="file" id="rpPhoto" accept="image/jpeg,image/png,image/webp">
-        <label class="rp-consent"><input type="checkbox" id="rpConsent"> <span>${t("rp_consent")}</span></label>
-        <div class="row"><button class="pill dark sm" id="rpImprove" ${running ? "disabled" : ""}>${t("rp_improve", { n: cr((CFG.credits && CFG.credits.scene_image) || PRICE().image) })}</button>
-          <button class="pill ghost sm" id="rpAsIs" ${running ? "disabled" : ""}>${t("rp_as_is")}</button></div>
+        ${realPersonBlock(running)}
       </details>
       <div>${badge(a.st)}</div>
       ${a.image ? `<p class="muted">${t("actor_note")}</p>` : ""}
@@ -1088,6 +1121,7 @@ function renderActor() {
   });
   $("#rpImprove").onclick = sendPerson(true);
   $("#rpAsIs").onclick = sendPerson(false);
+  wireDrop("rpPhoto");
   drawLibrary(running);
 }
 async function drawLibrary(running) {
