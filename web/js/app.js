@@ -1149,7 +1149,8 @@ function renderPlace() {
   const pls = adPlaces();
   const S = (P.script && P.script.scenes) || [];
   const L = (P.script && P.script.lines) || [];
-  const perScene = pls.length > 1 && S.length ? `<section class="lib-sec"><h3>${t("pl_per_scene")}</h3><p class="muted small">${t("pl_per_scene_sub")}</p>
+  const perScene = pls.length && S.length ? `<section class="lib-sec"><h3>${t("pl_per_scene")}</h3>
+      <p class="muted small">${t(pls.length > 1 ? "pl_per_scene_sub" : "pl_per_scene_one")}</p>
       <div class="scene-places">${S.map((sc, j) => {
         const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
         const words = sc.line != null && L[sc.line] ? L[sc.line].text : "";
