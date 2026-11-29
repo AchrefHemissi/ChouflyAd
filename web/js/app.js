@@ -1234,7 +1234,6 @@ function renderScript() {
   const pick = (j) => sessionStorage.setItem("scene_open_" + P.id, String(Math.max(0, j)));
   const has = cards.length > 0;
   const admin = !!(ME && ME.is_admin);
-  const total = cards.reduce((n, c) => n + (c.text.trim() ? secsOf(c.text) : c.s.type === "broll" ? +c.s.duration || 3 : 0), 0);
   const fmt = P.format || "auto";
   const planBox = `
       <div class="formats" role="radiogroup" aria-label="${t("fmt_title")}"><span class="muted">${t("fmt_title")}</span>
@@ -1283,17 +1282,15 @@ function renderScript() {
   const newBtn = `<button class="pill ghost sm" id="newScript">${t("new_script")}</button>`;
   const addRow = `<button class="pill ghost sm" data-add="talking">+ ${t("add_talking")}</button>
         <button class="pill ghost sm" data-add="broll">+ ${t("add_broll")}</button>`;
-  const totalTxt = `<span class="muted">${t("sc_total", { n: cards.length, s: total })}</span>`;
   const sheetFields = `<label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></label>
         ${["wardrobe", "place", "light"].map((k) => `<label>${t("sheet_" + k)}<textarea data-sheet="${k}" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc((draft.sheet || {})[k] || "")}</textarea></label>`).join("")}
         <label>${t("sheet_ambience")}<select data-sheet="ambience">${["", "street", "market", "shop", "cafe", "gym", "home", "beach", "none"].map((v) => `<option value="${v}" ${((draft.sheet || {}).ambience || "") === v ? "selected" : ""}>${v || t("shot_auto")}</option>`).join("")}</select></label>`;
-  if (studioOn) adbar(`${newBtn}${admin ? `<button class="pill ghost sm" id="sheetBtn">${t("sheet_title")}</button>` : ""}${totalTxt}`);
+  if (studioOn) adbar(`${newBtn}${admin ? `<button class="pill ghost sm" id="sheetBtn">${t("sheet_title")}</button>` : ""}`);
   $("#body").innerHTML = studioOn ? `<div class="scene-list">${card(cards[cur], cur)}</div>`
     : has ? `
       <div class="new-script">${newBtn}</div>
       <div class="scene-list">${cards.map(card).join("")}</div>
-      <div class="row add-row">${addRow}
-        <span class="spacer"></span>${totalTxt}</div>
+      <div class="row add-row">${addRow}</div>
       ${admin ? `<details class="direction"><summary>${t("sheet_title")}</summary>${sheetFields}</details>` : ""}`
     : `<div class="paste first">${planBox}</div>`;
   const wireSheet = (root) => {
