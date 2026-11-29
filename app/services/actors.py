@@ -93,6 +93,28 @@ def use(pid: str, user_id: int, actor_id: int) -> str:
     return rel
 
 
+def use_for_scene(pid: str, user_id: int, j: int, actor_id: int, every: bool = False) -> None:
+    """One of the person's actors plays scene j (free). The ad's own actor needs no copy of its own; an ad with
+    no actor yet takes this one as its actor. every=True: this actor plays every scene."""
+    file_for(user_id, actor_id)                       # checks the person may use it
+    p = projects.load(pid)
+    if every or not p["actor"].get("image"):
+        use(pid, user_id, actor_id)
+        p = projects.load(pid)
+    scenes = (p.get("script") or {}).get("scenes", [])
+    targets = range(len(scenes)) if every else [j]
+    if p["actor"].get("from_actor") == actor_id:
+        for k in targets:
+            projects.scene_actor(pid, k, None)
+        return
+    src = file_for(user_id, actor_id)
+    d = projects.pdir(pid)
+    n = len(list((d / "images").glob(f"cast{j}_*.jpg")))
+    dst = d / "images" / f"cast{j}_{n}.jpg"
+    shutil.copyfile(src, dst)
+    projects.scene_actor(pid, j, {"image": str(dst.relative_to(d)), "from_actor": actor_id})
+
+
 def share(user_id: int, actor_id: int, shared: bool) -> None:
     """An admin puts one of their actors in (or out of) the ready-made gallery every account sees."""
     a = repo.get(actor_id)

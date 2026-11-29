@@ -136,3 +136,29 @@ def test_each_scene_picks_one_place_and_the_ad_keeps_only_the_places_in_use(clie
         v = client.put(url.format(j), json={"place_id": cafe["id"]}).json()
     assert [p["from_place"] for p in v["places"]] == [cafe["id"]]
     assert all(s["place"] is None for s in v["script"]["scenes"])
+
+
+def test_each_scene_can_have_its_own_actor_and_only_matching_scenes_share_a_picture(client, user):
+    from app.services import credits
+    for d in ("Photorealistic man, 30, curly hair", "Photorealistic woman, 25, short hair"):
+        client.post("/api/library/actor", json={"description": d})
+        _wait(client, lambda v: v["actor"]["st"] == "done")
+    man, woman = sorted([a for a in client.get("/api/actors").json() if a["mine"]], key=lambda x: x["id"])
+    ad = new_ad(client)
+    script = {"actor_prompt": "", "lines": [{"text": f"l{i}"} for i in range(3)],
+              "scenes": [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}, {"type": "talking", "line": 2}]}
+    client.put(f"/api/projects/{ad['id']}/script", json=script)
+    url = f"/api/projects/{ad['id']}/scenes/{{}}/actor-from-library"
+    v = client.put(url.format(0), json={"actor_id": man["id"]}).json()          # no actor yet: he is the ad's actor
+    assert v["actor"]["from_actor"] == man["id"] and all(not s.get("cast") for s in v["script"]["scenes"])
+    v = client.put(url.format(2), json={"actor_id": woman["id"]}).json()
+    S = v["script"]["scenes"]
+    assert S[2]["cast"]["from_actor"] == woman["id"] and S[2]["cast"]["image"]
+    assert not credits.shares_anchor(S, 2)                                      # another actor: her own picture
+    client.put(f"/api/projects/{ad['id']}/script", json={**script, "lines": [{"text": "new"}] + script["lines"][1:]})
+    S = client.get(f"/api/projects/{ad['id']}").json()["script"]["scenes"]
+    assert S[2]["cast"]["from_actor"] == woman["id"]                            # saving the script keeps it
+    v = client.put(url.format(2), json={"actor_id": man["id"]}).json()          # back to the ad's actor
+    assert not v["script"]["scenes"][2].get("cast") and credits.shares_anchor(v["script"]["scenes"], 2)
+    v = client.put(url.format(1), json={"actor_id": woman["id"], "every": True}).json()
+    assert v["actor"]["from_actor"] == woman["id"] and all(not s.get("cast") for s in v["script"]["scenes"])

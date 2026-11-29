@@ -119,6 +119,11 @@ class UseActorIn(BaseModel):
     actor_id: int
 
 
+class SceneActorIn(BaseModel):
+    actor_id: int
+    every: bool = False                            # this actor for every scene
+
+
 class TextIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=6000)
     size: Literal["short", "long"] = "short"

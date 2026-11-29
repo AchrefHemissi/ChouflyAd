@@ -317,6 +317,16 @@ def scene_place(pid: str, j: int, k: int | None) -> None:
         scenes[j]["place"] = k or None
 
 
+def scene_actor(pid: str, j: int, cast: dict | None) -> None:
+    """Who plays scene j: {"image", "from_actor"} for a library actor of its own, None for the ad's actor."""
+    from .errors import AppError
+    with edit(pid) as p:
+        scenes = (p.get("script") or {}).get("scenes", [])
+        if not 0 <= j < len(scenes):
+            raise AppError("not_found")
+        scenes[j]["cast"] = cast
+
+
 def workspace(owner_id: int) -> str:
     """The account's hidden workspace: where actors and places are made from the library pages, with the same
     steps (credits, costs, resume) as in an ad. Never listed among the ads."""
@@ -423,6 +433,7 @@ def set_script(pid: str, script: dict) -> None:
                 if same_line and all(prev.get(f, "") == ns[f] for f in ("type", "image_prompt", "motion_prompt", "shot")):
                     for f in ("image", "clip", "st_image", "st_clip"):
                         ns[f] = prev[f]
+                    ns["cast"] = prev.get("cast")
                     ns["options"] = prev.get("options") or []
                     used.add(k)
                     break

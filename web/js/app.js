@@ -996,18 +996,19 @@ function drawStudio() {
   const placeOf = (j) => pls.length ? pls[Number.isInteger(S[j].place) && S[j].place < pls.length ? S[j].place : 0] : null;
   const lineOf = (j) => S[j].line != null ? L[S[j].line] : null;
   const actorPic = P.actor && P.actor.image ? file(P.actor.image) : "";
+  const faceOf = (j) => S[j].cast && S[j].cast.image ? file(S[j].cast.image) : actorPic;
   // the stage: the clip if there is one, else the picture, else what it will start from
   const view = STAGE_VIEW === "img" && s.image ? "img" : STAGE_VIEW === "clip" && s.clip ? "clip" : s.clip ? "clip" : "img";
   const media = view === "clip" ? { kind: "video", src: file(s.clip) } : s.image ? { kind: "img", src: file(s.image) }
     : s.type === "talking" && P.actor.image ? { kind: "img", src: file(P.actor.image), hint: true }
     : P.photos[0] ? { kind: "img", src: file(P.photos[0]), hint: true } : null;
   const place = placeOf(cur);
-  const sig = [P.id, mode, cur, media && media.src, s.overlay, words, S.length, !!s.image, !!s.clip, actorPic,
+  const sig = [P.id, mode, cur, media && media.src, s.overlay, words, S.length, !!s.image, !!s.clip, faceOf(cur),
     place && place.image, line && line.converted, line && line.duration].join("|");
   const boardWords = words.trim() ? `<p class="board-words" dir="auto">${esc(words)}</p>` : `<p class="board-empty">${t(mode === "voice" ? "no_words_scene" : "st_silent")}</p>`;
   const phone = mode === "script" ? `<div class="phone board">${s.overlay ? `<span class="phone-ov">${esc(s.overlay)}</span>` : ""}${boardWords}</div>`
     : mode === "voice" ? `<div class="phone board">${boardWords}</div>`
-    : mode === "actor" ? `<div class="phone">${actorPic ? `<img src="${actorPic}" alt="">` : `<span class="phone-empty">${t("st_no_actor")}</span>`}</div>`
+    : mode === "actor" ? `<div class="phone">${faceOf(cur) ? `<img src="${faceOf(cur)}" alt="">` : `<span class="phone-empty">${t("st_no_actor")}</span>`}</div>`
     : mode === "place" ? `<div class="phone">${place ? `<img src="${file(place.image)}" alt="">` : `<span class="phone-empty">${t("st_no_place")}</span>`}</div>`
     : null;
   const st = $("#stage");
@@ -1043,7 +1044,7 @@ function drawStudio() {
         const bad = mode === "voice" ? !!(l && l.st === "error") : mode === "scenes" ? (x.st_image === "error" || x.st_clip === "error" || !!x.err) : false;
         const run = mode === "voice" ? !!(l && l.st === "running") : mode === "scenes" ? (x.st_image === "running" || x.st_clip === "running") : false;
         const pl = mode === "place" ? placeOf(j) : null;
-        const pic = mode === "scenes" ? (x.image ? file(x.image) : "") : mode === "actor" ? actorPic
+        const pic = mode === "scenes" ? (x.image ? file(x.image) : "") : mode === "actor" ? faceOf(j)
           : mode === "place" ? (pl ? file(pl.image) : "") : "";
         const label = mode === "place" && !pl ? t("st_no_place") : (l ? l.text : "").slice(0, 46);
         const mark = run ? `<span class="tl-run" aria-label="${t("working")}"></span>`
@@ -1521,15 +1522,31 @@ async function renderActor(root) {
   if (!inSheet && (STEP_KEYS[step] !== "actor" || !$("#body"))) return;
   const cur = list.find((x) => x.id === a.from_actor);
   if (!inSheet && inStudio()) {
-    // the scene: who plays it (the same actor plays every scene); choosing is for the whole ad
-    const S = P.script.scenes, j = studioCur(S.length);
-    adbar(`<button class="pill ghost sm" id="chActor">${t(a.image ? "cast_change_actor" : "pick_actor")}</button><button class="pill ghost sm" id="newActor">+ ${t("libp_new_actor")}</button>`);
+    // the scene: who plays it, picked from the person's actors (free). A scene with no pick of its own
+    // has the ad's actor; "every scene" makes one actor play them all.
+    const S = P.script.scenes, j = studioCur(S.length), sc = S[j];
+    const here = (sc.cast && sc.cast.from_actor) || a.from_actor || null;
+    const gone = a.image && !cur && !(sc.cast && sc.cast.from_actor) ? `<button class="place-opt on" role="radio" aria-checked="true" disabled>
+        <img src="${file(a.image)}" alt=""><span>${t("lib_mine")}</span></button>` : "";
+    adbar(`${here ? `<button class="pill ghost sm" id="allActor">${t("actor_all_scenes")}</button>` : ""}
+      <button class="pill ghost sm" id="newActor">+ ${t("libp_new_actor")}</button>`);
     $("#body").innerHTML = `<section class="cast-sec"><h3>${t("who_plays_scene", { n: j + 1 })}</h3>
-      ${a.image ? `<div class="scene-who"><div><b>${esc(cur ? castName(cur, "actors") : t("lib_mine"))}</b><p class="muted">${t(S[j].type === "talking" ? "same_actor_all" : "broll_no_actor")}</p></div></div>`
-        : `<p class="muted">${t("pick_actor_first")}</p>`}
+      ${list.length || gone ? `<div class="place-pick" role="radiogroup" aria-label="${t("who_plays_scene", { n: j + 1 })}">${gone}${list.map((x) => `<button class="place-opt ${x.id === here ? "on" : ""}" role="radio" aria-checked="${x.id === here}" data-la="${x.id}">
+          <img src="${castImg(x, "actors")}" alt="" loading="lazy"><span>${esc(castName(x, "actors"))}</span></button>`).join("")}</div>`
+        : `<p class="muted">${t("pick_empty_actor")}</p>`}
       ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</section>`;
-    $("#chActor").onclick = () => openSheet(t("cast_who"), (r) => renderActor(r));
+    const setHere = (id, every) => putJSON(`/api/projects/${P.id}/scenes/${j}/actor-from-library`, { actor_id: id, every: !!every });
     $("#newActor").onclick = () => libCreateFromAd("actors");
+    $$("[data-la]").forEach((b) => (b.onclick = quiet(async () => {
+      if (b.getAttribute("aria-checked") === "true") return;
+      const had = !!sc.image;
+      P = await setHere(+b.dataset.la);
+      if (had) toast(t("actor_changed_redo"));
+      renderAd(); refreshSide();
+    })));
+    if ($("#allActor")) $("#allActor").onclick = quiet(async () => {
+      P = await setHere(here, true); toast(t("actor_all_done")); renderAd(); refreshSide();
+    });
     return;
   }
   const body = () => root || $("#body");

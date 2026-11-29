@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from ..deps import current_user, owned_project
-from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
+from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
 from ...infrastructure import config
 from ...services import actors, brands, jobs, places, projects, script_writer
 from ...services.errors import AppError
@@ -226,6 +226,13 @@ def set_scene_place(j: int, body: ScenePlaceIn, p: dict = Depends(owned_project)
 def set_scene_library_place(j: int, body: SceneLibPlaceIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
     """One of the person's places for this scene (it joins the ad; places no scene uses leave it)."""
     places.set_for_scene(p["id"], user["id"], j, body.place_id)
+    return projects.view(p["id"])
+
+
+@router.put("/{pid}/scenes/{j}/actor-from-library")
+def set_scene_library_actor(j: int, body: SceneActorIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
+    """One of the person's actors plays this scene (or, with every, every scene). Free."""
+    actors.use_for_scene(p["id"], user["id"], j, body.actor_id, body.every)
     return projects.view(p["id"])
 
 

@@ -458,15 +458,16 @@ def make_scene_image(pid: str, j: int) -> list[str]:
         costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, None, images=want)
         return [str(o.relative_to(d)) for o in outs]
     refs = []
-    if p["actor"]["image"]:
-        refs.append(_fal_url(pid, p["actor"]["image"]))
+    face = (scene.get("cast") or {}).get("image") or p["actor"]["image"]     # this scene's actor, else the ad's
+    if face:
+        refs.append(_fal_url(pid, face))
     refs += [_fal_url(pid, ph) for ph in p["photos"][:3]]
     if not refs:
         raise AppError("photos_first")
     place = follow or chosen_place or _place_reference(p, j)  # else every scene in the same street as the first one
     if place:
         refs.append(_fal_url(pid, place))
-    prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]), has_place=bool(place),
+    prompt = prompts.scene_image(scene, has_actor=bool(face), has_place=bool(place),
                                  sheet=prompts.sheet_text(p["script"], here.get("description", "")), follows=bool(follow),
                                  in_place=bool(chosen_place) and not follow)
     slot = f"scene{j}_image"

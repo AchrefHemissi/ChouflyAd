@@ -71,19 +71,25 @@ def place_of(scene: dict) -> int:
     return k if isinstance(k, int) and k >= 0 else 0
 
 
+def actor_of(scene: dict) -> int | None:
+    """Who plays a scene: a library actor picked for this scene only, or None for the ad's actor."""
+    return (scene.get("cast") or {}).get("from_actor")
+
+
 def shares_anchor(scenes: list[dict], j: int) -> bool:
     """A talking scene with no picture of its own, in the same place as the anchor scene, shows the actor
     exactly as there: same pose, place and clothes, so the cuts between talking scenes feel like one take."""
     s = scenes[j]
     a = anchor(scenes)
     return (s.get("type") == "talking" and j != a and not (s.get("image_prompt") or "").strip()
-            and place_of(s) == place_of(scenes[a]))
+            and place_of(s) == place_of(scenes[a]) and actor_of(s) == actor_of(scenes[a]))
 
 
 def follows_talking(scenes: list[dict], j: int) -> bool:
     """A product shot right after a talking scene: its picture continues from that scene's last frame."""
     return (config.CHAIN_PRODUCT_SHOTS and 0 < j < len(scenes) and scenes[j].get("type") == "broll"
-            and scenes[j - 1].get("type") == "talking" and place_of(scenes[j]) == place_of(scenes[j - 1]))
+            and scenes[j - 1].get("type") == "talking" and place_of(scenes[j]) == place_of(scenes[j - 1])
+            and actor_of(scenes[j]) == actor_of(scenes[j - 1]))
 
 
 def waits_for_clip(scenes: list[dict], j: int) -> bool:
