@@ -1,11 +1,10 @@
-"""Writes the Derja ad script + shot list with Claude."""
-import base64
+"""Writes the Derja ad script + shot list with the text AI (OpenRouter), and cuts the person's own text."""
 import json
 import re
-from pathlib import Path
+from pathlib import Path  # noqa: F401  (photos are paths)
 
 from ..infrastructure import config
-from . import costs
+from . import costs, llm
 from .errors import AppError, provider_error
 
 SYSTEM = """You write short video ads for Tunisian e-commerce brands, in authentic Tunisian Derja.
@@ -63,15 +62,6 @@ MOCK_SCRIPT = {
 }
 
 
-def _image_block(path: Path) -> dict | None:
-    ext = path.suffix.lower()
-    media = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}.get(ext)
-    if not media or path.stat().st_size > 4_500_000:
-        return None
-    return {"type": "image", "source": {"type": "base64", "media_type": media,
-                                         "data": base64.b64encode(path.read_bytes()).decode()}}
-
-
 def validate(script: dict) -> dict:
     lines = script.get("lines") or []
     scenes = script.get("scenes") or []
@@ -96,32 +86,20 @@ def validate(script: dict) -> dict:
 
 def write_script(brand: str, info: str, photos: list[Path], pid: str) -> dict:
     if config.MOCK_MODE:
-        costs.anthropic_call(pid, "script", {"input_tokens": 8000, "output_tokens": 1500})   # what it would cost
+        costs.llm_call(pid, "script", {"prompt_tokens": 8000, "completion_tokens": 1500})   # what it would cost
         return json.loads(json.dumps(MOCK_SCRIPT))
-    if not config.ANTHROPIC_API_KEY:
-        raise AppError("missing_key", service="Claude", key="ANTHROPIC_API_KEY")
-    import anthropic
-
-    client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
-    content = [b for b in (_image_block(p) for p in photos[:4]) if b]
-    content.append({"type": "text", "text": (
-        f"Brand: {brand}\n\nSeller's description of the products, prices and offer "
-        f"(may be in Arabizi / Derja / French):\n{info}\n\n"
-        "The attached images are the product photos. Write the ad.")})
-    try:
-        msg = client.messages.create(model=config.CLAUDE_MODEL, max_tokens=4000, system=SYSTEM,
-                                     messages=[{"role": "user", "content": content}])
-    except anthropic.AnthropicError as e:
-        raise provider_error("anthropic", exc=e) from e
-    costs.anthropic_call(pid, "script", msg.usage.model_dump(), msg.id)   # the tokens Claude reports
-    text = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
-    m = re.search(r"\{.*\}", text, re.S)
+    text = (f"Brand: {brand}\n\nSeller's description of the products, prices and offer "
+            f"(may be in Arabizi / Derja / French):\n{info}\n\n"
+            "The attached images are the product photos. Write the ad.")
+    answer, usage, rid = llm.chat(SYSTEM, text, photos[:4])
+    costs.llm_call(pid, "script", usage, rid)
+    m = re.search(r"\{.*\}", answer, re.S)
     if not m:
-        raise provider_error("anthropic", text=f"no JSON in answer: {text[:300]}")
+        raise provider_error("openrouter", text=f"no JSON in answer: {answer[:300]}")
     try:
         return validate(json.loads(m.group(0)))
     except (ValueError, AppError) as e:   # bad JSON, or a script that breaks the rules
-        raise provider_error("anthropic", text=f"unusable script ({e}): {m.group(0)[:300]}") from e
+        raise provider_error("openrouter", text=f"unusable script ({e}): {m.group(0)[:300]}") from e
 
 
 # ---------------------------------------------------------------- your own text, cut into scenes

@@ -59,7 +59,7 @@ class UsageEvent(Base):
     ad_id: Mapped[str] = mapped_column(String(40), index=True)          # no foreign key: kept after the ad is deleted
     ad_name: Mapped[str] = mapped_column(String(120), default="")
     step: Mapped[str] = mapped_column(String(60))                       # "scene clip 2", "voice line 1"…
-    provider: Mapped[str] = mapped_column(String(20))                   # fal, elevenlabs, anthropic
+    provider: Mapped[str] = mapped_column(String(20))                   # fal, elevenlabs, openrouter
     model: Mapped[str] = mapped_column(String(120), default="")
     request_id: Mapped[str | None] = mapped_column(String(80), nullable=True, index=True)  # the provider's id
     quantity: Mapped[float] = mapped_column(Float)                      # units the provider bills

@@ -16,7 +16,7 @@ import logging
 import re
 
 from ..infrastructure import config
-from . import costs, prompts, script_writer
+from . import costs, llm, prompts, script_writer
 from .errors import AppError, provider_error
 
 log = logging.getLogger("choufly.scenario")
@@ -192,29 +192,17 @@ def plan(text: str, brand: str = "", info: str = "", photos=None, pid: str = "")
     if not ws:
         raise AppError("script_empty")
     if config.MOCK_MODE:
-        costs.anthropic_call(pid, "plan", {"input_tokens": 3000, "output_tokens": 1200})   # what it would cost
+        costs.llm_call(pid, "plan", {"prompt_tokens": 3000, "completion_tokens": 1200})   # what it would cost
         return to_script(ws, _mock_blocks(ws))
-    if not config.ANTHROPIC_API_KEY:
-        raise AppError("missing_key", service="Claude", key="ANTHROPIC_API_KEY")
-    import anthropic
-
-    content = [b for b in (script_writer._image_block(p) for p in (photos or [])[:3]) if b]
-    content.append({"type": "text", "text": (
-        f"Brand: {brand}\nWhat the seller says about the products (context only, may be empty):\n{info}\n\n"
-        f"The attached images are the products.\n\nThe ad's voice text, numbered:\n{numbered(ws)}")})
-    client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
-    try:
-        msg = client.messages.create(model=config.CLAUDE_MODEL, max_tokens=4000, system=SYSTEM,
-                                     messages=[{"role": "user", "content": content}])
-    except anthropic.AnthropicError as e:
-        raise provider_error("anthropic", exc=e) from e
-    costs.anthropic_call(pid, "plan", msg.usage.model_dump(), msg.id)
-    answer = "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")
+    text_in = (f"Brand: {brand}\nWhat the seller says about the products (context only, may be empty):\n{info}\n\n"
+               f"The attached images are the products.\n\nThe ad's voice text, numbered:\n{numbered(ws)}")
+    answer, usage, rid = llm.chat(SYSTEM, text_in, list(photos or [])[:3])
+    costs.llm_call(pid, "plan", usage, rid)
     m = re.search(r"\{.*\}", answer, re.S)
     try:
         blocks = json.loads(m.group(0))["blocks"] if m else None
     except (ValueError, KeyError, TypeError):
         blocks = None
     if not blocks:
-        raise provider_error("anthropic", text=f"unusable plan: {answer[:300]}")
+        raise provider_error("openrouter", text=f"unusable plan: {answer[:300]}")
     return to_script(ws, blocks)

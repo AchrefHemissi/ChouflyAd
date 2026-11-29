@@ -105,16 +105,18 @@ def elevenlabs_call(pid: str, step: str, audio_seconds: float, credits: float | 
                    request_id, {**detail, "price_source": "audio-length"})
 
 
-def anthropic_call(pid: str, step: str, usage: dict, request_id: str | None = None) -> dict:
-    """A finished Claude call, from the token counts Claude returned."""
-    pin, pout = config.CLAUDE_USD_PER_MTOK_IN / 1e6, config.CLAUDE_USD_PER_MTOK_OUT / 1e6
-    tin, tout = usage.get("input_tokens", 0) or 0, usage.get("output_tokens", 0) or 0
-    cwrite, cread = usage.get("cache_creation_input_tokens", 0) or 0, usage.get("cache_read_input_tokens", 0) or 0
-    cost = tin * pin + tout * pout + cwrite * pin * 1.25 + cread * pin * 0.1
-    qty = tin + tout + cwrite + cread
-    return _record(pid, step, "anthropic", config.CLAUDE_MODEL, qty, "token", cost / qty if qty else 0.0,
-                   request_id, {"input_tokens": tin, "output_tokens": tout, "cache_write": cwrite, "cache_read": cread},
-                   cost=cost)
+def llm_call(pid: str, step: str, usage: dict, request_id: str | None = None) -> dict:
+    """A finished text-AI call (OpenRouter): the cost OpenRouter reports, else the tokens at our set price."""
+    tin = usage.get("prompt_tokens", usage.get("input_tokens", 0)) or 0
+    tout = usage.get("completion_tokens", usage.get("output_tokens", 0)) or 0
+    qty = tin + tout
+    cost = usage.get("cost")
+    source = "openrouter"
+    if not isinstance(cost, (int, float)):
+        cost = tin * config.LLM_USD_PER_MTOK_IN / 1e6 + tout * config.LLM_USD_PER_MTOK_OUT / 1e6
+        source = "tokens"
+    return _record(pid, step, "openrouter", config.LLM_MODEL, qty, "token", cost / qty if qty else 0.0,
+                   request_id, {"input_tokens": tin, "output_tokens": tout, "price_source": source}, cost=cost)
 
 
 # ---------------------------------------------------------------- reading

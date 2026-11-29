@@ -50,14 +50,17 @@ MOCK_MODE = os.getenv("MOCK_MODE", "1") == "1"
 SCRIPT_AI = os.getenv("SCRIPT_AI", "0") == "1"
 
 # --- API keys -------------------------------------------------------------
-ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+# The text AI (scenario planning) goes through OpenRouter: one key, any model -> https://openrouter.ai/keys
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
 ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
 FAL_KEY = os.getenv("FAL_KEY", "")
 if FAL_KEY:
     os.environ["FAL_KEY"] = FAL_KEY  # fal_client reads it from the environment
 
-# --- Script writer (Claude) ----------------------------------------------
-CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
+# --- Text AI (scenario planning, script writing) via OpenRouter ---------
+# Any model OpenRouter lists, e.g. anthropic/claude-sonnet-5, google/gemini-2.5-pro, openai/gpt-5.
+# It must read images (the product photos are sent with the text).
+LLM_MODEL = os.getenv("LLM_MODEL", "anthropic/claude-sonnet-5")
 
 # --- Voice (ElevenLabs speech-to-speech) ----------------------------------
 ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "")
@@ -108,9 +111,10 @@ FAL_PRICE_TTL = 6 * 3600          # ask fal for its prices again after 6 hours
 # ElevenLabs has no price API: its published Voice Changer rate, the same on every plan.
 ELEVENLABS_USD_PER_MIN = float(os.getenv("ELEVENLABS_USD_PER_MIN", "0.12"))
 ELEVENLABS_CREDITS_PER_MIN = float(os.getenv("ELEVENLABS_CREDITS_PER_MIN", "1000"))
-# Anthropic's published price for CLAUDE_MODEL, per million tokens.
-CLAUDE_USD_PER_MTOK_IN = float(os.getenv("CLAUDE_USD_PER_MTOK_IN", "2"))
-CLAUDE_USD_PER_MTOK_OUT = float(os.getenv("CLAUDE_USD_PER_MTOK_OUT", "10"))
+# The text AI's price per million tokens: used only if OpenRouter doesn't say what a call cost
+# (it normally does), and for the estimate in test mode.
+LLM_USD_PER_MTOK_IN = float(os.getenv("LLM_USD_PER_MTOK_IN", "2"))
+LLM_USD_PER_MTOK_OUT = float(os.getenv("LLM_USD_PER_MTOK_OUT", "10"))
 # Dinars: the BCT rate, plus what your bank adds when it pays the providers in dollars.
 USD_TO_TND = float(os.getenv("USD_TO_TND", "3.05"))
 BANK_FEE_PCT = float(os.getenv("BANK_FEE_PCT", "3"))

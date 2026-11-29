@@ -83,11 +83,17 @@ def test_elevenlabs_uses_the_credits_it_reports(client, user, live):
     assert by_length["unit"] == "second" and by_length["cost_usd"] == pytest.approx(3 * 0.12 / 60)
 
 
-def test_claude_cost_comes_from_its_token_counts(client, user, live):
+def test_text_ai_cost_is_what_openrouter_reports(client, user, live):
     ad = new_ad(client)
-    row = costs.anthropic_call(ad["id"], "script", {"input_tokens": 8000, "output_tokens": 1500}, "msg_1")
+    row = costs.llm_call(ad["id"], "plan", {"prompt_tokens": 8000, "completion_tokens": 1500, "cost": 0.031}, "gen-1")
+    assert row["cost_usd"] == pytest.approx(0.031) and row["provider"] == "openrouter"
+    assert row["detail"]["input_tokens"] == 8000 and row["request_id"] == "gen-1"
+
+
+def test_text_ai_cost_falls_back_to_the_token_price(client, user, live):
+    ad = new_ad(client)
+    row = costs.llm_call(ad["id"], "plan", {"prompt_tokens": 8000, "completion_tokens": 1500})
     assert row["cost_usd"] == pytest.approx(8000 * 2e-6 + 1500 * 10e-6)
-    assert row["detail"]["input_tokens"] == 8000 and row["request_id"] == "msg_1"
 
 
 def test_test_mode_records_but_charges_nothing(client, user, admin):

@@ -5,7 +5,7 @@ Video ads in Tunisian Derja for e-commerce sellers. *Chouf* = look.
 Makes a 9:16 video ad in Tunisian Derja from product photos:
 
 1. **Products**: upload photos and the seller's text (Arabizi / Derja / French is fine)
-2. **Script**: write the Derja lines yourself (**J'écris moi-même**), or let Claude write the script + shot list, and correct it
+2. **Script**: paste your Derja text and press *Let's plan the scenes*: the text AI (through OpenRouter) cuts it into scenes; adjust them
 3. **Voice**: you record each line in the browser, and ElevenLabs turns it into a pro voice **keeping your Tunisian accent**
 4. **Actor**: one AI person used in every scene
 5. **Scenes**: image of each scene (actor + the real product), then a lip-synced talking clip or a b-roll clip
@@ -61,7 +61,7 @@ Get the keys and put them in `.env`:
 
 | Key | Where | Used for |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | console.anthropic.com | Derja script (**optional**: not needed if you write your own script) |
+| `OPENROUTER_API_KEY` | openrouter.ai → Keys (add credit) | Planning the scenes from your text. Pick the model with `LLM_MODEL` (default `anthropic/claude-sonnet-5`) |
 | `ELEVENLABS_API_KEY` | elevenlabs.io → Profile → API keys (**Starter plan or higher**: the free plan is not licensed for ads) | Voice |
 | `ELEVENLABS_VOICE_ID` | optional, you can pick the voice in the app | Default voice |
 | `FAL_KEY` | fal.ai → Dashboard → Keys (add credit) | Images, lip sync, b-roll |
@@ -184,7 +184,7 @@ cost = units the provider billed  ×  its price per unit
 |---|---|---|
 | fal.ai (images, talking clips, product shots) | images returned, or seconds of video **measured from the returned file** | read live from fal's pricing API (refreshed every 6 h; a change is logged) |
 | ElevenLabs (voice) | the credits ElevenLabs reports in its answer, else the seconds of audio sent | `ELEVENLABS_USD_PER_MIN` (its published rate, the same on every plan) |
-| Claude (script, off for now) | the tokens Claude reports in its answer | `CLAUDE_USD_PER_MTOK_IN` / `_OUT` |
+| OpenRouter (scene planning) | the cost OpenRouter reports in its answer (else its tokens) | `LLM_USD_PER_MTOK_IN` / `_OUT`, only as a fallback |
 
 - **Confirmed by fal:** every hour, the server compares its fal lines with fal's own billing records (same request id)
   and keeps fal's exact figure. Lines show *measured*, then *confirmed*. Run it by hand with `python -m app.cli confirm-costs`.
@@ -249,7 +249,7 @@ The UI turns the code into a sentence in the person's language (`err_<code>` in 
   `service_busy`), with the ref. Content a provider refused becomes `request_refused`. No provider names, and no costs
   (`for_client()` in `services/errors.py`). **Admins** (`ADMIN_EMAILS`) see the real code everywhere, and problems only we
   can fix show as a **red alert on /admin** (kept in memory for 24 h; the logs keep everything).
-- **Provider failures** (fal.ai, ElevenLabs, Claude) go through `provider_error()`. "No credit" is only recognised from
+- **Provider failures** (fal.ai, ElevenLabs, OpenRouter) go through `provider_error()`. "No credit" is only recognised from
   clear statements (HTTP 402, "exhausted balance", "insufficient balance"…), never from a stray word. It recognises no credit, a bad key, too many requests, a refused request and the service being down. It logs the provider's raw answer and returns a clean code.
 - **Bugs** become `unexpected`, with a `ref`.
 
@@ -347,7 +347,9 @@ app/
     accounts.py          sign-up, log-in, consent, export zip, delete account
     projects.py          an ad's life cycle and progress rules (script, photos, recordings, costs, recovery)
     jobs.py              runs the slow steps in background threads
-    script_writer.py     Claude: Derja script + shot list
+    scenario.py          the text AI plans the person's text into scenes (borders, type, label, direction)
+    llm.py               the text AI, through OpenRouter (any model)
+    script_writer.py     the free cutter, and the old 'AI writes the script' option
     generators.py        ElevenLabs voice, fal.ai images / lip sync / b-roll (or test-mode fakes)
     assemble.py          FFmpeg: final 9:16 video
     media.py             FFmpeg helpers, placeholder media
