@@ -933,7 +933,7 @@ main.ad.studio-on .steps{margin:4px 0 14px}
 .board-status{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;padding:5px 12px;border-radius:999px;border:1px dashed var(--line-strong);color:var(--muted)}
 .board-status.ok{border-style:solid;border-color:var(--acc-line);color:var(--ink)}
 .tl-ok{color:var(--acc);font-size:13px;font-weight:600}
-.tl-empty{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3;max-height:2.6em}
+.tlbar .tl-seg .tl-empty{-webkit-line-clamp:2;inset:32px 0 auto 0;height:auto;padding:0 10px;line-height:1.3}
 .prompt.lean{padding-top:16px}
 .tl-times[hidden]{display:flex;visibility:hidden}
 .scene-who:not(:has(img)){display:block}
@@ -968,3 +968,17 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 .p-links{gap:8px}
 .icon-btn.tool svg{width:18px;height:18px}
 .vr-ico svg{width:16px;height:16px}
+
+/* ---------------------------------------------------------------- the ad's actions in the top bar */
+@media (min-width:901px){
+  #barMid.with-ad{display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,380px) minmax(0,1fr);gap:12px}
+  #barMid.with-ad > #backHome{grid-column:1;justify-self:start}
+  #barMid.with-ad > .ad-name{grid-column:2;width:100%}
+  #barMid.with-ad > .adbar{grid-column:3;justify-self:end}
+}
+#barMid .adbar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:0;margin:0;border:0;min-width:0}
+#barMid .adbar:empty{display:none}
+#barMid .adbar .phase .pt{display:none}
+#barMid .adbar .muted{white-space:nowrap;font-size:13px}
+@media (max-width:900px){#barMid .adbar{flex-wrap:wrap}}
+.tl-play svg{width:20px;height:20px}

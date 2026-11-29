@@ -88,7 +88,7 @@ function confirmBox(title, text, okLabel) {
 
 // ------------------------------------------------------------------ language
 function onLangChange() {
-  if (P) { $("#main").dataset.pid = ""; $("#barMid").innerHTML = ""; }
+  if (P) { $("#main").dataset.pid = ""; $("#barMid").innerHTML = ""; $("#barMid").classList.remove("with-ad"); }
   applyLayout(); drawSide(); syncLangPick();
   route(true);
 }
@@ -217,7 +217,7 @@ function ensureVoiceConsent() {
 const LOCALE = () => ({ ar: "ar-TN", en: "en-GB", fr: "fr-FR" })[LANG];
 
 function renderSettings() {
-  $("#barMid").innerHTML = "";
+  $("#barMid").innerHTML = ""; $("#barMid").classList.remove("with-ad");
   const m = $("#main");
   m.className = "settings"; m.dataset.pid = "";
   const row = (title, sub, right) => `<div class="set-row"><div class="set-label"><h3>${title}</h3>${sub ? `<p>${sub}</p>` : ""}</div><div class="set-ctl">${right}</div></div>`;
@@ -483,7 +483,7 @@ async function libFinish(kind, id) {
 let libTimer = null, libMode = "describe";
 function renderLibrary(kind, sub) {
   clearTimeout(libTimer);
-  $("#barMid").innerHTML = "";
+  $("#barMid").innerHTML = ""; $("#barMid").classList.remove("with-ad");
   const m = $("#main"); m.dataset.pid = ""; m.dataset.step = "";
   if (!sub) return libList(kind);
   m.className = "ad lib-page";
@@ -696,7 +696,7 @@ async function brandForm(id) {
 
 // ------------------------------------------------------------------ home
 async function renderHome() {
-  $("#barMid").innerHTML = "";
+  $("#barMid").innerHTML = ""; $("#barMid").classList.remove("with-ad");
   const m = $("#main");
   m.className = "home"; m.dataset.pid = "";
   m.innerHTML = `<section class="hero">
@@ -802,7 +802,7 @@ async function openAd(id, n) {
   step = n ?? last;
   if (step < 0 || step > LAST_STEP || !reachable(step)) step = last;
   if (location.hash !== `#${P.id}/${step + 1}`) history.replaceState(null, "", `#${P.id}/${step + 1}`);
-  $("#main").dataset.pid = ""; $("#barMid").innerHTML = "";
+  $("#main").dataset.pid = ""; $("#barMid").innerHTML = ""; $("#barMid").classList.remove("with-ad");
   renderAd(); poll(); refreshSide();
 }
 
@@ -834,7 +834,8 @@ function renderAd(fromPoll = false) {
   if (!$("#adName")) {
     $("#barMid").innerHTML = `<button class="pill ghost sm" id="backHome">${t("my_ads")}</button>
       <input id="adName" class="ad-name" aria-label="${t("ad_name")}">
-`;
+      <div class="adbar" id="adbar" role="toolbar" aria-label="${t("whole_ad")}"></div>`;
+    $("#barMid").classList.add("with-ad");
     $("#backHome").onclick = goHome;
     $("#adName").onchange = quiet(async (e) => { P = await putJSON(`/api/projects/${P.id}`, { name: e.target.value }); toast(t("name_saved")); });
   }
@@ -842,6 +843,7 @@ function renderAd(fromPoll = false) {
 
   const studio = inStudio();
   m.classList.toggle("studio-on", studio);
+  if (!studio && $("#adbar")) $("#adbar").innerHTML = "";     // the ad's actions are for the studio tools
   if (m.dataset.pid !== P.id || m.dataset.step !== String(step) || m.dataset.studio !== String(studio)) {
     if (recorder) recorder.stop();
     m.dataset.pid = P.id; m.dataset.step = String(step); m.dataset.studio = String(studio);
@@ -850,7 +852,7 @@ function renderAd(fromPoll = false) {
         <section class="stage" id="stage" aria-live="polite"></section>
         <aside class="insp" id="card"><div class="insp-head"><h1>${t("title_" + STEP_KEYS[step])}</h1><p>${t("intro_" + STEP_KEYS[step])}</p></div>
           <div class="insp-body" id="body"></div><div class="insp-foot card-foot" id="foot"></div></aside>
-        <div class="tlbar" id="tlbar"><div class="adbar" id="adbar"></div><div id="tlwrap"></div></div>
+        <div class="tlbar" id="tlbar"><div id="tlwrap"></div></div>
       </div>`;
     } else m.innerHTML = `<nav class="steps" id="steps" aria-label="${t("steps")}"></nav>
       <section class="card tint-${STEP_TINT[step]}" id="card">
@@ -879,7 +881,7 @@ function renderAd(fromPoll = false) {
 // In the studio the right panel only shows the chosen scene. What concerns the whole ad (a new script, the
 // voice, recording in one take, the actor, the places, "create all") sits in a bar above the timeline;
 // the bigger choices open in a window from there.
-const adbar = (html) => { const b = $("#adbar"); if (b) b.innerHTML = `<span class="adbar-l">${t("whole_ad")}</span>${html}`; return !!b; };
+const adbar = (html) => { const b = $("#adbar"); if (b) b.innerHTML = html; return !!b; };
 let SHEET = null;
 function openSheet(title, draw, wide = true) {
   const d = $("#sheet");
@@ -1285,7 +1287,7 @@ function renderScript() {
   const sheetFields = `<label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></label>
         ${["wardrobe", "place", "light"].map((k) => `<label>${t("sheet_" + k)}<textarea data-sheet="${k}" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc((draft.sheet || {})[k] || "")}</textarea></label>`).join("")}
         <label>${t("sheet_ambience")}<select data-sheet="ambience">${["", "street", "market", "shop", "cafe", "gym", "home", "beach", "none"].map((v) => `<option value="${v}" ${((draft.sheet || {}).ambience || "") === v ? "selected" : ""}>${v || t("shot_auto")}</option>`).join("")}</select></label>`;
-  if (studioOn) adbar(`${newBtn}${admin ? `<button class="pill ghost sm" id="sheetBtn">${t("sheet_title")}</button>` : ""}<span class="adbar-hint muted">${t("drag_hint")}</span>${totalTxt}`);
+  if (studioOn) adbar(`${newBtn}${admin ? `<button class="pill ghost sm" id="sheetBtn">${t("sheet_title")}</button>` : ""}${totalTxt}`);
   $("#body").innerHTML = studioOn ? `<div class="scene-list">${card(cards[cur], cur)}</div>`
     : has ? `
       <div class="new-script">${newBtn}</div>
@@ -1795,7 +1797,7 @@ function renderScenes() {
     </div>
 `;
   const studioOn = inStudio();
-  if (studioOn) adbar(`${phasesHTML}<span class="adbar-hint muted">${phase === 1 ? t("check_product") : t("clips_slow")}</span>`);
+  if (studioOn) adbar(phasesHTML);
   $("#body").innerHTML = studioOn ? pipeline(cur) : `${phasesHTML}
     <p class="muted">${phase === 1 ? t("check_product") : t("clips_slow")}</p>
     ${inStudio() ? "" : `<div class="tlbar" id="tlbar"><div id="tlwrap"></div></div>`}
