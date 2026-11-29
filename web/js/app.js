@@ -356,7 +356,7 @@ function openViewer(items, at = 0) {
 // Each actor and place shows its name and a few tags ("Amine · man · about 30"), can be filtered, and opens
 // full size. The same pieces build the Actors and Places steps and the My actors / My places pages.
 const castDate = (x) => x.created ? new Date(x.created * 1000).toLocaleDateString(LOCALE(), { day: "numeric", month: "short", year: "numeric" }) : "";
-const castName = (x, kind) => x.name || `${t(kind === "places" ? "cast_place_default" : "cast_actor_default")}${castDate(x) ? " · " + castDate(x) : ""}`;
+const castName = (x, kind) => x.name || t(kind === "places" ? "cast_place_default" : "cast_actor_default", { d: castDate(x) }).trim();
 const castTags = (x, kind) => (kind === "actors" && x.gender ? [t("cast_" + x.gender)] : []);
 const castImg = (x, kind) => `/api/${kind}/${x.id}/image`;
 const CHECK = `<span class="cast-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>`;
@@ -480,7 +480,7 @@ function renderLibrary(kind, sub) {
   m.className = "ad lib-page";
   const editing = kind === "brands" && sub !== "new";
   m.innerHTML = `<section class="card tint-${LIB_TINT[kind]}">
-      <div class="card-head"><span class="kicker">${t("my_" + kind)}</span>
+      <div class="card-head">
         <h1>${t(editing ? "libp_edit_brand" : "libp_new_" + LIB_ONE[kind])}</h1><p>${t("libp_new_" + LIB_ONE[kind] + "_sub")}</p></div>
       <div class="card-body" id="libBody"><span class="muted">${t("loading")}</span></div>
       <div class="card-foot" id="libFoot"></div></section>`;
@@ -500,7 +500,7 @@ async function libList(kind) {
   m.className = "home";
   m.innerHTML = `<section class="hero">
       <h1>${t("my_" + kind)}</h1><p>${t("libp_" + kind + "_sub")}</p>
-      <div class="hero-actions"><button class="pill dark" id="libNew"><span class="dot"></span>${t("libp_new_" + LIB_ONE[kind])}</button></div>
+      <div class="hero-actions"><button class="pill dark" id="libNew">${t("libp_new_" + LIB_ONE[kind])}</button></div>
     </section>
     <section class="ads"><h2>${t("libp_yours_" + kind)}</h2><div class="ad-grid" id="libGrid"></div></section>`;
   $("#libNew").onclick = () => { try { sessionStorage.removeItem("libReturn"); } catch (_) {} location.hash = `${kind}/new`; };
@@ -693,7 +693,7 @@ async function renderHome() {
   m.innerHTML = `<section class="hero">
       <h1>${t("home_title")}</h1>
       <p>${t("home_sub")}</p>
-      <div class="hero-actions"><button class="pill dark" id="newAd"><span class="dot"></span>${t("new_ad")}</button></div>
+      <div class="hero-actions"><button class="pill dark" id="newAd">+ ${t("new_ad")}</button></div>
     </section>
     <section class="ads"><h2>${t("your_ads")}</h2><div class="ad-grid" id="adGrid"></div></section>`;
   $("#newAd").onclick = quiet(newAd);
@@ -717,7 +717,7 @@ async function renderHome() {
       ${ready ? `<span class="reel-play" aria-hidden="true">${PLAY}</span><button class="reel-btn reel-snd" data-snd aria-label="${t("sound_on")}">${SPK(false)}</button>` : ""}
       <button class="reel-btn reel-del" data-del="${a.id}" data-name="${esc(a.name)}" title="${t("delete_ad")}" aria-label="${t("delete_ad")}">✕</button>
       <div class="reel-foot"><h3>${esc(a.name)}</h3>
-        <p>${esc(a.brand || "")}${a.brand ? " · " : ""}${new Date(a.created * 1000).toLocaleDateString(LOCALE())}</p>
+        ${a.brand ? `<p>${esc(a.brand)}</p>` : ""}<p class="reel-date">${new Date(a.created * 1000).toLocaleDateString(LOCALE())}</p>
         ${ready ? "" : `<div class="reel-steps" title="${n}/${a.done.length}">${a.done.map((d) => `<i class="${d ? "on" : ""}"></i>`).join("")}</div>`}</div>
     </article>`;
   }).join("") : `<div class="empty">${t("no_ads")}</div>`;
@@ -725,7 +725,7 @@ async function renderHome() {
   $$(".reel").forEach((c) => {
     const v = c.querySelector("video");
     if (v) {
-      v.onloadedmetadata = () => { const s = Math.round(v.duration || 0); const tm = c.querySelector(".reel-time"); if (tm && s) tm.textContent = ` · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+      v.onloadedmetadata = () => { const s = Math.round(v.duration || 0); const tm = c.querySelector(".reel-time"); if (tm && s) tm.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
       v.onplaying = () => c.classList.add("playing"); v.onpause = () => c.classList.remove("playing");
     }
     const snd = c.querySelector("[data-snd]");
@@ -835,7 +835,7 @@ function renderAd(fromPoll = false) {
     m.dataset.pid = P.id; m.dataset.step = String(step);
     m.innerHTML = `<nav class="steps" id="steps" aria-label="${t("steps")}"></nav>
       <section class="card tint-${STEP_TINT[step]}" id="card">
-        <div class="card-head"><span class="kicker">${t("step_of", { n: step + 1 })}</span>
+        <div class="card-head">
           <h1>${t("title_" + STEP_KEYS[step])}</h1><p>${t("intro_" + STEP_KEYS[step])}</p></div>
         <div class="card-body" id="body"></div>
         <div class="card-foot" id="foot"></div>
@@ -1011,7 +1011,7 @@ function renderScript() {
     </div>`;
   };
   $("#body").innerHTML = has ? `
-      <div class="new-script"><button class="pill ghost sm" id="newScript">✎ ${t("new_script")}</button></div>
+      <div class="new-script"><button class="pill ghost sm" id="newScript">${t("new_script")}</button></div>
       <div class="scene-list">${cards.map(card).join("")}</div>
       <div class="row add-row"><button class="pill ghost sm" data-add="talking">+ ${t("add_talking")}</button>
         <button class="pill ghost sm" data-add="broll">+ ${t("add_broll")}</button>
@@ -1133,7 +1133,7 @@ async function renderVoice() {
         ${i > 0 && (L[i - 1].converted || L[i - 1].recording) ? `<button class="link prev-end" data-prev="${i - 1}">▶ ${t("hear_prev")}</button>` : ""}
         <span class="spacer"></span>
         ${l.recording ? `<div class="take"><small>${t("your_rec")}</small><audio controls preload="none" src="${file(l.recording)}"></audio></div>` : ""}
-        ${l.converted ? `<div class="take"><small>${t("ai_voice")} · ${l.duration.toFixed(1)} s</small><audio controls preload="none" src="${file(l.converted)}"></audio></div>` : ""}
+        ${l.converted ? `<div class="take"><small>${t("ai_voice")} <span class="dim">${l.duration.toFixed(1)} s</span></small><audio controls preload="none" src="${file(l.converted)}"></audio></div>` : ""}
       </div>
       <div class="p-links"><label class="link file-link">${t("upload_audio")}<input type="file" accept="audio/*" data-up-audio="${i}"></label>
         ${l.recording && l.st !== "running" && l.converted ? `<button class="link" data-conv="${i}">${t("convert_again")}</button>` : ""}</div>
@@ -1243,7 +1243,7 @@ async function toggleRecord(i) {
   $$("[data-prompt]").forEach((p) => p.classList.toggle("is-rec", p.dataset.prompt === String(i)));
   $$("[data-rec]").forEach((b) => { const on = b.dataset.rec === String(i); b.classList.toggle("on", on); b.disabled = !on; b.setAttribute("aria-label", on ? t("stop") : t("record")); });
   const lab = $(`[data-timer='${i}']`); lab.classList.add("timer");
-  const tick = () => { const s = Math.floor((Date.now() - recStart) / 1000); lab.textContent = `${t("stop")} · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+  const tick = () => { const s = Math.floor((Date.now() - recStart) / 1000); lab.textContent = `${t("stop")}  ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
   tick(); recTick = setInterval(tick, 250);
 }
 // The one-take card's status: what all the lines say together.
@@ -1280,8 +1280,8 @@ async function renderActor() {
     const gone = a.image && !cur ? [{ id: 0, src: file(a.image) }] : [];
     $("#body").innerHTML = `
       ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}
-      <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("cast_who")}</h3>${ch.html}</div>
-        <div class="cast-grid">${newCard(t("libp_new_actor"), "newItem")}${gone.map((x) => castCard(x, "actors", { bare: true, sel: true, attrs: `data-use="0"` })).join("")}${list.filter(ch.keep).map((x) => castCard(x, "actors", { bare: true, sel: x.id === a.from_actor, attrs: `data-use="${x.id}"` })).join("")}</div></section>`;
+      <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("cast_who")}</h3>${ch.html}<button class="pill ghost sm" id="newItem">+ ${t("libp_new_actor")}</button></div>
+        <div class="cast-grid">${gone.map((x) => castCard(x, "actors", { bare: true, sel: true, attrs: `data-use="0"` })).join("")}${list.filter(ch.keep).map((x) => castCard(x, "actors", { bare: true, sel: x.id === a.from_actor, attrs: `data-use="${x.id}"` })).join("")}</div></section>`;
     ch.wire();
     $("#newItem").onclick = () => libCreateFromAd("actors");
     $$("[data-use]").forEach((b) => (b.onclick = act(async () => {
@@ -1309,8 +1309,8 @@ async function renderPlace() {
     const gone = pls.map((x, k) => [x, k]).filter(([x]) => !list.some((y) => y.id === x.from_place));
     const ch = chips("places", list, draw);
     $("#body").innerHTML = `
-      <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("pl_choose")}</h3>${ch.html}</div>
-        <div class="cast-grid">${newCard(t("libp_new_place"), "newItem")}${gone.map(([x, k]) => castCard({ id: 0, src: file(x.image) }, "places", { bare: true, sel: true, attrs: `data-rm-place="${k}"` })).join("")}${list.filter(ch.keep).map((x) => {
+      <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("pl_choose")}</h3>${ch.html}<button class="pill ghost sm" id="newItem">+ ${t("libp_new_place")}</button></div>
+        <div class="cast-grid">${gone.map(([x, k]) => castCard({ id: 0, src: file(x.image) }, "places", { bare: true, sel: true, attrs: `data-rm-place="${k}"` })).join("")}${list.filter(ch.keep).map((x) => {
           const k = inAd(x);
           return castCard(x, "places", { bare: true, sel: k >= 0, attrs: k >= 0 ? `data-rm-place="${k}"` : `data-use-place="${x.id}"` });
         }).join("")}</div></section>
@@ -1361,9 +1361,9 @@ function renderScenes() {
   $("#body").innerHTML = `
     <div class="phases">
       <div class="phase ${phase === 1 ? "now" : "done"}"><span class="pn">1</span><span class="pt">${t("phase_images")}</span>
-        <button class="pill ${phase === 1 ? "dark" : "ghost"} sm" id="allImg" ${missingImg ? "" : "disabled"}>${missingImg ? `${t("make_n_images", { n: missingImg })} · ${cr(imgCost)}` : t("all_images_done")}</button></div>
+        <button class="pill ${phase === 1 ? "dark" : "ghost"} sm" id="allImg" ${missingImg ? "" : "disabled"}>${missingImg ? `${t("make_n_images", { n: missingImg })}<span class="btn-price">${cr(imgCost)}</span>` : t("all_images_done")}</button></div>
       <div class="phase ${phase === 2 ? "now" : ""}"><span class="pn">2</span><span class="pt">${t("phase_clips")}</span>
-        <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? `${t("make_n_clips", { n: missingClip })} · ${cr(clipCost)}` : t("all_clips_done")}</button></div>
+        <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? `${t("make_n_clips", { n: missingClip })}<span class="btn-price">${cr(clipCost)}</span>` : t("all_clips_done")}</button></div>
     </div>
     <p class="muted">${phase === 1 ? t("check_product") : t("clips_slow")}</p>
     <div class="scenes">${S.map((s, j) => {
@@ -1372,7 +1372,7 @@ function renderScenes() {
       return `<article class="scene">
         <div class="sc-top"><b>${t("scene")} ${j + 1}</b><span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span>
 </div>
-        <p class="said" dir="auto">${line ? esc(line.text) : `<span class="muted">${t("no_voice")} · ${s.duration} s</span>`}</p>
+        <p class="said" dir="auto">${line ? esc(line.text) : `<span class="muted">${t("no_voice")}, ${s.duration} s</span>`}</p>
         <div class="media">
           <div class="frame">${s.image ? `<img src="${file(s.image)}" alt="${t("scene")} ${j + 1}">` : `<span>${s.st_image === "running" ? t("working") + "…" : waits(j) ? t("waits_clip", { n: j }) : t("image")}</span>`}</div>
           <div class="frame">${s.clip ? `<video src="${file(s.clip)}" controls muted playsinline preload="metadata"></video>` : `<span>${s.st_clip === "running" ? t("working") + "…" : t("clip")}</span>`}</div>
@@ -1385,9 +1385,9 @@ function renderScenes() {
         <div class="sc-acts">
           <span>${shares(j) && s.image ? `<span class="muted">${t("same_as_anchor", { n: A + 1 })}</span>` :
             `<button class="link" data-img="${j}" ${s.st_image === "running" || (j !== A && !S[A].image) ? "disabled" : ""}
-              title="${j !== A && !S[A].image ? esc(t("err_anchor_first", { n: A + 1 })) : ""}">${shares(j) ? t("use_anchor", { n: A + 1 }) : (nOpt > 1 ? t(s.image ? "redo_images_n" : "make_images_n", { n: nOpt }) : (s.image ? t("redo_image") : t("make_image"))) + " · " + cr(imgPrice(j))}</button>`}${badge(s.st_image)}</span>
+              title="${j !== A && !S[A].image ? esc(t("err_anchor_first", { n: A + 1 })) : ""}">${shares(j) ? t("use_anchor", { n: A + 1 }) : (nOpt > 1 ? t(s.image ? "redo_images_n" : "make_images_n", { n: nOpt }) : (s.image ? t("redo_image") : t("make_image"))) + `<small class="price">${cr(imgPrice(j))}</small>`}</button>`}${badge(s.st_image)}</span>
           <span><button class="link" data-clip="${j}" ${!s.image || s.st_clip === "running" || needVoice ? "disabled" : ""}
-            title="${!s.image ? t("need_image") : needVoice ? t("need_voice") : ""}">${s.clip ? t("redo_clip") : t("make_clip")} · ${cr(clipPrice(j))}</button>${badge(s.st_clip)}</span>
+            title="${!s.image ? t("need_image") : needVoice ? t("need_voice") : ""}">${s.clip ? t("redo_clip") : t("make_clip")}<small class="price">${cr(clipPrice(j))}</small></button>${badge(s.st_clip)}</span>
         </div>
         ${s.err ? `<div class="err" role="alert">${esc(errText(s.err))}</div>` : ""}</article>`;
     }).join("")}</div>`;

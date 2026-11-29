@@ -15,7 +15,7 @@
   --sand:var(--paper); --lavender:var(--paper); --peach:var(--paper); --mint:var(--paper); --sky:var(--paper); --rose:var(--paper);
   --sand-2:var(--paper); --lavender-2:var(--paper); --peach-2:var(--paper); --mint-2:var(--paper); --sky-2:var(--paper); --rose-2:var(--paper);
   --ok:#2F7D3F; --ok-bg:#E4F1E4; --bad:#B4352A; --bad-bg:#FBE8E5; --run:var(--zellige-deep); --run-bg:#E2F5F1;
-  --r-card:30px; --r-box:18px; --r-ctl:12px;
+  --r-card:16px; --r-box:12px; --r-ctl:8px; --r-btn:10px;
   --font:"Readex Pro",system-ui,"Segoe UI",Tahoma,Arial,sans-serif;
   --shadow:0 1px 2px rgba(18,20,16,.05),0 8px 30px rgba(18,20,16,.06);
   color-scheme:light;
@@ -42,7 +42,8 @@ html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *:
 html,body{margin:0}
 body{font:400 15.5px/1.55 var(--font);background:var(--canvas);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased}
 [dir=rtl] body{font-size:16.5px}
-h1,h2,h3{margin:0;font-weight:400;letter-spacing:-.02em;line-height:1.15}
+h1,h2{margin:0;font-weight:500;letter-spacing:-.025em;line-height:1.12}
+h3{margin:0;font-weight:500;letter-spacing:-.01em;line-height:1.25}
 [dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3{letter-spacing:0;line-height:1.35}
 p{margin:0}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -70,7 +71,7 @@ header,main,dialog,.toasts{position:relative;z-index:1}
 .ad-name:focus{outline:none;background:var(--paper);border-color:var(--line)}
 .cost-pill{font-size:13px;color:var(--ink-2);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:5px 12px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .lang{position:relative}
-.lang-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink-2);font:inherit;font-size:14px;cursor:pointer}
+.lang-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border:1px solid var(--line);border-radius:var(--r-btn);background:var(--paper);color:var(--ink-2);font:inherit;font-size:14px;cursor:pointer}
 .lang-btn:hover{color:var(--ink);border-color:var(--line-strong)}
 .lang-btn:focus-visible,.lang-list button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .lang-list{display:none;position:absolute;top:calc(100% + 6px);inset-inline-end:0;z-index:30;min-width:150px;padding:6px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-ctl);box-shadow:var(--shadow)}
@@ -81,7 +82,7 @@ header,main,dialog,.toasts{position:relative;z-index:1}
 .lang-list button[aria-checked=true]::after{content:"✓";margin-inline-start:10px;color:var(--muted)}
 
 /* ---------------------------------------------------------------- buttons */
-.pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:999px;border:1px solid var(--line);background:var(--paper);
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:var(--r-btn);border:1px solid var(--line);background:var(--paper);
   padding:11px 22px;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none;color:var(--ink);transition:background .15s,transform .15s}
 .pill:hover{background:var(--hover)}
 .pill:active{transform:scale(.98)}
