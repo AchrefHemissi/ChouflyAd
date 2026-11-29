@@ -779,7 +779,7 @@ function progress() {
     !!sc,
     !!sc && sc.lines.length > 0 && sc.lines.every((l) => l.converted),
     !!P.actor.image,
-    adPlaces().length > 0 || !!P.place_skip,          // optional: places picked, or "without a place"
+    adPlaces().length > 0 || ((P.script && P.script.scenes) || []).some((s) => s.image),   // required (older ads made without one stay open)
     !!sc && sc.scenes.length > 0 && sc.scenes.every((s) => s.clip),
     !!P.final.video,
   ];
@@ -788,7 +788,7 @@ function progress() {
   return { done, busy, first: done.findIndex((d) => !d) };
 }
 // a step opens once the steps before it are done; Places is optional, so it never locks the steps after it
-const reachable = (i) => progress().done.slice(0, i).every((d, k) => d || STEP_KEYS[k] === "place");
+const reachable = (i) => progress().done.slice(0, i).every(Boolean);
 
 async function openAd(id, n) {
   if (recorder) recorder.stop();
@@ -1075,18 +1075,16 @@ function renderFoot() {
   if (!$("#foot")) return;
   const { done } = progress();
   const isScript = step === 1;
-  const isPlace = STEP_KEYS[step] === "place";
-  const canNext = isScript ? !!(draft && draft.scenes.length) : isPlace ? true : done[step];
+  const canNext = isScript ? !!(draft && draft.scenes.length) : done[step];
   const last = step === LAST_STEP;
   $("#foot").innerHTML = `${step > 0 ? `<button class="pill ghost" id="prev">${t("back")}</button>` : "<span></span>"}
     <span class="foot-hint">${!canNext && !last ? t("hint_" + STEP_KEYS[step]) : ""}</span>
     ${last ? `<button class="pill ghost" id="toHome">${t("my_ads")}</button>`
-      : `<button class="pill dark" id="next" ${canNext ? "" : "disabled"}>${isScript && dirty ? t("save_continue") : isPlace && !adPlaces().length ? t("pl_skip") : t("continue")}</button>`}`;
+      : `<button class="pill dark" id="next" ${canNext ? "" : "disabled"}>${isScript && dirty ? t("save_continue") : t("continue")}</button>`}`;
   if ($("#prev")) $("#prev").onclick = () => leaveTo(step - 1);
   if ($("#toHome")) $("#toHome").onclick = goHome;
   if ($("#next")) $("#next").onclick = quiet(async () => {
     if (isScript && dirty && !(await saveScript())) return;
-    if (isPlace && !done[step]) P = await putJSON(`/api/projects/${P.id}`, { place_skip: true });   // goes on without a place
     goStep(step + 1);
   });
 }
@@ -1592,8 +1590,8 @@ async function renderPlace(root) {
       ${here ? `<button class="pill ghost sm" id="allHere">${t("place_all_scenes")}</button>` : ""}
       <button class="pill ghost sm" id="newPlace">+ ${t("libp_new_place")}</button>`);
     $("#body").innerHTML = `<section class="cast-sec"><h3>${t("pl_this_scene", { n: j + 1 })}</h3>
-      ${list.length ? `<div class="place-pick" role="radiogroup" aria-label="${t("pl_this_scene", { n: j + 1 })}">${list.map((x) => `<button class="place-opt ${x.id === here ? "on" : ""}" role="radio" aria-checked="${x.id === here}" data-lp="${x.id}">
-          <img src="${castImg(x, "places")}" alt="" loading="lazy"><span>${esc(castName(x, "places"))}</span></button>`).join("")}</div>`
+      ${list.length ? `<div class="place-pick" role="radiogroup" aria-label="${t("pl_this_scene", { n: j + 1 })}">${list.map((x) => `<button class="place-opt ${x.id === here ? "on" : ""}" role="radio" aria-checked="${x.id === here}" data-lp="${x.id}" aria-label="${esc(castName(x, "places"))}" title="${esc(castName(x, "places"))}">
+          <img src="${castImg(x, "places")}" alt="" loading="lazy"></button>`).join("")}</div>`
         : `<p class="muted">${t("pick_empty_place")}</p>`}</section>`;
     const setHere = async (scene, id) => putJSON(`/api/projects/${P.id}/scenes/${scene}/place-from-library`, { place_id: id });
     $("#newPlace").onclick = () => libCreateFromAd("places");

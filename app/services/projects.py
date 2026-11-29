@@ -257,7 +257,7 @@ def summary(p: dict) -> dict:
         bool(sc),
         bool(lines) and all(l.get("converted") for l in lines),
         bool(p.get("actor", {}).get("image")),
-        bool(ad_places(p)) or bool(p.get("place_skip")),     # optional step
+        bool(ad_places(p)) or any(s.get("image") for s in scenes),   # required (older ads made without one stay open)
         bool(scenes) and all(s.get("clip") for s in scenes),
         bool(p.get("final", {}).get("video")),
     ]
