@@ -68,3 +68,44 @@ def test_an_admin_offers_an_actor_to_every_account(client, user, second_user, mo
     assert other.get(f"/api/actors/{mine['id']}/image").status_code == 200
     client.post(f"/api/actors/{mine['id']}/share", json={"shared": False})
     assert not [x for x in other.get("/api/actors").json() if x["id"] == mine["id"]]
+
+
+def _photo(tmp_path):
+    from PIL import Image
+    p = tmp_path / "me.jpg"
+    Image.new("RGB", (1200, 1600), (120, 90, 70)).save(p)
+    return p
+
+
+def test_a_real_persons_photo_needs_their_consent_then_becomes_the_actor(client, user, tmp_path):
+    ad = new_ad(client)
+    client.put(f"/api/projects/{ad['id']}/script", json=SCRIPT)
+    url = f"/api/projects/{ad['id']}/actor/photo"
+    with open(_photo(tmp_path), "rb") as f:
+        assert client.post(url, files={"photo": ("me.jpg", f, "image/jpeg")}, data={"improve": "false"}).status_code == 403
+    before = credits.status(user["id"])["balance"]
+    with open(_photo(tmp_path), "rb") as f:
+        r = client.post(url, files={"photo": ("me.jpg", f, "image/jpeg")}, data={"consent": "true", "improve": "false"})
+    assert r.status_code == 202, r.text
+    a = r.json()["actor"]
+    assert a["image"] and a["from_actor"] and a["consent"]["user"] == user["id"]
+    assert credits.status(user["id"])["balance"] == before                 # as it is: free
+    from PIL import Image
+    from app.services import projects
+    w, h = Image.open(projects.pdir(ad["id"]) / a["image"]).size
+    assert abs(w / h - 9 / 16) < 0.01                                         # cropped to the ad's shape
+    mine = [x for x in client.get("/api/actors").json() if x["mine"]]
+    assert any(x["id"] == a["from_actor"] for x in mine)                       # kept, private to the account
+
+
+def test_a_real_persons_photo_improved_by_the_ai_is_paid_once(client, user, tmp_path):
+    from app.infrastructure import config
+    ad = new_ad(client)
+    client.put(f"/api/projects/{ad['id']}/script", json=SCRIPT)
+    before = credits.status(user["id"])["balance"]
+    with open(_photo(tmp_path), "rb") as f:
+        r = client.post(f"/api/projects/{ad['id']}/actor/photo", files={"photo": ("me.jpg", f, "image/jpeg")},
+                        data={"consent": "true"})
+    assert r.status_code == 202
+    _wait(ad["id"])
+    assert credits.status(user["id"])["balance"] == before - config.CREDITS_PER_SCENE_IMAGE

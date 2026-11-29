@@ -26,7 +26,7 @@ _RID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 # HTTP status for each code. Anything not listed is a 400 (the request can't be done as asked).
 STATUS = {
     "not_logged_in": 401, "bad_credentials": 401,
-    "bad_password": 403, "voice_consent_required": 403, "forbidden": 403,
+    "bad_password": 403, "voice_consent_required": 403, "person_consent_required": 403, "forbidden": 403,
     "not_found": 404, "method_not_allowed": 405,
     "email_taken": 409, "ads_busy": 409, "ad_busy": 409, "already_running": 409,
     "file_too_large": 413,

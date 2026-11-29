@@ -223,6 +223,41 @@ def actor(pid, description: str | None = None):
     _start(pid, "actor", st, work, lambda: credits.hold(pid, "actor image", credits.PRICE["image"]))
 
 
+def actor_from_photo(pid: str, user_id: int, src_rel: str, improve: bool) -> None:
+    """The actor from a real person's photo (the person confirmed that person agreed). As it is: free and at once.
+    Improved: the AI makes a clean portrait of the same person (one picture). Either way it joins the account's
+    library, private to it."""
+    p = projects.load(pid)
+    consent = {"at": time.time(), "user": user_id}
+    log.info("actor from a real person's photo ad=%s user=%s improve=%s (consent confirmed)", pid, user_id, improve)
+    label = "Real person from a photo (consent confirmed)"
+
+    def done(rel):
+        try:
+            kept = actors.keep(pid, rel, p["owner_id"], label)["id"]
+        except Exception:  # noqa: BLE001
+            log.exception("actor not kept in the library ad=%s", pid)
+            kept = None
+        with projects.edit(pid) as q:
+            q["actor"].update(image=rel, st="done", err="", from_actor=kept, consent=consent)
+            if q.get("script"):
+                q["script"]["actor_prompt"] = label
+
+    if not improve:
+        done(generators.actor_photo(pid, projects.pdir(pid) / src_rel))
+        return
+
+    def st(s, e):
+        with projects.edit(pid) as q:
+            q["actor"]["st"], q["actor"]["err"] = s, e
+
+    def work():
+        base = generators.actor_photo(pid, projects.pdir(pid) / src_rel)     # upright and 9:16 first
+        done(generators.make_actor_from_photo(pid, base))
+
+    _start(pid, "actor", st, work, lambda: credits.hold(pid, "actor image", config.CREDITS_PER_SCENE_IMAGE))
+
+
 # ---- scene image / clip
 def _follow_anchor(scenes: list[dict], j: int) -> None:
     """A new picture on the anchor scene: the talking scenes that share it follow."""

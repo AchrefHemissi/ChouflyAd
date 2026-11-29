@@ -69,6 +69,14 @@ def sheet_text(script: dict) -> str:
     return ". ".join(parts) + ". "
 
 
+def actor_from_photo() -> str:
+    """A real person's photo -> a clean actor portrait of that same person."""
+    return ("The exact same real person as in the reference photo: same face, identity, age, skin tone, hair and "
+            "beard, nothing beautified. A vertical 9:16 portrait photo of them standing, from the chest up, facing the "
+            "camera with a relaxed friendly expression, hands visible, plain light background, soft daylight, "
+            f"wearing a plain t-shirt, {_REAL_SKIN}.")
+
+
 def actor(script: dict) -> str:
     return (script.get("actor_prompt") or "").strip() or ACTOR
 

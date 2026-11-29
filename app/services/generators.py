@@ -370,6 +370,39 @@ def make_actor(pid: str) -> str:
     return str(out.relative_to(d))
 
 
+def actor_photo(pid: str, src: Path) -> str:
+    """A person's own photo, made into the ad's picture size (upright, cropped to 9:16, a JPEG)."""
+    from PIL import Image, ImageOps
+    d = projects.pdir(pid)
+    n = len(list((d / "images").glob("actor_*.jpg")))
+    out = d / "images" / f"actor_{n}.jpg"
+    try:
+        img = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
+    except Exception as e:  # noqa: BLE001
+        raise AppError("bad_image") from e
+    img = ImageOps.fit(img, (768, 1365), Image.LANCZOS, centering=(0.5, 0.35))   # 9:16, the face kept near the top
+    img.save(out, quality=92)
+    return str(out.relative_to(d))
+
+
+def make_actor_from_photo(pid: str, photo_rel: str) -> str:
+    """The same real person, as a clean actor portrait (one picture, paid)."""
+    d = projects.pdir(pid)
+    n = len(list((d / "images").glob("actor_*.jpg")))
+    out = d / "images" / f"actor_{n}.jpg"
+    if config.MOCK_MODE:
+        shutil.copyfile(d / photo_rel, out)
+        costs.fal_call(pid, "actor image", config.FAL_EDIT_MODEL, None, images=1)
+        return str(out.relative_to(d))
+    res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompts.actor_from_photo(), "image_urls": [_fal_url(pid, photo_rel)],
+                                            "num_images": 1, **config.FAL_EDIT_EXTRA}, pid, "actor")
+    imgs = _images(res)
+    _cost_once(pid, "actor", "actor image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
+    _download(imgs[0]["url"], out)
+    _collected(pid, "actor")
+    return str(out.relative_to(d))
+
+
 def make_scene_image(pid: str, j: int) -> list[str]:
     """The scene's starting pictures (config.SCENE_IMAGE_OPTIONS of them, in one call): the person picks one."""
     p = projects.load(pid)

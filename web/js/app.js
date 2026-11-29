@@ -845,6 +845,14 @@ function renderActor() {
         <button class="pill dark sm" id="mkActor" ${running ? "disabled" : ""}>${t("new_actor_go", { n: cr(PRICE().image) })}</button>
         <small class="muted">${t("new_actor_kept")}</small>
       </details>
+      <details class="new-actor real-person">
+        <summary>${t("rp_title")}</summary>
+        <p class="muted small">${t("rp_tips")}</p>
+        <input type="file" id="rpPhoto" accept="image/jpeg,image/png,image/webp">
+        <label class="rp-consent"><input type="checkbox" id="rpConsent"> <span>${t("rp_consent")}</span></label>
+        <div class="row"><button class="pill dark sm" id="rpImprove" ${running ? "disabled" : ""}>${t("rp_improve", { n: cr((CFG.credits && CFG.credits.scene_image) || PRICE().image) })}</button>
+          <button class="pill ghost sm" id="rpAsIs" ${running ? "disabled" : ""}>${t("rp_as_is")}</button></div>
+      </details>
       <div>${badge(a.st)}</div>
       ${a.image ? `<p class="muted">${t("actor_note")}</p>` : ""}
       ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</div></div>`;
@@ -854,6 +862,16 @@ function renderActor() {
       body: JSON.stringify(description ? { description } : {}) });
     ACTORS = null;                      // the new face joins the library once it is made
   });
+  const sendPerson = (improve) => act(async () => {
+    const f = $("#rpPhoto").files[0];
+    if (!f) { toast(t("rp_pick"), true); return; }
+    if (!$("#rpConsent").checked) { toast(t("err_person_consent_required"), true); $("#rpConsent").focus(); return; }
+    const fd = new FormData(); fd.append("photo", f); fd.append("consent", "true"); fd.append("improve", improve ? "true" : "false");
+    await api(`/api/projects/${P.id}/actor/photo`, { method: "POST", body: fd });
+    ACTORS = null; toast(t(improve ? "rp_working" : "rp_done"));
+  });
+  $("#rpImprove").onclick = sendPerson(true);
+  $("#rpAsIs").onclick = sendPerson(false);
   drawLibrary(running);
 }
 async function drawLibrary(running) {

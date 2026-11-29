@@ -191,6 +191,21 @@ def make_actor(body: ActorIn | None = None, p: dict = Depends(owned_project)):
     return {"ok": True}
 
 
+@router.post("/{pid}/actor/photo", status_code=202)
+async def actor_from_photo(photo: UploadFile = File(...), consent: bool = Form(False), improve: bool = Form(True),
+                           p: dict = Depends(owned_project), user: dict = Depends(current_user)):
+    """The actor from a real person's photo. The person must confirm that person agreed to appear in ads."""
+    if not consent:
+        raise AppError("person_consent_required")
+    ext = Path(photo.filename or "").suffix.lower()
+    if ext not in IMAGE_TYPES:
+        raise AppError("bad_image")
+    dst, rel = projects.new_media_file(p["id"], "uploads", ext, stem=f"person_{uuid.uuid4().hex[:8]}")
+    await save_upload(photo, dst, MAX_IMAGE)
+    jobs.actor_from_photo(p["id"], user["id"], rel, improve)
+    return projects.view(p["id"])
+
+
 @router.post("/{pid}/actor/use")
 def use_actor(body: UseActorIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
     """An actor from the library: free, nothing is made."""
