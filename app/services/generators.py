@@ -375,6 +375,30 @@ def make_actor(pid: str) -> list[str]:
     return got
 
 
+def make_place(pid: str) -> list[str]:
+    """The place of the ad, empty: config.PLACE_IMAGE_OPTIONS pictures in one call, the person picks one."""
+    p = projects.load(pid)
+    d = projects.pdir(pid)
+    prompt = prompts.place_image(p.get("script") or {}, (p.get("place") or {}).get("description", ""))
+    n = len(list((d / "images").glob("place_*.jpg")))
+    want = config.PLACE_IMAGE_OPTIONS
+    outs = [d / "images" / f"place_{n + k}.jpg" for k in range(want)]
+    if config.MOCK_MODE:
+        for k, out in enumerate(outs):
+            media.placeholder_image(out, f"PLACE (test mode) option {k + 1}", (30, 50 + 20 * k, 40))
+        costs.fal_call(pid, "place image", config.FAL_IMAGE_MODEL, None, images=want)
+        return [str(o.relative_to(d)) for o in outs]
+    res, rid = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, "num_images": want, **config.FAL_IMAGE_EXTRA}, pid, "place")
+    imgs = _images(res)
+    _cost_once(pid, "place", "place image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))
+    got = []
+    for img, out in zip(imgs, outs):
+        _download(img["url"], out)
+        got.append(str(out.relative_to(d)))
+    _collected(pid, "place")
+    return got
+
+
 def actor_photo(pid: str, src: Path) -> str:
     """A person's own photo, made into the ad's picture size (upright, cropped to 9:16, a JPEG)."""
     from PIL import Image, ImageOps
@@ -423,6 +447,7 @@ def make_scene_image(pid: str, j: int) -> list[str]:
     want = config.SCENE_IMAGE_OPTIONS
     outs = [d / "images" / f"scene{j}_{n + k}.jpg" for k in range(want)]
     follow = _last_frame_before(pid, p, j)   # a product shot after a talking clip: continue from its end
+    chosen_place = "" if follow else ((p.get("place") or {}).get("image") or "")   # the place picked for the ad
     if config.MOCK_MODE:
         for k, out in enumerate(outs):
             media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}, test mode) option {k + 1}"
@@ -436,11 +461,12 @@ def make_scene_image(pid: str, j: int) -> list[str]:
     refs += [_fal_url(pid, ph) for ph in p["photos"][:3]]
     if not refs:
         raise AppError("photos_first")
-    place = follow or _place_reference(p, j)  # else every scene in the same street as the first one
+    place = follow or chosen_place or _place_reference(p, j)  # else every scene in the same street as the first one
     if place:
         refs.append(_fal_url(pid, place))
     prompt = prompts.scene_image(scene, has_actor=bool(p["actor"]["image"]), has_place=bool(place),
-                                 sheet=prompts.sheet_text(p["script"]), follows=bool(follow))
+                                 sheet=prompts.sheet_text(p["script"]), follows=bool(follow),
+                                 in_place=bool(chosen_place) and not follow)
     slot = f"scene{j}_image"
     res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, "num_images": want,
                                             **config.FAL_EDIT_EXTRA}, pid, slot)

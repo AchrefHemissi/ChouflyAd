@@ -242,6 +242,37 @@ def pick_actor(pid: str, k: int) -> None:
             log.exception("library face not replaced ad=%s", pid)
 
 
+# ---- the place
+def place(pid: str, description: str | None = None) -> None:
+    """The place of the ad, as pictures to choose from (paid once). Every scene picture is then made in it."""
+    with projects.edit(pid) as q:
+        q.setdefault("place", {"image": "", "options": [], "st": "idle", "err": "", "description": ""})
+        if description is not None:
+            q["place"]["description"] = description.strip()
+
+    def st(s, e):
+        with projects.edit(pid) as q:
+            q["place"]["st"], q["place"]["err"] = s, e
+
+    def work():
+        rels = generators.make_place(pid)
+        with projects.edit(pid) as q:
+            q["place"].update(image=rels[0], options=rels if len(rels) > 1 else [], st="done", err="")
+
+    _start(pid, "place", st, work,
+           lambda: credits.hold(pid, "place image", credits.PRICE["image"] * config.PLACE_IMAGE_OPTIONS))
+
+
+def pick_place(pid: str, k: int) -> None:
+    if is_running(pid, "place"):
+        raise AppError("already_running")
+    with projects.edit(pid) as p:
+        opts = (p.get("place") or {}).get("options") or []
+        if not 0 <= k < len(opts):
+            raise AppError("not_found")
+        p["place"]["image"] = opts[k]
+
+
 def actor_from_photo(pid: str, user_id: int, src_rel: str, improve: bool) -> None:
     """The actor from a real person's photo (the person confirmed that person agreed). As it is: free and at once.
     Improved: the AI makes a clean portrait of the same person (one picture). Either way it joins the account's

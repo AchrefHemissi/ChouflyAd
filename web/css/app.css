@@ -467,3 +467,5 @@ main.settings{max-width:860px}
 .real-person input[type=file]{margin-top:6px}
 .muted.small{font-size:13px}
 .actor-main{display:flex;flex-direction:column;gap:6px}
+.place-box{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);width:100%;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.place-box textarea{width:100%}

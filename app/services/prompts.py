@@ -69,6 +69,22 @@ def sheet_text(script: dict) -> str:
     return ". ".join(parts) + ". "
 
 
+PLACE = "a sunny street in Tunis with white walls and blue doors"
+
+
+def place_text(script: dict, description: str = "") -> str:
+    """Where the ad is filmed: what the person typed, else the scenario's sheet, else our default."""
+    return (description or ((script or {}).get("sheet") or {}).get("place") or PLACE).strip().rstrip(".")
+
+
+def place_image(script: dict, description: str = "") -> str:
+    """Prompt for the place on its own (no one in it): every scene picture is then made in it."""
+    light = (((script or {}).get("sheet") or {}).get("light") or "natural daylight").strip().rstrip(".")
+    return (f"An empty location, no people: {place_text(script, description)}. {light}. Vertical 9:16 phone photo "
+            "at eye level, photorealistic, real textures, a clear spot in the middle where a person could stand, "
+            "nothing blurry, no text, no logos.")
+
+
 def actor_from_photo() -> str:
     """A real person's photo -> a clean actor portrait of that same person."""
     return ("The exact same real person as in the reference photo: same face, identity, age, skin tone, hair and "
@@ -86,11 +102,14 @@ def actor_image(script: dict) -> str:
     return actor(script) + _ACTOR_STYLE
 
 
+_IN_PLACE = ("The scene happens in the place shown in the last reference image: the same location, background "
+             "and light, seen from the angle this shot needs. ")
 _FOLLOWS = ("This shot comes right after the last reference image, a frame of the video: the same moment, the same "
             "person, clothes, place and light, now framed on the product. ")
 
 
-def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: str = "", follows: bool = False) -> str:
+def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: str = "", follows: bool = False,
+                in_place: bool = False) -> str:
     """Prompt for a scene still: the sheet + what we see + same person + same product (+ same place as scene 1)."""
     what = (scene.get("image_prompt") or "").strip() or SCENE.get(scene.get("type"), SCENE["talking"])
     setting = (scene.get("setting") or "").strip().rstrip(".")
@@ -100,7 +119,7 @@ def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: st
     if shot:
         what = f"{what.rstrip('. ')}, {shot}"
     return (sheet + f"{what}. " + (_SAME_PERSON if has_actor else "")
-            + (_FOLLOWS if follows else _SAME_PLACE if has_place else "")
+            + (_FOLLOWS if follows else _IN_PLACE if in_place else _SAME_PLACE if has_place else "")
             + _SAME_PRODUCT)
 
 

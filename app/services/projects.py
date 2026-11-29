@@ -43,6 +43,7 @@ def empty_state(pid: str, owner_id: int, name: str, brand: str, info: str) -> di
         "script_st": "idle",
         "script_err": "",
         "actor": {"image": "", "st": "idle", "err": ""},
+        "place": {"image": "", "options": [], "st": "idle", "err": "", "description": ""},   # where it's filmed
         "music": "",
         "format": "auto",        # the kind of ad the scenario follows (scenario.FORMATS)
         "final": {"video": "", "st": "idle", "err": ""},
@@ -218,7 +219,7 @@ def remove_photo(pid: str, k: int) -> None:
 
 def is_busy(p: dict) -> bool:
     """True while any step of the ad is generating."""
-    if "running" in (p["script_st"], p["actor"]["st"], p["final"]["st"]):
+    if "running" in (p["script_st"], p["actor"]["st"], p["final"]["st"], (p.get("place") or {}).get("st")):
         return True
     sc = p.get("script") or {}
     return any(l["st"] == "running" for l in sc.get("lines", [])) or \
@@ -227,7 +228,7 @@ def is_busy(p: dict) -> bool:
 
 def has_error(p: dict) -> bool:
     """True when a step's last try failed (and hasn't been redone yet)."""
-    if "error" in (p["script_st"], p["actor"]["st"], p["final"]["st"]):
+    if "error" in (p["script_st"], p["actor"]["st"], p["final"]["st"], (p.get("place") or {}).get("st")):
         return True
     sc = p.get("script") or {}
     return any(l["st"] == "error" for l in sc.get("lines", [])) or \
@@ -282,6 +283,8 @@ def _interrupt(state: dict) -> bool:
 
     fix(state, "script_st", "script_err")
     fix(state["actor"], "st")
+    if state.get("place"):
+        fix(state["place"], "st")
     fix(state["final"], "st")
     for l in (state.get("script") or {}).get("lines", []):
         fix(l, "st")

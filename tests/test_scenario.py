@@ -312,3 +312,20 @@ def test_one_picture_per_scene_by_default(client, user):
     client.post(f"/api/projects/{pid}/scenes/0/image")
     v = _wait(client, pid, lambda v: v["script"]["scenes"][0]["st_image"] == "done")
     assert v["script"]["scenes"][0]["image"] and v["script"]["scenes"][0]["options"] == []
+
+
+def test_the_place_is_picked_once_and_every_scene_is_made_in_it(client, user):
+    from app.services import generators
+    pid = new_ad(client)["id"]
+    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
+    before = client.get("/api/account/credits").json()["balance"]
+    assert client.post(f"/api/projects/{pid}/place", json={"description": "a café terrace in Sidi Bou Said"}).status_code == 202
+    v = _wait(client, pid, lambda v: v["place"]["st"] == "done")
+    assert len(v["place"]["options"]) == config.PLACE_IMAGE_OPTIONS and v["place"]["description"].startswith("a café")
+    from app.services import credits as cr
+    assert client.get("/api/account/credits").json()["balance"] == before - cr.PRICE["image"] * config.PLACE_IMAGE_OPTIONS
+    r = client.post(f"/api/projects/{pid}/place/pick/1")
+    assert r.json()["place"]["image"] == v["place"]["options"][1]
+    assert "café terrace in Sidi Bou Said" in prompts.place_image({}, "a café terrace in Sidi Bou Said")
+    assert "the place shown in the last reference image" in prompts.scene_image({"type": "talking"}, True, True, in_place=True)

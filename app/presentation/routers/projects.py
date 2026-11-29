@@ -5,7 +5,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from ..deps import current_user, owned_project
-from ..schemas import ActorIn, PlanIn, ProjectUpdate, ScriptIn, TextIn, UseActorIn
+from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, TextIn, UseActorIn
 from ...infrastructure import config
 from ...services import actors, jobs, projects, script_writer
 from ...services.errors import AppError
@@ -189,6 +189,19 @@ def make_actor(body: ActorIn | None = None, p: dict = Depends(owned_project)):
     need_script(p)
     jobs.actor(p["id"], body.description if body and body.description is not None else None)
     return {"ok": True}
+
+
+@router.post("/{pid}/place", status_code=202)
+def make_place(body: PlaceIn | None = None, p: dict = Depends(owned_project)):
+    """The place of the ad, as pictures to choose from. Every scene picture is then made in it."""
+    jobs.place(p["id"], body.description if body else None)
+    return {"ok": True}
+
+
+@router.post("/{pid}/place/pick/{k}")
+def pick_place(k: int, p: dict = Depends(owned_project)):
+    jobs.pick_place(p["id"], k)
+    return projects.view(p["id"])
 
 
 @router.post("/{pid}/actor/pick/{k}")

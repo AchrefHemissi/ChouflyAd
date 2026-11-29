@@ -836,6 +836,8 @@ async function loadActors(force) {
 function renderActor() {
   const a = P.actor;
   const nFaces = (CFG.credits && CFG.credits.actor_options) || 1;
+  const nPlaces = (CFG.credits && CFG.credits.place_options) || 1;
+  const pl = P.place || { image: "", options: [], st: "idle", err: "", description: "" };
   const running = a.st === "running";
   $("#body").innerHTML = `<div class="actor">
     <div class="actor-main"><div class="frame big">${a.image ? `<img src="${file(a.image)}" alt="${t("step_actor")}">` : `<span>${running ? t("working") + "…" : t("no_actor")}</span>`}</div>
@@ -861,6 +863,15 @@ function renderActor() {
       </details>
       <div>${badge(a.st)}</div>
       ${a.image ? `<p class="muted">${t("actor_note")}</p>` : ""}
+      <section class="place-box" aria-labelledby="plTitle">
+        <h3 id="plTitle">${t("pl_title")}</h3><p class="muted small">${t("pl_sub")}</p>
+        <textarea id="plDesc" rows="2" dir="auto" placeholder="${esc(t("pl_ph"))}">${esc(pl.description || (P.script && P.script.sheet && P.script.sheet.place) || "")}</textarea>
+        <button class="pill ${pl.image ? "ghost" : "dark"} sm" id="mkPlace" ${pl.st === "running" ? "disabled" : ""}>${t(pl.image ? "pl_again" : "pl_go", { k: nPlaces, n: cr(PRICE().image * nPlaces) })}</button>${badge(pl.st)}
+        ${pl.image ? `<div class="pick-row" role="radiogroup" aria-label="${t("pl_pick")}"><span class="muted pick-label">${t("pl_pick")}</span>
+          ${(pl.options && pl.options.length ? pl.options : [pl.image]).map((o, k) => `<button role="radio" class="pick-opt" aria-checked="${o === pl.image}" data-place="${k}"
+            ${pl.st === "running" ? "disabled" : ""} aria-label="${t("option_n", { n: k + 1 })}"><img src="${file(o)}" alt=""></button>`).join("")}</div>` : ""}
+        ${pl.err ? `<div class="err" role="alert">${esc(errText(pl.err))}</div>` : ""}
+      </section>
       ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</div></div>`;
   $("#mkActor").onclick = act(async () => {
     const description = $("#actorDesc").value.trim();
@@ -873,6 +884,13 @@ function renderActor() {
     P = await post(`/api/projects/${P.id}/actor/pick/${b.dataset.face}`);
     ACTORS = null; renderActor();
     if (P.script && P.script.scenes.some((s) => s.image)) toast(t("face_changed_redo"));
+  })));
+  $("#mkPlace").onclick = act(() => api(`/api/projects/${P.id}/place`, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ description: $("#plDesc").value.trim() || null }) }));
+  $$("[data-place]").forEach((b) => (b.onclick = quiet(async () => {
+    if (b.getAttribute("aria-checked") === "true") return;
+    P = await post(`/api/projects/${P.id}/place/pick/${b.dataset.place}`); renderActor();
+    if (P.script && P.script.scenes.some((s) => s.image)) toast(t("place_changed_redo"));
   })));
   const sendPerson = (improve) => act(async () => {
     const f = $("#rpPhoto").files[0];
