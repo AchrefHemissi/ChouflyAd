@@ -116,6 +116,9 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
 - **Music:** only use music you have the right to use in ads. Music runs under the whole ad, which is a big part
   of what makes the scenes feel like one video. Put a track you have the rights to at
   `web/assets/music/default.mp3` (or set `DEFAULT_MUSIC` in `.env`): every ad without its own music uses it.
+- **Actor library:** a face is made (and paid) once, then reused for free in any ad. The first actor made from the
+  default description becomes the shared default actor for every account; actors someone describes are kept in
+  their own library (private). Pick one in the Actor step, or describe a new one.
 - **One place for the whole ad:** the first talking scene sets the place, the light and the clothes. *Make all
   images* makes it first, then every other scene from it. The other talking scenes reuse its picture (free), so
   the actor is the same at every cut; give a talking scene its own "What we see" to change that.

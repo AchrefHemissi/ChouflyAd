@@ -1,0 +1,76 @@
+"""The actor library: a face is made once (and paid once), then any ad can use it for free.
+
+- The default actor (the face made from our default description) is made the first time anyone needs
+  it and shared with every account: after that, nobody pays for it again.
+- Every other actor someone makes is saved to their own library, private to their account.
+"""
+import shutil
+from pathlib import Path
+
+from ..infrastructure import config
+from ..repositories import actors as repo
+from . import prompts, projects
+from .errors import AppError
+
+LIBRARY = config.MEDIA_DIR / "actors"
+
+
+def _path(a: dict) -> Path:
+    return LIBRARY / a["file"]
+
+
+def visible_to(user_id: int) -> list[dict]:
+    return [{"id": a["id"], "shared": a["shared"], "mine": a["owner_id"] == user_id, "prompt": a["prompt"]}
+            for a in repo.visible_to(user_id) if _path(a).exists()]
+
+
+def file_for(user_id: int, actor_id: int) -> Path:
+    a = repo.get(actor_id)
+    if not a or not (a["shared"] or a["owner_id"] == user_id) or not _path(a).exists():
+        raise AppError("not_found")          # someone else's actor looks exactly like a missing one
+    return _path(a)
+
+
+def is_default_prompt(prompt: str) -> bool:
+    return prompt.strip() == prompts.ACTOR.strip()
+
+
+def default() -> dict | None:
+    a = repo.shared_default()
+    return a if a and _path(a).exists() else None
+
+
+def keep(pid: str, rel: str, owner_id: int, prompt: str) -> dict:
+    """A face just made in an ad goes into the library. Made from the default description while no
+    default exists yet, it becomes the shared default; otherwise it is the account's own."""
+    LIBRARY.mkdir(parents=True, exist_ok=True)
+    shared = is_default_prompt(prompt) and default() is None
+    a = repo.insert(file="pending", prompt=prompt, owner_id=None if shared else owner_id, shared=shared)
+    name = f"actor_{a['id']}{Path(rel).suffix or '.jpg'}"
+    shutil.copyfile(projects.pdir(pid) / rel, LIBRARY / name)
+    repo.set_file(a["id"], name)
+    return {**a, "file": name}
+
+
+def use(pid: str, user_id: int, actor_id: int) -> str:
+    """Puts a library actor into the ad: free, nothing is generated."""
+    src = file_for(user_id, actor_id)
+    d = projects.pdir(pid)
+    n = len(list((d / "images").glob("actor_*.jpg")))
+    dst = d / "images" / f"actor_{n}.jpg"
+    shutil.copyfile(src, dst)
+    rel = str(dst.relative_to(d))
+    a = repo.get(actor_id)
+    with projects.edit(pid) as p:
+        p["actor"].update(image=rel, st="done", err="", from_actor=actor_id)
+        if p.get("script"):
+            p["script"]["actor_prompt"] = "" if a["shared"] else a["prompt"]
+    return rel
+
+
+def remove(user_id: int, actor_id: int) -> None:
+    a = repo.get(actor_id)
+    if not a or a["owner_id"] != user_id:          # shared actors are not anyone's to delete
+        raise AppError("not_found")
+    repo.delete(actor_id)
+    _path(a).unlink(missing_ok=True)

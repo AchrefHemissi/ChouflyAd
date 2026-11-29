@@ -8,7 +8,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .infrastructure import config, db, logs
 from .presentation import errors
-from .presentation.routers import account, admin, auth, files, health, pages, projects, system
+from .presentation.routers import account, actors, admin, auth, files, health, pages, projects, system
 from .services import costs, credits
 from .services import projects as project_service
 
@@ -63,7 +63,8 @@ def create_app() -> FastAPI:
         https_only=config.SESSION_HTTPS_ONLY,
     )
 
-    for r in (health.router, auth.router, account.router, admin.router, system.router, projects.router, files.router, pages.router):
+    for r in (health.router, auth.router, account.router, admin.router, system.router, projects.router, actors.router,
+              files.router, pages.router):
         app.include_router(r)
     app.mount("/static", StaticFiles(directory=config.WEB_DIR), name="static")
     return app

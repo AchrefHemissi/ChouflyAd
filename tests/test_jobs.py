@@ -13,9 +13,9 @@ def test_a_second_identical_job_is_refused_and_not_charged(client, user, monkeyp
     gate = threading.Event()
     monkeypatch.setattr(jobs.generators, "make_actor", lambda pid: gate.wait(5) and "images/actor_0.jpg")
     before = credits.status(user["id"])["balance"]
-    assert client.post(f"/api/projects/{ad['id']}/actor").status_code == 202
+    assert client.post(f"/api/projects/{ad['id']}/actor", json={"description": "A new face"}).status_code == 202
     assert projects.load(ad["id"])["actor"]["st"] == "running"          # shown at once, before the thread starts
-    r = client.post(f"/api/projects/{ad['id']}/actor")
+    r = client.post(f"/api/projects/{ad['id']}/actor", json={"description": "A new face"})
     assert r.status_code == 409 and r.json()["detail"] == "already_running"
     assert credits.status(user["id"])["held"] == credits.PRICE["image"]  # set aside once, not twice
     gate.set()
@@ -25,7 +25,7 @@ def test_a_second_identical_job_is_refused_and_not_charged(client, user, monkeyp
             break
         threading.Event().wait(0.05)
     assert credits.status(user["id"])["balance"] == before - credits.PRICE["image"]
-    assert client.post(f"/api/projects/{ad['id']}/actor").status_code == 202   # free again once done
+    assert client.post(f"/api/projects/{ad['id']}/actor", json={"description": "A new face"}).status_code == 202   # free again once done
 
 
 def test_the_one_take_and_a_line_never_run_together():

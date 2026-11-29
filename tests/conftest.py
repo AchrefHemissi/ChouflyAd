@@ -34,3 +34,23 @@ def user(client):
     r = client.post("/api/auth/signup", json={"name": f"User {_n}", "email": email, "password": "secret123", "accept_terms": True})
     assert r.status_code == 201, r.text
     return {**r.json(), "password": "secret123"}
+
+
+@pytest.fixture
+def second_user():
+    """Makes another account, logged in on its own client (its own cookies)."""
+    clients = []
+
+    def make():
+        global _n
+        _n += 1
+        c = TestClient(app)
+        c.__enter__()
+        clients.append(c)
+        r = c.post("/api/auth/signup", json={"name": f"User {_n}", "email": f"user{_n}@example.com",
+                                             "password": "secret123", "accept_terms": True})
+        assert r.status_code == 201, r.text
+        return c
+    yield make
+    for c in clients:
+        c.__exit__(None, None, None)

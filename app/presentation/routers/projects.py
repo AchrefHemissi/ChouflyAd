@@ -5,9 +5,9 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from ..deps import current_user, owned_project
-from ..schemas import ProjectUpdate, ScriptIn, TextIn
+from ..schemas import ActorIn, ProjectUpdate, ScriptIn, TextIn, UseActorIn
 from ...infrastructure import config
-from ...services import jobs, projects, script_writer
+from ...services import actors, jobs, projects, script_writer
 from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -177,10 +177,20 @@ def convert_line(i: int, p: dict = Depends(owned_project)):
 
 # ---------------------------------------------------------------- actor, images, clips
 @router.post("/{pid}/actor", status_code=202)
-def make_actor(p: dict = Depends(owned_project)):
+def make_actor(body: ActorIn | None = None, p: dict = Depends(owned_project)):
+    """Without a description: the default actor (free once it exists). With one: a new face, paid once,
+    then kept in the account's actor library."""
     need_script(p)
-    jobs.actor(p["id"])
+    jobs.actor(p["id"], body.description if body and body.description is not None else None)
     return {"ok": True}
+
+
+@router.post("/{pid}/actor/use")
+def use_actor(body: UseActorIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
+    """An actor from the library: free, nothing is made."""
+    need_script(p)
+    actors.use(p["id"], user["id"], body.actor_id)
+    return projects.view(p["id"])
 
 
 @router.post("/{pid}/scenes/{j}/image", status_code=202)

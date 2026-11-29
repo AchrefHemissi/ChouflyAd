@@ -81,6 +81,14 @@ class SceneIn(BaseModel):
     duration: float = Field(3, ge=1, le=10)
 
 
+class ActorIn(BaseModel):
+    description: str | None = Field(None, max_length=1000)
+
+
+class UseActorIn(BaseModel):
+    actor_id: int
+
+
 class TextIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=6000)
     size: Literal["short", "long"] = "short"

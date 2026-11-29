@@ -10,7 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from ..infrastructure import config
-from . import assemble, credits, generators, projects, script_writer
+from . import actors, assemble, credits, generators, projects, prompts, script_writer
 from .errors import ALERTS, AppError, new_ref, raise_alert, status
 
 log = logging.getLogger("choufly.jobs")
@@ -171,15 +171,32 @@ def take(pid):
 
 
 # ---- actor
-def actor(pid):
+def actor(pid, description: str | None = None):
+    """The ad's actor. With the default description and a default actor in the library: that one,
+    free and at once. Otherwise a new face is made (paid once) and kept in the library for next time."""
+    p = projects.load(pid)
+    if description is not None:                      # a description typed for a new actor
+        with projects.edit(pid) as q:
+            q["script"]["actor_prompt"] = description.strip()
+        p = projects.load(pid)
+    prompt = prompts.actor(p["script"])
+    if description is None and actors.is_default_prompt(prompt) and actors.default():
+        actors.use(pid, p["owner_id"], actors.default()["id"])
+        return
+
     def st(s, e):
-        with projects.edit(pid) as p:
-            p["actor"]["st"], p["actor"]["err"] = s, e
+        with projects.edit(pid) as q:
+            q["actor"]["st"], q["actor"]["err"] = s, e
 
     def work():
         rel = generators.make_actor(pid)
-        with projects.edit(pid) as p:
-            p["actor"].update(image=rel, st="done", err="")
+        try:
+            kept = actors.keep(pid, rel, p["owner_id"], prompt)["id"]
+        except Exception:  # noqa: BLE001  (the ad has its actor; the library copy is a bonus)
+            log.exception("actor not kept in the library ad=%s", pid)
+            kept = None
+        with projects.edit(pid) as q:
+            q["actor"].update(image=rel, st="done", err="", from_actor=kept)
 
     _start(pid, "actor", st, work, lambda: credits.hold(pid, "actor image", credits.PRICE["image"]))
 

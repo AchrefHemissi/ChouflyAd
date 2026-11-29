@@ -760,17 +760,63 @@ async function sendAudio(i, blob, name) {
 }
 
 // ------------------------------------------------------------------ 4 · actor
+// The actor: pick one from the library (free) or describe a new one (paid once, then kept in the library).
+let ACTORS = null;
+async function loadActors(force) {
+  if (!ACTORS || force) { try { ACTORS = await api("/api/actors"); } catch (_) { ACTORS = []; } }
+  return ACTORS;
+}
 function renderActor() {
   const a = P.actor;
+  const running = a.st === "running";
   $("#body").innerHTML = `<div class="actor">
-    <div class="frame big">${a.image ? `<img src="${file(a.image)}" alt="${t("step_actor")}">` : `<span>${a.st === "running" ? t("working") + "…" : t("no_actor")}</span>`}</div>
+    <div class="frame big">${a.image ? `<img src="${file(a.image)}" alt="${t("step_actor")}">` : `<span>${running ? t("working") + "…" : t("no_actor")}</span>`}</div>
     <div class="actor-side">
-      <button class="pill dark" id="mkActor" ${a.st === "running" ? "disabled" : ""}>${a.image ? t("new_actor") : t("make_actor")}</button>
+      <h3>${t("lib_title")}</h3><p class="muted">${t("lib_sub")}</p>
+      <div class="actor-lib" id="actorLib" role="radiogroup" aria-label="${t("lib_title")}"><span class="muted">${t("loading")}</span></div>
+      <details class="new-actor" ${a.image ? "" : ""}>
+        <summary>${t("new_actor_title")}</summary>
+        <textarea id="actorDesc" rows="3" dir="ltr" placeholder="${t("new_actor_ph")}">${esc((P.script && P.script.actor_prompt) || "")}</textarea>
+        <button class="pill dark sm" id="mkActor" ${running ? "disabled" : ""}>${t("new_actor_go", { n: cr(PRICE().image) })}</button>
+        <small class="muted">${t("new_actor_kept")}</small>
+      </details>
       <div>${badge(a.st)}</div>
-      <p class="muted">${t("actor_cost_cr", { n: PRICE().image })}</p>
       ${a.image ? `<p class="muted">${t("actor_note")}</p>` : ""}
       ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</div></div>`;
-  $("#mkActor").onclick = act(() => post(`/api/projects/${P.id}/actor`));
+  $("#mkActor").onclick = act(async () => {
+    const description = $("#actorDesc").value.trim();
+    await api(`/api/projects/${P.id}/actor`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(description ? { description } : {}) });
+    ACTORS = null;                      // the new face joins the library once it is made
+  });
+  drawLibrary(running);
+}
+async function drawLibrary(running) {
+  const list = await loadActors();
+  const box = $("#actorLib"); if (!box) return;
+  const cards = list.map((x) => `<div class="lib-card ${P.actor.from_actor === x.id ? "on" : ""}">
+      <button class="lib-pick" role="radio" aria-checked="${P.actor.from_actor === x.id}" data-use="${x.id}" ${running ? "disabled" : ""}
+        title="${esc(x.prompt || "")}"><img src="/api/actors/${x.id}/image" alt="" loading="lazy">
+        <span>${x.shared ? t("lib_default") : t("lib_mine")} · ${P.actor.from_actor === x.id ? "✓ " + t("lib_chosen") : t("lib_free")}</span></button>
+      ${x.mine ? `<button class="lib-del" data-del-actor="${x.id}" aria-label="${t("lib_delete")}" title="${t("lib_delete")}">×</button>` : ""}</div>`);
+  // nothing in the library yet: the default actor is made once, then free for everyone
+  if (!list.some((x) => x.shared)) cards.unshift(`<div class="lib-card empty"><button class="lib-pick" id="mkDefault" ${running ? "disabled" : ""}>
+      <span class="ph">${t("lib_make_default")}</span><span>${t("lib_default")} · ${cr(PRICE().image)}</span></button></div>`);
+  box.innerHTML = cards.join("");
+  $$("[data-use]").forEach((b) => (b.onclick = act(async () => {
+    P = await api(`/api/projects/${P.id}/actor/use`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ actor_id: +b.dataset.use }) });
+    toast(t("lib_used"));
+  })));
+  if ($("#mkDefault")) $("#mkDefault").onclick = act(async () => {
+    await api(`/api/projects/${P.id}/actor`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    ACTORS = null;
+  });
+  $$("[data-del-actor]").forEach((b) => (b.onclick = quiet(async () => {
+    if (!(await confirmBox(t("lib_delete_q"), t("lib_delete_text"), t("lib_delete")))) return;
+    await del(`/api/actors/${b.dataset.delActor}`);
+    await loadActors(true); drawLibrary(false);
+  })));
 }
 
 // ------------------------------------------------------------------ 5 · scenes

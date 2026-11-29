@@ -7,6 +7,8 @@ credit_grants  credits a user received: a pack bought, the trial, or a gift. `le
           they are spent; a grant stops counting after `expires_at`.
 credit_holds   credits set aside for one step while it runs: taken (captured) if it succeeds, given
           back (released) if it fails. `split` says which grants they came from.
+actors    the actor library: faces made once and reused in any ad for free. `shared` ones (the default actor)
+          are offered to everyone; the others belong to the account that made them.
 usage_events  one row per call to a paid AI provider: who it was for, what it produced and what it
           cost us. Kept when the ad or the account is deleted (the money was spent); the user link
           then becomes empty.
@@ -98,3 +100,14 @@ class CreditHold(Base):
     trial: Mapped[int] = mapped_column(Integer, default=0)        # credits taken from the trial pack
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
     settled_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class Actor(Base):
+    __tablename__ = "actors"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=True)
+    shared: Mapped[int] = mapped_column(Integer, default=0, index=True)    # 1: offered to every account
+    prompt: Mapped[str] = mapped_column(String(1000), default="")
+    file: Mapped[str] = mapped_column(String(200))                         # under MEDIA_DIR/actors
+    created_at: Mapped[float] = mapped_column(Float, default=time.time)

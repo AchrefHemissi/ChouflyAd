@@ -386,3 +386,25 @@ main.settings{max-width:860px}
 .sw:focus-visible{outline:2px solid var(--run);outline-offset:2px}
 .sw:disabled{opacity:.6;cursor:progress}
 @media (prefers-reduced-motion:reduce){.sw,.sw::before{transition:none}}
+
+/* actor library */
+.actor{align-items:flex-start}
+.actor-side h3{font-size:18px;font-weight:500;margin:0}
+.actor-side>.muted{margin:0}
+.actor-lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;width:min(520px,100%)}
+.lib-card{position:relative;border:1px solid var(--line);border-radius:var(--r-box);background:var(--paper);overflow:hidden}
+.lib-card.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink) inset}
+.lib-pick{display:flex;flex-direction:column;width:100%;padding:0;border:0;background:none;cursor:pointer;font:inherit;color:var(--ink);text-align:start}
+.lib-pick img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
+.lib-pick span{padding:7px 9px;font-size:12.5px;line-height:1.3;color:var(--ink-2)}
+.lib-card.on .lib-pick span{color:var(--ok);font-weight:500}
+.lib-pick .ph{display:grid;place-items:center;aspect-ratio:3/4;padding:12px;text-align:center;background:var(--sand);color:var(--ink);font-size:13.5px}
+.lib-pick:disabled{cursor:progress;opacity:.6}
+.lib-pick:focus-visible,.lib-del:focus-visible{outline:2px solid var(--run);outline-offset:-2px}
+.lib-del{position:absolute;top:6px;inset-inline-end:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(30,27,24,.72);color:#fff;font-size:16px;line-height:1;cursor:pointer;opacity:0;transition:opacity .15s}
+.lib-card:hover .lib-del,.lib-del:focus-visible{opacity:1}
+.new-actor{width:min(520px,100%)}
+.new-actor summary{cursor:pointer;font-size:14.5px}
+.new-actor textarea{width:100%;margin:10px 0 8px;font-size:14px;line-height:1.5}
+.new-actor small{display:block;margin-top:6px}
+@media (hover:none){.lib-del{opacity:1}}
