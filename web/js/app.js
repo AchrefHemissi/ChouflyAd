@@ -321,13 +321,12 @@ function openViewer(items, at = 0) {
     $("#vwImg").src = it.src;
     $("#vwImg").alt = it.title || "";
     $("#vwInfo").innerHTML = it.edit ? `<h2 id="vwTitle" class="sr-only">${esc(it.title || "")}</h2>
-        <label class="vw-field">${t("cast_name")}<input id="vwName" maxlength="80" value="${esc(it.edit.name || "")}"></label>
-        <label class="vw-field">${t("cast_tags")}<input id="vwTags" maxlength="200" value="${esc((it.edit.tags || []).join(", "))}" placeholder="${esc(t("cast_tags_ph"))}"></label>
+        <label class="vw-field">${t("cast_name")}<input id="vwName" maxlength="80" value="${esc(it.edit.name || "")}" placeholder="${esc(it.title || "")}"></label>
         ${(it.lines || []).filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join("")}
         <button class="pill dark sm" id="vwSave">${t("libp_save")}</button>`
       : `<h2 id="vwTitle">${esc(it.title || "")}</h2>${(it.lines || []).filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join("")}`;
     if (it.edit) $("#vwSave").onclick = quiet(async () => {
-      await it.edit.save($("#vwName").value.trim(), $("#vwTags").value.split(",").map((x) => x.trim()).filter(Boolean));
+      await it.edit.save($("#vwName").value.trim());
       toast(t("saved")); d.close();
     });
     $("#vwActions").innerHTML = (it.actions || []).map((a, k) => `<button class="pill ${a.dark ? "dark" : "ghost"}" data-vw="${k}">${a.label}</button>`).join("");
@@ -351,11 +350,13 @@ function openViewer(items, at = 0) {
 // ------------------------------------------------------------------ casting: actors and places with a meaning
 // Each actor and place shows its name and a few tags ("Amine · man · about 30"), can be filtered, and opens
 // full size. The same pieces build the Actors and Places steps and the My actors / My places pages.
-const castName = (x, kind) => x.name || (kind === "places" ? x.description : (x.shared ? t("lib_ready") : t("lib_mine")));
-const castTags = (x, kind) => [...(kind === "actors" && x.gender ? [t("cast_" + x.gender)] : []), ...(x.tags || [])];
+const castDate = (x) => x.created ? new Date(x.created * 1000).toLocaleDateString(LOCALE(), { day: "numeric", month: "short", year: "numeric" }) : "";
+const castName = (x, kind) => x.name || `${t(kind === "places" ? "cast_place_default" : "cast_actor_default")}${castDate(x) ? " · " + castDate(x) : ""}`;
+const castTags = (x, kind) => (kind === "actors" && x.gender ? [t("cast_" + x.gender)] : []);
 const castImg = (x, kind) => `/api/${kind}/${x.id}/image`;
-function castCard(x, kind, { sel = false, attrs = "" } = {}) {
+function castCard(x, kind, { sel = false, attrs = "", bare = false } = {}) {
   const tags = castTags(x, kind);
+  if (bare) return `<button class="cast bare" ${attrs} aria-label="${esc(castName(x, kind))}"><span class="cast-pic"><img src="${castImg(x, kind)}" alt="" loading="lazy"></span></button>`;
   return `<button class="cast ${sel ? "sel" : ""}" ${attrs} aria-pressed="${sel}">
     <span class="cast-pic"><img src="${castImg(x, kind)}" alt="" loading="lazy">${sel ? `<span class="cast-check"><i class="ti-check-mark" aria-hidden="true">✓</i></span>` : ""}
       ${kind === "actors" && x.shared ? `<span class="gal-tag">${t("lib_ready")}</span>` : ""}</span>
@@ -507,16 +508,17 @@ async function libList(kind) {
       sec.querySelector(".chips") && sec.querySelector(".chips").remove();
       if (ch.html) $("#libGrid").insertAdjacentHTML("beforebegin", ch.html);
       const grid = $("#libGrid"); grid.className = "cast-grid";
-      grid.innerHTML = shown.length ? shown.map((x, k) => castCard(x, kind, { attrs: `data-view="${k}"` })).join("")
+      grid.className = "cast-grid big";
+      grid.innerHTML = shown.length ? shown.map((x, k) => castCard(x, kind, { bare: true, attrs: `data-view="${k}"` })).join("")
         : `<div class="empty">${t("libp_none_" + kind)}</div>`;
       ch.wire();
       const items = shown.map((x) => {
         const mine = kind !== "actors" || x.mine;
         return {
           src: castImg(x, kind), title: castName(x, kind),
-          lines: [kind === "actors" ? x.prompt : x.description, x.created ? new Date(x.created * 1000).toLocaleDateString(LOCALE()) : ""],
-          edit: mine ? { name: x.name, tags: x.tags, save: async (name, tags) => {
-            const out = await api(`/api/${kind}/${x.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, tags }) });
+          lines: [kind === "actors" ? x.prompt : x.description, castDate(x)],
+          edit: mine ? { name: x.name, save: async (name) => {
+            const out = await api(`/api/${kind}/${x.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
             if (kind === "actors") ACTORS = out;
             libList(kind);
           } } : null,
@@ -525,10 +527,10 @@ async function libList(kind) {
               ACTORS = await api(`/api/actors/${x.id}/share`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shared: !x.shared }) });
               libList(kind);
             } }] : []),
-            ...(mine ? [{ label: t("lib_delete"), run: async () => {
+            ...(mine ? [{ label: t("delete"), run: async () => {
               const q = kind === "actors" ? ["lib_delete_q", "lib_delete_text"] : ["libp_del_place_q", "libp_del_text"];
               $("#viewer").close();
-              if (!(await confirmBox(t(q[0]), t(q[1]), t("lib_delete")))) return;
+              if (!(await confirmBox(t(q[0]), t(q[1]), t("delete")))) return;
               await del(`/api/${kind}/${x.id}`); ACTORS = null; libList(kind);
             } }] : []),
           ],
@@ -551,7 +553,7 @@ async function libList(kind) {
         ${line(x) ? `<p class="muted clamp2">${esc(line(x))}</p>` : ""}
         <p class="muted">${x.created ? new Date(x.created * 1000).toLocaleDateString(LOCALE()) : ""}</p>
         ${kind === "actors" && x.mine && ME && ME.is_admin ? `<button class="link" data-share="${x.id}" data-on="${x.shared ? 0 : 1}">${t(x.shared ? "lib_unshare" : "lib_share")}</button>` : ""}</div>
-      ${mine ? `<button class="icon-btn del" data-del-item="${x.id}" title="${t("lib_delete")}" aria-label="${t("lib_delete")}">✕</button>` : ""}
+      ${mine ? `<button class="icon-btn del" data-del-item="${x.id}" title="${t("delete")}" aria-label="${t("delete")}">✕</button>` : ""}
     </article>`;
   }).join("") : `<div class="empty">${t("libp_none_" + kind)}</div>`;
   $$("[data-open-brand]").forEach((c) => {
@@ -566,7 +568,7 @@ async function libList(kind) {
   $$("[data-del-item]").forEach((b) => (b.onclick = quiet(async (e) => {
     e.stopPropagation();
     const q = { actors: ["lib_delete_q", "lib_delete_text"], places: ["libp_del_place_q", "libp_del_text"], brands: ["br_delete_q", "br_delete_text"] }[kind];
-    if (!(await confirmBox(t(q[0]), t(q[1]), t("lib_delete")))) return;
+    if (!(await confirmBox(t(q[0]), t(q[1]), t("delete")))) return;
     await del(`/api/${kind}/${b.dataset.delItem}`); ACTORS = null; libList(kind);
   })));
 }
@@ -692,11 +694,14 @@ async function renderHome() {
   const list = await api("/api/projects");
   refreshSide(list);
   if (P || !$("#adGrid")) return; // the person opened an ad meanwhile
+  // big cards: a finished ad plays right there, sound off; the player's own controls turn the sound on,
+  // move in the video, go full screen. Clicking under the video opens the ad.
+  $("#adGrid").className = "ad-grid tall";
   $("#adGrid").innerHTML = list.length ? list.map((a, k) => {
     const n = a.done.filter(Boolean).length;
     const next = a.done.findIndex((d) => !d);
-    return `<article class="ad-card tint-${STEP_TINT[k % 6]}" data-open="${a.id}" tabindex="0">
-      <div class="ad-thumb">${a.video ? `<video src="${fileOf(a.id, a.video)}#t=0.5" muted playsinline preload="metadata"></video>`
+    return `<article class="ad-card tall tint-${STEP_TINT[k % 6]}" data-open="${a.id}" tabindex="0">
+      <div class="ad-thumb">${a.video ? `<video src="${fileOf(a.id, a.video)}" muted autoplay loop playsinline controls preload="metadata"></video>`
         : a.thumb ? `<img src="${fileOf(a.id, a.thumb)}" alt="">` : `<span>${t("no_preview")}</span>`}</div>
       <div class="ad-info">
         <h3>${esc(a.name)}</h3>
@@ -707,8 +712,13 @@ async function renderHome() {
       <button class="icon-btn del" data-del="${a.id}" data-name="${esc(a.name)}" title="${t("delete_ad")}" aria-label="${t("delete_ad")}">✕</button>
     </article>`;
   }).join("") : `<div class="empty">${t("no_ads")}</div>`;
+  // play only what is on screen, so a long list stays light
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target; if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: 0.3 });
+    $$("#adGrid video").forEach((v) => io.observe(v));
+  }
   $$("[data-open]").forEach((c) => {
-    c.onclick = (e) => { if (!e.target.closest("[data-del]")) location.hash = c.dataset.open; };
+    c.onclick = (e) => { if (!e.target.closest("[data-del],video")) location.hash = c.dataset.open; };
     c.onkeydown = (e) => { if (e.key === "Enter" && e.target === c) location.hash = c.dataset.open; };
   });
   $$("[data-del]").forEach((b) => (b.onclick = () => deleteAd(b.dataset.del, b.dataset.name)));
@@ -849,23 +859,19 @@ function renderProduct() {
         <span class="plus">+</span><span>${P.photos.length ? t("add_photos") : t("drop_photos")}</span></label>
     </div>
     <div class="fields">
-      <div class="brand-box">
-        <label>${t("brand")}<select id="brandPick"><option value="0">${t("br_none")}</option></select></label>
-        <div id="brandShown" class="brand-shown"></div>
-        <label id="brandFree" class="${P.brand_id ? "hidden" : ""}">${t("br_name_only")}<input id="brand" value="${esc(P.brand)}" placeholder="Hares"></label>
-        <button class="pill ghost sm" id="newBrandBtn">+ ${t("libp_new_brand")}</button>
-      </div>
+      <div class="brand-box"><span class="field-label">${t("brand")}</span>
+        <div class="brand-grid" id="brandGrid"><span class="muted">${t("loading")}</span></div></div>
       <label>${t("info")}<textarea id="info" rows="4" dir="auto" placeholder="${t("info_ph")}">${esc(P.info)}</textarea></label>
     </div>`;
   let saveTimer = null;
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(quiet(async () => {
-    if (!$("#brand") || ($("#brand").value === P.brand && $("#info").value === P.info)) return;
-    P = await putJSON(`/api/projects/${P.id}`, { brand: $("#brand").value, info: $("#info").value }); toast(t("saved"));
+    if (!$("#info") || $("#info").value === P.info) return;
+    P = await putJSON(`/api/projects/${P.id}`, { info: $("#info").value }); toast(t("saved"));
     // an ad without a name of its own is named from these details: show it everywhere
     if ($("#adName") && document.activeElement !== $("#adName")) $("#adName").value = P.name;
     refreshSide();
   }), 400); };
-  $("#brand").oninput = save; $("#info").oninput = save;
+  $("#info").oninput = save;
   drawBrands();
   const dz = $("#dropZone");
   ["dragenter", "dragover"].forEach((e) => dz.addEventListener(e, () => dz.classList.add("over")));
@@ -881,21 +887,26 @@ function renderProduct() {
   })));
 }
 
-// The account's brands: name, description, logo. Picked once per ad; the end card shows the logo.
+// The account's brands: name, description, logo. Picked once per ad, like an actor or a place: click a
+// brand's card to use it (click it again to use none); a new brand is made in My brands.
 async function drawBrands() {
   let list = [];
   try { list = await api("/api/brands"); } catch (_) { return; }
-  const pick = $("#brandPick"); if (!pick) return;
-  pick.innerHTML = `<option value="0">${t("br_none")}</option>` + list.map((b) => `<option value="${b.id}" ${b.id === P.brand_id ? "selected" : ""}>${esc(b.name)}</option>`).join("");
-  const cur = list.find((b) => b.id === P.brand_id);
-  $("#brandShown").innerHTML = cur ? `${cur.has_logo ? `<img src="/api/brands/${cur.id}/logo?v=${Date.now()}" alt="${esc(cur.name)}">` : ""}
-    <div><b>${esc(cur.name)}</b>${cur.description ? `<small class="muted">${esc(cur.description)}</small>` : ""}</div>` : "";
-  $("#brandFree").classList.toggle("hidden", !!cur);
-  pick.onchange = quiet(async () => {
-    P = await putJSON(`/api/projects/${P.id}`, { brand_id: +pick.value, ...(+pick.value ? {} : { brand: $("#brand").value }) });
+  const grid = $("#brandGrid"); if (!grid) return;
+  grid.innerHTML = `<button class="brand-tile new" id="newBrandBtn"><span class="brand-logo"><span class="plus">+</span></span><span>${t("libp_new_brand")}</span></button>`
+    + list.map((b) => {
+      const sel = b.id === P.brand_id;
+      return `<button class="brand-tile ${sel ? "sel" : ""}" data-brand="${b.id}" aria-pressed="${sel}" title="${esc(b.description || b.name)}">
+        <span class="brand-logo">${b.has_logo ? `<img src="/api/brands/${b.id}/logo?v=${Math.round(b.created)}" alt="">` : `<b>${esc((b.name[0] || "?").toUpperCase())}</b>`}
+          ${sel ? `<span class="cast-check"><i aria-hidden="true">✓</i></span>` : ""}</span>
+        <span class="brand-name">${esc(b.name)}</span></button>`;
+    }).join("");
+  $$("[data-brand]").forEach((b) => (b.onclick = quiet(async () => {
+    const id = +b.dataset.brand === P.brand_id ? 0 : +b.dataset.brand;
+    P = await putJSON(`/api/projects/${P.id}`, id ? { brand_id: id } : { brand_id: 0, brand: "" });
     toast(t("saved")); drawBrands(); refreshSide();
-  });
-
+    if ($("#adName") && document.activeElement !== $("#adName")) $("#adName").value = P.name;
+  })));
   $("#newBrandBtn").onclick = () => libCreateFromAd("brands");
 }
 
@@ -1279,7 +1290,7 @@ async function renderPlace() {
       <section class="cast-sec"><h3>${t("in_this_ad")}</h3>
         ${pls.length ? `<div class="lead-list">${pls.map((x, k) => {
           const m = meta(x);
-          return leadCard(file(x.image), castName(m, "places"), [...(k === 0 && pls.length > 1 ? [t("pl_main")] : []), ...(m.tags || [])],
+          return leadCard(file(x.image), castName(m, "places"), (k === 0 && pls.length > 1 ? [t("pl_main")] : []),
             `<button class="pill ghost sm" data-zoom-place="${k}">${t("cast_full")}</button><button class="pill ghost sm" data-rm-place="${k}">${t("pl_remove")}</button>`);
         }).join("")}</div>` : `<div class="lead empty">${t("pl_pick_below")}</div>`}</section>
       <section class="cast-sec" id="gallery"><div class="cast-head"><h3>${t("pl_lib_title")}</h3>${ch.html}</div>
@@ -1295,7 +1306,7 @@ async function renderPlace() {
         }).join("")}</div></section>` : ""}`;
     ch.wire();
     $("#newItem").onclick = () => libCreateFromAd("places");
-    $$("[data-zoom-place]").forEach((b) => (b.onclick = () => openViewer(pls.map((x) => ({ src: file(x.image), title: castName(meta(x), "places"), lines: [(meta(x).tags || []).join(" · ")] })), +b.dataset.zoomPlace)));
+    $$("[data-zoom-place]").forEach((b) => (b.onclick = () => openViewer(pls.map((x) => ({ src: file(x.image), title: castName(meta(x), "places"), lines: [] })), +b.dataset.zoomPlace)));
     $$("[data-lead-zoom]").forEach((b, k) => (b.onclick = () => openViewer(pls.map((x) => ({ src: file(x.image), title: castName(meta(x), "places") })), k)));
     $$("[data-rm-place]").forEach((b) => (b.onclick = quiet(async () => { P = await del(`/api/projects/${P.id}/places/${b.dataset.rmPlace}`); renderAd(); })));
     $$("[data-sp]").forEach((b) => (b.onclick = quiet(async () => {

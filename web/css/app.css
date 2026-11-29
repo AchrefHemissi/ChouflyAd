@@ -619,3 +619,28 @@ textarea.bad,input.bad,.drop.bad{border-color:#b4542b!important;box-shadow:0 0 0
 .shot-places{display:flex;gap:6px;flex-wrap:wrap}
 .vw-field{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--ink-2);margin-bottom:10px}
 .vw-field input{width:100%}
+
+/* ---------------------------------------------------------------- big plain pictures, ads that play, brand cards */
+.cast-grid.big{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.cast.bare{border:0;background:none;border-radius:16px}
+.cast.bare .cast-pic{border-radius:16px;overflow:hidden}
+.cast.bare:hover .cast-pic img{filter:brightness(.94)}
+.cast.bare:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.ad-grid.tall{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:20px}
+.ad-card.tall{flex-direction:column;gap:12px;padding:12px}
+.ad-card.tall:hover{transform:none}
+.ad-card.tall .ad-thumb{width:100%;border-radius:14px;font-size:13px}
+.ad-card.tall .ad-thumb video{object-fit:contain;background:#000;cursor:auto}
+.ad-card.tall .ad-info{padding:0 4px 4px}
+.ad-card.tall .del{top:18px;inset-inline-end:18px;background:rgba(255,255,255,.9);z-index:2}
+.brand-box{display:flex;flex-direction:column;gap:8px}
+.brand-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+.brand-tile{display:flex;flex-direction:column;gap:7px;padding:0;border:0;background:none;cursor:pointer;font:inherit;color:var(--ink);text-align:center}
+.brand-logo{position:relative;display:grid;place-items:center;aspect-ratio:1;border:1px solid var(--line);border-radius:var(--r-box);background:#fff;overflow:hidden}
+.brand-logo img{width:78%;height:78%;object-fit:contain}
+.brand-logo b{font-size:34px;font-weight:400;color:var(--ink-2)}
+.brand-tile:hover .brand-logo{border-color:var(--ink-2)}
+.brand-tile.sel .brand-logo{border:2px solid var(--ok)}
+.brand-tile.new .brand-logo{border:1.5px dashed #CFC6BA;background:rgba(255,255,255,.45)}
+.brand-tile.new .plus{font-size:32px;font-weight:200;color:var(--ink-2)}
+.brand-name{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
