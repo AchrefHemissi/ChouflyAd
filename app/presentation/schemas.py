@@ -67,6 +67,7 @@ class ProjectUpdate(BaseModel):
     captions: bool | None = None
     end_card: bool | None = None
     format: Literal["auto", "try_on", "review", "unboxing", "offer"] | None = None
+    ambience: bool | None = None
 
 
 class LineIn(BaseModel):
@@ -107,6 +108,7 @@ class SheetIn(BaseModel):
     wardrobe: str = Field("", max_length=300)
     place: str = Field("", max_length=300)
     light: str = Field("", max_length=300)
+    ambience: str = Field("", max_length=20)         # street, shop, cafe… ("" = street, "none" = no sound)
 
 
 class PlanIn(BaseModel):

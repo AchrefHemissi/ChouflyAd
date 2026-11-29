@@ -177,7 +177,8 @@ def test_one_sheet_goes_into_every_prompt():
     ws, blocks = _blocks()
     sc = scenario.to_script(ws, blocks, {"wardrobe": "black compression tee, baggy pants", "place": "La Marsa street",
                                          "light": "warm sun", "junk": "x"})
-    assert sc["sheet"] == {"wardrobe": "black compression tee, baggy pants", "place": "La Marsa street", "light": "warm sun"}
+    assert sc["sheet"] == {"wardrobe": "black compression tee, baggy pants", "place": "La Marsa street", "light": "warm sun",
+                           "ambience": ""}
     sheet = prompts.sheet_text(sc)
     assert sheet.startswith("Character: ") and "Wearing: black compression tee" in sheet and "Place: La Marsa street" in sheet
     s0, s1 = sc["scenes"][0], sc["scenes"][1]
@@ -236,3 +237,20 @@ def test_each_scene_gets_pictures_to_choose_from(client, user):
     r = client.post(f"/api/projects/{pid}/scenes/0/pick/2")
     assert r.status_code == 200 and r.json()["script"]["scenes"][0]["image"] == opts[2]
     assert client.post(f"/api/projects/{pid}/scenes/0/pick/9").status_code == 404
+
+
+def test_the_sound_of_the_place_is_made_once_and_mixed_under_the_voice(client, user, tmp_path):
+    from app.services import generators
+    pid = new_ad(client)["id"]
+    a = generators.ambience(pid, "shop")
+    assert a and a.is_file() and generators.ambience(pid, "shop") == a          # kept for the next ad
+    assert generators.ambience(pid, "none") is None and generators.ambience(pid, "moon") is None
+    segs = [tmp_path / "s.mov"]
+    cmd = assemble.join_command(segs, [2.0], tmp_path / "o.mp4", None, None, None, a)
+    graph = cmd[cmd.index("-filter_complex") + 1]
+    assert "amix=inputs=2" in graph and str(a) in cmd
+
+
+def test_sheet_keeps_only_known_places():
+    assert scenario.clean_sheet({"ambience": "Cafe"})["ambience"] == "cafe"
+    assert scenario.clean_sheet({"ambience": "spaceship"})["ambience"] == ""

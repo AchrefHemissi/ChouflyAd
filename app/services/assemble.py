@@ -319,7 +319,7 @@ def framings(scenes: list[dict]) -> list[float | None]:
     return out
 
 
-def build(pid: str) -> str:
+def build(pid: str, ambience: Path | None = None) -> str:
     if not media.check_ffmpeg():
         raise AppError("ffmpeg_missing")
     p = projects.load(pid)
@@ -347,12 +347,12 @@ def build(pid: str) -> str:
 
     n = len(list((d / "out").glob("ad_*.mp4")))
     final = d / "out" / f"ad_{n + 1}.mp4"
-    media.run(join_command(segs, [media.duration(s) for s in segs], final, music, mark, fades))
+    media.run(join_command(segs, [media.duration(s) for s in segs], final, music, mark, fades, ambience))
     return str(final.relative_to(d))
 
 
 def join_command(segs: list[Path], lens: list[float], out: Path, music: Path | None, mark: Path | None,
-                 fades: list[float] | None = None) -> list[str]:
+                 fades: list[float] | None = None, ambience: Path | None = None) -> list[str]:
     """One FFmpeg pass: clean cuts between scenes (a fade only where `fades` asks for one, e.g. into the
     end card), the voice pieces follow each other with no gap (so a one-take recording plays exactly as
     it was said), music runs under the whole ad."""
@@ -367,6 +367,10 @@ def join_command(segs: list[Path], lens: list[float], out: Path, music: Path | N
     if music:
         cmd += ["-stream_loop", "-1", "-i", str(music)]
         mi, k = k, k + 1
+    ai = None
+    if ambience:
+        cmd += ["-stream_loop", "-1", "-i", str(ambience)]
+        ai, k = k, k + 1
     if mark:
         cmd += ["-i", str(mark)]
         wi = k
@@ -392,12 +396,19 @@ def join_command(segs: list[Path], lens: list[float], out: Path, music: Path | N
         last = "vw"
     parts.append("".join(f"[{i}:a]" for i in range(len(segs))) + f"concat=n={len(segs)}:v=0:a=1[voice]")
     alab = "voice"
+    total = sum(lens)
+    beds = []                  # what plays under the voice: the music, the sound of the place
     if mi is not None:
-        total = sum(lens)
         parts.append(f"[{mi}:a]volume={config.MUSIC_VOLUME},aresample=44100,aformat=channel_layouts=stereo,"
                      f"atrim=duration={total:.3f}[m]")
-        # the music ends with a 1-second fade instead of stopping dead
-        parts.append(f"[voice][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
+        beds.append("[m]")
+    if ai is not None:
+        parts.append(f"[{ai}:a]volume={config.AMBIENCE_VOLUME},aresample=44100,aformat=channel_layouts=stereo,"
+                     f"atrim=duration={total:.3f},afade=t=in:d=0.4[amb]")
+        beds.append("[amb]")
+    if beds:
+        # they end with a 1-second fade instead of stopping dead
+        parts.append(f"[voice]{''.join(beds)}amix=inputs={1 + len(beds)}:duration=first:dropout_transition=0:normalize=0,"
                      f"afade=t=out:st={max(0.0, total - 1):.3f}:d=1,apad,atrim=duration={total:.3f}[a]")   # exactly the ad's length
         alab = "a"
     cmd += ["-filter_complex", ";".join(parts), "-map", f"[{last}]", "-map", f"[{alab}]",

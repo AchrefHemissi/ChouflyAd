@@ -101,7 +101,7 @@ def new_media_file(pid: str, folder: str, ext: str, stem: str | None = None) -> 
 
 
 def update_details(pid: str, fields: dict) -> None:
-    allowed = {"name", "brand", "info", "voice_id", "captions", "end_card", "format"}
+    allowed = {"name", "brand", "info", "voice_id", "captions", "end_card", "format", "ambience"}
     with edit(pid) as p:
         for k, v in fields.items():
             if k in allowed and v is not None:

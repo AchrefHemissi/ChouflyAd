@@ -309,6 +309,47 @@ def _voice_id(voice_id: str) -> str:
     return voice_id
 
 
+# ---------------------------------------------------------------- the sound of the place
+AMBIENCE_SECS = 22
+
+
+def ambience(pid: str, kind: str) -> Path | None:
+    """The loop of background sound for a kind of place, made once and kept for every ad.
+    None when there is no sound to add (kind "none") or it could not be made: the video is made without it."""
+    kind = kind or "street"
+    if kind == "none" or kind not in prompts.AMBIENCE:
+        return None
+    folder = config.MEDIA_DIR / "ambience"
+    folder.mkdir(parents=True, exist_ok=True)
+    out = folder / f"{kind}.mp3"
+    if out.is_file() and out.stat().st_size > 1000:
+        return out
+    tmp = out.with_suffix(".part")
+    try:
+        if config.MOCK_MODE:     # soft noise stands in for the real sound
+            media.run(["ffmpeg", "-y", "-f", "lavfi", "-i", f"anoisesrc=color=brown:amplitude=0.05:d={AMBIENCE_SECS}",
+                       "-ac", "2", "-f", "mp3", str(tmp)])
+        else:
+            if not config.ELEVENLABS_API_KEY:
+                return None
+            r = requests.post("https://api.elevenlabs.io/v1/sound-generation",
+                              headers={"xi-api-key": config.ELEVENLABS_API_KEY},
+                              json={"text": prompts.AMBIENCE[kind], "duration_seconds": AMBIENCE_SECS, "loop": True,
+                                    "prompt_influence": 0.5, "model_id": config.AMBIENCE_MODEL}, timeout=120)
+            if r.status_code >= 400:
+                raise provider_error("elevenlabs", status=r.status_code, text=r.text[:500])
+            tmp.write_bytes(r.content)
+            used = r.headers.get("character-cost")
+            costs.elevenlabs_call(pid, f"ambience {kind}", AMBIENCE_SECS,
+                                  credits=float(used) if used and used.replace(".", "").isdigit() else None)
+        tmp.replace(out)
+        return out
+    except Exception:  # noqa: BLE001  (a nice extra: the ad is made without it)
+        log.warning("ambience not made kind=%s ad=%s", kind, pid, exc_info=True)
+        tmp.unlink(missing_ok=True)
+        return None
+
+
 # ---------------------------------------------------------------- images
 def make_actor(pid: str) -> str:
     p = projects.load(pid)

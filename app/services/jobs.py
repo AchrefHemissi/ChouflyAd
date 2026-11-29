@@ -297,7 +297,11 @@ def final(pid):
             p["final"]["st"], p["final"]["err"] = s, e
 
     def work():
-        rel = assemble.build(pid)
+        p = projects.load(pid)
+        amb = None
+        if p.get("ambience", True):
+            amb = generators.ambience(pid, ((p.get("script") or {}).get("sheet") or {}).get("ambience", ""))
+        rel = assemble.build(pid, amb)
         with projects.edit(pid) as p:
             p["final"].update(video=rel, st="done", err="")
 

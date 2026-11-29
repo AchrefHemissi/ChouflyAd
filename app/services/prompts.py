@@ -111,3 +111,15 @@ def scene_motion(scene: dict, sheet: str = "") -> str:
     if cam and cam.lower() not in how.lower():
         how = f"Camera: {cam}. {how}"
     return sheet + how + _MOTION_STYLE
+
+
+# The sound of each kind of place, for ElevenLabs sound effects (one loop per kind, kept for every ad).
+AMBIENCE = {
+    "street": "Calm daytime street ambience in a Mediterranean city: distant traffic, footsteps, faint voices, a few birds. No music, no speech up close.",
+    "market": "Busy outdoor market ambience in a North African medina: crowd murmur, distant vendors calling, footsteps. No music.",
+    "shop": "Quiet clothing boutique ambience: soft room tone, hangers clicking, distant footsteps, a door far away. No music.",
+    "cafe": "Café terrace ambience: cups and saucers, low chatter, a coffee machine in the distance. No music.",
+    "gym": "Gym ambience: weights clanking softly, a treadmill hum, distant voices. No music.",
+    "home": "Quiet apartment room tone: faint street outside the window, a clock far away. No music.",
+    "beach": "Beach ambience: gentle waves, light wind, distant seagulls and people. No music.",
+}

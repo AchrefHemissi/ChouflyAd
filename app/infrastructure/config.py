@@ -144,6 +144,10 @@ END_CARD_CTA = os.getenv("END_CARD_CTA", "Commandi tawa")   # used when no scene
 # Music under every ad that has none of its own: put a track you have the rights to at this path.
 DEFAULT_MUSIC = Path(os.getenv("DEFAULT_MUSIC", str(WEB_DIR / "assets" / "music" / "default.mp3")))
 MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.12"))
+# The sound of the place (street, shop, café…) under the voice, so it sounds filmed there. Made once per kind
+# of place with ElevenLabs sound effects, then kept in MEDIA_DIR/ambience for every ad.
+AMBIENCE_VOLUME = float(os.getenv("AMBIENCE_VOLUME", "0.18"))
+AMBIENCE_MODEL = os.getenv("AMBIENCE_MODEL", "eleven_text_to_sound_v2")
 FONT_PATH = os.getenv("FONT_PATH", "")
 FONT_CANDIDATES = [
     FONT_PATH,

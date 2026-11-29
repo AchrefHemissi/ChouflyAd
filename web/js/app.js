@@ -583,7 +583,8 @@ function renderScript() {
         <span class="spacer"></span><span class="muted">${t("sc_total", { n: cards.length, s: total })}</span></div>
       ${admin ? `<details class="direction"><summary>${t("sheet_title")}</summary>
         <label>${t("actor_desc")}<textarea data-k="actor_prompt" rows="2" dir="ltr" placeholder="${t("prompt_auto")}">${esc(draft.actor_prompt)}</textarea></label>
-        ${["wardrobe", "place", "light"].map((k) => `<label>${t("sheet_" + k)}<textarea data-sheet="${k}" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc((draft.sheet || {})[k] || "")}</textarea></label>`).join("")}</details>` : ""}
+        ${["wardrobe", "place", "light"].map((k) => `<label>${t("sheet_" + k)}<textarea data-sheet="${k}" rows="1" dir="ltr" placeholder="${t("prompt_auto")}">${esc((draft.sheet || {})[k] || "")}</textarea></label>`).join("")}
+        <label>${t("sheet_ambience")}<select data-sheet="ambience">${["", "street", "market", "shop", "cafe", "gym", "home", "beach", "none"].map((v) => `<option value="${v}" ${((draft.sheet || {}).ambience || "") === v ? "selected" : ""}>${v || t("shot_auto")}</option>`).join("")}</select></label></details>` : ""}
 `
     : `<div class="paste first">${planBox}</div>`;
 
@@ -624,7 +625,7 @@ function renderScript() {
   $$("[data-dur]").forEach((x) => (x.oninput = () => { cards[+x.dataset.dur].s.duration = +x.value || 3; commit(cards, false); }));
   $$("[data-f]").forEach((x) => (x.oninput = x.onchange = () => { cards[+x.dataset.c].s[x.dataset.f] = x.value; commit(cards, false); }));
   $$("[data-k]").forEach((x) => (x.oninput = () => { draft.actor_prompt = x.value; dirty = true; renderFoot(); }));
-  $$("[data-sheet]").forEach((x) => (x.oninput = () => { draft.sheet = { ...(draft.sheet || {}), [x.dataset.sheet]: x.value }; dirty = true; renderFoot(); }));
+  $$("[data-sheet]").forEach((x) => (x.oninput = x.onchange = () => { draft.sheet = { ...(draft.sheet || {}), [x.dataset.sheet]: x.value }; dirty = true; renderFoot(); }));
   $$("[data-type]").forEach((b) => (b.onclick = () => {
     const c = cards[+b.dataset.type]; if (c.s.type === b.dataset.v) return;
     c.s.type = b.dataset.v; c.s.image_prompt = ""; c.s.motion_prompt = ""; c.s.shot = "";   // a new kind of shot: our defaults
@@ -666,7 +667,7 @@ function renderScript() {
 
 async function saveScript() {
   const sh = draft.sheet || {};
-  const clean = { actor_prompt: draft.actor_prompt, sheet: { wardrobe: sh.wardrobe || "", place: sh.place || "", light: sh.light || "" },
+  const clean = { actor_prompt: draft.actor_prompt, sheet: { wardrobe: sh.wardrobe || "", place: sh.place || "", light: sh.light || "", ambience: sh.ambience || "" },
     lines: draft.lines.map((l) => ({ text: l.text })),
     scenes: draft.scenes.map((s) => ({ type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration,
       meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "", camera: s.camera || "", setting: s.setting || "" })) };
@@ -945,6 +946,7 @@ function renderScenes() {
 // Video options: a row with an icon, a title, one line about it, and a switch.
 const ICON_CC = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11.5h4M13 11.5h4M7 15h7"/></svg>`;
 const ICON_END = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 10h6M8 14.5h8"/></svg>`;
+const ICON_AMB = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2"/></svg>`;
 function optRow(key, icon, title, sub) {
   const on = P[key] !== false;
   return `<label class="opt-row">
@@ -967,6 +969,7 @@ function renderVideo() {
       <div class="opt-list" role="group" aria-label="${t("opt_title")}">
         ${optRow("captions", ICON_CC, t("opt_captions"), t("opt_captions_sub"))}
         ${optRow("end_card", ICON_END, t("opt_end_card"), t("opt_end_card_sub", { brand: esc(P.brand || t("opt_your_brand")) }))}
+        ${optRow("ambience", ICON_AMB, t("opt_ambience"), t("opt_ambience_sub"))}
       </div>
       <p class="muted opt-note">${t("opt_rebuild")}</p>
       <div class="music">${P.music ? `<span>♪ ${esc(P.music.split("/").pop())}</span><button class="link" id="noMusic">${t("remove")}</button>`

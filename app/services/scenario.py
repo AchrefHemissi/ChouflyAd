@@ -69,9 +69,10 @@ ALSO, ONE SHEET FOR THE WHOLE AD (English), pasted unchanged into every image an
 - place: ONE location for the whole ad that fits the product and Tunisia (e.g. "a sunny street in La Marsa with
   white walls and blue doors").
 - light: the light, the same everywhere (e.g. "warm late-afternoon sun from the left").
+- ambience: the sound of that place, one of: street, market, shop, cafe, gym, home, beach, none.
 
 Return ONLY valid JSON, no markdown:
-{{"sheet": {{"wardrobe": "...", "place": "...", "light": "..."}},
+{{"sheet": {{"wardrobe": "...", "place": "...", "light": "...", "ambience": "street"}},
  "blocks": [{{"first": 0, "last": 14, "type": "talking", "meaning": "...", "emotion": "...", "action": "...",
   "pose": "...", "shot": "medium", "camera": "static", "setting": "...", "overlay": "", "cue": ""}}]}}
 """
@@ -109,7 +110,10 @@ SHEET_KEYS = ("wardrobe", "place", "light")
 
 def clean_sheet(sheet) -> dict:
     sheet = sheet if isinstance(sheet, dict) else {}
-    return {k: _clean(sheet.get(k), 300) for k in SHEET_KEYS}
+    out = {k: _clean(sheet.get(k), 300) for k in SHEET_KEYS}
+    amb = _clean(sheet.get("ambience"), 20).lower()
+    out["ambience"] = amb if amb in prompts.AMBIENCE or amb == "none" else ""
+    return out
 
 
 def to_script(ws: list[str], blocks: list[dict], sheet: dict | None = None) -> dict:
