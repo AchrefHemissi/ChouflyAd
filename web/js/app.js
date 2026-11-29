@@ -1061,14 +1061,15 @@ function drawStudio() {
     st.innerHTML = `<div class="stage-head"><b>${t("scene_n_of", { n: cur + 1, m: S.length })}</b>
         ${mode === "scenes" ? `<span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span>` : ""}<span class="spacer"></span>
         ${mode === "scenes" && s.image ? `<div class="seg" role="radiogroup" aria-label="${t("view_what")}"><button role="radio" aria-checked="${view === "img"}" data-sv="img">${t("pipe_pic")}</button><button role="radio" aria-checked="${view === "clip"}" data-sv="clip" ${s.clip ? "" : "disabled"}>${t("pipe_clip")}</button></div>` : ""}
-        <button class="icon-btn" data-stage-go="-1" ${cur === 0 ? "disabled" : ""} aria-label="${t("prev_scene")}">‹</button>
-        <button class="icon-btn" data-stage-go="1" ${cur === S.length - 1 ? "disabled" : ""} aria-label="${t("next_scene")}">›</button></div>
+</div>
+      <div class="stage-view"><button class="stage-arrow" data-stage-go="-1" ${cur === 0 ? "disabled" : ""} aria-label="${t("prev_scene")}" title="${t("prev_scene")}">‹</button>
       ${phone || `<div class="phone">
         ${media ? media.kind === "video" ? `<video src="${media.src}" controls playsinline preload="metadata"></video>` : `<img src="${media.src}" alt="" class="${media.hint ? "hint" : ""}">` : `<span class="phone-empty">${t("image")}</span>`}
         ${media && media.hint ? `<span class="phone-note">${t("stage_not_made")}</span>` : ""}
         ${s.overlay ? `<span class="phone-ov">${esc(s.overlay)}</span>` : ""}
         ${words && view !== "clip" ? `<span class="phone-words" dir="auto">${esc(words.length > 90 ? words.slice(0, 90) + "…" : words)}</span>` : ""}
-      </div>`}`;
+      </div>`}
+      <button class="stage-arrow" data-stage-go="1" ${cur === S.length - 1 ? "disabled" : ""} aria-label="${t("next_scene")}" title="${t("next_scene")}">›</button></div>`;
     $$("[data-stage-go]").forEach((b) => (b.onclick = () => { stopPlay(); studioGo(cur + +b.dataset.stageGo); }));
     $$("[data-sv]").forEach((b) => (b.onclick = () => { STAGE_VIEW = b.dataset.sv; renderAd(); }));
   }

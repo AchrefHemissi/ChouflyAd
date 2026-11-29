@@ -988,3 +988,13 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 .info-btn:hover,.info-btn[aria-expanded=true]{border-color:var(--acc-line);color:var(--acc)}
 .tips-pop{margin-top:12px}
 .tips-pop[hidden]{display:none}
+
+/* ---------------------------------------------------------------- the stage: the 9:16 frame, no outline, arrows at its sides */
+.stage .phone{box-shadow:none}
+.stage-view{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(12px,3vw,40px)}
+.stage-view .phone{margin:0;flex:none}
+.stage-arrow{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink);font-size:26px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0 0 3px}
+.stage-arrow:hover:not(:disabled){border-color:var(--acc-line);color:var(--acc)}
+.stage-arrow:disabled{opacity:.25;cursor:default}
+[dir=rtl] .stage-arrow{transform:scaleX(-1)}
+.stage-view .phone{height:100%;width:auto;max-height:100%}
