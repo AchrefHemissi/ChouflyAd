@@ -203,6 +203,7 @@ body.pro .side{position:fixed;top:0;bottom:0;inset-inline-start:0;width:var(--si
   padding:18px 14px;background:rgb(var(--glass) / .7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-inline-end:1px solid var(--line)}
 body.pro header.bar #logo{display:none}
 body.pro header.bar{padding-block:14px;min-height:68px}
+@media (min-width:901px){body.pro header.bar:has(#barMid:empty){min-height:0;padding-block:12px 0}}   /* nothing in the top bar (home, libraries, settings): no empty band */
 .side-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 0}
 .side-new{width:100%;padding:11px 16px}
 .side-nav{display:flex;flex-direction:column;gap:2px}
@@ -240,7 +241,7 @@ body.pro.folded .side-slot .user .pill{width:auto}
 body.pro.folded .user .pill{padding:4px}
 
 /* the Pro home: a compact header instead of the big hero */
-body.pro .hero{text-align:start;max-width:none;padding:26px 0 30px;display:grid;grid-template-columns:1fr auto;align-items:end;gap:6px 24px}
+body.pro .hero{text-align:start;max-width:none;padding:14px 0 26px;display:grid;grid-template-columns:1fr auto;align-items:end;gap:6px 24px}
 body.pro .hero h1{font-size:clamp(28px,3vw,36px)}
 body.pro .hero p{margin:0;font-size:16px;max-width:60ch}
 body.pro .hero-actions{grid-column:2;grid-row:1/3;margin:0}
