@@ -623,7 +623,7 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .vw-field input{width:100%}
 
 /* ---------------------------------------------------------------- big plain pictures, ads that play, brand cards */
-.cast-grid.big{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+
 .cast.bare{border:0;background:none;border-radius:16px}
 .cast.bare .cast-pic{border-radius:16px;overflow:hidden}
 .cast.bare:hover .cast-pic img{filter:brightness(.94)}
@@ -652,3 +652,49 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .cast.bare.new{border:1.5px dashed var(--dash);border-radius:16px;overflow:hidden}
 .cast.bare.new .cast-pic{box-shadow:none}
 .ads .chips{margin-bottom:16px}
+
+/* ---------------------------------------------------------------- reels and picture tiles: three per row
+   Every picture and video sits on a tile with its own edge (a line and a soft shadow) so it stands apart
+   from the page in every mode. */
+.reel-grid,.cast-grid.big,.cast-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+@media (max-width:980px){.reel-grid,.cast-grid.big,.cast-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+@media (max-width:560px){.reel-grid,.cast-grid.big,.cast-grid{grid-template-columns:1fr}}
+.cast.bare .cast-pic{border-radius:18px;box-shadow:0 0 0 1px var(--line-strong),0 10px 28px rgba(20,16,12,.12)}
+.cast.bare.sel .cast-pic{box-shadow:0 0 0 3px var(--ink),0 10px 28px rgba(20,16,12,.14)}
+.cast.bare.new{border-radius:18px}
+.cast.bare:hover .cast-pic{box-shadow:0 0 0 1px var(--ink-2),0 14px 34px rgba(20,16,12,.16)}
+.cast.bare.sel:hover .cast-pic{box-shadow:0 0 0 3px var(--ink),0 14px 34px rgba(20,16,12,.16)}
+
+.reel{position:relative;aspect-ratio:9/16;border-radius:18px;overflow:hidden;cursor:pointer;background:#16130f;color:#fff;
+  box-shadow:0 0 0 1px var(--line-strong),0 10px 28px rgba(20,16,12,.12);transition:box-shadow .2s,transform .2s}
+.reel:hover{box-shadow:0 0 0 1px var(--ink-2),0 16px 40px rgba(20,16,12,.2);transform:translateY(-2px)}
+.reel:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.reel-media{position:absolute;inset:0;display:grid;place-items:center}
+.reel-media video,.reel-media img{width:100%;height:100%;object-fit:cover;display:block}
+.reel-none{color:#BDB5AB;font-size:14px}
+/* the name sits on a dark fade at the bottom, always readable over any picture */
+.reel::after{content:"";position:absolute;inset:auto 0 0 0;height:42%;background:linear-gradient(to top,rgba(10,8,6,.86),rgba(10,8,6,.5) 45%,rgba(10,8,6,0));pointer-events:none}
+.reel-foot{position:absolute;inset:auto 0 0 0;z-index:2;padding:16px 18px 18px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.reel-foot h3{font-size:18px;font-weight:500;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.01em}
+.reel-foot p{font-size:13.5px;color:rgba(255,255,255,.82)}
+.reel-steps{display:flex;gap:4px;margin-top:6px}
+.reel-steps i{flex:1;max-width:26px;height:4px;border-radius:2px;background:rgba(255,255,255,.3)}
+.reel-steps i.on{background:#fff}
+.reel-chip{position:absolute;top:12px;inset-inline-start:12px;z-index:2;display:inline-flex;align-items:center;gap:6px;
+  padding:5px 11px;border-radius:999px;background:rgba(10,8,6,.62);backdrop-filter:blur(6px);color:#fff;font-size:12.5px;font-weight:500}
+.reel.ready .reel-chip::before{content:"";width:7px;height:7px;border-radius:50%;background:#7FD08F}
+.reel-chip b{font-weight:400;font-variant-numeric:tabular-nums;opacity:.85}
+.reel-btn{position:absolute;z-index:3;width:36px;height:36px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;
+  background:rgba(10,8,6,.62);backdrop-filter:blur(6px);color:#fff;font-size:13px}
+.reel-btn:hover{background:rgba(10,8,6,.85)}
+.reel-btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.reel-snd{bottom:16px;inset-inline-end:14px}
+.reel-del{top:10px;inset-inline-end:10px;opacity:0;transition:opacity .15s}
+.reel:hover .reel-del,.reel:focus-within .reel-del{opacity:1}
+@media (hover:none){.reel-del{opacity:1}}
+.reel.ready .reel-foot{padding-inline-end:60px}
+.reel-play{position:absolute;inset:0;margin:auto;z-index:2;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(255,255,255,.88);color:#16130f;pointer-events:none;transition:opacity .2s,transform .2s}
+.reel.playing .reel-play{opacity:0;transform:scale(.9)}
+.reel:hover .reel-play{opacity:1;transform:none}
+.vw-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}

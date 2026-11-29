@@ -335,8 +335,11 @@ function openViewer(items, at = 0) {
   const d = $("#viewer");
   const draw = () => {
     const it = VW.items[VW.at];
-    $("#vwImg").src = it.src;
-    $("#vwImg").alt = it.title || "";
+    // a video plays big, with its sound; a picture shows as it is
+    const vid = $("#vwVid"), img = $("#vwImg");
+    vid.hidden = !it.video; img.hidden = !!it.video;
+    if (it.video) { if (vid.getAttribute("src") !== it.video) vid.src = it.video; vid.muted = false; vid.play().catch(() => {}); }
+    else { vid.pause(); vid.removeAttribute("src"); img.src = it.src; img.alt = it.title || ""; }
     $("#vwInfo").innerHTML = it.edit ? `<h2 id="vwTitle" class="sr-only">${esc(it.title || "")}</h2>
         <label class="vw-field">${t("cast_name")}<input id="vwName" maxlength="80" value="${esc(it.edit.name || "")}" placeholder="${esc(it.title || "")}"></label>
         ${(it.lines || []).filter(Boolean).map((l) => `<p>${esc(l)}</p>`).join("")}
@@ -361,6 +364,7 @@ function openViewer(items, at = 0) {
   $("#vwClose").onclick = () => d.close();
   d.onkeydown = (e) => { if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); };
   d.onclick = (e) => { if (e.target === d) d.close(); };
+  d.onclose = () => { const v = $("#vwVid"); v.pause(); v.removeAttribute("src"); v.load(); };
   draw(); d.showModal();
 }
 
@@ -712,33 +716,52 @@ async function renderHome() {
   const list = await api("/api/projects");
   refreshSide(list);
   if (P || !$("#adGrid")) return; // the person opened an ad meanwhile
-  // big cards: a finished ad plays right there, sound off; the player's own controls turn the sound on,
-  // move in the video, go full screen. Clicking under the video opens the ad.
-  $("#adGrid").className = "ad-grid tall";
-  $("#adGrid").innerHTML = list.length ? list.map((a, k) => {
+  // Reels: each ad as a vertical tile, its name over the picture. A finished ad plays by itself with the sound
+  // off (the speaker button turns it on), and a click opens it big with its sound and the player's controls;
+  // an unfinished one opens its next step.
+  const SPK = (on) => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>${on ? '<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>' : '<path d="M16 9.5l5 5M21 9.5l-5 5"/>'}</svg>`;
+  const PLAY = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>`;
+  $("#adGrid").className = "reel-grid";
+  $("#adGrid").innerHTML = list.length ? list.map((a) => {
     const n = a.done.filter(Boolean).length;
     const next = a.done.findIndex((d) => !d);
-    return `<article class="ad-card tall tint-${STEP_TINT[k % 6]}" data-open="${a.id}" tabindex="0">
-      <div class="ad-thumb">${a.video ? `<video src="${fileOf(a.id, a.video)}" muted autoplay loop playsinline controls preload="metadata"></video>`
-        : a.thumb ? `<img src="${fileOf(a.id, a.thumb)}" alt="">` : `<span>${t("no_preview")}</span>`}</div>
-      <div class="ad-info">
-        <h3>${esc(a.name)}</h3>
-        <p class="muted">${esc(a.brand || "")}${a.brand ? " · " : ""}${new Date(a.created * 1000).toLocaleDateString(LOCALE())}</p>
-        <div class="mini-steps" title="${n}/${a.done.length}">${a.done.map((d) => `<i class="${d ? "on" : ""}"></i>`).join("")}</div>
-        <p class="next">${next === -1 ? t("ad_ready") : `${t("next_step")} ${t("step_" + STEP_KEYS[next])}`}</p>
-      </div>
-      <button class="icon-btn del" data-del="${a.id}" data-name="${esc(a.name)}" title="${t("delete_ad")}" aria-label="${t("delete_ad")}">✕</button>
+    const ready = !!a.video;                      // a finished video plays, even if a step was reopened since
+    return `<article class="reel ${ready ? "ready" : ""}" data-open="${a.id}" tabindex="0" aria-label="${esc(a.name)}">
+      <div class="reel-media">${a.video ? `<video src="${fileOf(a.id, a.video)}#t=0.1" muted loop playsinline preload="metadata"></video>`
+        : a.thumb ? `<img src="${fileOf(a.id, a.thumb)}" alt="" loading="lazy">` : `<span class="reel-none">${t("no_preview")}</span>`}</div>
+      <span class="reel-chip">${ready ? `${t("ad_ready_short")}<b class="reel-time"></b>` : t("step_of", { n: next + 1 })}</span>
+      ${ready ? `<span class="reel-play" aria-hidden="true">${PLAY}</span><button class="reel-btn reel-snd" data-snd aria-label="${t("sound_on")}">${SPK(false)}</button>` : ""}
+      <button class="reel-btn reel-del" data-del="${a.id}" data-name="${esc(a.name)}" title="${t("delete_ad")}" aria-label="${t("delete_ad")}">✕</button>
+      <div class="reel-foot"><h3>${esc(a.name)}</h3>
+        <p>${esc(a.brand || "")}${a.brand ? " · " : ""}${new Date(a.created * 1000).toLocaleDateString(LOCALE())}</p>
+        ${ready ? "" : `<div class="reel-steps" title="${n}/${a.done.length}">${a.done.map((d) => `<i class="${d ? "on" : ""}"></i>`).join("")}</div>`}</div>
     </article>`;
   }).join("") : `<div class="empty">${t("no_ads")}</div>`;
-  // play only what is on screen, so a long list stays light
+  const calm = () => document.documentElement.dataset.motion === "off";
+  $$(".reel").forEach((c) => {
+    const v = c.querySelector("video");
+    if (v) {
+      v.onloadedmetadata = () => { const s = Math.round(v.duration || 0); const tm = c.querySelector(".reel-time"); if (tm && s) tm.textContent = ` · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+      v.onplaying = () => c.classList.add("playing"); v.onpause = () => c.classList.remove("playing");
+    }
+    const snd = c.querySelector("[data-snd]");
+    if (snd) snd.onclick = (e) => { e.stopPropagation(); v.muted = !v.muted; if (!v.muted) v.play().catch(() => {}); snd.innerHTML = SPK(!v.muted); snd.setAttribute("aria-label", t(v.muted ? "sound_on" : "sound_off")); };
+    const open = () => {
+      const a = list.find((x) => x.id === c.dataset.open);
+      if (!c.classList.contains("ready")) { location.hash = a.id; return; }
+      v && v.pause();
+      openViewer([{ video: fileOf(a.id, a.video), title: a.name, lines: [a.brand, new Date(a.created * 1000).toLocaleDateString(LOCALE())],
+        actions: [{ label: t("open_ad"), dark: true, run: () => { location.hash = `${a.id}/${a.done.length}`; } },
+                  { label: t("download"), run: () => { const l = document.createElement("a"); l.href = fileOf(a.id, a.video); l.download = `${a.name}.mp4`; l.click(); return true; } }] }]);
+    };
+    c.onclick = (e) => { if (!e.target.closest("[data-del],[data-snd]")) open(); };
+    c.onkeydown = (e) => { if (e.key === "Enter" && e.target === c) open(); };
+  });
+  // the tiles on screen play (sound off); the others wait, so a long list stays light. Calm screen: none play.
   if ("IntersectionObserver" in window) {
-    const io = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target; if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); }), { threshold: 0.3 });
+    const io = new IntersectionObserver((es) => es.forEach((e) => { const v = e.target; if (e.isIntersecting && !calm()) v.play().catch(() => {}); else v.pause(); }), { threshold: 0.6 });
     $$("#adGrid video").forEach((v) => io.observe(v));
   }
-  $$("[data-open]").forEach((c) => {
-    c.onclick = (e) => { if (!e.target.closest("[data-del],video")) location.hash = c.dataset.open; };
-    c.onkeydown = (e) => { if (e.key === "Enter" && e.target === c) location.hash = c.dataset.open; };
-  });
   $$("[data-del]").forEach((b) => (b.onclick = () => deleteAd(b.dataset.del, b.dataset.name)));
 }
 
