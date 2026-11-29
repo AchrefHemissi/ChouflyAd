@@ -1525,12 +1525,12 @@ async function renderActor(root) {
     const S = P.script.scenes, j = studioCur(S.length), sc = S[j];
     const here = (sc.cast && sc.cast.from_actor) || a.from_actor || null;
     const gone = a.image && !cur && !(sc.cast && sc.cast.from_actor) ? `<button class="place-opt on" role="radio" aria-checked="true" disabled>
-        <img src="${file(a.image)}" alt=""><span>${t("lib_mine")}</span></button>` : "";
+        <img src="${file(a.image)}" alt=""></button>` : "";
     adbar(`${here ? `<button class="pill ghost sm" id="allActor">${t("actor_all_scenes")}</button>` : ""}
       <button class="pill ghost sm" id="newActor">+ ${t("libp_new_actor")}</button>`);
     $("#body").innerHTML = `<section class="cast-sec"><h3>${t("who_plays_scene", { n: j + 1 })}</h3>
-      ${list.length || gone ? `<div class="place-pick" role="radiogroup" aria-label="${t("who_plays_scene", { n: j + 1 })}">${gone}${list.map((x) => `<button class="place-opt ${x.id === here ? "on" : ""}" role="radio" aria-checked="${x.id === here}" data-la="${x.id}">
-          <img src="${castImg(x, "actors")}" alt="" loading="lazy"><span>${esc(castName(x, "actors"))}</span></button>`).join("")}</div>`
+      ${list.length || gone ? `<div class="place-pick" role="radiogroup" aria-label="${t("who_plays_scene", { n: j + 1 })}">${gone}${list.map((x) => `<button class="place-opt ${x.id === here ? "on" : ""}" role="radio" aria-checked="${x.id === here}" data-la="${x.id}" aria-label="${esc(castName(x, "actors"))}" title="${esc(castName(x, "actors"))}">
+          <img src="${castImg(x, "actors")}" alt="" loading="lazy"></button>`).join("")}</div>`
         : `<p class="muted">${t("pick_empty_actor")}</p>`}
       ${a.err ? `<div class="err" role="alert">${esc(errText(a.err))}</div>` : ""}</section>`;
     const setHere = (id, every) => putJSON(`/api/projects/${P.id}/scenes/${j}/actor-from-library`, { actor_id: id, every: !!every });
@@ -1622,7 +1622,7 @@ async function renderPlace(root) {
       ${!inSheet && pls.length > 1 && S.length && inStudio() ? (() => { const j = studioCur(S.length), sc = S[j];
         const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
         return `<section class="cast-sec"><h3>${t("pl_this_scene", { n: j + 1 })}</h3><div class="shot-places" role="radiogroup" aria-label="${t("scene")} ${j + 1}">${pls.map((x, i) =>
-          `<button class="chip ${i === k ? "on" : ""}" role="radio" aria-checked="${i === k}" data-sp="${j}" data-k="${i}">${esc(castName(meta(x), "places"))}</button>`).join("")}</div></section>`; })() : ""}
+          `<button class="sp-pic ${i === k ? "on" : ""}" role="radio" aria-checked="${i === k}" data-sp="${j}" data-k="${i}" aria-label="${esc(castName(meta(x), "places"))}" title="${esc(castName(meta(x), "places"))}"><img src="${file(x.image)}" alt=""></button>`).join("")}</div></section>`; })() : ""}
       ${pls.length && S.length && !inStudio() ? `<section class="cast-sec"><h3>${t("pl_per_scene")}</h3><p class="muted small">${t(pls.length > 1 ? "pl_per_scene_sub" : "pl_per_scene_one")}</p>
         <div class="board-strip">${S.map((sc, j) => {
           const k = Number.isInteger(sc.place) && sc.place < pls.length ? sc.place : 0;
@@ -1630,7 +1630,7 @@ async function renderPlace(root) {
           return `<div class="shot"><div class="shot-pic"><img src="${file(pls[k].image)}" alt=""><span class="n">${j + 1}</span></div>
             <span class="chip ${sc.type}">${t(sc.type === "talking" ? "blk_talking" : "blk_broll")}</span>
             <p class="shot-words" dir="auto">${esc(words.length > 60 ? words.slice(0, 60) + "…" : words)}</p>
-            ${pls.length > 1 ? `<div class="shot-places" role="radiogroup" aria-label="${t("scene")} ${j + 1}">${pls.map((x, i) => `<button class="chip ${i === k ? "on" : ""}" role="radio" aria-checked="${i === k}" data-sp="${j}" data-k="${i}">${esc(castName(meta(x), "places"))}</button>`).join("")}</div>` : ""}</div>`;
+            ${pls.length > 1 ? `<div class="shot-places" role="radiogroup" aria-label="${t("scene")} ${j + 1}">${pls.map((x, i) => `<button class="sp-pic ${i === k ? "on" : ""}" role="radio" aria-checked="${i === k}" data-sp="${j}" data-k="${i}" aria-label="${esc(castName(meta(x), "places"))}" title="${esc(castName(meta(x), "places"))}"><img src="${file(x.image)}" alt=""></button>`).join("")}</div>` : ""}</div>`;
         }).join("")}</div></section>` : ""}`;
     ch.wire();
     $("#newItem").onclick = () => libCreateFromAd("places");

@@ -937,3 +937,6 @@ main.ad.studio-on .steps{margin:4px 0 14px}
 .prompt.lean{padding-top:16px}
 .tl-times[hidden]{display:flex;visibility:hidden}
 .scene-who:not(:has(img)){display:block}
+.sp-pic{width:44px;padding:0;border:0;background:none;cursor:pointer;border-radius:8px}
+.sp-pic img{display:block;width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:8px;box-shadow:0 0 0 1px var(--line-strong)}
+.sp-pic.on img{box-shadow:0 0 0 3px var(--acc-line)}
