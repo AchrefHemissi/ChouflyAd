@@ -135,6 +135,7 @@ def test_each_quality_makes_its_clips_with_its_own_models(client, user):
     seen = []
     orig = costs.fal_call
     costs.fal_call = lambda pid, step, model, *a, **k: seen.append(model) or orig(pid, step, model, *a, **k)
+    credits.give_pack(user["id"], "starter")          # HD needs a pack beyond the free trial
     try:
         for q in ("standard", "hd"):
             ad = new_ad(client)
@@ -194,3 +195,15 @@ def test_usage_lists_credits_per_ad_and_this_month(client, user):
     client.delete(f"/api/projects/{a2['id']}")
     gone = next(a for a in client.get("/api/account/usage").json()["per_ad"] if a["ad_id"] == a2["id"])
     assert gone["deleted"] is True and gone["credits"] == 2
+
+
+def test_the_free_trial_makes_standard_videos_and_a_pack_opens_hd(client, user):
+    ad = new_ad(client)
+    v = client.get(f"/api/projects/{ad['id']}").json()
+    assert v["hd_ok"] is False and v["quality"] == "standard"           # whatever the default, the trial is 720p
+    r = client.put(f"/api/projects/{ad['id']}", json={"quality": "hd"})
+    assert r.status_code == 403 and r.json()["detail"] == "hd_paid_only"
+    credits.give_pack(user["id"], "starter")
+    assert client.put(f"/api/projects/{ad['id']}", json={"quality": "hd"}).status_code == 200
+    v = client.get(f"/api/projects/{ad['id']}").json()
+    assert v["hd_ok"] is True and v["quality"] == "hd"

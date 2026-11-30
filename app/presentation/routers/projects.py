@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from ..deps import current_user, owned_project
 from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
 from ...infrastructure import config
-from ...services import actors, brands, jobs, places, projects, script_writer
+from ...services import actors, brands, credits, jobs, places, projects, script_writer
 from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -83,6 +83,8 @@ def get_project(p: dict = Depends(owned_project)):
 @router.put("/{pid}")
 def update_project(body: ProjectUpdate, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
     fields = body.model_dump(exclude_none=True)
+    if fields.get("quality") == "hd" and not credits.hd_allowed(user["id"]):
+        raise AppError("hd_paid_only")             # HD comes with a pack; the free trial makes Standard
     if fields.get("brand_id"):                     # one of the person's own brands: the ad takes its name
         fields["brand"] = brands.get_for(user["id"], fields["brand_id"])["name"]
     projects.update_details(p["id"], fields)

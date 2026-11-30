@@ -419,7 +419,7 @@ def scene_clip(pid, j, and_next_clip: bool = False):
         _after_clip(pid, j, and_next_clip)
 
     q = projects.load(pid)
-    price = credits.clip_price(q["script"], j, q.get("quality"))
+    price = credits.clip_price(q["script"], j, credits.quality_of(q))
     _start(pid, f"scene clip={j + 1}", st, work, lambda: credits.hold(pid, f"scene {j + 1} clip", price))
 
 
@@ -478,7 +478,7 @@ def all_missing_clips(pid):
     todo = [j for j, s in enumerate(scenes)
             if s["image"] and not s["clip"] and s["st_clip"] != "running" and not is_running(pid, f"scene clip={j + 1}")]
     later = [k for k in range(len(scenes)) if credits.waits_for_clip(scenes, k)]   # picture + video once their turn comes
-    quality = projects.load(pid).get("quality")
+    quality = credits.quality_of(projects.load(pid))
     credits.ensure(pid, sum(credits.clip_price(script, j, quality) for j in todo)
                    + sum(credits.image_price(script, k) + credits.clip_price(script, k, quality) for k in later))
     for j in todo:

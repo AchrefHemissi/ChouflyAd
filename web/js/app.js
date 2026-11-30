@@ -1315,12 +1315,14 @@ function renderProduct() {
         <div class="brand-grid" id="brandGrid"><span class="muted">${t("loading")}</span></div></div>
       <label>${t("info")}<textarea id="info" rows="4" dir="auto" placeholder="${t("info_ph")}">${esc(P.info)}</textarea></label>
       <div class="quality-box"><span class="field-label">${t("q_title")}</span>
-        <div class="choices quality" role="radiogroup" aria-label="${t("q_title")}">${["standard", "hd"].map((q) => `<button class="choice ${quality() === q ? "on" : ""}" role="radio" aria-checked="${quality() === q}" data-q="${q}">
-          <b>${t("q_" + q)}</b><span>${t("q_" + q + "_sub")}</span></button>`).join("")}</div>
-        <p class="muted small">${t("q_note")}</p></div>
+        <div class="choices quality" role="radiogroup" aria-label="${t("q_title")}">${["standard", "hd"].map((q) => {
+          const locked = q === "hd" && P.hd_ok === false;
+          return `<button class="choice ${quality() === q ? "on" : ""} ${locked ? "locked" : ""}" role="radio" aria-checked="${quality() === q}" data-q="${q}" ${locked ? "aria-disabled=\"true\"" : ""}>
+          <b>${t("q_" + q)}${locked ? `<span class="q-lock">${t("q_paid")}</span>` : ""}</b><span>${t("q_" + q + "_sub")}</span></button>`; }).join("")}</div>
+        <p class="muted small">${P.hd_ok === false ? `${t("q_free_note")} <a class="link" href="/#pricing">${t("see_plans")}</a>` : t("q_note")}</p></div>
     </div>`;
   $$("[data-q]").forEach((b) => (b.onclick = quiet(async () => {
-    if (b.getAttribute("aria-checked") === "true") return;
+    if (b.getAttribute("aria-checked") === "true" || b.classList.contains("locked")) return;
     P = await putJSON(`/api/projects/${P.id}`, { quality: b.dataset.q }); renderAd(); toast(t("saved"));
   })));
   let saveTimer = null;

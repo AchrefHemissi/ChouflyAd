@@ -72,6 +72,9 @@ def view(pid: str) -> dict:
     p = load(pid)
     out = public_state(p)
     out["busy"] = is_busy(p)
+    from . import credits                          # here, not at the top: credits reads the ads too
+    out["quality"] = credits.quality_of(p)         # what the clips are made in (Standard on the free trial)
+    out["hd_ok"] = credits.hd_allowed(p["owner_id"])
     # what this ad cost us, from the usage ledger (older ads also keep their earlier estimates)
     out["costs"] = [{"step": c["step"], "usd": c["usd"], "status": "estimate", "at": c["at"]} for c in p.get("costs", [])] \
         + costs.for_ad(pid)

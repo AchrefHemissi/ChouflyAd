@@ -1103,3 +1103,5 @@ body.pro header.bar:has(#barMid.with-ad){max-width:none;padding-inline:24px}
 .choices.quality .choice{padding:14px 16px;gap:4px}
 .choices.quality .choice b{font-size:15px;font-weight:500}
 .choices.quality .choice span{font-size:13px}
+.choice.locked{opacity:.55;cursor:not-allowed}
+.q-lock{margin-inline-start:8px;font-size:11.5px;font-weight:500;padding:2px 8px;border-radius:999px;border:1px solid var(--line-strong);color:var(--muted);vertical-align:2px}

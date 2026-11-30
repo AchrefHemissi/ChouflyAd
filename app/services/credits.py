@@ -120,6 +120,23 @@ def clip_price(script: dict, j: int, quality: str | None = None) -> int:
     return price["broll_10"] if broll_seconds(scene, line) == 10 else price["broll_5"]
 
 
+# ---------------------------------------------------------------- quality allowed
+def hd_allowed(user_id: int) -> bool:
+    """HD clips need a pack beyond the free trial (bought or given), still valid. Admins always may."""
+    from . import accounts
+    u = accounts.get(user_id) or {}
+    if (u.get("email") or "").lower() in config.ADMIN_EMAILS:
+        return True
+    now = time.time()
+    return any(g["pack"] != "essai" and g["expires_at"] > now for g in repo.grants(user_id))
+
+
+def quality_of(p: dict) -> str:
+    """The quality an ad's clips are really made in: what it asks for, but Standard on the free trial."""
+    q = p.get("quality") if p.get("quality") in CLIP_PRICE else config.QUALITY
+    return "standard" if q == "hd" and not hd_allowed(p["owner_id"]) else q
+
+
 # ---------------------------------------------------------------- holding and settling
 def hold(pid: str, step: str, n: int) -> dict:
     """Sets n credits aside for one step of an ad. Raises not_enough_credits if the balance is too low."""

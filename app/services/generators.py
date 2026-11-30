@@ -524,7 +524,7 @@ def _position(scenes: list[dict], j: int) -> str:
 def make_scene_clip(pid: str, j: int) -> str:
     p = projects.load(pid)
     d = projects.pdir(pid)
-    tier = config.tier(p.get("quality"))           # HD or Standard: which models make the clip
+    tier = config.tier(credits.quality_of(p))      # HD or Standard (Standard on the free trial): which models make the clip
     lip_min = tier["lipsync_min"]
     scene = p["script"]["scenes"][j]
     if not scene["image"]:
