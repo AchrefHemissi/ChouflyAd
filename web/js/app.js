@@ -1146,7 +1146,7 @@ function drawStudio() {
         ${media ? media.kind === "video" ? `<video src="${media.src}" controls playsinline preload="metadata"></video>` : `<img src="${media.src}" alt="" class="${media.hint ? "hint" : ""}">` : `<span class="phone-empty">${t("image")}</span>`}
         ${media && media.hint ? `<span class="phone-note">${t("stage_not_made")}</span>` : ""}
         ${s.overlay ? `<span class="phone-ov">${esc(s.overlay)}</span>` : ""}
-        ${words && view !== "clip" ? `<span class="phone-words" dir="auto">${esc(words.length > 90 ? words.slice(0, 90) + "…" : words)}</span>` : ""}
+        ${CFG.subtitles && words && view !== "clip" ? `<span class="phone-words" dir="auto">${esc(words.length > 90 ? words.slice(0, 90) + "…" : words)}</span>` : ""}
       </div>`}
       <button class="stage-arrow" data-stage-go="1" ${cur === S.length - 1 ? "disabled" : ""} aria-label="${t("next_scene")}" title="${t("next_scene")}">›</button></div>`;
     $$("[data-stage-go]").forEach((b) => (b.onclick = () => { stopPlay(); studioGo(cur + +b.dataset.stageGo); }));
@@ -2000,7 +2000,7 @@ function renderVideo() {
         ${badge(f.st)}</div>
       ${f.err ? `<div class="err" role="alert">${esc(errText(f.err))}</div>` : ""}
       <div class="opt-list" role="group" aria-label="${t("opt_title")}">
-        ${optRow("captions", ICON_CC, t("opt_captions"), t("opt_captions_sub"))}
+        ${CFG.subtitles ? optRow("captions", ICON_CC, t("opt_captions"), t("opt_captions_sub")) : ""}
         ${optRow("end_card", ICON_END, t("opt_end_card"), t("opt_end_card_sub", { brand: esc(P.brand || t("opt_your_brand")) }))}
         ${optRow("ambience", ICON_AMB, t("opt_ambience"), t("opt_ambience_sub"))}
       </div>

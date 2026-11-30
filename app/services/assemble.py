@@ -326,7 +326,7 @@ def build(pid: str, ambience: Path | None = None) -> str:
         if s["line"] is not None and not sc["lines"][s["line"]].get("converted"):
             raise AppError("voice_first", n=s["line"] + 1)
 
-    caps = p.get("captions", True)
+    caps = config.SUBTITLES and p.get("captions", True)
     segs = [_segment(d, j, s, sc["lines"][s["line"]] if s["line"] is not None else None, fr, caps)
             for j, (s, fr) in enumerate(zip(sc["scenes"], framings(sc["scenes"])))]
     fades = [0.0] * (len(segs) - 1)
