@@ -46,10 +46,12 @@ const PRICE = () => (CFG.credits && CFG.credits.price) || {};
 // same rule as the server: per started 10 seconds of recording, at least the price of one
 const voicePrice = (secs) => Math.max(PRICE().voice_line || 1, Math.ceil((secs || 0) / 10) * (PRICE().voice_line || 1));
 // The same rule as the server (services/credits.py): talking clips by the second, product shots 5 or 10 s.
+const quality = () => (P && (P.quality === "standard" || P.quality === "hd") ? P.quality : CFG.quality || "hd");
 function clipPrice(j) {
-  const s = P.script.scenes[j], line = s.line !== null ? P.script.lines[s.line] : null, p = PRICE();
+  const s = P.script.scenes[j], line = s.line !== null ? P.script.lines[s.line] : null;
+  const q = quality(), c = CFG.credits || {}, p = (c.clip && c.clip[q]) || PRICE();
   if (s.type === "talking") {   // same rule as the server: a short line is billed as the model's minimum
-    const secs = Math.max((line && line.duration) || 3, (CFG.credits && CFG.credits.talking_min_secs) || 0);
+    const secs = Math.max((line && line.duration) || 3, (c.talking_min && c.talking_min[q]) || c.talking_min_secs || 0);
     return Math.max(p.talking_per_sec, Math.ceil(secs * p.talking_per_sec));
   }
   const need = line && line.converted ? line.duration : s.duration;
@@ -1312,7 +1314,15 @@ function renderProduct() {
       <div class="brand-box"><span class="field-label">${t("brand")}</span>
         <div class="brand-grid" id="brandGrid"><span class="muted">${t("loading")}</span></div></div>
       <label>${t("info")}<textarea id="info" rows="4" dir="auto" placeholder="${t("info_ph")}">${esc(P.info)}</textarea></label>
+      <div class="quality-box"><span class="field-label">${t("q_title")}</span>
+        <div class="choices quality" role="radiogroup" aria-label="${t("q_title")}">${["standard", "hd"].map((q) => `<button class="choice ${quality() === q ? "on" : ""}" role="radio" aria-checked="${quality() === q}" data-q="${q}">
+          <b>${t("q_" + q)}</b><span>${t("q_" + q + "_sub")}</span></button>`).join("")}</div>
+        <p class="muted small">${t("q_note")}</p></div>
     </div>`;
+  $$("[data-q]").forEach((b) => (b.onclick = quiet(async () => {
+    if (b.getAttribute("aria-checked") === "true") return;
+    P = await putJSON(`/api/projects/${P.id}`, { quality: b.dataset.q }); renderAd(); toast(t("saved"));
+  })));
   let saveTimer = null;
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(quiet(async () => {
     if (!$("#info") || $("#info").value === P.info) return;

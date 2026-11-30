@@ -91,7 +91,7 @@ def test_a_short_line_is_sent_padded_to_the_models_minimum(client, user, monkeyp
         p["script"]["lines"][0].update(converted="audio/v0.mp3", duration=2.0, st="done")
         p["script"]["scenes"][0]["image"] = "images/a.jpg"
     monkeypatch.setattr(config, "MOCK_MODE", False)
-    monkeypatch.setattr(config, "FAL_LIPSYNC_MIN_SECS", 4.0)
+    monkeypatch.setitem(config.TIERS[config.QUALITY], "lipsync_min", 4.0)
     sent = {}
     monkeypatch.setattr(generators, "_fal_url", lambda pid, rel: rel)
     monkeypatch.setattr(generators, "_fal", lambda model, args, pid="", slot="": (sent.update(args) or {"video": {"url": "x"}}, "r1"))

@@ -33,9 +33,15 @@ PRICE = {
     "plan": 2,               # Claude plans the person's own text into blocks (the scenario)
     "voice_line": 1,         # voice conversion, per started 10 seconds of recording (at least 1)
     "image": config.CREDITS_PER_ACTOR_IMAGE,    # a new actor's face (scene pictures: config.CREDITS_PER_SCENE_IMAGE)
-    "talking_per_sec": 7,    # talking clip (lip sync), per second of voice
+    "talking_per_sec": 8,    # talking clip (lip sync), per second of voice (HD; Standard below)
     "broll_5": 18,           # 5-second product shot
     "broll_10": 35,          # 10-second product shot
+}
+# The clips by quality: HD (OmniHuman 1.5 $0.16/s, Kling Turbo Pro $0.35 per 5 s) and Standard, 720p
+# (OmniHuman v2 $0.105/s, Kling Turbo Standard $0.21 per 5 s). Same rule: our cost / $0.02, rounded up.
+CLIP_PRICE = {
+    "hd": {"talking_per_sec": 8, "broll_5": 18, "broll_10": 35},
+    "standard": {"talking_per_sec": 6, "broll_5": 11, "broll_10": 21},
 }
 # A 25-second ad (5 lines of 5 s: 3 talking scenes, 2 product shots) is 158 credits on the first try.
 # Packs are sized on it: 160 credits per ad, used to show "≈ 3 ads".
@@ -102,14 +108,16 @@ def image_price(script: dict, j: int) -> int:
     return 0 if shares_anchor(script["scenes"], j) else config.CREDITS_PER_SCENE_IMAGE * config.SCENE_IMAGE_OPTIONS
 
 
-def clip_price(script: dict, j: int) -> int:
+def clip_price(script: dict, j: int, quality: str | None = None) -> int:
     scene = script["scenes"][j]
     line = script["lines"][scene["line"]] if scene.get("line") is not None else None
+    q = quality if quality in CLIP_PRICE else config.QUALITY
+    price = CLIP_PRICE[q]
     if scene["type"] == "talking":
         # a line shorter than the model's minimum is billed as the minimum
-        secs = max((line or {}).get("duration") or 3, config.FAL_LIPSYNC_MIN_SECS)
-        return max(PRICE["talking_per_sec"], math.ceil(secs * PRICE["talking_per_sec"]))
-    return PRICE["broll_10"] if broll_seconds(scene, line) == 10 else PRICE["broll_5"]
+        secs = max((line or {}).get("duration") or 3, config.tier(q)["lipsync_min"])
+        return max(price["talking_per_sec"], math.ceil(secs * price["talking_per_sec"]))
+    return price["broll_10"] if broll_seconds(scene, line) == 10 else price["broll_5"]
 
 
 # ---------------------------------------------------------------- holding and settling

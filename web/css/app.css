@@ -1096,3 +1096,10 @@ body.pro header.bar:has(#barMid.with-ad){max-width:none;padding-inline:24px}
 .grace{background:var(--field) !important;color:var(--ink) !important;border-color:var(--line-strong) !important}
 .grace .grace-x{color:var(--bad);margin-inline-end:6px;font-weight:700}
 .grace .btn-price{display:none}
+.quality-box{display:flex;flex-direction:column;gap:8px}
+.choices.quality{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fields .quality-box{grid-column:1 / -1}
+.choices.quality{grid-template-columns:repeat(2,minmax(0,280px));gap:12px}
+.choices.quality .choice{padding:14px 16px;gap:4px}
+.choices.quality .choice b{font-size:15px;font-weight:500}
+.choices.quality .choice span{font-size:13px}

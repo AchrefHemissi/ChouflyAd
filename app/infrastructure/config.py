@@ -80,6 +80,11 @@ FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman/v
 # and the clip is cut back to the line's real length when the video is put together.
 FAL_LIPSYNC_MIN_SECS = float(os.getenv("FAL_LIPSYNC_MIN_SECS", "4" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0"))
 FAL_VIDEO_MODEL = os.getenv("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")  # image -> b-roll
+# Standard quality (720p): the cheaper sibling of each clip model. HD (1080p) uses the two models above.
+FAL_LIPSYNC_MODEL_STANDARD = os.getenv("FAL_LIPSYNC_MODEL_STANDARD", "bytedance/omnihuman/v2")
+FAL_VIDEO_MODEL_STANDARD = os.getenv("FAL_VIDEO_MODEL_STANDARD", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video")
+# The quality a new ad starts with: "hd" or "standard" (QUALITY=standard is handy for tests).
+QUALITY = os.getenv("QUALITY", "hd") if os.getenv("QUALITY", "hd") in ("hd", "standard") else "hd"
 
 # Extra arguments sent to each model (JSON in .env), e.g. FAL_LIPSYNC_EXTRA={"resolution":"1080p"}
 def _json_env(name, default):
@@ -112,6 +117,27 @@ CHAIN_PRODUCT_SHOTS = os.getenv("CHAIN_PRODUCT_SHOTS", "1") == "1"
 FAL_LIPSYNC_EXTRA = _json_env("FAL_LIPSYNC_EXTRA", {} if "omnihuman/v2" in FAL_LIPSYNC_MODEL else {"resolution": "1080p"})
 FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distort, low quality, extra fingers, deformed clothes, text, logo"})
 
+
+def _lip_min(model: str) -> float:
+    return 4.0 if "omnihuman/v2" in model else 0.0
+
+
+def _lip_extra(model: str) -> dict:
+    return {} if "omnihuman/v2" in model else {"resolution": "1080p"}
+
+
+# What each quality uses for the clips (pictures are the same in both).
+TIERS = {
+    "hd": {"lipsync": FAL_LIPSYNC_MODEL, "lipsync_min": FAL_LIPSYNC_MIN_SECS, "lipsync_extra": FAL_LIPSYNC_EXTRA,
+           "video": FAL_VIDEO_MODEL},
+    "standard": {"lipsync": FAL_LIPSYNC_MODEL_STANDARD, "lipsync_min": _lip_min(FAL_LIPSYNC_MODEL_STANDARD),
+                 "lipsync_extra": _lip_extra(FAL_LIPSYNC_MODEL_STANDARD), "video": FAL_VIDEO_MODEL_STANDARD},
+}
+
+
+def tier(quality: str | None) -> dict:
+    return TIERS.get(quality or QUALITY, TIERS[QUALITY])
+
 # --- Cost estimates (USD) used for the cost log ----------------------------
 # Check them against your real bills and adjust.
 # --- What each provider charges us (see services/costs.py) -------------------------------------
@@ -124,6 +150,8 @@ FAL_FALLBACK_PRICES = {
                                      else os.getenv("COST_IMAGE", "0.039"))), "image"),
     FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.105" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0.16")), "second"),
     FAL_VIDEO_MODEL: (float(os.getenv("COST_VIDEO_PER_SEC", "0.07")), "second"),
+    FAL_LIPSYNC_MODEL_STANDARD: (0.105 if "omnihuman/v2" in FAL_LIPSYNC_MODEL_STANDARD else 0.16, "second"),
+    FAL_VIDEO_MODEL_STANDARD: (float(os.getenv("COST_VIDEO_STANDARD_PER_SEC", "0.042")), "second"),
 }
 FAL_PRICE_TTL = 6 * 3600          # ask fal for its prices again after 6 hours
 # ElevenLabs has no price API: its published Voice Changer rate, the same on every plan.

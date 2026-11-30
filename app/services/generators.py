@@ -524,6 +524,8 @@ def _position(scenes: list[dict], j: int) -> str:
 def make_scene_clip(pid: str, j: int) -> str:
     p = projects.load(pid)
     d = projects.pdir(pid)
+    tier = config.tier(p.get("quality"))           # HD or Standard: which models make the clip
+    lip_min = tier["lipsync_min"]
     scene = p["script"]["scenes"][j]
     if not scene["image"]:
         raise AppError("image_first", n=j + 1)
@@ -540,44 +542,44 @@ def make_scene_clip(pid: str, j: int) -> str:
         rid = None
         if config.MOCK_MODE:
             media.placeholder_clip(d / scene["image"], out, secs, d / line["converted"])
-            costs.fal_call(pid, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, None, seconds=media.duration(out))
+            costs.fal_call(pid, f"scene {j + 1} lip sync", tier["lipsync"], None, seconds=media.duration(out))
         else:
             slot = f"scene{j}_clip"
             voice = line["converted"]
-            if secs < config.FAL_LIPSYNC_MIN_SECS:     # too short for the model: send it with silence after it
-                padded = d / "audio" / f"{Path(voice).stem}_min{config.FAL_LIPSYNC_MIN_SECS:g}.mp3"
+            if secs < lip_min:     # too short for the model: send it with silence after it
+                padded = d / "audio" / f"{Path(voice).stem}_min{lip_min:g}.mp3"
                 media.run(["ffmpeg", "-y", "-i", str(d / voice), "-af",
-                           f"apad=whole_dur={config.FAL_LIPSYNC_MIN_SECS + 0.05:.2f}", "-ac", "1", "-b:a", "192k", str(padded)])
+                           f"apad=whole_dur={lip_min + 0.05:.2f}", "-ac", "1", "-b:a", "192k", str(padded)])
                 voice = str(padded.relative_to(d))
-            res, rid = _fal(config.FAL_LIPSYNC_MODEL, {
+            res, rid = _fal(tier["lipsync"], {
                 "image_url": _fal_url(pid, scene["image"]),
                 "audio_url": _fal_url(pid, voice),
                 "prompt": prompts.acting(scene, _position(p["script"]["scenes"], j),
                                          prompts.sheet_text(p["script"], _place_text(p, scene))),
-                **config.FAL_LIPSYNC_EXTRA,
+                **tier["lipsync_extra"],
             }, pid, slot)
             try:
                 _download(_video_url(res), out)
             except Exception:
-                _cost_once(pid, slot, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, rid, seconds=secs)
+                _cost_once(pid, slot, f"scene {j + 1} lip sync", tier["lipsync"], rid, seconds=secs)
                 raise
             # fal bills the seconds of video it returned: measure them from the file
-            _cost_once(pid, slot, f"scene {j + 1} lip sync", config.FAL_LIPSYNC_MODEL, rid, seconds=media.duration(out))
+            _cost_once(pid, slot, f"scene {j + 1} lip sync", tier["lipsync"], rid, seconds=media.duration(out))
             _collected(pid, slot)
     else:
         gen_secs = credits.broll_seconds(scene, line)   # the same rule sets its price in credits
         rid = None
         if config.MOCK_MODE:
             media.placeholder_clip(d / scene["image"], out, gen_secs)
-            costs.fal_call(pid, f"scene {j + 1} b-roll", config.FAL_VIDEO_MODEL, None, seconds=float(gen_secs))
+            costs.fal_call(pid, f"scene {j + 1} b-roll", tier["video"], None, seconds=float(gen_secs))
         else:
             prompt = prompts.scene_motion(scene, prompts.sheet_text(p["script"], _place_text(p, scene)))
             slot = f"scene{j}_clip"
-            res, rid = _fal(config.FAL_VIDEO_MODEL, {
+            res, rid = _fal(tier["video"], {
                 "prompt": prompt, "image_url": _fal_url(pid, scene["image"]),
                 "duration": str(gen_secs), **config.FAL_VIDEO_EXTRA,
             }, pid, slot)
-            _cost_once(pid, slot, f"scene {j + 1} b-roll", config.FAL_VIDEO_MODEL, rid, seconds=float(gen_secs))
+            _cost_once(pid, slot, f"scene {j + 1} b-roll", tier["video"], rid, seconds=float(gen_secs))
             _download(_video_url(res), out)
             _collected(pid, slot)
     return str(out.relative_to(d))

@@ -71,9 +71,9 @@ def test_not_enough_credits_blocks_the_step_and_says_how_many(client, user):
             sc["image"] = "images/x.jpg"
         for line in p["script"]["lines"]:
             line.update(converted="audio/x.mp3", duration=30.0)
-    r = client.post(f"/api/projects/{ad['id']}/clips/all")   # 30 s talking (210) + 10 s shot (35) > the trial
+    r = client.post(f"/api/projects/{ad['id']}/clips/all")   # 30 s talking (240) + 10 s shot (35) > the trial
     assert r.status_code == 402 and r.json()["detail"] == "not_enough_credits"
-    assert r.json()["params"]["have"] == T and r.json()["params"]["need"] == 245
+    assert r.json()["params"]["have"] == T and r.json()["params"]["need"] == 275
     assert balance(client) == T
 
 
@@ -115,19 +115,42 @@ def test_interrupted_steps_get_their_credits_back_at_startup(client, user):
     assert balance(client) == T
 
 
-def test_clip_prices_follow_the_voice_length(monkeypatch):
-    monkeypatch.setattr(config, "FAL_LIPSYNC_MIN_SECS", 0.0)      # OmniHuman v1.5: no minimum
+def test_clip_prices_follow_the_voice_length_and_the_quality():
     script = {"lines": [{"duration": 2.6, "converted": "a.mp3"}, {"duration": 7.0, "converted": "b.mp3"},
                         {"duration": 7.5, "converted": "c.mp3"}],
               "scenes": [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}, {"type": "broll", "line": None, "duration": 3},
                          {"type": "broll", "line": 2}]}
-    assert credits.clip_price(script, 0) == 19       # 2.6 s of voice: 2.6 × 7, rounded up
-    monkeypatch.setattr(config, "FAL_LIPSYNC_MIN_SECS", 4.0)      # OmniHuman v2 takes at least 4 s
-    assert credits.clip_price(script, 0) == 28       # so 2.6 s is billed as 4 × 7
-    assert credits.clip_price(script, 1) == 35       # 7 s of voice: a 10-second shot (never slowed down)
-    assert credits.clip_price(script, 2) == 18       # a silent 3-second shot: 5 seconds
-    assert credits.clip_price(script, 3) == 35
+    # HD: OmniHuman 1.5 takes any length, 8 credits a second; Kling Turbo Pro 18 / 35
+    assert credits.clip_price(script, 0, "hd") == 21          # 2.6 s × 8, rounded up
+    assert credits.clip_price(script, 1, "hd") == 35          # 7 s of voice: a 10-second shot (never slowed down)
+    assert credits.clip_price(script, 2, "hd") == 18          # a silent 3-second shot: 5 seconds
+    # Standard (720p): OmniHuman v2 bills at least 4 s, 6 credits a second; Kling Turbo Standard 11 / 21
+    assert credits.clip_price(script, 0, "standard") == 24    # 2.6 s is billed as 4 × 6
+    assert credits.clip_price(script, 1, "standard") == 21
+    assert credits.clip_price(script, 2, "standard") == 11
 
+
+def test_each_quality_makes_its_clips_with_its_own_models(client, user):
+    from app.services import costs
+    seen = []
+    orig = costs.fal_call
+    costs.fal_call = lambda pid, step, model, *a, **k: seen.append(model) or orig(pid, step, model, *a, **k)
+    try:
+        for q in ("standard", "hd"):
+            ad = new_ad(client)
+            client.put(f"/api/projects/{ad['id']}", json={"quality": q})
+            assert client.get(f"/api/projects/{ad['id']}").json()["quality"] == q
+            r = client.put(f"/api/projects/{ad['id']}/script", json={"actor_prompt": "", "lines": [{"text": "l0"}],
+                                                                   "scenes": [{"type": "broll", "line": 0}]})
+            assert r.status_code == 200, r.text
+            with projects.edit(ad["id"]) as p:
+                p["script"]["scenes"][0]["image"] = "images/x.jpg"
+            from app.services import generators, media
+            media.placeholder_image(projects.pdir(ad["id"]) / "images" / "x.jpg", "x", (30, 30, 30))
+            generators.make_scene_clip(ad["id"], 0)
+    finally:
+        costs.fal_call = orig
+    assert config.TIERS["standard"]["video"] in seen and config.TIERS["hd"]["video"] in seen
 
 def test_admins_can_give_a_pack(client, user, monkeypatch):
     assert client.post(f"/api/admin/users/{user['id']}/packs", json={"pack": "agence"}).status_code == 403
