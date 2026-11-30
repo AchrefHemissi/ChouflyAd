@@ -252,6 +252,7 @@ function renderSettings() {
       ${row(t("language"), t("language_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("language")}">${LANGS.map((l) =>
         `<button type="button" role="radio" data-pick-lang="${l.code}" lang="${l.code}" aria-checked="${LANG === l.code}">${l.name}</button>`).join("")}</div>`)}
       ${row(t("disp_size"), t("disp_size_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("disp_size")}">${["m", "l", "xl"].map((v) => `<button type="button" role="radio" data-disp="size" data-v="${v}" aria-checked="${D.size === v}">${t("disp_size_" + v)}</button>`).join("")}</div>`)}
+      ${row(t("undo_title"), t("undo_sub"), `<div class="seg big" role="radiogroup" aria-label="${t("undo_title")}">${[0, 3, 5, 10].map((v) => `<button type="button" role="radio" data-undo="${v}" aria-checked="${undoSecs() === v}">${v ? t("undo_secs", { n: v }) : t("undo_off")}</button>`).join("")}</div>`)}
       ${row(t("disp_motion"), t("disp_motion_sub"), `<input type="checkbox" class="sw" role="switch" id="dispMotion" ${D.motion === "off" ? "checked" : ""} aria-label="${t("disp_motion")}">`)}
     </section>
     <section class="set-sec" aria-labelledby="secAcc">
@@ -273,6 +274,10 @@ function renderSettings() {
     </section>`;
 
   $$("[data-pick-lang]", m).forEach((b) => (b.onclick = () => changeLang(b.dataset.pickLang)));
+  $$("[data-undo]", m).forEach((b) => (b.onclick = () => {
+    try { localStorage.setItem("undo_secs", b.dataset.undo); } catch (_) {}
+    $$("[data-undo]", m).forEach((x) => x.setAttribute("aria-checked", String(x === b))); toast(t("saved"));
+  }));
   $$("[data-disp]", m).forEach((b) => (b.onclick = () => {
     if (!window.DISPLAY) return;
     DISPLAY.set(b.dataset.disp, b.dataset.v);
@@ -631,22 +636,25 @@ async function libMake(kind) {
   $("#libFoot").insertAdjacentHTML("beforeend", done ? `<button class="pill dark" id="libDone">${t("libp_done")}</button>` : "");
   $$("[data-mode]").forEach((b) => (b.onclick = () => { libMode = b.dataset.mode; libMake(kind); }));
   const start = (fn) => quiet(async (e) => {
-    const btn = e.currentTarget; if (btn.disabled) return; btn.disabled = true;
-    let ok = false;
-    try { ok = (await fn()) !== false; if (ok) { try { sessionStorage.setItem("libNew_" + kind, "1"); } catch (_) {} } }
-    finally { if (ok) renderLibrary(kind, "new"); else btn.disabled = false; }
+    const btn = e.currentTarget; if (btn.disabled && !btn.classList.contains("grace")) return;
+    const ready = await fn(true);                 // checks only: nothing is sent yet
+    if (ready === false) return;
+    const ok = (await grace(btn, async () => { btn.disabled = true; try { return (await fn(false)) !== false; } catch (err) { btn.disabled = false; throw err; } })) === true;
+    if (ok) { try { sessionStorage.setItem("libNew_" + kind, "1"); } catch (_) {} renderLibrary(kind, "new"); }
   });
-  if ($("#libMakeBtn")) $("#libMakeBtn").onclick = start(async () => {
+  if ($("#libMakeBtn")) $("#libMakeBtn").onclick = start(async (check) => {
     const description = $("#libDesc").value.trim();
     if (!description) { needText($("#libDesc"), t(kind === "actors" ? "need_actor_text" : "need_place_text")); return false; }
+    if (check) return true;
     await api(`/api/library/${LIB_ONE[kind]}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description }) });
   });
   if ($("#rpPhoto")) {
     wireDrop("rpPhoto");
-    const send = (improve) => start(async () => {
+    const send = (improve) => start(async (check) => {
       const f = $("#rpPhoto").files[0];
       if (!f) { needText($("#rpPhotoBox"), t("rp_pick")); return false; }
       if (!$("#rpConsent").checked) { toast(t("err_person_consent_required"), true); $("#rpConsent").focus(); return false; }
+      if (check) return true;
       const fd = new FormData(); fd.append("photo", f); fd.append("consent", "true"); fd.append("improve", improve ? "true" : "false");
       await api("/api/library/actor/photo", { method: "POST", body: fd }); ACTORS = null;
     });
@@ -823,6 +831,37 @@ async function refresh() {
 function poll() { clearTimeout(timer); if (P && P.busy) timer = setTimeout(quiet(refresh), 2500); }
 // An action button: greyed out from the click until the server answers; the next render keeps it greyed
 // while the job runs. A second click meanwhile does nothing.
+// A paid step waits a few seconds before it starts (Settings: "Time to cancel"): meanwhile its button
+// reads Cancel, and a click on it drops the step, so nothing is sent and nothing is charged.
+const GRACE = new Map();                       // a pending step's button key -> its timer
+function undoSecs() { try { const v = localStorage.getItem("undo_secs"); return v === null ? 5 : Math.max(0, +v || 0); } catch (_) { return 5; } }
+const btnKey = (b) => b.id ? "#" + b.id : [...b.attributes].filter((a) => a.name.startsWith("data-") && !["data-grace-html", "data-wait"].includes(a.name)).map((a) => `[${a.name}="${a.value}"]`).join("");
+function graceLook(b, on) {
+  if (on) { if (!b.dataset.graceHtml) b.dataset.graceHtml = b.innerHTML; b.innerHTML = `<span class="grace-x" aria-hidden="true">✕</span>${t("undo_cancel")}`; b.classList.add("grace"); }
+  else if (b.dataset.graceHtml) { b.innerHTML = b.dataset.graceHtml; delete b.dataset.graceHtml; b.classList.remove("grace"); }
+}
+// grace(b, go): wait, then go(); a click on the same button meanwhile cancels. Returns false when cancelled.
+function grace(b, go) {
+  const secs = undoSecs(), key = b && btnKey(b);
+  if (!b || !secs || !key) return go();
+  if (GRACE.has(key)) {
+    clearTimeout(GRACE.get(key).timer); GRACE.delete(key);
+    $$(key).forEach((x) => graceLook(x, false)); toast(t("undo_done"));
+    return Promise.resolve(false);
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(async () => { GRACE.delete(key); $$(key).forEach((x) => graceLook(x, false)); resolve(await go()); }, secs * 1000);
+    GRACE.set(key, { timer });
+    $$(key).forEach((x) => graceLook(x, true));
+  });
+}
+// a screen drawn again while a step waits keeps showing Cancel on its button
+new MutationObserver(() => { if (GRACE.size) for (const k of GRACE.keys()) $$(k).forEach((x) => { if (!x.classList.contains("grace")) graceLook(x, true); }); })
+  .observe(document.documentElement, { childList: true, subtree: true });
+// paid(fn): act(fn) after the time to cancel
+const paid = (fn) => (e) => { const b = e && e.currentTarget;
+  if (b && (b.disabled || b.dataset.wait)) return;
+  grace(b, () => act(fn)({ currentTarget: b && b.isConnected ? b : null })); };
 const act = (fn) => quiet(async (e) => {
   const b = e && e.currentTarget;
   if (b) { if (b.disabled || b.dataset.wait) return; b.disabled = true; b.dataset.wait = "1"; b.setAttribute("aria-busy", "true"); }
@@ -1436,7 +1475,7 @@ function renderScript() {
   })));
   const paste = $("#pasteText");
   if (paste) {
-    $("#planText").onclick = act(async () => {
+    $("#planText").onclick = paid(async () => {
       if (!paste.value.trim()) { needText(paste, t("need_script_text")); return; }
       toast(t("plan_wait"));
       const sc = await api(`/api/projects/${P.id}/script/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value }) });
@@ -1550,8 +1589,8 @@ async function renderVoice() {
   const wire = (root) => {
     $$("[data-prev]", root).forEach((b) => (b.onclick = () => playEnd(+b.dataset.prev, b)));
     $$("[data-rec]", root).forEach((b) => (b.onclick = () => toggleRecord(key(b.dataset.rec))));
-    $$("[data-conv]", root).forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/lines/${b.dataset.conv}/convert`))));
-    if ($("#convTake", root)) $("#convTake", root).onclick = act(() => post(`/api/projects/${P.id}/take/convert`));
+    $$("[data-conv]", root).forEach((b) => (b.onclick = paid(() => post(`/api/projects/${P.id}/lines/${b.dataset.conv}/convert`))));
+    if ($("#convTake", root)) $("#convTake", root).onclick = paid(() => post(`/api/projects/${P.id}/take/convert`));
     $$("[data-up-audio]", root).forEach((inp) => (inp.onchange = async () => {
       const f = inp.files[0]; inp.value = "";
       if (f && (await ensureVoiceConsent())) sendAudio(key(inp.dataset.upAudio), f, f.name);
@@ -1912,7 +1951,7 @@ function renderScenes() {
       <div class="phase ${phase === 1 ? "now" : "done"}"><span class="pn">${phase === 1 ? "1" : CHECK_SM}</span><span class="pt">${t("phase_images")}</span>
         <button class="pill ${phase === 1 ? "dark" : "ghost"} sm" id="allImg" ${missingImg ? "" : "disabled"}>${missingImg ? `${t("make_n_images", { n: missingImg })}<span class="btn-price">${cr(imgCost)}</span>` : t("all_images_done")}</button></div>
       <div class="phase ${phase === 2 ? "now" : ""}"><span class="pn">2</span><span class="pt">${t("phase_clips")}</span>
-        <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? `${t("make_n_clips", { n: missingClip })}<span class="btn-price">${cr(clipCost)}</span>` : t("all_clips_done")}</button></div>
+        <button class="pill ${phase === 2 ? "dark" : "ghost"} sm" id="allClip" ${missingClip ? "" : "disabled"}>${missingClip ? `${t("make_n_clips", { n: missingClip })}<span class="btn-price">${cr(clipCost)}</span>` : S.every((x) => x.clip) ? t("all_clips_done") : t("make_clips_after")}</button></div>
     </div>
 `;
   const studioOn = inStudio();
@@ -1921,9 +1960,9 @@ function renderScenes() {
     <p class="muted">${phase === 1 ? t("check_product") : t("clips_slow")}</p>
     ${inStudio() ? "" : `<div class="tlbar" id="tlbar"><div id="tlwrap"></div></div>`}
     <div class="tl-open">${scene(cur)}</div>`;
-  $$("[data-img]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.img}/image`))));
+  $$("[data-img]").forEach((b) => (b.onclick = paid(() => post(`/api/projects/${P.id}/scenes/${b.dataset.img}/image`))));
   $$("[data-view]").forEach((b) => (b.onclick = () => { STAGE_VIEW = b.dataset.view; renderAd(); }));
-  $$("[data-clip]").forEach((b) => (b.onclick = act(() => post(`/api/projects/${P.id}/scenes/${b.dataset.clip}/clip`))));
+  $$("[data-clip]").forEach((b) => (b.onclick = paid(() => post(`/api/projects/${P.id}/scenes/${b.dataset.clip}/clip`))));
   $$("[data-pick]").forEach((b) => (b.onclick = quiet(async () => {
     if (b.getAttribute("aria-checked") === "true") return;
     const s = P.script.scenes[+b.dataset.pick];
@@ -1932,8 +1971,8 @@ function renderScenes() {
   })));
   $$("[data-scene-go]").forEach((b) => (b.onclick = () => studioGo(cur + +b.dataset.sceneGo)));
   if (!inStudio()) drawStudio();                  // on a phone: the same timeline, above the open scene
-  $("#allImg").onclick = act(() => post(`/api/projects/${P.id}/images/all`));
-  $("#allClip").onclick = act(() => post(`/api/projects/${P.id}/clips/all`));
+  $("#allImg").onclick = paid(() => post(`/api/projects/${P.id}/images/all`));
+  $("#allClip").onclick = paid(() => post(`/api/projects/${P.id}/clips/all`));
 }
 
 // ------------------------------------------------------------------ 7 · video

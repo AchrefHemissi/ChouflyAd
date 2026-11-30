@@ -1090,3 +1090,8 @@ body.pro header.bar:has(#barMid.with-ad){max-width:none;padding-inline:24px}
 .st.ready{color:var(--ink);border-color:var(--acc-line)}
 .st.ready .n{border-color:var(--acc);color:var(--acc)}
 .pipe-head .pn.fail{background:var(--bad);color:#2A0F0B;border-color:var(--bad);font-size:12px;font-weight:700}
+
+/* ---------------------------------------------------------------- a paid step waiting: its button reads Cancel */
+.grace{background:var(--field) !important;color:var(--ink) !important;border-color:var(--line-strong) !important}
+.grace .grace-x{color:var(--bad);margin-inline-end:6px;font-weight:700}
+.grace .btn-price{display:none}
