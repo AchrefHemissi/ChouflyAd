@@ -1098,7 +1098,7 @@ function drawStudio() {
   const st = $("#stage");
   if (st && st.dataset.sig !== sig) {                      // a refresh while a job runs keeps the clip playing
     st.dataset.sig = sig;
-    st.innerHTML = `<div class="stage-head"><b>${t("scene_n_of", { n: cur + 1, m: S.length })}</b>
+    st.innerHTML = `<div class="stage-head">
         ${mode === "scenes" ? `<span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span>` : ""}<span class="spacer"></span>
         ${mode === "scenes" && s.image ? `<div class="seg" role="radiogroup" aria-label="${t("view_what")}"><button role="radio" aria-checked="${view === "img"}" data-sv="img">${t("pipe_pic")}</button><button role="radio" aria-checked="${view === "clip"}" data-sv="clip" ${s.clip ? "" : "disabled"}>${t("pipe_clip")}</button></div>` : ""}
 </div>
@@ -1155,7 +1155,7 @@ function drawStudio() {
       <span class="tl-n">${j + 1}</span><span class="tk-kind">${x.type === "talking" ? ICON_MIC : ICON_TAG}</span>
       ${run ? `<span class="tl-run" aria-label="${t("working")}"></span>` : old ? `<span class="tk-old" aria-label="${t("pic_outdated")}">!</span>` : x.clip ? `<span class="tk-clip">${ICON_PLAY}</span>` : ""}</button>`;
   }).join("");
-  const slots = edit ? [...S.map((_, j) => j), S.length].map((k) => `<button class="tl-ins ${k === S.length ? "end" : ""}" style="${at(3, edit ? 2 + 2 * k : 0)}" data-ins="${k}" aria-label="${t("add_scene_here", { n: k + 1 })}" title="${t("add_scene_here", { n: k + 1 })}"><span>+</span></button>`).join("") : "";
+  const slots = edit ? [...S.map((_, j) => j), S.length].map((k) => `<button class="tl-ins ${k === S.length ? "end" : ""}" style="grid-row:2 / -1;grid-column:${2 + 2 * k}" data-ins="${k}" aria-label="${t("add_scene_here", { n: k + 1 })}" title="${t("add_scene_here", { n: k + 1 })}"><span>+</span></button>`).join("") : "";
   const tk_actor = runs((j) => faceOf(j) || "none").map((r) => blk("actor", r.j, r.k === "none" ? "empty" : "", at(4, col(r.j), span(r)),
     r.k === "none" ? `<span>${t("st_no_actor")}</span>` : `<img src="${r.k}" alt="">${actorName(r.j) ? `<span>${esc(actorName(r.j))}</span>` : ""}`, `${t("tk_actor")} ${r.j + 1}`)).join("");
   const tk_place = runs((j) => { const p = placeOf(j); return p ? p.image : "none"; }).map((r) => blk("place", r.j, r.k === "none" ? "empty" : "", at(5, col(r.j), span(r)),
