@@ -1885,7 +1885,7 @@ function renderScenes() {
     const why2 = !s.image ? t("pipe_needs_pic") : needVoice ? t("need_voice") : "";
     return `<div class="pipe">
       <section class="pipe-step ${st1}">
-        <div class="pipe-head"><span class="pn">${s.image ? CHECK_SM : "1"}</span><b>${t("pipe_pic")}</b>${badge(s.st_image)}</div>
+        <div class="pipe-head">${s.st_image === "error" ? `<span class="pn fail" title="${t("st_error")}" aria-label="${t("st_error")}">✕</span>` : `<span class="pn">${s.image ? CHECK_SM : "1"}</span>`}<b>${t("pipe_pic")}</b>${s.st_image === "error" ? "" : badge(s.st_image)}</div>
         ${picOutdated(s) ? `<p class="pipe-old">${t("pic_outdated")}</p>` : ""}
         <p class="pipe-sub">${t(s.type === "talking" ? "pipe_pic_sub" : "pipe_pic_sub_broll")}</p>
         <button class="pipe-thumb ${STAGE_VIEW === "img" ? "on" : ""}" data-view="img" ${s.image ? "" : "disabled"} aria-label="${t("view_picture")}">
@@ -1898,7 +1898,7 @@ function renderScenes() {
       </section>
       <div class="pipe-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M6 13l6 6 6-6"/></svg>${t("pipe_then")}</div>
       <section class="pipe-step ${st2}">
-        <div class="pipe-head"><span class="pn">${s.clip ? CHECK_SM : "2"}</span><b>${t("pipe_clip")}</b>${badge(s.st_clip)}</div>
+        <div class="pipe-head">${s.st_clip === "error" ? `<span class="pn fail" title="${t("st_error")}" aria-label="${t("st_error")}">✕</span>` : `<span class="pn">${s.clip ? CHECK_SM : "2"}</span>`}<b>${t("pipe_clip")}</b>${s.st_clip === "error" ? "" : badge(s.st_clip)}</div>
         <p class="pipe-sub">${t(s.type === "talking" ? "pipe_clip_sub" : "pipe_clip_sub_broll")}</p>
         <button class="pipe-thumb ${STAGE_VIEW === "clip" ? "on" : ""}" data-view="clip" ${s.clip ? "" : "disabled"} aria-label="${t("view_clip")}">
           ${s.clip ? `<video src="${file(s.clip)}" muted playsinline preload="metadata"></video><span class="pipe-play">${ICON_PLAY}</span>` : `<span>${clipRun ? t("working") + "…" : why2 || t("pipe_none")}</span>`}</button>
