@@ -1234,6 +1234,7 @@ addEventListener("resize", () => { if (P && STUDIO_KEYS.includes(STEP_KEYS[step]
 
 function renderFoot() {
   if (!$("#foot")) return;
+  if (inStudio()) { $("#foot").innerHTML = ""; return; }    // the studio moves with its step bar; Script saves when you leave it
   const { done } = progress();
   const isScript = step === 1;
   const canNext = isScript ? !!(draft && draft.scenes.length) : done[step];

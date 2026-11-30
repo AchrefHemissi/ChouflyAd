@@ -1079,3 +1079,4 @@ body.pro header.bar:has(#barMid.with-ad){max-width:none;padding-inline:24px}
 .studio.no-insp.no-tl{grid-template-areas:"stage"}
 .stage-head:not(:has(.seg)){display:none}
 .tk .tl-ins{height:auto;align-self:stretch;z-index:2}
+.insp-foot:empty{display:none}
