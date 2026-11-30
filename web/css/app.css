@@ -973,7 +973,8 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 
 /* ---------------------------------------------------------------- the ad's actions in the top bar */
 @media (min-width:901px){
-  #barMid.with-ad{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr);gap:16px;align-items:center}
+  /* the right column keeps the room of its widest content (the Scenes buttons), so the steps never move */
+  #barMid.with-ad{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(var(--bar-right,600px),1fr);gap:16px;align-items:center}
   #barMid.with-ad > .ad-title{grid-column:1;justify-self:start}
   #barMid.with-ad > .steps{grid-column:2}
   #barMid.with-ad > .bar-right{grid-column:3;justify-self:end}
