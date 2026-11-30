@@ -86,6 +86,13 @@ FAL_VIDEO_MODEL_STANDARD = os.getenv("FAL_VIDEO_MODEL_STANDARD", "fal-ai/kling-v
 # The quality a new ad starts with: "hd" or "standard" (QUALITY=standard is handy for tests).
 QUALITY = os.getenv("QUALITY", "hd") if os.getenv("QUALITY", "hd") in ("hd", "standard") else "hd"
 
+# Which providers run a model, tried in order (providers without keys are skipped; a model with no route
+# runs on fal). JSON in .env: AI_ROUTES={"<model as the app names it>": ["<provider>:<its name there>", ...]}.
+# OmniHuman 1.5 goes to BytePlus first (about 25% cheaper) when its keys are set, else to fal.
+AI_ROUTES = {
+    "fal-ai/bytedance/omnihuman/v1.5": ["byteplus:realman_avatar_picture_omni15_cv", "fal:fal-ai/bytedance/omnihuman/v1.5"],
+}
+
 # Extra arguments sent to each model (JSON in .env), e.g. FAL_LIPSYNC_EXTRA={"resolution":"1080p"}
 def _json_env(name, default):
     raw = os.getenv(name)
@@ -115,6 +122,7 @@ CREDITS_PER_ACTOR_IMAGE = int(os.getenv("CREDITS_PER_ACTOR_IMAGE", "8" if "nano-
 # so its picture is made once that video is ready. CHAIN_PRODUCT_SHOTS=0 makes it from scene 1's picture at once.
 CHAIN_PRODUCT_SHOTS = os.getenv("CHAIN_PRODUCT_SHOTS", "1") == "1"
 FAL_LIPSYNC_EXTRA = _json_env("FAL_LIPSYNC_EXTRA", {} if "omnihuman/v2" in FAL_LIPSYNC_MODEL else {"resolution": "1080p"})
+AI_ROUTES = {**AI_ROUTES, **_json_env("AI_ROUTES", {})}
 FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distort, low quality, extra fingers, deformed clothes, text, logo"})
 
 

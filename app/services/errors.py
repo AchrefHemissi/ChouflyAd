@@ -26,7 +26,7 @@ ALERTS = {"provider_quota", "provider_auth", "missing_key", "ffmpeg_missing"}
 viewer_admin: contextvars.ContextVar[bool] = contextvars.ContextVar("viewer_admin", default=False)
 
 # How the services are named in messages shown to the person.
-SERVICES = {"fal": "fal.ai", "elevenlabs": "ElevenLabs", "openrouter": "OpenRouter", "anthropic": "Claude", "ffmpeg": "FFmpeg"}
+SERVICES = {"fal": "fal.ai", "byteplus": "BytePlus", "elevenlabs": "ElevenLabs", "openrouter": "OpenRouter", "anthropic": "Claude", "ffmpeg": "FFmpeg"}
 
 
 class AppError(Exception):

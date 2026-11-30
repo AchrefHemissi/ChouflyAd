@@ -82,39 +82,75 @@ def _set_pending(pid: str, slot: str, value: dict | None) -> None:
 
 
 def _fal(model: str, args: dict, pid: str = "", slot: str = "") -> tuple[dict, str]:
-    """Runs a fal model. Returns (result, fal's request id); the id links our cost line to fal's bill.
+    """Runs a model on the first provider that can (providers/ROUTES: fal unless a route says otherwise).
+    Returns (fal-shaped result, task id); the id names its provider and links our cost line to its bill.
 
-    With a slot ("actor", "scene3_clip"…), the request id is saved before waiting. If the same
-    request (same model, same inputs) was already sent and not collected, we collect it instead."""
-    if not config.FAL_KEY:
-        raise AppError("missing_key", service="fal.ai", key="FAL_KEY")
-    import fal_client
+    With a slot ("actor", "scene3_clip"…), the task id is saved before waiting. If the same request
+    (same model, same inputs) was already sent and not collected, we collect it instead. A provider that
+    refuses or fails the task hands it to the next one; one that is only slow keeps it (it is still
+    working and will bill us: the next click collects it)."""
+    from . import providers
     fp = _fingerprint(model, args)
     old = _pending(pid, slot) if slot else None
-    rid = None
     if old and old.get("fp") == fp and time.time() - old.get("t", 0) < KEEP_PENDING:
+        name, task = providers.split_task(old["rid"])
+        prov = providers.get(name)
+        pmodel = old.get("pmodel") or model
         try:
-            fal_client.status(model, old["rid"])        # still known to fal: wait for it / collect it
-            rid = old["rid"]
-            log.info("fal request resumed model=%s request=%s ad=%s slot=%s", model, rid, pid, slot)
+            if prov and prov.status(pmodel, task) != "failed":   # still known there: wait for it / collect it
+                log.info("request resumed provider=%s model=%s request=%s ad=%s slot=%s", name, pmodel, task, pid, slot)
+                return _wait(prov, pmodel, task), old["rid"]
+        except AppError as e:
+            if e.code == "provider_slow":
+                raise
         except Exception:  # noqa: BLE001  (expired or unknown: send a new one)
-            rid = None
+            pass
+    routes = providers.routes(model)
+    if not routes:
+        raise AppError("missing_key", service="fal.ai", key="FAL_KEY")
+    last = None
+    for k, rt in enumerate(routes):
+        try:
+            task = rt.provider.submit(rt.model, args)
+        except AppError as e:
+            last = e
+            log.warning("provider refused the task provider=%s model=%s code=%s, trying the next one",
+                        rt.provider.name, rt.model, e.code)
+            continue
+        except Exception as e:  # noqa: BLE001
+            last = provider_error(rt.provider.name, exc=e)
+            continue
+        rid = providers.task_id(rt.provider.name, task)
+        if slot:
+            _set_pending(pid, slot, {"fp": fp, "rid": rid, "model": model, "pmodel": rt.model, "t": time.time(), "costed": False})
+        try:
+            return _wait(rt.provider, rt.model, task), rid
+        except AppError as e:
+            if e.code == "provider_slow" or k == len(routes) - 1:
+                raise
+            last = e
+            log.warning("provider failed the task provider=%s model=%s code=%s, trying the next one",
+                        rt.provider.name, rt.model, e.code)
+    raise last
+
+
+def _wait(prov, model: str, task: str) -> dict:
+    deadline = time.monotonic() + config.FAL_WAIT
     try:
-        if rid is None:
-            rid = fal_client.submit(model, arguments=args).request_id
-            if slot:
-                _set_pending(pid, slot, {"fp": fp, "rid": rid, "model": model, "t": time.time(), "costed": False})
-        deadline = time.monotonic() + config.FAL_WAIT
-        while not isinstance(fal_client.status(model, rid), fal_client.Completed):
+        while True:
+            st = prov.status(model, task)
+            if st == "done":
+                return prov.result(model, task)
+            if st == "failed":
+                raise provider_error(prov.name, text=f"task {task} failed")
             if time.monotonic() > deadline:
-                # we stop waiting, fal does not stop working: the next click collects the result for free
+                # we stop waiting, the provider does not stop working: the next click collects the result for free
                 raise AppError("provider_slow", ref=new_ref())
             time.sleep(2)
-        return fal_client.result(model, rid), rid
     except AppError:
         raise
     except Exception as e:  # noqa: BLE001
-        raise provider_error("fal", exc=e) from e
+        raise provider_error(prov.name, exc=e) from e
 
 
 def _cost_once(pid: str, slot: str, step: str, model: str, rid: str | None, **qty) -> None:
@@ -122,7 +158,7 @@ def _cost_once(pid: str, slot: str, step: str, model: str, rid: str | None, **qt
     pend = _pending(pid, slot)
     if pend and pend.get("rid") == rid and pend.get("costed"):
         return
-    costs.fal_call(pid, step, model, rid, **qty)
+    costs.ai_call(pid, step, model, rid, pmodel=(pend or {}).get("pmodel"), **qty)
     if pend and pend.get("rid") == rid:
         _set_pending(pid, slot, {**pend, "costed": True})
 

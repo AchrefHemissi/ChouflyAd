@@ -79,6 +79,20 @@ def _record(pid: str, step: str, provider: str, model: str, quantity: float, uni
     return row
 
 
+def ai_call(pid: str, step: str, model: str, request_id: str | None, *, pmodel: str | None = None,
+            images: int = 0, seconds: float = 0.0) -> dict:
+    """A finished model request, billed by the provider that ran it (its name is in the task id)."""
+    from . import providers
+    name, task = providers.split_task(request_id)
+    if name == "fal":
+        return fal_call(pid, step, pmodel or model, request_id, images=images, seconds=seconds)
+    prov = providers.get(name)
+    price, unit = (prov.price(pmodel or model) if prov else None) or (0.0, "second")
+    qty = (images or 1) if unit == "image" else seconds if unit == "second" else 1
+    return _record(pid, step, name, pmodel or model, qty, unit, price, task,
+                   {"price_source": "config", "images": images, "seconds": round(seconds, 3)})
+
+
 def fal_call(pid: str, step: str, endpoint: str, request_id: str | None, *, images: int = 0, seconds: float = 0.0) -> dict:
     """A finished fal request: `images` returned, or `seconds` of video returned."""
     price, unit, source = fal_price(endpoint)
