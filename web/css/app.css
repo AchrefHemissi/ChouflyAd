@@ -1080,3 +1080,12 @@ body.pro header.bar:has(#barMid.with-ad){max-width:none;padding-inline:24px}
 .stage-head:not(:has(.seg)){display:none}
 .tk .tl-ins{height:auto;align-self:stretch;z-index:2}
 .insp-foot:empty{display:none}
+
+/* ---------------------------------------------------------------- a scene with every layer done; the ad ready to put together */
+.tk-done{border:1.5px solid var(--acc);border-radius:8px;margin:-3px -2px;pointer-events:none;z-index:1}
+.tk-t > span{display:inline-flex;align-items:center;gap:6px}
+.tk-done-mark{width:14px;height:14px;border-radius:50%;background:var(--acc);color:var(--on-acc);display:inline-grid;place-items:center}
+.tk-done-mark svg{width:10px;height:10px}
+#finalCta:empty{display:none}
+.st.ready{color:var(--ink);border-color:var(--acc-line)}
+.st.ready .n{border-color:var(--acc);color:var(--acc)}

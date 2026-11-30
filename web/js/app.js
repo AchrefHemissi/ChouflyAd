@@ -840,7 +840,7 @@ function renderAd(fromPoll = false) {
     $("#barMid").innerHTML = `<div class="ad-title"><button class="pill ghost sm" id="backHome">${t("my_ads")}</button>
       <input id="adName" class="ad-name" aria-label="${t("ad_name")}"></div>
       <nav class="steps" id="steps" aria-label="${t("steps")}"></nav>
-      <div class="bar-right"><div class="adbar" id="adbar" role="toolbar" aria-label="${t("whole_ad")}"></div>
+      <div class="bar-right"><div class="adbar" id="adbar" role="toolbar" aria-label="${t("whole_ad")}"></div><div id="finalCta"></div>
         <div class="lay" id="lay" role="group" aria-label="${t("lay_title")}"></div></div>`;
     $("#barMid").classList.add("with-ad");
     $("#backHome").onclick = goHome;
@@ -873,7 +873,7 @@ function renderAd(fromPoll = false) {
   }
   drawLayout(studio);
   $("#steps").innerHTML = STEP_KEYS.map((k, i) =>
-    `<button class="st ${done[i] ? "done" : ""} ${i === step ? "now" : ""} ${busy[i] ? "busy" : ""}" data-go="${i}" ${reachable(i) ? "" : "disabled"}>
+    `<button class="st ${done[i] ? "done" : ""} ${i === step ? "now" : ""} ${busy[i] ? "busy" : ""} ${k === "video" && !done[i] && i !== step && reachable(i) ? "ready" : ""}" data-go="${i}" ${reachable(i) ? "" : "disabled"}>
       <span class="n">${done[i] ? "✓" : i + 1}</span><span class="l">${t("step_" + k)}</span></button>`).join("");
   $$("[data-go]").forEach((b) => (b.onclick = () => leaveTo(+b.dataset.go)));
   requestAnimationFrame(fitTopLine);
@@ -1141,6 +1141,15 @@ function drawStudio() {
   if (ACTORS === null && !drawStudio.loading) { drawStudio.loading = true; loadActors().then(() => { if ($("#tlwrap")) drawStudio(); }); }
   const head = TRACKS.map(([k, ico, r]) => `<button class="tk-h ${lit(k) ? "on" : ""}" style="${at(r, 1)}" data-tk="${k}" title="${t("tk_" + k)}">${ico}<span>${t("tk_" + k)}</span></button>`).join("");
   const ruler = S.map((_, j) => `<span class="tk-t" style="${at(1, col(j))}">${clock(starts[j])}${j === S.length - 1 ? `<em>${clock(total)}</em>` : ""}</span>`).join("");
+  const sceneDone = (j) => { const x = S[j], l = lineOf(j);
+    return !!(x.clip && x.image && !picOutdated(x) && faceOf(j) && placeOf(j) && (!l || l.converted)); };
+  const doneCols = S.map((_, j) => sceneDone(j) ? `<div class="tk-done" style="grid-row:2 / -1;grid-column:${col(j)}"></div>` : "").join("");
+  const allDone = S.length > 0 && S.every((_, j) => sceneDone(j));
+  if ($("#finalCta")) {
+    $("#finalCta").innerHTML = allDone && STEP_KEYS[step] !== "video" ? `<button class="pill dark sm final-go" id="finalGo">${t("final_go")}</button>` : "";
+    if ($("#finalGo")) $("#finalGo").onclick = () => leaveTo(STEP_KEYS.indexOf("video"));
+  }
+  const rulerDone = S.map((_, j) => `<span class="tk-t" style="${at(1, col(j))}"><span>${clock(starts[j])}${sceneDone(j) ? `<i class="tk-done-mark" title="${t("scene_all_done")}" aria-label="${t("scene_all_done")}">${CHECK_SM}</i>` : ""}</span>${j === S.length - 1 ? `<em>${clock(total)}</em>` : ""}</span>`).join("");
   const colOn = `<div class="tk-col" style="grid-row:2 / -1;grid-column:${col(cur)}"></div>`;
   const playhead = PLAY && PLAY.j != null && PLAY.j < S.length ? `<div class="tk-play" style="grid-row:1 / -1;grid-column:${col(PLAY.j)};--d:${secs(PLAY.j)}"><i></i></div>` : "";
   const blk = (track, j, cls, style, inner, label) => `<button class="tk-b tk-${track} ${lit(track) ? "on" : ""} ${cls}" style="${style}" data-track="${track}" data-j="${j}" aria-label="${esc(label)}">${inner}</button>`;
@@ -1170,7 +1179,7 @@ function drawStudio() {
   $("#tlwrap").innerHTML = `<div class="tl tk ${edit ? "editing" : ""}" id="tl" role="listbox" aria-label="${t("scenes_timeline")}" tabindex="0">
       <div class="tk-grid" style="grid-template-columns:${cols};grid-template-rows:20px 26px 46px 28px 28px 28px${CFG.music ? " 20px" : ""}">
         ${canPlay ? `<button class="tl-play ${PLAY ? "on" : ""}" id="tlPlay" style="${at(1, 1)}" aria-label="${t(PLAY ? "stop_play" : "play_ad")}" title="${t(PLAY ? "stop_play" : "play_ad")}">${PLAY ? ICON_PAUSE : ICON_PLAY_L}</button>` : ""}
-        ${colOn}${ruler}${head}${tk_text}${tk_video}${slots}${tk_actor}${tk_place}${tk_voice}${tk_music}${playhead}</div></div>
+        ${colOn}${doneCols}${rulerDone}${head}${tk_text}${tk_video}${slots}${tk_actor}${tk_place}${tk_voice}${tk_music}${playhead}</div></div>
       <div class="tl-menu" id="tlMenu" role="menu" hidden>
         <button role="menuitem" data-new="talking">${ICON_MIC}<span><b>${t("blk_talking")}</b><small>${t("add_talking_sub")}</small></span></button>
         <button role="menuitem" data-new="broll">${ICON_TAG}<span><b>${t("blk_broll")}</b><small>${t("add_broll_sub")}</small></span></button></div>`;
