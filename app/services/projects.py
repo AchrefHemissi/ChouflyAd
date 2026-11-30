@@ -86,13 +86,13 @@ def _for_viewer(out: dict) -> dict:
         return out
     for k in ("costs", "total_usd", "total_tnd"):
         out.pop(k, None)
-    out["script_err"] = errors.for_client(out.get("script_err"))
+    out["script_err"] = errors.for_client(out.get("script_err"), saved=True)
     for part in ("actor", "final"):
         if isinstance(out.get(part), dict):
-            out[part]["err"] = errors.for_client(out[part].get("err"))
+            out[part]["err"] = errors.for_client(out[part].get("err"), saved=True)
     sc = out.get("script") or {}
     for item in sc.get("lines", []) + sc.get("scenes", []):
-        item["err"] = errors.for_client(item.get("err"))
+        item["err"] = errors.for_client(item.get("err"), saved=True)
     return out
 
 

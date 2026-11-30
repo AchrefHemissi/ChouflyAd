@@ -39,7 +39,7 @@ def test_file_too_large_says_the_limit(client, user, monkeypatch):
     assert r.status_code == 413 and r.json()["detail"] == "file_too_large" and "mb" in r.json()["params"]
 
 
-def test_a_crash_shows_a_reference_and_logs_the_traceback(client, user, monkeypatch, caplog):
+def test_a_crash_shows_nothing_and_logs_the_traceback_with_its_ref(client, user, monkeypatch, caplog):
     def boom(_owner):
         raise RuntimeError("internal detail sk-live-123 /home/server/path")
 
@@ -48,9 +48,9 @@ def test_a_crash_shows_a_reference_and_logs_the_traceback(client, user, monkeypa
         r = client.get("/api/projects")
     assert r.status_code == 500
     body = r.json()
-    assert body["detail"] == "unexpected" and body["ref"] == r.headers["X-Request-ID"]
+    assert body["detail"] == "try_again" and body["ref"] is None                     # no ref on screen
     assert "sk-live" not in r.text and "RuntimeError" not in r.text and "/home" not in r.text
-    record = next(rec for rec in caplog.records if body["ref"] in rec.getMessage())
+    record = next(rec for rec in caplog.records if r.headers["X-Request-ID"] in rec.getMessage())
     assert record.exc_info and "sk-live-123" in str(record.exc_info[1])
 
 
@@ -86,7 +86,7 @@ def test_a_failed_job_stores_a_code_not_a_message(client, user, caplog):
     err = projects.load(pid)["actor"]["err"]
     assert err["code"] == "provider_quota" and err["params"] == {"service": "fal.ai"} and len(err["ref"]) == 8
     shown = client.get(f"/api/projects/{pid}").json()["actor"]["err"]
-    assert shown == {"code": "service_busy", "params": {}, "ref": err["ref"]}          # no provider, no "credit"
+    assert shown is None and projects.load(pid)["actor"]["st"] == "error"   # nothing about it reaches the person; the ref stays in the logs
 
     def crash():
         raise KeyError("scenes")
@@ -97,9 +97,9 @@ def test_a_failed_job_stores_a_code_not_a_message(client, user, caplog):
     assert err["code"] == "unexpected" and err["ref"]
     assert any(err["ref"] in r.getMessage() and r.exc_info for r in caplog.records)
 
-    # a client sees a calm, general message (with the ref); an admin sees the real cause
+    # a client is told nothing about it (the step shows as failed); the ref is in the logs
     shown = client.get(f"/api/projects/{pid}").json()["actor"]["err"]
-    assert shown == {"code": "unexpected", "params": {}, "ref": err["ref"]}
+    assert shown is None
 
 
 def test_expected_errors_have_no_ref_until_a_job_fails():
@@ -128,7 +128,7 @@ def test_clients_get_calm_errors_and_admins_the_real_one(client, user, monkeypat
 
     monkeypatch.setattr(generators, "list_voices", no_credit)
     r = client.get("/api/voices")
-    assert r.status_code == 502 and r.json()["detail"] == "service_busy" and r.json()["params"] == {}
+    assert r.status_code == 502 and r.json()["detail"] == "try_again" and r.json()["params"] == {} and r.json()["ref"] is None
     assert "ElevenLabs" not in r.text and "credit" not in r.text.lower()
 
     monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()})

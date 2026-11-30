@@ -65,7 +65,7 @@ def install(app: FastAPI) -> None:
                 response = await call_next(request)
             except Exception:  # noqa: BLE001  (a bug somewhere below: log it all, show nothing)
                 log.exception("unhandled error method=%s path=%s ref=%s", request.method, request.url.path, rid)
-                response = error_response(500, "unexpected", ref=rid)
+                response = error_response(500, "try_again")      # the ref and the trace stay in the logs
             ms = (time.monotonic() - t0) * 1000
             path = request.url.path
             quiet = path.startswith(("/static/", "/files/")) or path == "/healthz" or \

@@ -109,21 +109,22 @@ def provider_error(service: str, *, status: int | None = None, text: str = "",
 
 
 # ---------------------------------------------------------------- what the person sees
-def for_client(err, admin: bool | None = None):
-    """An error as the person may see it. Admins get the real code; everyone else gets a calm,
-    general one for problems on our side, with the ref kept so a report can still be traced."""
+def for_client(err, admin: bool | None = None, saved: bool = False):
+    """An error as the person may see it. Admins get the real code. For everyone else, a problem on our
+    side (a provider down, a bug) says nothing about it: no service, no ref, no details; those stay in the
+    logs. Saved with a job (saved=True) it is not sent at all: the step shows as failed, ready to try again.
+    Answering a click, it is a plain "try again"."""
     if admin is None:
         admin = viewer_admin.get()
     if not err or admin:
         return err
     if isinstance(err, str):                  # older saved errors were raw text: never show it
-        return {"code": "generic", "params": {}}
+        return None if saved else {"code": "try_again", "params": {}}
     code = err.get("code")
+    if code in FOR_CLIENT and FOR_CLIENT[code] == "service_busy" or code in ("unexpected", "generic", "service_busy"):
+        return None if saved else {"code": "try_again", "params": {}}
     if code in FOR_CLIENT:
-        out = {"code": FOR_CLIENT[code], "params": {}}
-        if err.get("ref"):
-            out["ref"] = err["ref"]
-        return out
+        return {"code": FOR_CLIENT[code], "params": {}}
     if code == "voice_not_found":
         return {"code": code, "params": {}}
     return err
