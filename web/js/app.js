@@ -840,7 +840,8 @@ function renderAd(fromPoll = false) {
     $("#barMid").innerHTML = `<div class="ad-title"><button class="pill ghost sm" id="backHome">${t("my_ads")}</button>
       <input id="adName" class="ad-name" aria-label="${t("ad_name")}"></div>
       <nav class="steps" id="steps" aria-label="${t("steps")}"></nav>
-      <div class="adbar" id="adbar" role="toolbar" aria-label="${t("whole_ad")}"></div>`;
+      <div class="bar-right"><div class="adbar" id="adbar" role="toolbar" aria-label="${t("whole_ad")}"></div>
+        <div class="lay" id="lay" role="group" aria-label="${t("lay_title")}"></div></div>`;
     $("#barMid").classList.add("with-ad");
     $("#backHome").onclick = goHome;
     $("#adName").onchange = quiet(async (e) => { P = await putJSON(`/api/projects/${P.id}`, { name: e.target.value }); toast(t("name_saved")); });
@@ -870,6 +871,7 @@ function renderAd(fromPoll = false) {
     fromPoll = false;
     window.scrollTo({ top: 0 });
   }
+  drawLayout(studio);
   $("#steps").innerHTML = STEP_KEYS.map((k, i) =>
     `<button class="st ${done[i] ? "done" : ""} ${i === step ? "now" : ""} ${busy[i] ? "busy" : ""}" data-go="${i}" ${reachable(i) ? "" : "disabled"}>
       <span class="n">${done[i] ? "✓" : i + 1}</span><span class="l">${t("step_" + k)}</span></button>`).join("");
@@ -889,6 +891,26 @@ function renderAd(fromPoll = false) {
 // voice, recording in one take, the actor, the places, "create all") sits in a bar above the timeline;
 // the bigger choices open in a window from there.
 const adbar = (html) => { const b = $("#adbar"); if (b) b.innerHTML = html; requestAnimationFrame(fitTopLine); return !!b; };
+// The studio's panels: the right panel and the timeline can be closed to give the preview the room
+// (remembered in this browser), like an editor's layout buttons.
+const LAY_ICONS = {
+  insp: ICO('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M14.5 4.5v15"/>'),
+  tl: ICO('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 14.5h17"/>'),
+};
+function layHidden() { try { return JSON.parse(localStorage.getItem("studio_hide") || "{}"); } catch (_) { return {}; } }
+function drawLayout(studio) {
+  const box = $("#lay"); if (!box) return;
+  if (!studio) { box.innerHTML = ""; return; }
+  const h = layHidden();
+  const st = $(".studio");
+  if (st) { st.classList.toggle("no-insp", !!h.insp); st.classList.toggle("no-tl", !!h.tl); }
+  box.innerHTML = ["insp", "tl"].map((k) => `<button class="lay-btn ${h[k] ? "" : "on"}" data-lay="${k}" aria-pressed="${!h[k]}" title="${t(h[k] ? "lay_show_" + k : "lay_hide_" + k)}" aria-label="${t(h[k] ? "lay_show_" + k : "lay_hide_" + k)}">${LAY_ICONS[k]}</button>`).join("");
+  $$("[data-lay]", box).forEach((b) => (b.onclick = () => {
+    const now = layHidden(); now[b.dataset.lay] = !now[b.dataset.lay];
+    try { localStorage.setItem("studio_hide", JSON.stringify(now)); } catch (_) {}
+    drawLayout(true); requestAnimationFrame(fitTopLine);
+  }));
+}
 // The ad's top line (name, steps, actions): when it does not fit, the other steps show their number only
 // (their name on hover), the current one keeps its name.
 function fitTopLine() {

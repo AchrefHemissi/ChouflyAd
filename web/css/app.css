@@ -976,7 +976,7 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
   #barMid.with-ad{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(max-content,1fr);gap:16px;align-items:center}
   #barMid.with-ad > .ad-title{grid-column:1;justify-self:start}
   #barMid.with-ad > .steps{grid-column:2}
-  #barMid.with-ad > .adbar{grid-column:3;justify-self:end}
+  #barMid.with-ad > .bar-right{grid-column:3;justify-self:end}
 }
 #barMid .adbar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:0;margin:0;border:0;min-width:0}
 #barMid .adbar:empty{display:none}
@@ -1062,3 +1062,18 @@ html[data-motion=off] .tk-play i{animation:none}
 #barMid.tight .steps .st:not(.now) .l{display:none}
 #barMid.tight .steps .st:not(.now){padding-inline:5px}
 #barMid .adbar .phase .pn{display:none}
+
+/* ---------------------------------------------------------------- the ad view uses the full width; layout buttons */
+body.pro header.bar:has(#barMid.with-ad){max-width:none;padding-inline:24px}
+#barMid .bar-right{display:flex;align-items:center;gap:12px;min-width:0}
+.lay{display:flex;gap:2px;padding-inline-start:10px;border-inline-start:1px solid var(--line)}
+.lay:empty{display:none}
+.lay-btn{width:32px;height:32px;border-radius:8px;border:0;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.lay-btn svg{width:18px;height:18px}
+.lay-btn:hover{background:var(--hover);color:var(--ink)}
+.lay-btn.on{color:var(--ink)}
+.studio.no-insp{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "tl"}
+.studio.no-insp .insp{display:none}
+.studio.no-tl{grid-template-rows:minmax(0,1fr);grid-template-areas:"stage insp"}
+.studio.no-tl .tlbar{display:none}
+.studio.no-insp.no-tl{grid-template-areas:"stage"}
