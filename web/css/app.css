@@ -1077,5 +1077,5 @@ body.pro header.bar:has(#barMid.with-ad){max-width:none;padding-inline:24px}
 .studio.no-tl{grid-template-rows:minmax(0,1fr);grid-template-areas:"stage insp"}
 .studio.no-tl .tlbar{display:none}
 .studio.no-insp.no-tl{grid-template-areas:"stage"}
-.stage-head:not(:has(.seg,.kind)){display:none}
+.stage-head:not(:has(.seg)){display:none}
 .tk .tl-ins{height:auto;align-self:stretch;z-index:2}

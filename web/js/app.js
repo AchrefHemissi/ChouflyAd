@@ -1099,7 +1099,7 @@ function drawStudio() {
   if (st && st.dataset.sig !== sig) {                      // a refresh while a job runs keeps the clip playing
     st.dataset.sig = sig;
     st.innerHTML = `<div class="stage-head">
-        ${mode === "scenes" ? `<span class="kind ${s.type}">${s.type === "talking" ? t("talking") : t("broll")}</span>` : ""}<span class="spacer"></span>
+<span class="spacer"></span>
         ${mode === "scenes" && s.image ? `<div class="seg" role="radiogroup" aria-label="${t("view_what")}"><button role="radio" aria-checked="${view === "img"}" data-sv="img">${t("pipe_pic")}</button><button role="radio" aria-checked="${view === "clip"}" data-sv="clip" ${s.clip ? "" : "disabled"}>${t("pipe_clip")}</button></div>` : ""}
 </div>
       <div class="stage-view"><button class="stage-arrow" data-stage-go="-1" ${cur === 0 ? "disabled" : ""} aria-label="${t("prev_scene")}" title="${t("prev_scene")}">‹</button>
