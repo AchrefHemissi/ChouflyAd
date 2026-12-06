@@ -41,12 +41,11 @@ def test_password_is_not_stored_in_plain_text(user):
     assert stored.startswith("scrypt$") and user["password"] not in stored
 
 
-def test_pages_redirect_by_login_state(client, user):
-    assert client.get("/").status_code == 200
-    assert client.get("/login", follow_redirects=False).headers["location"] == "/app"
-    anon = TestClient(app)
-    assert anon.get("/app", follow_redirects=False).headers["location"] == "/login"
-    assert anon.get("/api/projects").status_code == 401
+def test_the_backend_serves_the_api_only(client, user):
+    # the pages come from the frontend server (frontend/nginx.conf)
+    assert [client.get(p, follow_redirects=False).status_code for p in ("/", "/login", "/app", "/static/js/app.js")] == [404] * 4
+    assert client.get("/api/projects").status_code == 200
+    assert TestClient(app).get("/api/projects").status_code == 401
 
 
 def test_page_gate_answers_like_the_pages(client, user, monkeypatch):
@@ -58,9 +57,3 @@ def test_page_gate_answers_like_the_pages(client, user, monkeypatch):
     assert client.get("/api/auth/gate/admin").status_code == 204
     assert client.get("/api/auth/gate/other").status_code == 404
 
-
-def test_static_files_are_revalidated(client):
-    r = client.get("/static/js/i18n.js")
-    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
-    etag = r.headers["etag"]
-    assert client.get("/static/js/i18n.js", headers={"If-None-Match": etag}).status_code == 304

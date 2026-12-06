@@ -2,7 +2,7 @@
 
     {"detail": "file_too_large", "params": {"mb": 15}, "ref": null}
 
-`detail` is a code the UI translates (web/js/i18n.js, keys "err_<code>"). `ref` is set when the
+`detail` is a code the UI translates (frontend/src/lib/texts.ts, keys "err_<code>"). `ref` is set when the
 failure is worth investigating (server errors, provider failures): the same id is in the log line.
 """
 import logging
@@ -69,7 +69,7 @@ def install(app: FastAPI) -> None:
                 response = error_response(500, "try_again")      # the ref and the trace stay in the logs
             ms = (time.monotonic() - t0) * 1000
             path = request.url.path
-            quiet = path.startswith(("/static/", "/files/")) or path == "/healthz" or \
+            quiet = path.startswith("/files/") or path == "/healthz" or \
                 (request.method == "GET" and response.status_code < 400)   # the UI polls; keep INFO readable
             level = logging.WARNING if response.status_code >= 500 else logging.DEBUG if quiet else logging.INFO
             log.log(level, "request method=%s path=%s status=%d ms=%.0f", request.method, path, response.status_code, ms)

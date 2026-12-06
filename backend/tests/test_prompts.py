@@ -4,10 +4,8 @@ from pathlib import Path
 from app.services import prompts
 
 REPO = Path(__file__).resolve().parents[2]
-# Everything the browser can get: the old frontend (web/) and the new one's sources (frontend/, without its
-# installed packages and build output).
-BROWSER_FILES = [*(REPO / "web").rglob("*"),
-                 *(p for p in (REPO / "frontend").rglob("*") if not {"node_modules", "dist"} & set(p.parts))]
+# Everything the browser can get: the frontend's sources (without its installed packages and build output).
+BROWSER_FILES = [p for p in (REPO / "frontend").rglob("*") if not {"node_modules", "dist"} & set(p.parts)]
 
 
 def test_no_prompt_is_shipped_to_the_browser():

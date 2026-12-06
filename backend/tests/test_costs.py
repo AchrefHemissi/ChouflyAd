@@ -156,7 +156,7 @@ def test_costs_stay_after_the_ad_and_the_account_are_deleted(client, user, live)
 
 def test_only_admins_see_the_cost_page(client, user, monkeypatch):
     assert client.get("/api/admin/costs").status_code == 403
-    assert client.get("/admin", follow_redirects=False).headers["location"] == "/app"
+    assert client.get("/api/auth/gate/admin").status_code == 403   # the /admin page sends them to /app
     monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()})
     ad = new_ad(client)
     costs.fal_call(ad["id"], "actor image", config.FAL_IMAGE_MODEL, None, images=1)
@@ -164,7 +164,7 @@ def test_only_admins_see_the_cost_page(client, user, monkeypatch):
     assert r.status_code == 200
     me = next(u for u in r.json()["users"] if u["user_id"] == user["id"])
     assert me["calls"] == 1 and me["test_usd"] == pytest.approx(0.15)
-    assert client.get("/admin").status_code == 200
+    assert client.get("/api/auth/gate/admin").status_code == 204
     assert client.get("/api/auth/me").json()["is_admin"] is True
 
 

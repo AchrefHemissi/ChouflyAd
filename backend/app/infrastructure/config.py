@@ -6,11 +6,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[2]  # the backend folder
-REPO = ROOT.parent                          # the repository folder (README.md, .env, web/)
+REPO = ROOT.parent                          # the repository folder (README.md, .env)
 load_dotenv(REPO / ".env")
-
-# The old frontend, still served by this app until the React frontend replaces it.
-WEB_DIR = Path(os.getenv("WEB_DIR") or REPO / "web")
 
 # --- Storage -----------------------------------------------------------------
 # Accounts and every ad's progress live in the database. SQLite on your computer;

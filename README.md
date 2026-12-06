@@ -43,23 +43,23 @@ pip install -r requirements.txt
 
 ## 2. Run
 
+Two servers, two terminals. The **backend** (the API, port 8000):
 ```
 cd backend
 python run.py
 ```
-Every `python …` command in this README runs from the `backend` folder. `.env` stays in the repository folder, next to this README.
-The homepage opens at **http://127.0.0.1:8000**. Click **Créer un compte** to make your account, then you land in the app.
-Stop the server with `Ctrl+C`.
-
-**The new frontend (React, ported from `web/`).** Needs Node.js 20+. In a second terminal, with the backend running:
+The **frontend** (the pages; needs Node.js 20+):
 ```
 cd frontend
 npm install        # once, and after pulling changes to package.json
 npm run dev
 ```
-Open **http://localhost:5173**. Use only this address: it passes the API and the media files on to the backend
-(port 8000, or set `BACKEND_URL`), so logging in works as on one server. Every page now comes from `frontend/`
-(the backend's port 8000 still serves the old `web/` version too, until it is removed).
+Every `python …` command in this README runs from the `backend` folder. `.env` stays in the repository folder, next to this README.
+Open **http://localhost:5173** (`python run.py` opens it for you). Use only this address: it passes the API and the media
+files on to the backend (port 8000, or set `BACKEND_URL`), so logging in works as on one server; port 8000 alone answers
+the API only. Click **Créer un compte** to make your account, then you land in the app.
+Stop each server with `Ctrl+C`.
+
 `npm test` runs the frontend tests, `npm run build` checks the types and builds the production files into `frontend/dist/`,
 `npm run preview` serves those built files the way production will.
 
@@ -272,7 +272,7 @@ Prices and packs are in `backend/app/services/credits.py`.
 {"detail": "provider_quota", "params": {"service": "fal.ai"}, "ref": "3f9a1c2e"}
 ```
 
-The UI turns the code into a sentence in the person's language (`err_<code>` in `web/js/i18n.js`), for example *"Crédit épuisé chez fal.ai. Rechargez votre compte, puis réessayez. (réf. 3f9a1c2e)"*. A failed generation step stores the same kind of value in the ad, so it's shown the same way.
+The UI turns the code into a sentence in the person's language (`err_<code>` in `frontend/src/lib/texts.ts`), for example *"Crédit épuisé chez fal.ai. Rechargez votre compte, puis réessayez. (réf. 3f9a1c2e)"*. A failed generation step stores the same kind of value in the ad, so it's shown the same way.
 
 - **Expected problems** (an empty line, a missing key, no credit left) are an `AppError` raised in `services/` with a code (`services/errors.py`). `presentation/errors.py` picks the HTTP status.
 - **Clients never see problems on our side.** No credit at a provider, a refused key, a missing setting, a provider
@@ -324,7 +324,7 @@ some. To switch model afterwards, set `FAL_LIPSYNC_MODEL` (and `FAL_LIPSYNC_EXTR
 |---|---|
 | Every page sends me back to the login | Log in again. If it keeps happening, check that `SECRET_KEY` in `.env` didn't change (changing it logs everyone out). |
 | `ffmpeg` pill is red | FFmpeg not installed or not in PATH. Reinstall and reopen the terminal. |
-| Microphone does not work | Use the app at `http://127.0.0.1:8000` (browsers only allow the mic on localhost/https) and allow the mic. Or upload an audio file instead. |
+| Microphone does not work | Use the app at `http://localhost:5173` (browsers only allow the mic on localhost/https) and allow the mic. Or upload an audio file instead. |
 | "FAL_KEY is missing" / red pills | Check `.env` spelling, no spaces around `=`, then restart. |
 | A fal.ai model error like "not found" or "unexpected field" | The model ID or its settings changed. Check the model page on fal.ai and update `FAL_*_MODEL` / `FAL_*_EXTRA` in `.env`. |
 | Lip sync error about length | A line is over 30 s. Split it into two lines. |
@@ -344,12 +344,11 @@ The repository has two layers:
 backend/     FastAPI: the API, background jobs, video assembly (Python). Paths below are inside this folder.
 frontend/    React + Vite: the pages (TypeScript). In production nginx serves the built files and passes
              /api, /files and /healthz on to the backend (frontend/Dockerfile, frontend/nginx.conf).
-web/         the old frontend (plain HTML/CSS/JS), still served by the backend until it is removed.
 .env         settings for both, next to this README
 docker-compose.yml   deployment: db, backend, frontend
 ```
 
-The backend is one web server (FastAPI) serving the pages and the API, organized in **layers**. Each layer only calls the one below it:
+The backend is one web server (FastAPI) serving the API, organized in **layers**. Each layer only calls the one below it:
 
 ```
 app/main.py, app/cli.py          entry points: wire the layers together (web server, admin commands)
@@ -374,8 +373,7 @@ app/
 
   presentation/        HTTP and command line
     routers/             one file per area
-      pages.py             /  /login  /signup  /app  /privacy  /terms
-      auth.py              /api/auth/signup, login, logout, me
+      auth.py              /api/auth/signup, login, logout, me; gate/<page> (asked by nginx before a page)
       account.py           /api/account: consent, download my data, delete my account
       projects.py          /api/projects/...  (the 6 steps; also receives uploaded files)
       files.py             /files/<ad>/...  (media, owner only)
@@ -414,17 +412,31 @@ app/
 migrations/          database schema versions (Alembic)
 assets/music/        the default music track (default.mp3, not in git)
 tests/               pytest: architecture rules, accounts, consent, export, deletion, ownership, ads, storage, import
-Dockerfile           the backend image (built from the repository root by docker-compose.yml, as it still includes web/)
+Dockerfile           the backend image (docker-compose.yml)
 ```
 
-The current frontend, at the repository root:
+The frontend (`frontend/`): React + TypeScript, built by Vite. One HTML file per page, at the same URLs as always:
 
 ```
-web/                 plain HTML/CSS/JS, no build step
-  index.html  auth.html  app.html  admin.html  privacy.html  terms.html
-  css/base.css (shared design)  landing.css  auth.css  app.css  admin.css  legal.css
-  js/i18n.js (French/Arabic texts)  auth.js  app.js  admin.js
+index.html  terms.html  privacy.html    /  /terms  /privacy  (static HTML, a little script for the language)
+auth.html  app.html  admin.html         /login + /signup,  /app,  /admin  (React)
+src/
+  lib/                 shared by every page: api.ts (calls to the backend), i18n.ts + texts.ts (French/English/Arabic),
+                       toast.ts, types.ts
+  components/          shared pieces: dialogs, toasts, the language menu, the glow
+  styles/              the CSS: base.css (shared design), landing, auth, app, admin, legal
+  pages/               the scripts of the static pages
+  auth/  admin/        the /login + /signup and /admin pages
+  app/                 /app: main.tsx (start), Layout.tsx (sidebar, top bar), routes.tsx (the #addresses)
+    pages/               home, my actors / places / brands, settings
+    ad/                  an ad, step by step: store.ts (state), model.ts (rules), AdPage.tsx, Studio.tsx, steps/
+    shared/              pieces used by several screens
+public/              copied as is (images, display.js)
+Dockerfile, nginx.conf, proxy.inc, headers.inc   the production server (nginx)
 ```
+
+The code was ported one-to-one from the first frontend (plain HTML/JS, removed after the port); comments like
+`(web/js/app.js: renderHome)` name the function it came from, in the git history.
 
 **Where to put new code:** a new URL goes in `presentation/routers/`; what it decides goes in `services/`; how it's stored
 goes in `repositories/` (plus a change in `infrastructure/models.py` and a migration if a table changes).

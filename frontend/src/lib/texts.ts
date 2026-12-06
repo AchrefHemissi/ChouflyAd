@@ -1,5 +1,4 @@
 // Interface texts in French, English and Arabic. The ad script itself is always written in Derja.
-// Copied from web/js/i18n.js: keep both in sync until web/ is removed.
 export const I18N: Record<string, Record<string, string>> = {
   fr: {
     cur: "TND", working: "En cours", done: "Prêt", failed: "Échec", delete: "Supprimer", cancel: "Annuler", remove: "Retirer",

@@ -23,8 +23,7 @@ services:
 
   backend:
     build:
-      context: .                       # the repository root: the image still includes web/
-      dockerfile: backend/Dockerfile
+      context: ./backend
     restart: unless-stopped
     logging:            # logs contain IP addresses: keep them small and short-lived (see the privacy policy)
       driver: json-file

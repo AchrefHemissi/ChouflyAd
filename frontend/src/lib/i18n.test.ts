@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { errText, setLang, t } from "./i18n";
 import { I18N } from "./texts";
@@ -43,14 +41,5 @@ describe("errText()", () => {
   it("uses the generic sentence for an unknown code", () => {
     setLang("fr");
     expect(errText({ code: "nothing_like_this" })).toBe(t("err_unexpected"));
-  });
-});
-
-// While the old frontend (web/) still exists, both copies of the texts must say the same thing.
-describe("texts", () => {
-  it("match web/js/i18n.js exactly", () => {
-    const src = readFileSync(resolve(process.cwd(), "../web/js/i18n.js"), "utf8");   // tests run from frontend/
-    const old = new Function(src + ";return I18N")() as typeof I18N;
-    for (const lang of ["fr", "en", "ar"]) expect(I18N[lang]).toEqual(old[lang]);
   });
 });

@@ -175,7 +175,7 @@ def test_homepage_prices_match_the_packs():
 
     repo = Path(__file__).resolve().parents[2]
     plan = re.compile(r'data-i18n="pack_(\w+)"></h3>\s*<p class="plan-price">(.*?)</p>\s*<p class="plan-cr"><b>([\d ]+)</b>')
-    for page in (repo / "web" / "index.html", repo / "frontend" / "index.html"):   # the old and the new homepage
+    for page in (repo / "frontend" / "index.html",):
         html = page.read_text(encoding="utf-8")
         shown = {m.group(1): (m.group(2).strip(), int(m.group(3).replace(" ", ""))) for m in plan.finditer(html)}
         assert set(shown) == set(credits.PACKS), page

@@ -1,14 +1,13 @@
-"""chouflyAd web server.  Run:  python run.py   then open http://127.0.0.1:8000"""
+"""chouflyAd API server.  Run:  python run.py   (the pages: frontend/, see README "Run")"""
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from .infrastructure import config, db, logs
 from .presentation import errors
-from .presentation.routers import account, actors, admin, auth, brands, files, health, library, pages, projects, system
+from .presentation.routers import account, actors, admin, auth, brands, files, health, library, projects, system
 from .services import costs, credits
 from .services import projects as project_service
 
@@ -47,10 +46,6 @@ def create_app() -> FastAPI:
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "same-origin")
-        # The browser must check for a newer copy of CSS/JS on every visit (cheap: it gets
-        # "304 Not Modified" when nothing changed), so an update never mixes old and new files.
-        if request.url.path.startswith("/static/"):
-            response.headers["Cache-Control"] = "no-cache"
         return response
 
     # Added last so it runs first: the request logger above can then see who is logged in.
@@ -64,9 +59,8 @@ def create_app() -> FastAPI:
     )
 
     for r in (health.router, auth.router, account.router, admin.router, system.router, projects.router, actors.router,
-              brands.router, library.router, files.router, pages.router):
+              brands.router, library.router, files.router):
         app.include_router(r)
-    app.mount("/static", StaticFiles(directory=config.WEB_DIR), name="static")
     return app
 
 
