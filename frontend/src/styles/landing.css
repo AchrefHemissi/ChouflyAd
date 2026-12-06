@@ -1,0 +1,147 @@
+/* chouflyAd · public homepage. Needs base.css. */
+a{color:inherit}
+body{overflow-x:hidden}
+.lp-bar{position:sticky;top:0;z-index:10;max-width:none;padding-inline:max(28px,calc((100vw - 1120px) / 2 + 28px));
+  background:transparent;border-bottom:1px solid transparent;transition:background .2s,border-color .2s}
+.lp-bar.scrolled{background:rgb(15 16 17 / .88);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-bottom-color:var(--line)}
+.lp-links{flex:1;display:flex;justify-content:center;gap:28px;font-size:15px}
+.lp-links a{text-decoration:none;color:var(--ink-2)}
+.lp-links a:hover{color:var(--ink)}
+.lp-actions{display:flex;align-items:center;gap:10px}
+.pill.light{background:#fff;color:var(--ink);border-color:#fff}
+.pill.light .dot{background:var(--ink)}
+
+main{max-width:1120px;margin:0 auto;padding:0 28px}
+section{scroll-margin-top:80px}
+section h2{font-size:clamp(30px,4vw,46px);margin-bottom:34px}
+
+/* ---------------------------------------------------------------- hero */
+.lp-hero{text-align:center;padding:9vh 0 40px;display:flex;flex-direction:column;align-items:center}
+.lp-hero h1{font-size:clamp(42px,6.4vw,76px);max-width:15ch}
+.lp-sub{color:var(--muted);font-size:19px;font-weight:300;max-width:52ch;margin-top:22px}
+.lp-cta{display:flex;gap:12px;margin-top:34px;flex-wrap:wrap;justify-content:center}
+.lp-cta .pill{padding:14px 28px;font-size:16px}
+
+/* the phone: the one illustration on the page */
+.phone-stage{position:relative;margin:64px auto 0;width:min(560px,100%);height:560px;display:grid;place-items:center}
+.phone{width:262px;height:536px;border-radius:44px;background:#0B0C0A;padding:10px;box-shadow:0 0 0 1.5px var(--line-strong),0 40px 80px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.3);--tilt:-3deg;transform:rotate(var(--tilt));animation:phone-float 6s ease-in-out infinite}
+[dir=rtl] .phone{--tilt:3deg}
+.screen{position:relative;height:100%;border-radius:35px;overflow:hidden;background:linear-gradient(170deg,#BFEFE7 0%,#E3F4EF 45%,#F6F7F2 100%)}
+.figure{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:150px;height:330px;border-radius:75px 75px 0 0;background:linear-gradient(180deg,#2A2C2F,#0F1011)}
+.figure::before{content:"";position:absolute;left:50%;top:-78px;transform:translateX(-50%);width:86px;height:96px;border-radius:50%;background:#C99A78}
+.caption{opacity:0;animation:caption 9s infinite;position:absolute;left:16px;right:16px;bottom:56px;background:rgba(255,255,255,.94);color:#0F1011;border-radius:14px;padding:10px 12px;font-size:17px;line-height:1.5;text-align:center;color:var(--ink)}
+.screen-bar{position:absolute;left:18px;right:18px;bottom:24px;height:4px;border-radius:2px;background:rgba(255,255,255,.45)}
+.screen-bar span{display:block;width:0;animation:bar 9s linear infinite;height:100%;border-radius:2px;background:#fff}
+.float{position:absolute;z-index:2;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-size:14px;box-shadow:var(--shadow);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.f1{top:96px;inset-inline-start:-10px}
+.f2{bottom:120px;inset-inline-end:0;font-variant-numeric:tabular-nums}
+.f2 b{font-weight:600}
+.rec-dot{width:9px;height:9px;border-radius:50%;background:var(--zellige);box-shadow:0 0 0 4px rgb(31 199 176 / .22)}
+
+
+/* the ad "plays": one 9-second loop, three captions of 3 s each */
+.caption.c2{animation-delay:3s}.caption.c3{animation-delay:6s}
+@keyframes caption{0%{opacity:0;transform:translateY(8px)}3%,30%{opacity:1;transform:none}33.4%,100%{opacity:0;transform:translateY(-4px)}}
+@keyframes bar{from{width:0}to{width:100%}}
+@keyframes phone-float{0%,100%{transform:rotate(var(--tilt)) translateY(0)}50%{transform:rotate(var(--tilt)) translateY(-10px)}}
+.figure{animation:sway 4.5s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes sway{0%,100%{transform:translateX(-50%) rotate(-1.2deg)}50%{transform:translateX(-50%) rotate(1.2deg)}}
+.figure::before{animation:nod .9s ease-in-out infinite}
+@keyframes nod{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-3px) rotate(2deg)}}
+.f2{animation:price 9s infinite}
+@keyframes price{0%,64%,78%,100%{transform:scale(1)}68%{transform:scale(1.12)}72%{transform:scale(.98)}}
+.rec-dot{animation:rec 1.6s ease-in-out infinite}
+@keyframes rec{0%,100%{box-shadow:0 0 0 4px rgb(31 199 176 / .22)}50%{box-shadow:0 0 0 8px rgb(31 199 176 / 0)}}
+/* reduced motion: keep the fades and the bar, drop everything that moves around */
+@media (prefers-reduced-motion:reduce){
+  .phone,.figure,.figure::before,.f2,.rec-dot{animation:none}
+  .caption{animation:caption 9s infinite!important}.caption.c2{animation-delay:3s!important}.caption.c3{animation-delay:6s!important}
+  .screen-bar span{animation:bar 9s linear infinite!important}
+  @keyframes caption{0%{opacity:0}3%,30%{opacity:1}33.4%,100%{opacity:0}}
+}
+
+/* ---------------------------------------------------------------- how it works: stacked cards */
+.lp-how{padding:90px 0 40px}
+.stack{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:22px}
+.stack-card{position:sticky;top:96px;display:grid;grid-template-columns:auto 1fr 300px;gap:28px;align-items:center;
+  border-radius:var(--r-card);padding:40px 44px;min-height:250px;border:1px solid rgba(18,20,16,.05);box-shadow:var(--shadow)}
+.stack-card:nth-child(2){top:112px}.stack-card:nth-child(3){top:128px}.stack-card:nth-child(4){top:144px}
+.stack-card .num{width:46px;height:46px;border-radius:50%;background:var(--acc);color:var(--on-acc);font-weight:500;display:grid;place-items:center;font-size:17px;align-self:start}
+.stack-card h3{font-size:30px;margin-bottom:10px}
+.stack-card p{color:var(--ink-2);font-weight:300;font-size:17px;max-width:42ch}
+.mini{height:170px;border-radius:20px;background:var(--field);border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;gap:10px;padding:16px}
+.mini-photos i{width:74px;height:74px;border-radius:14px;background:linear-gradient(160deg,#2A2C2F,#4A4D52)}
+.mini-photos i.add{background:none;border:1.5px dashed var(--dash);display:grid;place-items:center;font-style:normal;font-size:24px;color:var(--muted);font-weight:200}
+.mini-lines{flex-direction:column;align-items:stretch;gap:8px}
+.mini-lines span{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:15px}
+.mini-wave{gap:5px}
+.mini-wave b{width:40px;height:40px;border-radius:50%;background:var(--ink);position:relative;margin-inline-end:10px}
+.mini-wave b::after{content:"";position:absolute;inset:13px;border-radius:50%;background:var(--zellige)}
+.mini-wave i{width:5px;border-radius:3px;background:var(--ink-2);height:20px}
+.mini-wave i:nth-child(2n){height:46px}.mini-wave i:nth-child(3n){height:30px}.mini-wave i:nth-child(5n){height:60px}
+.mini-video span{width:78px;height:138px;border-radius:14px;background:#0B0C0A;border:1.5px solid var(--line-strong);color:var(--ink);display:grid;place-items:center;font-size:13px}
+
+/* ---------------------------------------------------------------- why */
+.lp-why{padding:110px 0 40px}
+.why-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:36px}
+.why-grid>div{border-top:2px solid var(--acc);padding-top:20px}
+.why-grid h3{font-size:24px;margin-bottom:10px}
+.why-grid p{color:var(--ink-2);font-weight:300}
+
+/* ---------------------------------------------------------------- faq */
+.lp-faq{padding:110px 0 40px;max-width:780px}
+.lp-faq details{border-bottom:1px solid var(--line);padding:20px 0}
+.lp-faq summary{cursor:pointer;font-size:19px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.lp-faq summary::-webkit-details-marker{display:none}
+.lp-faq summary::after{content:"+";font-weight:200;font-size:24px;line-height:1;color:var(--muted)}
+.lp-faq details[open] summary::after{content:"–"}
+.lp-faq details p{color:var(--ink-2);margin-top:12px;font-weight:300;max-width:62ch}
+
+/* ---------------------------------------------------------------- final call to action + footer */
+.lp-final{margin:110px 0 60px;background:var(--acc);color:var(--on-acc);border-radius:var(--r-card);padding:70px 40px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}
+.lp-final h2{margin:0;color:var(--on-acc)}
+.lp-final .pill{background:#0F1011;border-color:#0F1011;color:#F6F7F2}
+.lp-final .pill .dot{background:var(--acc)}
+.lp-final p{color:#123F38;font-weight:400;font-size:18px;margin-bottom:10px}
+.lp-foot{max-width:1120px;margin:0 auto;padding:26px 28px 40px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:14px;border-top:1px solid var(--line)}
+.lp-foot .logo{font-size:15px}
+.lp-foot>span:nth-child(2){flex:1}
+.lp-foot-links{display:flex;gap:18px}
+.lp-foot-links a{text-decoration:none}
+.lp-foot-links a:hover{color:var(--ink)}
+
+@media (max-width:900px){
+  .lp-links{display:none}
+  .lp-bar{justify-content:space-between}
+  .lp-actions .pill.ghost{display:none}
+  main{padding:0 16px}
+  .stack-card{grid-template-columns:1fr;padding:28px 24px;gap:16px;position:static}
+  .stack-card .mini{display:none}
+  .why-grid{grid-template-columns:1fr;gap:26px}
+  .phone-stage{height:500px;margin-top:44px}
+  .phone{width:230px;height:470px}
+  .float{font-size:12.5px;padding:7px 12px}
+  .f1{top:40px;inset-inline-start:4px}.f2{bottom:60px;inset-inline-end:4px}
+  .lp-final{padding:50px 22px}
+}
+@media (max-width:900px){
+  .lp-bar{padding-inline:16px;gap:8px}
+  .lp-actions .pill{padding:7px 13px;font-size:13px}
+}
+@media (max-width:420px){.lp-bar .wordmark{display:none}}
+
+/* ---------------------------------------------------------------- pricing */
+.lp-pricing{padding:110px 0 40px}
+.lp-pricing .pill{margin-top:30px}
+.lp-pricing-sub{color:var(--ink-2);font-weight:300;font-size:18px;margin:12px 0 34px;max-width:60ch}
+.plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.plan{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-card);padding:26px 24px 24px;display:flex;flex-direction:column;gap:6px}
+.plan h3{font-size:20px;font-weight:400}
+.plan-price{font-size:34px;font-weight:300;letter-spacing:-.02em;margin-top:8px;font-variant-numeric:tabular-nums}
+.plan-cr{font-size:15px}.plan-cr b{font-weight:500}
+.plan-ads{color:var(--ink-2);font-size:14.5px}
+.plan-note{color:var(--muted);font-size:13.5px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line-2)}
+.plan.free{background:var(--paper);border-color:var(--line)}
+.plan.best{border-color:var(--acc);box-shadow:var(--shadow)}
+@media (max-width:900px){.plans{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.plans{grid-template-columns:1fr}}

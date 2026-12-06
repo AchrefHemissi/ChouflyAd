@@ -51,6 +51,16 @@ Every `python …` command in this README runs from the `backend` folder. `.env`
 The homepage opens at **http://127.0.0.1:8000**. Click **Créer un compte** to make your account, then you land in the app.
 Stop the server with `Ctrl+C`.
 
+**The new frontend (React, being ported from `web/`).** Needs Node.js 20+. In a second terminal, with the backend running:
+```
+cd frontend
+npm install        # once, and after pulling changes to package.json
+npm run dev
+```
+Open **http://localhost:5173**. Use only this address: it passes the API, the media files and the pages not ported
+yet on to the backend (port 8000, or set `BACKEND_URL`), so logging in works as on one server.
+`npm test` runs the frontend tests, `npm run build` checks the types and builds the production files into `frontend/dist/`.
+
 **Updating from an older version:** run `pip install -r requirements.txt` again (new packages), start the app once,
 then put the ads you already made under your account (see section 8).
 
