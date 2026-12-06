@@ -3,7 +3,7 @@
 import "../styles/base.css";
 import "../styles/root.css";
 import "../styles/admin.css";
-import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
+import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Toasts } from "../components/Toasts";
 import { toast } from "../lib/toast";
@@ -38,6 +38,12 @@ const usd = (v: number) => `$${(v || 0).toFixed(v >= 10 ? 2 : 4)}`;
 const when = (ts: number) => new Date(ts * 1000).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 const UNIT = (q: number, u: string) => u === "second" ? `${q} s` : u === "image" ? `${q} ${q > 1 ? "images" : "image"}` : `${q} ${u}`;
 const STATUS: Record<string, string> = { measured: "measured", confirmed: "confirmed", test: "test" };
+// The packs an admin can give: the paid ones, with their real size (from the server, so the labels can't
+// drift from what is given; the free trial is only given at sign-up).
+type Pack = { id: string; credits: number };
+const packName = (id: string) => id.charAt(0).toUpperCase() + id.slice(1);
+const packLabel = (p: Pack) => `${packName(p.id)} · ${p.credits.toLocaleString("en")}`;
+
 const WHAT: Record<string, string> = {
   provider_quota: "has no credit left: top it up", provider_auth: "refused our key: check it in .env",
   missing_key: "is not set up: its key is missing in .env", ffmpeg_missing: "is not installed on the server",
@@ -56,7 +62,14 @@ function Admin() {
   const [err, setErr] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [giving, setGiving] = useState<number | null>(null);
-  const packs = useRef<Record<number, string>>({});
+  const [packs, setPacks] = useState<Pack[]>([]);
+  const [picks, setPicks] = useState<Record<number, string>>({});   // the pack picked on each user's row
+
+  useEffect(() => {
+    get<{ credits?: { packs?: Record<string, { credits: number; price_tnd: number }> } }>("/api/config").then((c) => {
+      setPacks(Object.entries(c.credits?.packs || {}).filter(([, p]) => p.price_tnd > 0).map(([id, p]) => ({ id, credits: p.credits })));
+    }).catch(() => {});
+  }, []);
 
   const rate = data ? data.usd_to_tnd * (1 + data.bank_fee_pct / 100) : 3.05 * 1.03;
   const tnd = (v: number) => `${((v || 0) * rate).toFixed(3)} TND`;
@@ -97,7 +110,8 @@ function Admin() {
   }
 
   async function give(uid: number) {
-    const pack = packs.current[uid] || "starter";
+    const pack = picks[uid] || packs[0]?.id;
+    if (!pack) return;
     setGiving(uid);
     try {
       const r = await get<{ balance: number }>(`/api/admin/users/${uid}/packs`, {
@@ -185,9 +199,9 @@ function Admin() {
                   <td className="n">{u.credits_spent ?? 0}</td><td className="n">{u.credits_left ?? 0}</td>
                   <td>{u.user_id ? (
                     <span className="give">
-                      <select data-pack={u.user_id} aria-label="Pack" defaultValue={packs.current[u.user_id] || "starter"} onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => { packs.current[u.user_id!] = e.target.value; }}>
-                        <option value="starter">Starter · 300</option><option value="pro">Pro · 800</option><option value="agence">Agence · 2,000</option>
+                      <select data-pack={u.user_id} aria-label="Pack" value={picks[u.user_id] || packs[0]?.id || ""} onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => setPicks({ ...picks, [u.user_id!]: e.target.value })}>
+                        {packs.map((p) => <option key={p.id} value={p.id}>{packLabel(p)}</option>)}
                       </select>
                       <button className="pill ghost sm" data-give={u.user_id} type="button" disabled={giving === u.user_id}
                         onClick={(e) => { e.stopPropagation(); give(u.user_id!); }}>Give</button>

@@ -9,6 +9,10 @@
   const UNIT = (q, u) => u === "second" ? `${q} s` : u === "image" ? `${q} ${q > 1 ? "images" : "image"}` : `${q} ${u}`;
   const testNote = (v) => v > 0 ? `<br><small class="muted">test: ${usd(v)}</small>` : "";
   const STATUS = { measured: "measured", confirmed: "confirmed", test: "test" };
+  // The packs an admin can give: the paid ones, with their real size from the server (the free trial is only
+  // given at sign-up), so the labels can't drift from what is given.
+  let PACK_OPTIONS = "";
+  const packName = (id) => id.charAt(0).toUpperCase() + id.slice(1);
 
   async function get(path, opts) {
     const r = await fetch(path, opts);
@@ -64,7 +68,7 @@
         <td>${esc(u.name || u.email || "deleted account")}<br><small class="muted">${esc(u.email || "")}</small></td>
         <td class="n">${u.ads}</td><td class="n">${u.calls}</td><td class="n">${tnd(u.cost_usd)}<br><small>${usd(u.cost_usd)}</small>${testNote(u.test_usd)}</td>
         <td class="n">${u.credits_spent ?? 0}</td><td class="n">${u.credits_left ?? 0}</td>
-        <td>${u.user_id ? `<span class="give"><select data-pack="${u.user_id}" aria-label="Pack"><option value="starter">Starter · 300</option><option value="pro">Pro · 800</option><option value="agence">Agence · 2,000</option></select><button class="pill ghost sm" data-give="${u.user_id}" type="button">Give</button></span>` : ""}</td></tr>`).join("")
+        <td>${u.user_id ? `<span class="give"><select data-pack="${u.user_id}" aria-label="Pack">${PACK_OPTIONS}</select><button class="pill ghost sm" data-give="${u.user_id}" type="button">Give</button></span>` : ""}</td></tr>`).join("")
         || `<tr><td colspan="7" class="muted">No users with costs yet.</td></tr>`;
       $("#ads").innerHTML = s.ads.map((a) => `<tr><td>${esc(a.ad_name || a.ad_id)}<br><small class="muted">${esc(users[a.user_id] || "")}</small></td>
         <td class="n">${a.calls}</td><td class="n">${tnd(a.cost_usd)}<br><small>${usd(a.cost_usd)}</small>${testNote(a.test_usd)}</td></tr>`).join("")
@@ -98,6 +102,14 @@
 
   function schedule() { clearTimeout(timer); timer = setTimeout(async () => { if (!document.hidden) await load(); schedule(); }, 5000); }
 
+  async function loadPacks() {
+    try {
+      const c = await get("/api/config");
+      PACK_OPTIONS = Object.entries((c.credits && c.credits.packs) || {}).filter(([, p]) => p.price_tnd > 0)
+        .map(([id, p]) => `<option value="${esc(id)}">${esc(packName(id))} · ${p.credits.toLocaleString("en")}</option>`).join("");
+    } catch (_) {}
+  }
+
   $("#days").onchange = load;
   $("#confirm").onclick = async () => {
     $("#confirm").disabled = true;
@@ -112,5 +124,5 @@
     $("#toasts").append(el); setTimeout(() => el.remove(), 5000);
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
-  load(); schedule();
+  loadPacks().then(load); schedule();
 })();
