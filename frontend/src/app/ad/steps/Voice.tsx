@@ -43,9 +43,7 @@ export function Voice() {
       <Chooser />
       <h3 className="rec-title">{t("rec_title")}</h3>
       <div className="rec-tips"><b>{t("tips_title")}</b><Tips /></div>
-      {/* the old page drew these with L.map(prompt), whose third argument (the list) made every card "lean":
-          no number, kind or words on it. Kept as it was. */}
-      <div className="prompts">{L.map((l, i) => <Prompt key={i} l={l} i={i} lean />)}</div>
+      <div className="prompts">{L.map((l, i) => <Prompt key={i} l={l} i={i} />)}</div>
       <details className="one-take" open={!!P.take || undefined}><summary>{t("or_one_take")}</summary><TakeCard /></details>
     </>
   );
