@@ -3,7 +3,7 @@ from pathlib import Path
 
 from app.services import prompts
 
-WEB = Path(__file__).resolve().parents[1] / "web"
+WEB = Path(__file__).resolve().parents[2] / "web"   # the old frontend, at the repository root
 
 
 def test_no_prompt_is_shipped_to_the_browser():

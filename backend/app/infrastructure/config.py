@@ -1,14 +1,16 @@
-"""All settings in one place. Values come from the .env file next to README.md."""
+"""All settings in one place. Values come from the .env file next to README.md (the repository folder)."""
 import json
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).resolve().parents[2]  # the repository folder
-load_dotenv(ROOT / ".env")
+ROOT = Path(__file__).resolve().parents[2]  # the backend folder
+REPO = ROOT.parent                          # the repository folder (README.md, .env, web/)
+load_dotenv(REPO / ".env")
 
-WEB_DIR = ROOT / "web"
+# The old frontend, still served by this app until the React frontend replaces it.
+WEB_DIR = Path(os.getenv("WEB_DIR") or REPO / "web")
 
 # --- Storage -----------------------------------------------------------------
 # Accounts and every ad's progress live in the database. SQLite on your computer;
@@ -200,7 +202,7 @@ SUBTITLES = os.getenv("SUBTITLES", "0") == "1"
 # Background music: off for now (MUSIC=1 turns it back on: the ad's own track, else the default one).
 MUSIC = os.getenv("MUSIC", "0") == "1"
 # Music under every ad that has none of its own: put a track you have the rights to at this path.
-DEFAULT_MUSIC = Path(os.getenv("DEFAULT_MUSIC", str(WEB_DIR / "assets" / "music" / "default.mp3")))
+DEFAULT_MUSIC = Path(os.getenv("DEFAULT_MUSIC", str(ROOT / "assets" / "music" / "default.mp3")))
 MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.12"))
 # The sound of the place (street, shop, café…) under the voice, so it sounds filmed there. Made once per kind
 # of place with ElevenLabs sound effects, then kept in MEDIA_DIR/ambience for every ad.

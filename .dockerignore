@@ -1,9 +1,9 @@
 .git
 .env
 .venv
-__pycache__
-*.pyc
-.pytest_cache
-projects
-data
-tests
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+backend/projects
+backend/data
+backend/tests

@@ -24,26 +24,30 @@ Each user only sees their own ads; each step can be redone on its own, and the a
 2. Install **FFmpeg**: open PowerShell and run `winget install Gyan.FFmpeg`, then close and reopen PowerShell.
 3. In the `ad-studio` folder, open PowerShell and run:
    ```
+   copy .env.example .env
+   cd backend
    python -m venv .venv
    .venv\Scripts\activate
    pip install -r requirements.txt
-   copy .env.example .env
    ```
 
 **Mac**
 ```
 brew install python ffmpeg
 cd ad-studio
+cp .env.example .env
+cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
 ```
 
 ## 2. Run
 
 ```
+cd backend
 python run.py
 ```
+Every `python …` command in this README runs from the `backend` folder. `.env` stays in the repository folder, next to this README.
 The homepage opens at **http://127.0.0.1:8000**. Click **Créer un compte** to make your account, then you land in the app.
 Stop the server with `Ctrl+C`.
 
@@ -135,7 +139,7 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
   For full Derja captions, add them in CapCut after downloading.
 - **Music:** only use music you have the right to use in ads. Music runs under the whole ad, which is a big part
   of what makes the scenes feel like one video. Put a track you have the rights to at
-  `web/assets/music/default.mp3` (or set `DEFAULT_MUSIC` in `.env`): every ad without its own music uses it.
+  `backend/assets/music/default.mp3` (or set `DEFAULT_MUSIC` in `.env`): every ad without its own music uses it.
 - **Actor library:** a face is made (and paid) once, then reused for free in any ad. The first actor made from the
   default description becomes the shared default actor for every account; actors someone describes are kept in
   their own library (private). Pick one in the Actor step, or describe a new one.
@@ -152,8 +156,8 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
 
 | What | Where | Notes |
 |---|---|---|
-| Accounts, and every ad's progress (script, scenes, statuses, costs) | the database: `data/chouflyad.db` (SQLite) on your computer, PostgreSQL on a server | the schema is created and upgraded automatically at startup (Alembic migrations) |
-| Photos, recordings, AI voices, images, clips, final videos | `projects/<ad id>/` (the media folder, `MEDIA_DIR`) | the database stores only the paths |
+| Accounts, and every ad's progress (script, scenes, statuses, costs) | the database: `backend/data/chouflyad.db` (SQLite) on your computer, PostgreSQL on a server | the schema is created and upgraded automatically at startup (Alembic migrations) |
+| Photos, recordings, AI voices, images, clips, final videos | `backend/projects/<ad id>/` (the media folder, `MEDIA_DIR`) | the database stores only the paths |
 
 Back up **both** together. To delete an ad, hover over its card in the app and click the ✕: its database row and media
 folder are removed, and this can't be undone.
@@ -246,7 +250,7 @@ Margins are after 19% VAT and a 2% payment fee, with the dollar at 3.05 TND + 3%
 Payment isn't built yet. Until it is, give packs by hand:
 `python -m app.cli give-pack --email someone@x.com --pack pro`, or the **Give** button on `/admin`.
 See an account's credits with `python -m app.cli credits --email someone@x.com`.
-Prices and packs are in `app/services/credits.py`.
+Prices and packs are in `backend/app/services/credits.py`.
 
 ### Errors and logs
 
@@ -268,9 +272,9 @@ The UI turns the code into a sentence in the person's language (`err_<code>` in 
   clear statements (HTTP 402, "exhausted balance", "insufficient balance"…), never from a stray word. It recognises no credit, a bad key, too many requests, a refused request and the service being down. It logs the provider's raw answer and returns a clean code.
 - **Bugs** become `unexpected`, with a `ref`.
 
-**Finding a problem from a reference.** When someone sends you "réf. 3f9a1c2e", search the logs for it: `grep 3f9a1c2e data/logs/chouflyad.log`. The line has the full detail and, for a bug, the traceback.
+**Finding a problem from a reference.** When someone sends you "réf. 3f9a1c2e", search the logs for it: `grep 3f9a1c2e backend/data/logs/chouflyad.log`. The line has the full detail and, for a bug, the traceback.
 
-**The logs.** They go to the console and to `data/logs/chouflyad.log`, which rotates through 5 files of 5 MB. Every line carries the request id and the user id:
+**The logs.** They go to the console and to `backend/data/logs/chouflyad.log`, which rotates through 5 files of 5 MB. Every line carries the request id and the user id:
 
 ```
 2026-11-28 15:21:58 WARNING choufly.jobs [req=42e277e34b8c user=1] job failed job=actor ad=… code=missing_key ref=…
@@ -322,7 +326,17 @@ some. To switch model afterwards, set `FAL_LIPSYNC_MODEL` (and `FAL_LIPSYNC_EXTR
 
 ## 11. How the code is organized
 
-One web server (FastAPI) serving the pages and the API, organized in **layers**. Each layer only calls the one below it:
+The repository has two layers:
+
+```
+backend/     FastAPI: the API, background jobs, video assembly (Python). Paths below are inside this folder.
+web/         the current frontend (plain HTML/CSS/JS), still served by the backend.
+             It is being replaced by a React app in frontend/; then the backend serves the API only.
+.env         settings for both, next to this README
+docker-compose.yml   deployment
+```
+
+The backend is one web server (FastAPI) serving the pages and the API, organized in **layers**. Each layer only calls the one below it:
 
 ```
 app/main.py, app/cli.py          entry points: wire the layers together (web server, admin commands)
@@ -385,21 +399,27 @@ app/
     security.py          password hashing (scrypt) and login throttling
 
 migrations/          database schema versions (Alembic)
-web/                 frontend (plain HTML/CSS/JS, no build step)
-  index.html  auth.html  app.html  privacy.html  terms.html
-  css/base.css (shared design)  landing.css  auth.css  app.css  legal.css
-  js/i18n.js (French/Arabic texts)  auth.js  app.js
+assets/music/        the default music track (default.mp3, not in git)
 tests/               pytest: architecture rules, accounts, consent, export, deletion, ownership, ads, storage, import
-Dockerfile, docker-compose.yml   deployment (app + PostgreSQL)
+Dockerfile           the backend image (built from the repository root by docker-compose.yml, as it still includes web/)
+```
+
+The current frontend, at the repository root:
+
+```
+web/                 plain HTML/CSS/JS, no build step
+  index.html  auth.html  app.html  admin.html  privacy.html  terms.html
+  css/base.css (shared design)  landing.css  auth.css  app.css  admin.css  legal.css
+  js/i18n.js (French/Arabic texts)  auth.js  app.js  admin.js
 ```
 
 **Where to put new code:** a new URL goes in `presentation/routers/`; what it decides goes in `services/`; how it's stored
 goes in `repositories/` (plus a change in `infrastructure/models.py` and a migration if a table changes).
 
-**Run the tests:** `pip install -r requirements-dev.txt`, then `python -m pytest`.
+**Run the tests** (in `backend/`): `pip install -r requirements-dev.txt`, then `python -m pytest`.
 To run them on PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@host/db python -m pytest`.
 
-**Changing the database schema:** edit `app/infrastructure/models.py`, then `alembic revision --autogenerate -m "what changed"`,
+**Changing the database schema:** edit `app/infrastructure/models.py`, then (in `backend/`) `alembic revision --autogenerate -m "what changed"`,
 check the new file in `migrations/versions/`, and commit it. It's applied automatically at the next start.
 
 ## 12. Deploying on a server
@@ -430,7 +450,7 @@ chouflyad.tn {
 - **Logs:** `docker compose logs -f app`.
 - **Update:** `git pull && docker compose up -d --build` (migrations run by themselves).
 - **Backups (daily):** `docker compose exec db pg_dump -U chouflyad chouflyad > backup.sql`, plus a copy of the `media` volume.
-- **Moving your local ads to the server:** copy your `projects/` folder into the `media` volume, then run
+- **Moving your local ads to the server:** copy your `backend/projects/` folder into the `media` volume, then run
   `docker compose exec app python -m app.cli import-legacy --email you@example.com`.
 
 ### Scaling later
