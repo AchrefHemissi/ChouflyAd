@@ -5,10 +5,12 @@ import { Outlet, useLocation } from "react-router";
 import { Dialog } from "../components/Dialog";
 import { Glow } from "../components/Glow";
 import { Toasts } from "../components/Toasts";
-import { api, fileOf, quiet, store } from "../lib/api";
+import { fileOf, quiet, store } from "../lib/api";
 import { setLang, t } from "../lib/i18n";
 import { useLang } from "../lib/useLang";
 import { ConfirmDialog } from "./confirm";
+import { newAd as makeAd } from "./shared/ads";
+import { Viewer } from "./shared/Viewer";
 import { go, href } from "./nav";
 import { giveConsent, logout, useSession } from "./session";
 import { useMain } from "./slots";
@@ -44,11 +46,7 @@ export function Layout() {
   }, []);
 
   const goHome = () => go("");
-  const newAd = quiet(async () => {
-    const fd = new FormData(); fd.append("name", t("new_ad_name"));
-    const p = await api<{ id: string }>("/api/projects", { method: "POST", body: fd });
-    go(`${p.id}/1`);
-  });
+  const newAd = quiet(makeAd);
   const toggleFold = () => { store.set("side_folded", folded ? "0" : "1"); setFolded(!folded); };
 
   return (
@@ -90,6 +88,7 @@ export function Layout() {
 
       <main id="main" className={cls || undefined}>{termsOk && <Outlet />}</main>
 
+      <Viewer />
       <HelpDialog open={help} onClose={() => setHelp(false)} />
       <TermsDialog />
       <ConfirmDialog />

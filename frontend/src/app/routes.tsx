@@ -6,13 +6,16 @@
 // The app writes them without a slash after "#", as before (app/nav.ts); the router reads #x as #/x.
 import { createHashRouter, useParams } from "react-router";
 import { Layout } from "./Layout";
+import { Home } from "./pages/Home";
+import { Library as LibraryPage, type LibKind } from "./pages/Library";
 import { Placeholder } from "./pages/Placeholder";
+import { Settings } from "./pages/Settings";
 
 const LIBS = ["actors", "places", "brands"] as const;
 
-function Library() {
+function Library({ kind }: { kind: LibKind }) {
   const { sub } = useParams();
-  return <Placeholder name="library" detail={sub} />;
+  return <LibraryPage kind={kind} sub={sub} />;
 }
 function Ad() {
   // anything else is read as the old app did: the first part is the ad, the second its step
@@ -26,11 +29,11 @@ export const router = createHashRouter([
     path: "/",
     element: <Layout />,
     children: [
-      { index: true, element: <Placeholder name="home" /> },
-      { path: "settings", element: <Placeholder name="settings" /> },
+      { index: true, element: <Home /> },
+      { path: "settings", element: <Settings /> },
       ...LIBS.flatMap((kind) => [
-        { path: kind, element: <Library key={kind} /> },
-        { path: `${kind}/:sub`, element: <Library key={kind} /> },
+        { path: kind, element: <Library key={kind} kind={kind} /> },
+        { path: `${kind}/:sub`, element: <Library key={kind} kind={kind} /> },
       ]),
       { path: ":adId", element: <Ad /> },
       { path: ":adId/:n", element: <Ad /> },
