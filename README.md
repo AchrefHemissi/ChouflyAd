@@ -51,16 +51,15 @@ Every `python …` command in this README runs from the `backend` folder. `.env`
 The homepage opens at **http://127.0.0.1:8000**. Click **Créer un compte** to make your account, then you land in the app.
 Stop the server with `Ctrl+C`.
 
-**The new frontend (React, being ported from `web/`).** Needs Node.js 20+. In a second terminal, with the backend running:
+**The new frontend (React, ported from `web/`).** Needs Node.js 20+. In a second terminal, with the backend running:
 ```
 cd frontend
 npm install        # once, and after pulling changes to package.json
 npm run dev
 ```
 Open **http://localhost:5173**. Use only this address: it passes the API and the media files on to the backend
-(port 8000, or set `BACKEND_URL`), so logging in works as on one server. The homepage, terms, privacy, log in / sign up
-and admin pages come from `frontend/`; the screens inside `/app` are still being ported (the backend's port 8000
-still serves the old `web/` version of everything).
+(port 8000, or set `BACKEND_URL`), so logging in works as on one server. Every page now comes from `frontend/`
+(the backend's port 8000 still serves the old `web/` version too, until it is removed).
 `npm test` runs the frontend tests, `npm run build` checks the types and builds the production files into `frontend/dist/`,
 `npm run preview` serves those built files the way production will.
 
@@ -343,10 +342,11 @@ The repository has two layers:
 
 ```
 backend/     FastAPI: the API, background jobs, video assembly (Python). Paths below are inside this folder.
-web/         the current frontend (plain HTML/CSS/JS), still served by the backend.
-             It is being replaced by a React app in frontend/; then the backend serves the API only.
+frontend/    React + Vite: the pages (TypeScript). In production nginx serves the built files and passes
+             /api, /files and /healthz on to the backend (frontend/Dockerfile, frontend/nginx.conf).
+web/         the old frontend (plain HTML/CSS/JS), still served by the backend until it is removed.
 .env         settings for both, next to this README
-docker-compose.yml   deployment
+docker-compose.yml   deployment: db, backend, frontend
 ```
 
 The backend is one web server (FastAPI) serving the pages and the API, organized in **layers**. Each layer only calls the one below it:
@@ -445,12 +445,13 @@ cp .env.example .env
 #   in .env set: MOCK_MODE=0, the API keys, SESSION_HTTPS_ONLY=1,
 #   SECRET_KEY=<python -c "import secrets; print(secrets.token_urlsafe(48))">
 #   POSTGRES_PASSWORD=<another long random value>
-docker compose up -d --build
-docker compose exec app python -m app.cli create-user --email you@example.com
+docker compose up -d --build --remove-orphans
+docker compose exec backend python -m app.cli create-user --email you@example.com
 ```
 
-This starts **PostgreSQL** and the app (with FFmpeg and Arabic fonts inside). Data lives in Docker volumes:
-`pgdata` (database) and `media` (files). The app listens on `127.0.0.1:8000` only, so put **HTTPS** in front, e.g. with Caddy
+This starts three containers: **db** (PostgreSQL), **backend** (the API, with FFmpeg and Arabic fonts inside) and
+**frontend** (nginx: the pages, and the way in to the backend, which is not reachable from outside). Data lives in Docker
+volumes: `pgdata` (database) and `media` (files). The frontend listens on `127.0.0.1:8000` only, so put **HTTPS** in front, e.g. with Caddy
 (`/etc/caddy/Caddyfile`, it gets the certificate automatically):
 
 ```
@@ -460,11 +461,13 @@ chouflyad.tn {
 ```
 
 - **Health check:** `GET /healthz` returns `{"ok": true}` when the app and database are fine (Docker uses it too).
-- **Logs:** `docker compose logs -f app`.
-- **Update:** `git pull && docker compose up -d --build` (migrations run by themselves).
+- **Logs:** `docker compose logs -f backend` (and `frontend` for nginx).
+- **Update:** `git pull && docker compose up -d --build --remove-orphans` (migrations run by themselves).
+  The first update after the split into backend + frontend needs `--remove-orphans`, to stop the old `app` container
+  that held port 8000.
 - **Backups (daily):** `docker compose exec db pg_dump -U chouflyad chouflyad > backup.sql`, plus a copy of the `media` volume.
 - **Moving your local ads to the server:** copy your `backend/projects/` folder into the `media` volume, then run
-  `docker compose exec app python -m app.cli import-legacy --email you@example.com`.
+  `docker compose exec backend python -m app.cli import-legacy --email you@example.com`.
 
 ### Scaling later
 

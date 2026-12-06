@@ -7,3 +7,5 @@
 backend/projects
 backend/data
 backend/tests
+frontend
+**/node_modules

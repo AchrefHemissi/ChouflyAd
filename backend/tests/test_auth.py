@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.infrastructure import config
 from app.main import app
 
 
@@ -46,6 +47,16 @@ def test_pages_redirect_by_login_state(client, user):
     anon = TestClient(app)
     assert anon.get("/app", follow_redirects=False).headers["location"] == "/login"
     assert anon.get("/api/projects").status_code == 401
+
+
+def test_page_gate_answers_like_the_pages(client, user, monkeypatch):
+    # what frontend/nginx.conf asks before serving /app, /admin, /login and /signup
+    anon = TestClient(app)
+    assert [anon.get(f"/api/auth/gate/{p}").status_code for p in ("app", "admin", "login")] == [401, 401, 204]
+    assert [client.get(f"/api/auth/gate/{p}").status_code for p in ("app", "admin", "login")] == [204, 403, 403]
+    monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()})
+    assert client.get("/api/auth/gate/admin").status_code == 204
+    assert client.get("/api/auth/gate/other").status_code == 404
 
 
 def test_static_files_are_revalidated(client):
