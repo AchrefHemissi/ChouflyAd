@@ -6,7 +6,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 
-export const useMain = create<{ cls: string; withAd: boolean }>(() => ({ cls: "", withAd: false }));
+// tight: the ad's top line does not fit, the other steps show their number only (ad/AdPage.tsx)
+export const useMain = create<{ cls: string; withAd: boolean; tight: boolean }>(() => ({ cls: "", withAd: false, tight: false }));
 
 export function useMainClass(cls: string) {
   useEffect(() => {

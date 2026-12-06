@@ -5,10 +5,10 @@
 //   #<ad>/<n>       ad <ad>, step n (1-7)
 // The app writes them without a slash after "#", as before (app/nav.ts); the router reads #x as #/x.
 import { createHashRouter, useParams } from "react-router";
+import { AdPage } from "./ad/AdPage";
 import { Layout } from "./Layout";
 import { Home } from "./pages/Home";
 import { Library as LibraryPage, type LibKind } from "./pages/Library";
-import { Placeholder } from "./pages/Placeholder";
 import { Settings } from "./pages/Settings";
 
 const LIBS = ["actors", "places", "brands"] as const;
@@ -18,10 +18,10 @@ function Library({ kind }: { kind: LibKind }) {
   return <LibraryPage kind={kind} sub={sub} />;
 }
 function Ad() {
-  // anything else is read as the old app did: the first part is the ad, the second its step
+  // anything else is read as the old app did: the first part is the ad, the second its step (1-7)
   const { adId, n, "*": rest } = useParams();
-  if (rest !== undefined) { const [id, step] = rest.split("/"); return <Placeholder name="ad" detail={`${id} · step ${step ?? "current"}`} />; }
-  return <Placeholder name="ad" detail={`${adId} · step ${n ?? "current"}`} />;
+  const [id, step] = rest !== undefined ? rest.split("/") : [adId, n];
+  return <AdPage id={id!} n={step ? +step - 1 : null} />;
 }
 
 export const router = createHashRouter([
@@ -35,8 +35,7 @@ export const router = createHashRouter([
         { path: kind, element: <Library key={kind} kind={kind} /> },
         { path: `${kind}/:sub`, element: <Library key={kind} kind={kind} /> },
       ]),
-      { path: ":adId", element: <Ad /> },
-      { path: ":adId/:n", element: <Ad /> },
+      { path: ":adId/:n?", element: <Ad /> },     // one route, so #<ad> -> #<ad>/<n> keeps the page
       { path: "*", element: <Ad /> },
     ],
   },

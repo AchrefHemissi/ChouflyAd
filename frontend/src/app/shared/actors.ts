@@ -10,3 +10,5 @@ export async function loadActors(force = false): Promise<CastItem[]> {
   return ACTORS;
 }
 export const setActors = (list: CastItem[] | null) => { ACTORS = list; };
+/** The list as it is now, without loading it (null: not loaded, or dropped since). */
+export const peekActors = () => ACTORS;
