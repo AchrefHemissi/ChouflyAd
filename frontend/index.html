@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chouflyAd</title>
+<meta name="description" content="Des pubs vidéo en derja tunisienne pour les vendeurs en ligne : vos photos, votre voix, et l'IA crée l'acteur, les scènes et la vidéo.">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@200;300;400;500;600&display=swap" rel="stylesheet">
+<script src="/display.js"></script>
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+
+<header class="bar lp-bar">
+  <a href="/" class="logo" aria-label="chouflyAd">
+    <img class="logo-l" src="/img/logo.svg" width="47" height="26" alt=""><img class="logo-d" src="/img/logo-dark.svg" width="47" height="26" alt=""><span class="wordmark">choufly<b>Ad</b></span>
+  </a>
+  <nav class="lp-links">
+    <a href="#how" data-i18n="nav_how"></a><a href="#why" data-i18n="nav_why"></a><a href="#pricing" data-i18n="nav_pricing"></a><a href="#faq" data-i18n="nav_faq"></a>
+  </nav>
+  <div class="lp-actions">
+    <div class="lang"></div>
+    <a class="pill ghost sm guest" href="/login" data-i18n="login"></a>
+    <a class="pill dark sm guest" href="/signup" data-i18n="signup"></a>
+    <a class="pill dark sm member hidden" href="/app" data-i18n="open_app"></a>
+  </div>
+</header>
+
+<main>
+  <section class="lp-hero">
+    <h1 data-i18n="lp_title"></h1>
+    <p class="lp-sub" data-i18n="lp_sub"></p>
+    <div class="lp-cta">
+      <a class="pill dark guest" href="/signup"><span data-i18n="start_free"></span></a>
+      <a class="pill ghost guest" href="/login" data-i18n="login"></a>
+      <a class="pill dark member hidden" href="/app"><span data-i18n="open_app"></span></a>
+    </div>
+
+    <!-- Illustration of an ad playing: Derja captions change, the bar fills, the price pops. CSS only. -->
+    <div class="phone-stage" aria-hidden="true">
+      <div class="float f1"><span class="rec-dot"></span><span data-i18n="phone_tag"></span></div>
+      <div class="float f2">131 DT → <b>99 DT</b></div>
+      <div class="phone">
+        <div class="screen">
+          <div class="figure"></div>
+          <div class="caption c1" dir="rtl">شفت السروال هذا؟ ركّز معايا شوية.</div>
+          <div class="caption c2" dir="rtl">قماش يوقف على البدن، وكوب ما تلقاهاش.</div>
+          <div class="caption c3" dir="rtl">الثلاثة بـ 99 دينار برك!</div>
+          <div class="screen-bar"><span></span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-how" id="how">
+    <h2 data-i18n="lp_how_title"></h2>
+    <ol class="stack">
+      <li class="stack-card tint-sand"><span class="num">1</span><div><h3 data-i18n="lp_s1_t"></h3><p data-i18n="lp_s1_d"></p></div>
+        <div class="mini mini-photos"><i></i><i></i><i class="add">+</i></div></li>
+      <li class="stack-card tint-lavender"><span class="num">2</span><div><h3 data-i18n="lp_s2_t"></h3><p data-i18n="lp_s2_d"></p></div>
+        <div class="mini mini-lines" dir="rtl"><span>شفت السروال هذا؟</span><span>تحفة فنية بكل معنى الكلمة</span><span>بـ49 دينار برك!</span></div></li>
+      <li class="stack-card tint-peach"><span class="num">3</span><div><h3 data-i18n="lp_s3_t"></h3><p data-i18n="lp_s3_d"></p></div>
+        <div class="mini mini-wave"><b></b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></li>
+      <li class="stack-card tint-mint"><span class="num">4</span><div><h3 data-i18n="lp_s4_t"></h3><p data-i18n="lp_s4_d"></p></div>
+        <div class="mini mini-video"><span>9:16</span></div></li>
+    </ol>
+  </section>
+
+  <section class="lp-why" id="why">
+    <h2 data-i18n="lp_why_title"></h2>
+    <div class="why-grid">
+      <div><h3 data-i18n="lp_w1_t"></h3><p data-i18n="lp_w1_d"></p></div>
+      <div><h3 data-i18n="lp_w2_t"></h3><p data-i18n="lp_w2_d"></p></div>
+      <div><h3 data-i18n="lp_w3_t"></h3><p data-i18n="lp_w3_d"></p></div>
+    </div>
+  </section>
+
+  <section class="lp-pricing" id="pricing">
+    <h2 data-i18n="lp_pricing_title"></h2>
+    <p class="lp-pricing-sub" data-i18n="lp_pricing_sub"></p>
+    <div class="plans">
+      <article class="plan free">
+        <h3 data-i18n="pack_essai"></h3>
+        <p class="plan-price"><span data-i18n="lp_free"></span></p>
+        <p class="plan-cr"><b>160</b> <span data-i18n="lp_credits"></span></p>
+        <p class="plan-ads" data-i18n="lp_ads_1"></p>
+        <p class="plan-note" data-i18n="lp_plan_essai"></p>
+      </article>
+      <article class="plan">
+        <h3 data-i18n="pack_starter"></h3>
+        <p class="plan-price">59 TND</p>
+        <p class="plan-cr"><b>480</b> <span data-i18n="lp_credits"></span></p>
+        <p class="plan-ads" data-i18n="lp_ads_3"></p>
+        <p class="plan-note" data-i18n="lp_plan_starter"></p>
+      </article>
+      <article class="plan best">
+        <h3 data-i18n="pack_pro"></h3>
+        <p class="plan-price">129 TND</p>
+        <p class="plan-cr"><b>1 280</b> <span data-i18n="lp_credits"></span></p>
+        <p class="plan-ads" data-i18n="lp_ads_8"></p>
+        <p class="plan-note" data-i18n="lp_plan_pro"></p>
+      </article>
+      <article class="plan">
+        <h3 data-i18n="pack_agence"></h3>
+        <p class="plan-price">299 TND</p>
+        <p class="plan-cr"><b>3 200</b> <span data-i18n="lp_credits"></span></p>
+        <p class="plan-ads" data-i18n="lp_ads_20"></p>
+        <p class="plan-note" data-i18n="lp_plan_agence"></p>
+      </article>
+    </div>
+    <a class="pill dark guest" href="/signup"><span data-i18n="lp_try_free"></span></a>
+  </section>
+
+  <section class="lp-faq" id="faq">
+    <h2 data-i18n="lp_faq_title"></h2>
+    <details><summary data-i18n="lp_q1"></summary><p data-i18n="lp_a1"></p></details>
+    <details><summary data-i18n="lp_q2"></summary><p data-i18n="lp_a2"></p></details>
+    <details><summary data-i18n="lp_q3"></summary><p data-i18n="lp_a3"></p></details>
+    <details><summary data-i18n="lp_q4"></summary><p data-i18n="lp_a4"></p></details>
+  </section>
+
+  <section class="lp-final">
+    <h2 data-i18n="lp_cta_title"></h2>
+    <p data-i18n="lp_cta_sub"></p>
+    <a class="pill light guest" href="/signup"><span data-i18n="start_free"></span></a>
+    <a class="pill light member hidden" href="/app"><span data-i18n="open_app"></span></a>
+  </section>
+</main>
+
+<footer class="lp-foot">
+  <a href="/" class="logo"><img class="logo-l" src="/img/logo.svg" width="40" height="22" alt=""><img class="logo-d" src="/img/logo-dark.svg" width="40" height="22" alt=""><span class="wordmark">choufly<b>Ad</b></span></a>
+  <span>© 2026 chouflyAd. <span data-i18n="lp_rights"></span></span>
+  <span class="lp-foot-links"><a href="/privacy" data-i18n="privacy_link"></a><a href="/terms" data-i18n="terms_link"></a><a href="/login" data-i18n="login"></a></span>
+</footer>
+
+<script type="module" src="/src/pages/landing.ts"></script>
+</body>
+</html>

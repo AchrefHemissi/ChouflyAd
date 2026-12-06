@@ -57,9 +57,12 @@ cd frontend
 npm install        # once, and after pulling changes to package.json
 npm run dev
 ```
-Open **http://localhost:5173**. Use only this address: it passes the API, the media files and the pages not ported
-yet on to the backend (port 8000, or set `BACKEND_URL`), so logging in works as on one server.
-`npm test` runs the frontend tests, `npm run build` checks the types and builds the production files into `frontend/dist/`.
+Open **http://localhost:5173**. Use only this address: it passes the API and the media files on to the backend
+(port 8000, or set `BACKEND_URL`), so logging in works as on one server. The homepage, terms, privacy, log in / sign up
+and admin pages come from `frontend/`; the screens inside `/app` are still being ported (the backend's port 8000
+still serves the old `web/` version of everything).
+`npm test` runs the frontend tests, `npm run build` checks the types and builds the production files into `frontend/dist/`,
+`npm run preview` serves those built files the way production will.
 
 **Updating from an older version:** run `pip install -r requirements.txt` again (new packages), start the app once,
 then put the ads you already made under your account (see section 8).

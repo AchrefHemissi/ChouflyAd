@@ -173,14 +173,16 @@ def test_homepage_prices_match_the_packs():
     import re
     from pathlib import Path
 
-    html = (Path(__file__).resolve().parents[2] / "web" / "index.html").read_text(encoding="utf-8")
+    repo = Path(__file__).resolve().parents[2]
     plan = re.compile(r'data-i18n="pack_(\w+)"></h3>\s*<p class="plan-price">(.*?)</p>\s*<p class="plan-cr"><b>([\d ]+)</b>')
-    shown = {m.group(1): (m.group(2).strip(), int(m.group(3).replace(" ", ""))) for m in plan.finditer(html)}
-    assert set(shown) == set(credits.PACKS)
-    for pack, spec in credits.PACKS.items():
-        price, n = shown[pack]
-        assert n == spec["credits"], pack
-        assert price == f'{spec["price_tnd"]} TND' or (spec["price_tnd"] == 0 and "lp_free" in price), pack
+    for page in (repo / "web" / "index.html", repo / "frontend" / "index.html"):   # the old and the new homepage
+        html = page.read_text(encoding="utf-8")
+        shown = {m.group(1): (m.group(2).strip(), int(m.group(3).replace(" ", ""))) for m in plan.finditer(html)}
+        assert set(shown) == set(credits.PACKS), page
+        for pack, spec in credits.PACKS.items():
+            price, n = shown[pack]
+            assert n == spec["credits"], (page, pack)
+            assert price == f'{spec["price_tnd"]} TND' or (spec["price_tnd"] == 0 and "lp_free" in price), (page, pack)
 
 
 def test_usage_lists_credits_per_ad_and_this_month(client, user):

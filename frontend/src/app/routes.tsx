@@ -3,8 +3,8 @@
 //   #settings       settings (appearance, account, usage)
 //   #actors         a library (actors, places, brands); #actors/new makes one; #brands/<id> edits a brand
 //   #<ad>/<n>       ad <ad>, step n (1-7)
-// Old links without the slash (#abc123/3) still open: the router reads them as #/abc123/3.
-import { createHashRouter, Navigate, useParams } from "react-router";
+// The app writes them without a slash after "#", as before (app/nav.ts); the router reads #x as #/x.
+import { createHashRouter, useParams } from "react-router";
 import { Layout } from "./Layout";
 import { Placeholder } from "./pages/Placeholder";
 
@@ -15,7 +15,9 @@ function Library() {
   return <Placeholder name="library" detail={sub} />;
 }
 function Ad() {
-  const { adId, n } = useParams();
+  // anything else is read as the old app did: the first part is the ad, the second its step
+  const { adId, n, "*": rest } = useParams();
+  if (rest !== undefined) { const [id, step] = rest.split("/"); return <Placeholder name="ad" detail={`${id} · step ${step ?? "current"}`} />; }
   return <Placeholder name="ad" detail={`${adId} · step ${n ?? "current"}`} />;
 }
 
@@ -32,7 +34,7 @@ export const router = createHashRouter([
       ]),
       { path: ":adId", element: <Ad /> },
       { path: ":adId/:n", element: <Ad /> },
-      { path: "*", element: <Navigate to="/" replace /> },
+      { path: "*", element: <Ad /> },
     ],
   },
 ]);

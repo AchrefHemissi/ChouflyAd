@@ -2,7 +2,8 @@
 // Same dialog and texts as confirmBox() in web/js/app.js.
 import { create } from "zustand";
 import { Dialog } from "../components/Dialog";
-import { t, useLang } from "../lib/i18n";
+import { t } from "../lib/i18n";
+import { useLang } from "../lib/useLang";
 
 type Ask = { title: string; text: string; ok: string; resolve: (yes: boolean) => void };
 const useConfirm = create<{ ask: Ask | null }>(() => ({ ask: null }));

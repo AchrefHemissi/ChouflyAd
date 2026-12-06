@@ -1,13 +1,15 @@
 // The app's frame, ported from web/app.html: the left sidebar (menu, ads, account), the top bar,
 // <main> where each screen draws, the dialogs and the toasts.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router";
+import { Outlet, useLocation } from "react-router";
 import { Dialog } from "../components/Dialog";
 import { Glow } from "../components/Glow";
 import { Toasts } from "../components/Toasts";
 import { api, fileOf, quiet, store } from "../lib/api";
-import { setLang, t, useLang } from "../lib/i18n";
+import { setLang, t } from "../lib/i18n";
+import { useLang } from "../lib/useLang";
 import { ConfirmDialog } from "./confirm";
+import { go, href } from "./nav";
 import { giveConsent, logout, useSession } from "./session";
 import { useMain } from "./slots";
 
@@ -22,7 +24,6 @@ export const closeSide = () => document.body.classList.remove("side-open");
 
 export function Layout() {
   useLang();
-  const navigate = useNavigate();
   const narrow = useNarrow();
   const [folded, setFolded] = useState(() => store.get("side_folded") === "1");
   const [help, setHelp] = useState(false);
@@ -42,11 +43,11 @@ export function Layout() {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  const goHome = () => navigate("/");
+  const goHome = () => go("");
   const newAd = quiet(async () => {
     const fd = new FormData(); fd.append("name", t("new_ad_name"));
     const p = await api<{ id: string }>("/api/projects", { method: "POST", body: fd });
-    navigate(`/${p.id}/1`);
+    go(`${p.id}/1`);
   });
   const toggleFold = () => { store.set("side_folded", folded ? "0" : "1"); setFolded(!folded); };
 
@@ -107,18 +108,18 @@ function SideNav({ onHome }: { onHome: () => void }) {
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></svg>
         <span className="lbl">{t("my_ads")}</span><span className="count lbl" id="adCount">{ads.length || ""}</span>
       </a>
-      <Link to="/actors" className={on("actors")} id="navActors">
+      <a href={href("actors")} className={on("actors")} id="navActors">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
         <span className="lbl">{t("my_actors")}</span>
-      </Link>
-      <Link to="/places" className={on("places")} id="navPlaces">
+      </a>
+      <a href={href("places")} className={on("places")} id="navPlaces">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M3 16l5-5 4 4 3-3 6 6" /><circle cx="16" cy="9" r="1.6" /></svg>
         <span className="lbl">{t("my_places")}</span>
-      </Link>
-      <Link to="/brands" className={on("brands")} id="navBrands">
+      </a>
+      <a href={href("brands")} className={on("brands")} id="navBrands">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M4 12l8-8h8v8l-8 8z" /><circle cx="15.5" cy="8.5" r="1.5" /></svg>
         <span className="lbl">{t("my_brands")}</span>
-      </Link>
+      </a>
     </nav>
   );
 }
@@ -135,14 +136,14 @@ function SideRecent() {
         {recent.map((a) => {
           const on = a.id === cur;
           return (
-            <Link key={a.id} to={`/${a.id}`} className={"side-ad" + (on ? " on" : "")} aria-current={on ? "page" : undefined}
+            <a key={a.id} href={href(a.id)} className={"side-ad" + (on ? " on" : "")} aria-current={on ? "page" : undefined}
               title={`${a.name} · ${t("st_" + a.status)}`}>
               <span className="side-pic">
                 {a.photo ? <img src={fileOf(a.id, a.photo)} alt="" loading="lazy" /> : <span>{(a.name.trim()[0] || "?").toUpperCase()}</span>}
                 <i className={`sdot s-${a.status}`} aria-hidden="true" />
               </span>
               <span className="lbl">{a.name}</span><span className="sr">{t("st_" + a.status)}</span>
-            </Link>
+            </a>
           );
         })}
       </div>
@@ -176,9 +177,9 @@ function UserMenu({ onHelp }: { onHelp: () => void }) {
       </button>
       <div className={"user-menu" + (open ? "" : " hidden")} id="userMenu" role="menu">
         <p className="muted" id="userEmail">{me.email}</p>
-        <Link to="/settings" role="menuitem" id="openSettings" onClick={() => setOpen(false)}>
+        <a href={href("settings")} role="menuitem" id="openSettings" onClick={() => setOpen(false)}>
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2" /><circle cx="12" cy="12" r="6.6" /></svg><span>{t("settings")}</span>
-        </Link>
+        </a>
         <a href="/admin" role="menuitem" id="openAdmin" className={me.is_admin ? undefined : "hidden"}>
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6" /></svg><span>{t("admin_costs")}</span>
         </a>

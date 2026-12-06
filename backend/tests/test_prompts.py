@@ -3,11 +3,16 @@ from pathlib import Path
 
 from app.services import prompts
 
-WEB = Path(__file__).resolve().parents[2] / "web"   # the old frontend, at the repository root
+REPO = Path(__file__).resolve().parents[2]
+# Everything the browser can get: the old frontend (web/) and the new one's sources (frontend/, without its
+# installed packages and build output).
+BROWSER_FILES = [*(REPO / "web").rglob("*"),
+                 *(p for p in (REPO / "frontend").rglob("*") if not {"node_modules", "dist"} & set(p.parts))]
 
 
 def test_no_prompt_is_shipped_to_the_browser():
-    shipped = "\n".join(p.read_text(encoding="utf-8") for p in WEB.rglob("*") if p.suffix in {".js", ".html", ".css"})
+    shipped = "\n".join(p.read_text(encoding="utf-8") for p in BROWSER_FILES
+                        if p.suffix in {".js", ".ts", ".tsx", ".html", ".css"})
     secrets = [prompts.ACTOR, *prompts.SCENE.values(), *prompts.MOTION.values(), prompts.MOTION_FALLBACK,
                prompts._SAME_PRODUCT, prompts._SAME_PERSON, *prompts.ACTING.values(), prompts._SAME_PLACE]
     for text in secrets:

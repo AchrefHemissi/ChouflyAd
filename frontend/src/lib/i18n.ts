@@ -1,6 +1,6 @@
 // Interface language: the same rules as web/js/i18n.js (saved choice, else the browser, else French;
 // "_zero" / "_one" plural keys; "{name}" placeholders; French as the fallback).
-import { create } from "zustand";
+import { createStore } from "zustand/vanilla";
 import { I18N } from "./texts";
 
 export const LANGS = [
@@ -20,11 +20,12 @@ function detectLang(): Lang {
   return (LANG_CODES.includes(nav) ? nav : "fr") as Lang;
 }
 
-// Components that show text read the language with useLang(), so they draw again when it changes.
-export const useLang = create<{ lang: Lang }>(() => ({ lang: detectLang() }));
+// The current language. No React here, so the plain HTML pages don't load it: React components read it
+// with useLang() (lib/useLang.ts), so they draw again when it changes.
+export const langStore = createStore<{ lang: Lang }>(() => ({ lang: detectLang() }));
 
 /** The current language, outside React. */
-export const currentLang = (): Lang => useLang.getState().lang;
+export const currentLang = (): Lang => langStore.getState().lang;
 
 function applyToDocument(lang: Lang) {
   document.documentElement.lang = lang;
@@ -36,7 +37,7 @@ export function setLang(code: string) {
   if (!LANG_CODES.includes(code) || code === currentLang()) return;
   try { localStorage.setItem("lang", code); } catch (_) { /* storage blocked */ }
   applyToDocument(code as Lang);
-  useLang.setState({ lang: code as Lang });
+  langStore.setState({ lang: code as Lang });
 }
 
 export type Vars = Record<string, string | number>;

@@ -1,6 +1,7 @@
 // /app: the logged-in app. Same start as boot() in web/js/app.js: who is logged in (401 -> /login),
 // the terms question when needed, the server settings, then the screen for the URL.
 import "../styles/base.css";
+import "../styles/root.css";
 import "../styles/app.css";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
