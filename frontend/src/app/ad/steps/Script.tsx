@@ -138,7 +138,7 @@ export function Script() {
         {joinable(j) ? <p className="hint small">{t("sc_join_hint")} <button className="link" data-merge={j} onClick={() => merge(j)}>{t("sc_merge")}</button></p> : null}
         <div className="sc-row">
           <label className="sc-label">{t("on_screen")}<input data-ov={j} defaultValue={c.s.overlay} placeholder={t("ov_ph")} dir="auto" onInput={(e) => setField(j, "overlay", e.currentTarget.value)} /></label>
-          {silent ? <label className="sc-label">{t("seconds")}<input data-dur={j} type="number" step="0.5" min="1" max="10" defaultValue={c.s.duration ?? 3} onInput={(e) => setField(j, "duration", +e.currentTarget.value || 3)} /></label> : null}
+          {silent ? <label className="sc-label">{t("seconds")}<input data-dur={j} type="number" step="0.5" min="1" max="10" defaultValue={(now[j] || c).s.duration ?? 3} onInput={(e) => setField(j, "duration", +e.currentTarget.value || 3)} /></label> : null}
           <span className="spacer" />
           <button className="link" data-split={j} disabled={text.trim().split(/\s+/).length < 4} onClick={() => split(j)}>{t("sc_split")}</button>
           {j < cards.length - 1 && !joinable(j) ? <button className="link" data-merge={j} onClick={() => merge(j)}>{t("sc_merge")}</button> : null}</div>
