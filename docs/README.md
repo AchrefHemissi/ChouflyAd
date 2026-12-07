@@ -28,6 +28,7 @@ docs/
 | Concept | In one line |
 |---|---|
 | [Frontend, backend and the proxy](concepts/frontend-backend-proxy.md) | Why the browser sees one address while there are two servers |
+| [Pages and routing](concepts/pages-and-routing.md) | The server picks the page by path; the browser picks the screen by `#hash` |
 | [nginx](concepts/nginx.md) | The web server in front: pages, redirects, caching, security headers |
 | [Docker and docker compose](concepts/docker-compose.md) | Images, containers, services, volumes, healthchecks, orphans |
 | [Threads, async and the event loop](concepts/threads-async-event-loop.md) | Why `await` lets one thread wait for hundreds of jobs |
