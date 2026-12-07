@@ -1,26 +1,21 @@
 """The text AI through OpenRouter: what is sent, what comes back, how failures are reported."""
 import json
 
+import httpx
 import pytest
 
 from app.infrastructure import config
-from app.services import llm, scenario
+from app.services import background, llm, scenario
 from app.services.errors import AppError
 
 
-class _Resp:
-    def __init__(self, status, body):
-        self.status_code, self._body, self.text = status, body, json.dumps(body)
-
-    def json(self):
-        return self._body
-
-
-def _post(status, body, seen):
-    def post(url, json=None, headers=None, timeout=None):
-        seen.update(url=url, body=json, headers=headers)
-        return _Resp(status, body)
-    return post
+def _post(status, body, seen, monkeypatch):
+    """OpenRouter answers `body` with `status`; what was sent goes into `seen`."""
+    def answer(request: httpx.Request) -> httpx.Response:
+        seen.update(url=str(request.url), body=json.loads(request.content), headers=request.headers)
+        return httpx.Response(status, json=body)
+    fake = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+    monkeypatch.setattr(background, "http", lambda: fake)
 
 
 def test_a_call_sends_the_model_text_and_photos_and_reads_the_answer(monkeypatch, tmp_path):
@@ -29,8 +24,8 @@ def test_a_call_sends_the_model_text_and_photos_and_reads_the_answer(monkeypatch
     Image.new("RGB", (10, 10)).save(photo)
     seen = {}
     monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
-    monkeypatch.setattr(llm.requests, "post", _post(200, {"id": "gen-1", "choices": [{"message": {"content": "hi"}}],
-                                                          "usage": {"prompt_tokens": 5, "completion_tokens": 1, "cost": 0.001}}, seen))
+    _post(200, {"id": "gen-1", "choices": [{"message": {"content": "hi"}}],
+                "usage": {"prompt_tokens": 5, "completion_tokens": 1, "cost": 0.001}}, seen, monkeypatch)
     text, usage, rid = llm.chat("sys", "hello", [photo])
     assert (text, rid, usage["cost"]) == ("hi", "gen-1", 0.001)
     assert seen["body"]["model"] == config.LLM_MODEL and seen["headers"]["Authorization"] == "Bearer k"
@@ -47,7 +42,7 @@ def test_no_key_says_which_key(monkeypatch):
 
 def test_no_credit_left_on_openrouter_is_an_alert(monkeypatch):
     monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
-    monkeypatch.setattr(llm.requests, "post", _post(402, {"error": {"code": 402, "message": "Insufficient credits"}}, {}))
+    _post(402, {"error": {"code": 402, "message": "Insufficient credits"}}, {}, monkeypatch)
     with pytest.raises(AppError) as e:
         llm.chat("sys", "hello")
     assert e.value.code == "provider_quota"

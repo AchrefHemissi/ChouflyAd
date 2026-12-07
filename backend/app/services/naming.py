@@ -8,7 +8,7 @@ import re
 from ..infrastructure import config
 from ..repositories import actors as actor_repo
 from ..repositories import places as place_repo
-from . import costs, llm
+from . import background, costs, llm
 
 log = logging.getLogger("choufly.naming")
 
@@ -51,36 +51,39 @@ def _guess_place(desc: str) -> dict:
     return {"name": name[:1].upper() + name[1:], "tags": ["outdoor" if _OUTDOOR.search(desc or "") else "indoor"]}
 
 
-def _ask(pid: str, system: str, desc: str, picture) -> dict:
-    answer, usage, rid = llm.chat(system, f"Description: {desc or '(none)'}", [picture], max_tokens=200)
-    costs.llm_call(pid, "names", usage, rid)
+async def _ask(pid: str, system: str, desc: str, picture) -> dict:
+    answer, usage, rid = await llm.achat(system, f"Description: {desc or '(none)'}", [picture], max_tokens=200)
+    await background.to_thread(costs.llm_call, pid, "names", usage, rid)
     m = re.search(r"\{.*\}", answer, re.S)
     return json.loads(m.group(0)) if m else {}
 
 
-def name_actor(pid: str, actor_id: int, picture) -> None:
-    """Names a kept actor (never fails the step it follows: a guess is kept if the AI can't answer)."""
-    a = actor_repo.get(actor_id)
+async def name_actor(pid: str, actor_id: int, picture) -> None:
+    """Names a kept actor (never fails the step it follows: a guess is kept if the AI can't answer).
+    Runs on the job loop: it waits for the text AI with `await`."""
+    a = await background.to_thread(actor_repo.get, actor_id)
     if not a or a.get("name"):
         return
     got = _guess_actor(a["prompt"], actor_id)
     if not config.MOCK_MODE and config.OPENROUTER_API_KEY:
         try:
-            got = {**got, **_ask(pid, ACTOR_ASK, a["prompt"], picture)}
+            got = {**got, **await _ask(pid, ACTOR_ASK, a["prompt"], picture)}
         except Exception:  # noqa: BLE001
             log.warning("actor not named by the AI actor=%s", actor_id, exc_info=True)
     gender = got.get("gender") if got.get("gender") in ("man", "woman") else ""
-    actor_repo.update(actor_id, name=str(got.get("name") or "")[:80], tags=clean_tags(got.get("tags")), gender=gender)
+    await background.to_thread(actor_repo.update, actor_id, name=str(got.get("name") or "")[:80],
+                               tags=clean_tags(got.get("tags")), gender=gender)
 
 
-def name_place(pid: str, place_id: int, picture) -> None:
-    p = place_repo.get(place_id)
+async def name_place(pid: str, place_id: int, picture) -> None:
+    p = await background.to_thread(place_repo.get, place_id)
     if not p or p.get("name"):
         return
     got = _guess_place(p["description"])
     if not config.MOCK_MODE and config.OPENROUTER_API_KEY:
         try:
-            got = {**got, **_ask(pid, PLACE_ASK, p["description"], picture)}
+            got = {**got, **await _ask(pid, PLACE_ASK, p["description"], picture)}
         except Exception:  # noqa: BLE001
             log.warning("place not named by the AI place=%s", place_id, exc_info=True)
-    place_repo.update(place_id, name=str(got.get("name") or "")[:80], tags=clean_tags(got.get("tags")))
+    await background.to_thread(place_repo.update, place_id, name=str(got.get("name") or "")[:80],
+                               tags=clean_tags(got.get("tags")))

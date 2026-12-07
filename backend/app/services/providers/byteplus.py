@@ -16,8 +16,9 @@ import logging
 import os
 from urllib.parse import quote
 
-import requests
+import httpx
 
+from .. import background
 from ..errors import provider_error
 from . import Provider, register
 
@@ -78,13 +79,14 @@ class BytePlus(Provider):
         ak, sk = self._keys()
         return bool(ak and sk)
 
-    def _call(self, action: str, body: dict) -> dict:
+    async def _call(self, action: str, body: dict) -> dict:
         ak, sk = self._keys()
         query = {"Action": action, "Version": VERSION}
         raw = json.dumps(body, separators=(",", ":")).encode()
         try:
-            r = requests.post(f"https://{HOST}/", params=query, data=raw, headers=sign("POST", query, raw, ak, sk), timeout=30)
-        except requests.RequestException as e:
+            r = await background.http().post(f"https://{HOST}/", params=query, content=raw,
+                                             headers=sign("POST", query, raw, ak, sk), timeout=30)
+        except httpx.HTTPError as e:
             raise provider_error("byteplus", exc=e) from e
         try:
             out = r.json()
@@ -94,21 +96,21 @@ class BytePlus(Provider):
             raise provider_error("byteplus", status=r.status_code, text=r.text[:800])
         return out.get("data") or {}
 
-    def submit(self, model: str, args: dict) -> str:
-        data = self._call("CVSync2AsyncSubmitTask", to_body(model, args))
+    async def submit(self, model: str, args: dict) -> str:
+        data = await self._call("CVSync2AsyncSubmitTask", to_body(model, args))
         if not data.get("task_id"):
             raise provider_error("byteplus", text=f"no task id: {data}")
         return data["task_id"]
 
-    def _get(self, model: str, task: str) -> dict:
-        return self._call("CVSync2AsyncGetResult", {"req_key": model, "task_id": task})
+    async def _get(self, model: str, task: str) -> dict:
+        return await self._call("CVSync2AsyncGetResult", {"req_key": model, "task_id": task})
 
-    def status(self, model: str, task: str) -> str:
-        st = (self._get(model, task).get("status") or "").lower()
+    async def status(self, model: str, task: str) -> str:
+        st = ((await self._get(model, task)).get("status") or "").lower()
         return "done" if st == "done" else "failed" if st in ("not_found", "expired", "failed") else "running"
 
-    def result(self, model: str, task: str) -> dict:
-        data = self._get(model, task)
+    async def result(self, model: str, task: str) -> dict:
+        data = await self._get(model, task)
         url = data.get("video_url") or (data.get("resp_data") and json.loads(data["resp_data"]).get("video_url"))
         if not url:
             raise provider_error("byteplus", text=f"done without a video: {str(data)[:300]}")

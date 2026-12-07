@@ -11,17 +11,17 @@ class Fal(Provider):
     def available(self) -> bool:
         return bool(config.FAL_KEY)
 
-    def submit(self, model: str, args: dict) -> str:
+    async def submit(self, model: str, args: dict) -> str:
         import fal_client
-        return fal_client.submit(model, arguments=args).request_id
+        return (await fal_client.submit_async(model, arguments=args)).request_id
 
-    def status(self, model: str, task: str) -> str:
+    async def status(self, model: str, task: str) -> str:
         import fal_client
-        return "done" if isinstance(fal_client.status(model, task), fal_client.Completed) else "running"
+        return "done" if isinstance(await fal_client.status_async(model, task), fal_client.Completed) else "running"
 
-    def result(self, model: str, task: str) -> dict:
+    async def result(self, model: str, task: str) -> dict:
         import fal_client
-        return fal_client.result(model, task)
+        return await fal_client.result_async(model, task)
 
     def price(self, model: str):
         from .. import costs        # fal's live price API, with the fallbacks from config

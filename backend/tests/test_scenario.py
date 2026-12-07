@@ -246,9 +246,10 @@ def test_each_scene_gets_pictures_to_choose_from(client, user, monkeypatch):
 def test_the_sound_of_the_place_is_made_once_and_mixed_under_the_voice(client, user, tmp_path):
     from app.services import generators
     pid = new_ad(client)["id"]
-    a = generators.ambience(pid, "shop")
-    assert a and a.is_file() and generators.ambience(pid, "shop") == a          # kept for the next ad
-    assert generators.ambience(pid, "none") is None and generators.ambience(pid, "moon") is None
+    from app.services import background
+    a = background.run(generators.ambience(pid, "shop"))
+    assert a and a.is_file() and background.run(generators.ambience(pid, "shop")) == a          # kept for the next ad
+    assert background.run(generators.ambience(pid, "none")) is None and background.run(generators.ambience(pid, "moon")) is None
     segs = [tmp_path / "s.mov"]
     cmd = assemble.join_command(segs, [2.0], tmp_path / "o.mp4", None, None, None, a)
     graph = cmd[cmd.index("-filter_complex") + 1]

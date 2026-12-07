@@ -1,30 +1,23 @@
-"""Background jobs: each generation runs in a thread and writes its status into the ad's state.
+"""Background jobs: each generation runs on the job loop and writes its status into the ad's state.
+
+A job is a task on the job loop (services/background.py): it keeps the context of the request that started it,
+so its log lines carry the same request id and user. A job's `work` is either async (it waits for the providers
+with `await`) or a plain function, which then runs on a helper thread.
 
 A failed job stores only a code for the UI ({"code", "params", "ref"}); what went wrong in
 detail goes to the log, under the same ref.
 """
-import contextvars
+import inspect
 import logging
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 from ..infrastructure import config
-from . import actors, assemble, brands, credits, generators, naming, places, projects, prompts, scenario, script_writer
+from . import (actors, assemble, background, brands, credits, generators, naming, places, projects, prompts, scenario,
+               script_writer)
 from .errors import ALERTS, AppError, new_ref, raise_alert, status
 
 log = logging.getLogger("choufly.jobs")
-
-
-class _Pool(ThreadPoolExecutor):
-    """Runs each job with the context of the request that started it, so its log lines
-    carry the same request id and user."""
-
-    def submit(self, fn, /, *args, **kwargs):
-        return super().submit(contextvars.copy_context().run, fn, *args, **kwargs)
-
-
-pool = _Pool(max_workers=4)
 
 
 # What is generating right now, per ad: a second click on the same thing is refused (and never paid)
@@ -58,7 +51,7 @@ def _start(pid, job, set_status, work, hold=None):
     try:
         held = hold() if hold else None
         set_status("running", "")      # at once, so the next page refresh already shows it running
-        pool.submit(_run, pid, job, set_status, work, held)
+        background.start(_run(pid, job, set_status, work, held))
     except Exception:
         credits.release(held)
         with _lock:
@@ -66,35 +59,43 @@ def _start(pid, job, set_status, work, hold=None):
         raise
 
 
-def _run(pid, job, set_status, work, hold=None):
+async def _run(pid, job, set_status, work, hold=None):
     """A failed step gives its credits back; a successful one keeps them."""
     t0 = time.monotonic()
     log.info("job started job=%s ad=%s", job, pid)
     try:
-        _work(pid, job, set_status, work, hold, t0)
+        await _work(pid, job, set_status, work, hold, t0)
     finally:
         with _lock:
             _running.discard((pid, job))
 
 
-def _work(pid, job, set_status, work, hold, t0):
+async def _do(work) -> None:
+    """Awaits an async `work`; runs a plain one on a helper thread."""
+    if inspect.iscoroutinefunction(work):
+        await work()
+    else:
+        await background.to_thread(work)
+
+
+async def _work(pid, job, set_status, work, hold, t0):
     try:
-        work()
+        await _do(work)
     except AppError as e:   # expected (missing key, no credit…): the code says it all; provider failures carry a ref
         if e.code in ALERTS and e.code not in ("provider_quota", "provider_auth"):   # those alert in provider_error()
             e.ref = e.ref or new_ref()
             raise_alert(e)
         log.log(logging.ERROR if e.code in ALERTS else logging.WARNING,
                 "job failed job=%s ad=%s code=%s params=%s ref=%s ms=%d", job, pid, e.code, e.params, e.ref, (time.monotonic() - t0) * 1000)
-        credits.release(hold)
-        _safe_set(set_status, e.as_status(), pid, job)
+        await background.to_thread(credits.release, hold)
+        await background.to_thread(_safe_set, set_status, e.as_status(), pid, job)
     except Exception:  # noqa: BLE001  (a bug: keep the traceback, tell the person only that it failed)
         ref = new_ref()
         log.exception("job crashed job=%s ad=%s ref=%s", job, pid, ref)
-        credits.release(hold)
-        _safe_set(set_status, {"code": "unexpected", "params": {}, "ref": ref}, pid, job)
+        await background.to_thread(credits.release, hold)
+        await background.to_thread(_safe_set, set_status, {"code": "unexpected", "params": {}, "ref": ref}, pid, job)
     else:
-        credits.capture(hold)
+        await background.to_thread(credits.capture, hold)
         log.info("job done job=%s ad=%s ms=%d", job, pid, (time.monotonic() - t0) * 1000)
 
 
@@ -116,11 +117,14 @@ def script(pid):
         with projects.edit(pid) as p:
             p["script_st"], p["script_err"] = s, e
 
-    def work():
-        p = projects.load(pid)
-        sc = script_writer.write_script(p["brand"], p["info"], _photos(pid), pid)
+    def save(sc):
         projects.set_script(pid, sc)
         st("done", "")
+
+    async def work():
+        p = await background.to_thread(projects.load, pid)
+        photos = await background.to_thread(_photos, pid)
+        await background.to_thread(save, await script_writer.write_script(p["brand"], p["info"], photos, pid))
 
     _start(pid, "script", st, work, lambda: credits.hold(pid, "script", credits.PRICE["script"]))
 
@@ -155,13 +159,16 @@ def voice(pid, i):
         with projects.edit(pid) as p:
             p["script"]["lines"][i]["st"], p["script"]["lines"][i]["err"] = s, e
 
-    def work():
-        rel, secs = generators.convert_voice(pid, i, projects.load(pid).get("voice_id", ""))
+    def save(rel, secs):
         with projects.edit(pid) as p:
             p["script"]["lines"][i].update(converted=rel, duration=secs, st="done", err="")
             for sc in p["script"]["scenes"]:  # new voice -> old lip-sync clip no longer matches
                 if sc["type"] == "talking" and sc["line"] == i and sc["clip"]:
                     sc.update(clip="", st_clip="idle", err=status("voice_changed"))
+
+    async def work():
+        voice_id = (await background.to_thread(projects.load, pid)).get("voice_id", "")
+        await background.to_thread(save, *await generators.convert_voice(pid, i, voice_id))
 
     secs = projects.load(pid)["script"]["lines"][i].get("rec_secs") or 0
     if secs > credits.MAX_LINE_SECS:
@@ -180,8 +187,7 @@ def take(pid):
             for l in p["script"]["lines"]:
                 l["st"], l["err"] = s, e
 
-    def work():
-        pieces = generators.convert_take(pid, projects.load(pid).get("voice_id", ""))
+    def save(pieces):
         with projects.edit(pid) as p:
             p["take_new"] = False
             for i, (rec, rel, secs) in enumerate(pieces):
@@ -190,6 +196,10 @@ def take(pid):
             for sc in p["script"]["scenes"]:   # new voice -> old lip-sync clips no longer match
                 if sc["type"] == "talking" and sc["clip"]:
                     sc.update(clip="", st_clip="idle", err=status("voice_changed"))
+
+    async def work():
+        voice_id = (await background.to_thread(projects.load, pid)).get("voice_id", "")
+        await background.to_thread(save, await generators.convert_take(pid, voice_id))
 
     _start(pid, "voice take", st, work, lambda: credits.hold(pid, "voice (one take)", credits.voice_price(secs)))
 
@@ -212,8 +222,7 @@ def actor(pid, description: str | None = None):
         with projects.edit(pid) as q:
             q["actor"]["st"], q["actor"]["err"] = s, e
 
-    def work():
-        rels = generators.make_actor(pid)
+    def save(rels):
         try:     # the first face goes into the library; picking another one replaces it there
             kept = actors.keep(pid, rels[0], p["owner_id"], prompt)["id"]
         except Exception:  # noqa: BLE001  (the ad has its actor; the library copy is a bonus)
@@ -223,6 +232,9 @@ def actor(pid, description: str | None = None):
             q["actor"].update(image=rels[0], st="done", err="", from_actor=kept, made=kept,
                               options=rels if len(rels) > 1 else [])
         _name_later("actor", pid, kept, rels[0])
+
+    async def work():
+        await background.to_thread(save, await generators.make_actor(pid))
 
     _start(pid, "actor", st, work,
            lambda: credits.hold(pid, "actor image", credits.PRICE["image"] * config.ACTOR_IMAGE_OPTIONS))
@@ -251,12 +263,12 @@ def _name_later(kind: str, pid: str, item_id, rel: str) -> None:
         return
     picture = projects.pdir(pid) / rel
 
-    def work():
+    async def work():
         try:
-            (naming.name_actor if kind == "actor" else naming.name_place)(pid, item_id, picture)
+            await (naming.name_actor if kind == "actor" else naming.name_place)(pid, item_id, picture)
         except Exception:  # noqa: BLE001
             log.warning("could not name %s %s", kind, item_id, exc_info=True)
-    pool.submit(work)
+    background.start(work())
 
 
 # ---- the place
@@ -271,8 +283,7 @@ def place(pid: str, description: str | None = None) -> None:
         with projects.edit(pid) as q:
             q["place"]["st"], q["place"]["err"] = s, e
 
-    def work():
-        rels = generators.make_place(pid)
+    def save(rels):
         q0 = projects.load(pid)
         desc = prompts.place_text(q0.get("script") or {}, q0["place"].get("description", ""))
         try:     # the first one goes into the library; picking another one replaces it there
@@ -284,6 +295,9 @@ def place(pid: str, description: str | None = None) -> None:
             q["place"].update(image=rels[0], options=rels if len(rels) > 1 else [], st="done", err="",
                               made=kept, from_place=kept)
         _name_later("place", pid, kept, rels[0])
+
+    async def work():
+        await background.to_thread(save, await generators.make_place(pid))
 
     _start(pid, "place", st, work,
            lambda: credits.hold(pid, "place image", credits.PRICE["image"] * config.PLACE_IMAGE_OPTIONS))
@@ -334,9 +348,9 @@ def actor_from_photo(pid: str, user_id: int, src_rel: str, improve: bool) -> Non
         with projects.edit(pid) as q:
             q["actor"]["st"], q["actor"]["err"] = s, e
 
-    def work():
-        base = generators.actor_photo(pid, projects.pdir(pid) / src_rel)     # upright and 9:16 first
-        done(generators.make_actor_from_photo(pid, base))
+    async def work():
+        base = await background.to_thread(generators.actor_photo, pid, projects.pdir(pid) / src_rel)  # upright and 9:16 first
+        await background.to_thread(done, await generators.make_actor_from_photo(pid, base))
 
     _start(pid, "actor", st, work, lambda: credits.hold(pid, "actor image", config.CREDITS_PER_SCENE_IMAGE))
 
@@ -388,8 +402,7 @@ def scene_image(pid, j, then=None):
         with projects.edit(pid) as p:
             p["script"]["scenes"][j]["st_image"], p["script"]["scenes"][j]["err"] = s, e
 
-    def work():
-        rels = generators.make_scene_image(pid, j)
+    def save(rels):
         with projects.edit(pid) as p:
             scenes = p["script"]["scenes"]
             scenes[j].update(image=rels[0], options=rels if len(rels) > 1 else [], st_image="done", err="",
@@ -400,6 +413,9 @@ def scene_image(pid, j, then=None):
                 then()          # e.g. start the other scenes: its failure must not undo this image
             except Exception:  # noqa: BLE001
                 log.exception("follow-up after scene image failed ad=%s", pid)
+
+    async def work():
+        await background.to_thread(save, await generators.make_scene_image(pid, j))
 
     _start(pid, f"scene image={j + 1}", st, work,
            (lambda: credits.hold(pid, f"scene {j + 1} image", price)) if price else None)
@@ -412,11 +428,13 @@ def scene_clip(pid, j, and_next_clip: bool = False):
         with projects.edit(pid) as p:
             p["script"]["scenes"][j]["st_clip"], p["script"]["scenes"][j]["err"] = s, e
 
-    def work():
-        rel = generators.make_scene_clip(pid, j)
+    def save(rel):
         with projects.edit(pid) as p:
             p["script"]["scenes"][j].update(clip=rel, st_clip="done", err="")
         _after_clip(pid, j, and_next_clip)
+
+    async def work():
+        await background.to_thread(save, await generators.make_scene_clip(pid, j))
 
     q = projects.load(pid)
     price = credits.clip_price(q["script"], j, credits.quality_of(q))
@@ -442,14 +460,17 @@ def final(pid):
         with projects.edit(pid) as p:
             p["final"]["st"], p["final"]["err"] = s, e
 
-    def work():
-        p = projects.load(pid)
-        amb = None
-        if p.get("ambience", True):
-            amb = generators.ambience(pid, ((p.get("script") or {}).get("sheet") or {}).get("ambience", ""))
+    def save(amb):
         rel = assemble.build(pid, amb)
         with projects.edit(pid) as p:
             p["final"].update(video=rel, st="done", err="")
+
+    async def work():
+        p = await background.to_thread(projects.load, pid)
+        amb = None
+        if p.get("ambience", True):
+            amb = await generators.ambience(pid, ((p.get("script") or {}).get("sheet") or {}).get("ambience", ""))
+        await background.to_thread(save, amb)
 
     _start(pid, "final video", st, work)        # putting the video together is free
 
