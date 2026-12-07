@@ -17,6 +17,8 @@ backend/projects/*
 !backend/projects/.keep
 # where versions before backend/ kept the media (README, Updating)
 /projects/
+# database dumps made by `make backup`
+/backups/
 
 # Frontend (Node / Vite)
 node_modules/
