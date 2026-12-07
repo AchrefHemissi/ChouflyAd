@@ -41,6 +41,9 @@ export function Script() {
   if (!snap.current || snap.current.rev !== rev || snap.current.studio !== studio) snap.current = { rev, studio, d: draftNow(), open };
   const d = snap.current.d;
   const cards = cardsOf(d);
+  // the hints follow the words as they are typed (the fields themselves keep the drawing's first values)
+  const now = cardsOf(useAd((s) => s.draft) || EMPTY);
+  const words = (j: number) => (now[j] || cards[j]).text;
   const cur = Math.min(Math.max(0, snap.current.open), Math.max(0, cards.length - 1));
   const has = cards.length > 0;
   const admin = !!(me && me.is_admin);
@@ -111,11 +114,12 @@ export function Script() {
 
   // two to-the-camera scenes in a row that fit in one clip: suggest making them one (one take, smoother)
   const joinable = (j: number) => j < cards.length - 1 && cards[j].s.type === "talking" && cards[j + 1].s.type === "talking"
-    && secsOf(cards[j].text + " " + cards[j + 1].text) <= SCENE_SECS.talking;
+    && secsOf(words(j) + " " + words(j + 1)) <= SCENE_SECS.talking;
   const card = (c: Card, j: number) => {
-    const secs = c.text.trim() ? secsOf(c.text) : 0;
+    const text = words(j);
+    const secs = text.trim() ? secsOf(text) : 0;
     const long = secs > SCENE_SECS[c.s.type];
-    const silent = c.s.type === "broll" && !c.text.trim();
+    const silent = c.s.type === "broll" && !text.trim();
     const keepCur = (e: React.SyntheticEvent<HTMLTextAreaElement>) => { cursor.current[j] = e.currentTarget.selectionStart; };
     return (
       <div key={j} className={`scene-card ${c.s.type}`} data-card={j}>
@@ -134,9 +138,9 @@ export function Script() {
         {joinable(j) ? <p className="hint small">{t("sc_join_hint")} <button className="link" data-merge={j} onClick={() => merge(j)}>{t("sc_merge")}</button></p> : null}
         <div className="sc-row">
           <label className="sc-label">{t("on_screen")}<input data-ov={j} defaultValue={c.s.overlay} placeholder={t("ov_ph")} dir="auto" onInput={(e) => setField(j, "overlay", e.currentTarget.value)} /></label>
-          {silent ? <label className="sc-label">{t("seconds")}<input data-dur={j} type="number" step="0.5" min="1" max="10" defaultValue={c.s.duration ?? 3} onInput={(e) => setField(j, "duration", +e.currentTarget.value || 3)} /></label> : null}
+          {silent ? <label className="sc-label">{t("seconds")}<input data-dur={j} type="number" step="0.5" min="1" max="10" defaultValue={(now[j] || c).s.duration ?? 3} onInput={(e) => setField(j, "duration", +e.currentTarget.value || 3)} /></label> : null}
           <span className="spacer" />
-          <button className="link" data-split={j} disabled={c.text.trim().split(/\s+/).length < 4} onClick={() => split(j)}>{t("sc_split")}</button>
+          <button className="link" data-split={j} disabled={text.trim().split(/\s+/).length < 4} onClick={() => split(j)}>{t("sc_split")}</button>
           {j < cards.length - 1 && !joinable(j) ? <button className="link" data-merge={j} onClick={() => merge(j)}>{t("sc_merge")}</button> : null}</div>
         {admin ? <details className="direction"><summary>{t("sc_direction")}</summary>
           <label>{t("blk_meaning")}<textarea data-f="meaning" data-c={j} rows={1} dir="ltr" defaultValue={c.s.meaning || ""} onInput={(e) => setField(j, "meaning", e.currentTarget.value)} /></label>
