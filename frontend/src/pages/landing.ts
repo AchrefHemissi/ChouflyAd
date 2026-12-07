@@ -1,7 +1,5 @@
 // The public homepage (index.html): language menu, glow, top bar on scroll, and "Open the app" for
 // visitors who are logged in. Same as the inline script of web/index.html.
-import "../styles/base.css";
-import "../styles/landing.css";
 import { followGlow } from "../lib/glow";
 import { initLang } from "../lib/staticPage";
 

@@ -1,8 +1,5 @@
 // /login and /signup: one page, two modes picked by the URL. Ported from web/auth.html + web/js/auth.js.
 // Someone already logged in goes straight to /app (the backend used to redirect them).
-import "../styles/base.css";
-import "../styles/root.css";
-import "../styles/auth.css";
 import { StrictMode, useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Glow } from "../components/Glow";
