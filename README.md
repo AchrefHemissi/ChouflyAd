@@ -342,6 +342,8 @@ some. To switch model afterwards, set `FAL_LIPSYNC_MODEL` (and `FAL_LIPSYNC_EXTR
 
 ## 11. How the code is organized
 
+Why it is built this way, the decisions we made and the technical ideas behind them: see [docs/](docs/README.md).
+
 The repository has two layers:
 
 ```
