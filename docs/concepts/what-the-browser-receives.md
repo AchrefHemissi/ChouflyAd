@@ -60,6 +60,42 @@ browser                                  server
   │── GET /files/<ad>/photo.png ────────►  images, videos
 ```
 
+## Who sends what: before and after
+The browser receives the same kinds of things as before. What changed is **who sends them**.
+
+**Before: one server (FastAPI) sent everything.**
+```
+browser ──► FastAPI (port 8000)
+              ├── /app                 → app.html          (pages.py)
+              ├── /static/js/app.js    → the program       (/static, from web/)
+              ├── /static/css/app.css  → the styles
+              ├── /api/projects        → data, JSON
+              └── /files/<ad>/…        → photos, videos
+```
+
+**Now: two servers, still one address.**
+```
+browser ──► nginx (port 8000)
+              ├── /app                     → app.html            ┐
+              ├── /assets/app-….js         → the program          ├ nginx sends these files itself
+              ├── /assets/app-….css        → the styles           ┘
+              ├── /api/projects  ──► FastAPI → data, JSON         ┐ nginx passes these on
+              └── /files/<ad>/…  ──► FastAPI → photos, videos     ┘ to the backend
+```
+
+| Sent by | Before | Now |
+|---|---|---|
+| HTML pages | FastAPI | nginx (after asking FastAPI about the redirects) |
+| JS and CSS | FastAPI (`/static/…`, checked again on every visit) | nginx (`/assets/…`, kept by the browser a year) |
+| Data (JSON) | FastAPI | FastAPI |
+| Media | FastAPI | FastAPI |
+
+**Why split:**
+- **Python does only Python's job:** sending files is nginx's specialty, and it doesn't use the backend's time.
+- **Better caching:** files with a fingerprint in their name are downloaded once per version.
+- **Independent parts:** each can be built, deployed and grown on its own (decisions
+  [001](../decisions/001-two-servers-react-frontend.md) and [006](../decisions/006-scaling-order.md)).
+
 ## Old app vs new app
 - **The same model:** the old app also had an empty `app.html`, with `web/js/app.js` building the screens by
   writing HTML text into the page (`innerHTML`), and data from the same API.
