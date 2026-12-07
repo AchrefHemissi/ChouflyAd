@@ -27,12 +27,32 @@ In the code, a limit is a **semaphore** (a counter of free places): `async with 
 place or waits for one, without using a thread while it waits.
 
 ## 2. The ad's lock: never wait for a provider inside `projects.edit`
-`with projects.edit(pid) as p:` opens the ad, **locks it**, lets the code change it, then saves it and unlocks it.
-The lock stops two jobs on the same ad from overwriting each other's changes. It is held on the ad's row in the
-database (`SELECT … FOR UPDATE`), so it also takes one database connection
+
+### Why an ad needs a lock
+Each ad is saved as **one record**, like one page in a shared notebook. Several things can want to write on it at
+the same moment: the clip of scene 2 finishes, the picture of scene 3 finishes, the person edits the script.
+Without a lock, two writers can erase each other:
+```
+job A reads the ad:   scene 2 clip = (empty), scene 3 picture = (empty)
+job B reads the ad:   scene 2 clip = (empty), scene 3 picture = (empty)
+job A saves:          scene 2 clip = clip2.mp4  ✓
+job B saves its copy: scene 2 clip = (empty)    ← A's clip is lost (and it was paid for)
+                      scene 3 picture = pic3.jpg
+```
+
+### The key
+`with projects.edit(pid) as p:` means **"take the ad's key"**: only the holder can change the ad, the others wait
+at the door, and at the end of the block the change is saved and the key given back. So B reads the ad only after A
+saved, sees A's clip, and adds its picture: nothing is lost.
+
+The key is held on the ad's row in the database (`SELECT … FOR UPDATE`), so it also takes one database connection
 ([connection pool](database-connection-pool.md)) for as long as it lasts.
 
-The rule: open the ad only to write the result.
+### The rule: hold the key only while you write
+**The office notebook:** go to the post office, wait 90 s for your package, come back, **then** take the notebook,
+write a line, give it back: the notebook was busy for one second. Taking the notebook **first** and then going to
+the post office keeps it from everyone for 90 s. In our code, the post office is fal (up to 90 s for a picture or a
+clip).
 
 ```python
 # ✗ wrong: the ad stays locked for the 90 s fal takes
@@ -49,7 +69,8 @@ with projects.edit(pid) as p:
 In the wrong version, everything else on that ad waits 90 s (another scene finishing, the person editing the
 script), and a database connection (out of 15 per process) is held the whole time.
 
-**The test that guards it:** every provider call is an `await`, so
+**The test that guards it:** our code already does it the right way; the test is a guard against a future mistake.
+Every provider call is an `await`, so
 `tests/test_architecture.py::test_nothing_is_awaited_while_an_ad_is_being_edited` reads the code and fails if an
 `await` appears inside a `with ...edit(...)` block.
 
