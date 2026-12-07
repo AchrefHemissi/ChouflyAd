@@ -41,6 +41,7 @@ docs/
 | [Object storage (R2) and CDN](concepts/object-storage-cdn.md) | Where media goes when one disk is not enough |
 | [Proving the UI didn't change](concepts/visual-comparison-testing.md) | Pixel diffs, accessibility trees, behaviour flows |
 | [Git, GitHub and pull requests](concepts/git-github-prs.md) | SSH keys, `gh` login, branches, PR order |
+| [The Makefile](concepts/makefile.md) | `make dev`, `make check`, `make deploy`: short commands for everyday tasks |
 
 ## Adding to these notes
 

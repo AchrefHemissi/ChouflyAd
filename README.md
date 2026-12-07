@@ -63,6 +63,17 @@ Stop each server with `Ctrl+C`.
 `npm test` runs the frontend tests, `npm run build` checks the types and builds the production files into `frontend/dist/`,
 `npm run preview` serves those built files the way production will.
 
+**Short commands (Linux, Mac, the server):** the `Makefile` at the root of the repository does the same in one word.
+Run `make` to list them all; the ones you'll use most:
+```
+make install    # once, and after pulling: Python and npm packages, .env
+make dev        # both servers in one terminal (Ctrl+C stops both)
+make check      # all the tests + the frontend build: run it before a pull request
+make deploy     # on the server: git pull, rebuild, restart
+make backup     # on the server: the database into backups/
+```
+Windows has no `make` by default: use the commands above.
+
 **Updating from an older version:** run `pip install -r requirements.txt` again (new packages), start the app once,
 then put the ads you already made under your account (see section 8).
 If your copy is from before the `backend/` folder, its database and media are still in `data/` and `projects/` at the
