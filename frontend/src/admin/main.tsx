@@ -18,6 +18,10 @@ type Costs = {
   recent: Call[];
 };
 
+// A paid step whose result could not be saved: given back automatically, or waiting for an admin.
+type Hold = { id: number; user_id: number; email: string; ad_id: string; step: string; credits: number; created_at: number; settled_at?: number | null };
+type Refunds = { waiting: Hold[]; refunded: Hold[] };
+
 class Stop extends Error {}
 
 async function get<T = any>(path: string, opts?: RequestInit): Promise<T> {
@@ -44,6 +48,7 @@ const packLabel = (p: Pack) => `${packName(p.id)} · ${p.credits.toLocaleString(
 const WHAT: Record<string, string> = {
   provider_quota: "has no credit left: top it up", provider_auth: "refused our key: check it in .env",
   missing_key: "is not set up: its key is missing in .env", ffmpeg_missing: "is not installed on the server",
+  paid_not_saved: "failed after a provider was paid: see “Paid steps not saved” below",
 };
 
 function TestNote({ v }: { v: number }) {
@@ -61,6 +66,8 @@ function Admin() {
   const [giving, setGiving] = useState<number | null>(null);
   const [packs, setPacks] = useState<Pack[]>([]);
   const [picks, setPicks] = useState<Record<number, string>>({});   // the pack picked on each user's row
+  const [refunds, setRefunds] = useState<Refunds>({ waiting: [], refunded: [] });
+  const [refunding, setRefunding] = useState<number | null>(null);
 
   useEffect(() => {
     get<{ credits?: { packs?: Record<string, { credits: number; price_tnd: number }> } }>("/api/config").then((c) => {
@@ -76,10 +83,10 @@ function Admin() {
   // `current` says whether the answer is still wanted (the days or the user may have changed meanwhile)
   const load = useCallback(async (current: () => boolean = () => true) => {
     try {
-      const s = await get<Costs>(`/api/admin/costs?days=${days}`);
+      const [s, r] = await Promise.all([get<Costs>(`/api/admin/costs?days=${days}`), get<Refunds>("/api/admin/refunds")]);
       const list = picked != null ? (await get<Call[]>(`/api/admin/costs/users/${picked}`)).reverse().slice(0, 200) : s.recent;
       if (!current()) return;
-      setData(s); setCalls(list);
+      setData(s); setCalls(list); setRefunds(r);
       setUpdated(`Live · updated ${new Date().toLocaleTimeString("fr-FR")}`);
       setErr("");
     } catch (e) {
@@ -121,6 +128,14 @@ function Admin() {
       });
       toast(`Gave ${pack}: balance ${r.balance} credits`, false, 5000); load();
     } catch (e) { if (!(e instanceof Stop)) toast((e as Error).message, true, 5000); } finally { setGiving(null); }
+  }
+
+  async function refund(h: Hold) {
+    setRefunding(h.id);
+    try {
+      await get(`/api/admin/refunds/${h.id}`, { method: "POST" });
+      toast(`Gave back ${h.credits} credits to ${h.email || "#" + h.user_id}`, false, 5000); load();
+    } catch (e) { if (!(e instanceof Stop)) toast((e as Error).message, true, 5000); } finally { setRefunding(null); }
   }
 
   const pick = (id: number | null) => setPicked(picked === id ? null : id);
@@ -167,9 +182,31 @@ function Admin() {
         <div id="alerts" role="alert">
           {(s?.alerts || []).map((a, i) => (
             <div key={i} className="alert"><b>{a.service || a.key || "FFmpeg"}</b> {WHAT[a.code] || a.code}
-              {" "}<small>{a.count}× in the last 24 h · last at {when(a.at)}{a.ref ? ` · ref. ${a.ref}` : ""}. Users only saw "service temporarily unavailable" and got their credits back.</small></div>
+              {" "}<small>{a.count}× in the last 24 h · last at {when(a.at)}{a.ref ? ` · ref. ${a.ref}` : ""}. {a.code === "paid_not_saved"
+                ? "The logs have the details under the same ref."
+                : "Users only saw \"service temporarily unavailable\" and got their credits back."}</small></div>
           ))}
         </div>
+
+        {(refunds.waiting.length > 0 || refunds.refunded.length > 0) && (
+          <section className="adm-box" id="refunds">
+            <h2>Paid steps not saved</h2>
+            <p className="muted">A provider delivered (and we paid it), then saving the result failed on our side. Credits come back
+              automatically, up to a few times a day per account; past that the step waits here for you.</p>
+            <table><thead><tr><th>When</th><th>User</th><th>Ad · step</th><th className="n">Credits</th><th>Status</th></tr></thead>
+              <tbody>
+                {[...refunds.waiting, ...refunds.refunded].map((h) => (
+                  <tr key={h.id}>
+                    <td>{when(h.created_at)}</td><td>{h.email || `#${h.user_id}`}</td>
+                    <td>{h.ad_id} · <span className="muted">{h.step}</span></td><td className="n">{h.credits}</td>
+                    <td>{refunds.waiting.includes(h)
+                      ? <button className="pill ghost sm" type="button" disabled={refunding === h.id} onClick={() => refund(h)}>Give back</button>
+                      : <span className="muted">given back{h.settled_at ? ` ${when(h.settled_at)}` : ""}</span>}</td>
+                  </tr>
+                ))}
+              </tbody></table>
+          </section>
+        )}
 
         <section className="kpis" aria-label="Totals">
           <div className="kpi"><span>Paid to providers</span><b id="kTnd">{s ? tnd(s.total_usd) : "–"}</b><small id="kUsd">{s ? usd(s.total_usd) : ""}</small></div>

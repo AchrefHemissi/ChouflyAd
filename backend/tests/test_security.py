@@ -26,37 +26,91 @@ def _wait(pid: str, job: str) -> None:
     raise AssertionError(f"{job} still running")
 
 
-# ---- paid work is never given back once the provider delivered it
-def test_credits_stay_spent_when_saving_fails_after_the_provider_delivered(client, user, monkeypatch):
+# ---- paid work: taken when the provider delivers; given back only when we could not save it
+PLACE_PRICE = credits.PRICE["image"] * config.PLACE_IMAGE_OPTIONS
+
+
+def _place_job(client, monkeypatch, fail_save=None):
+    """Starts a place job whose provider delivers; `fail_save(n)` may raise on the n-th try to save."""
     ad = new_ad(client)
     client.put(f"/api/projects/{ad['id']}/script", json=SCRIPT)
 
-    async def make_actor(pid):
-        return ["images/actor_0.jpg"]
-    monkeypatch.setattr(jobs.generators, "make_actor", make_actor)
+    async def make_place(pid):
+        return ["images/place_0.jpg"]
+    monkeypatch.setattr(jobs.generators, "make_place", make_place)
+    monkeypatch.setattr(jobs, "_RETRY_WAITS", (0, 0))
+    tries = {"n": 0}
+    real = jobs.prompts.place_text
 
-    def boom(*a, **k):
-        raise RuntimeError("saving failed after the provider was paid")
-    monkeypatch.setattr(jobs, "_name_later", boom)
+    def place_text(*a, **k):          # the first thing the place's save does
+        tries["n"] += 1
+        if fail_save:
+            fail_save(tries["n"])
+        return real(*a, **k)
+    monkeypatch.setattr(jobs.prompts, "place_text", place_text)
+    assert client.post(f"/api/projects/{ad['id']}/place", json={}).status_code == 202
+    _wait(ad["id"], "place")
+    return ad, tries
+
+
+def _bug(n):
+    raise RuntimeError("a bug in saving")
+
+
+def test_a_paid_step_we_could_not_save_is_given_back(client, user, monkeypatch):
     before = credits.status(user["id"])["balance"]
-    assert client.post(f"/api/projects/{ad['id']}/actor", json={"description": "A new face"}).status_code == 202
-    _wait(ad["id"], "actor")
-    price = credits.PRICE["image"] * config.ACTOR_IMAGE_OPTIONS
-    assert credits.status(user["id"])["balance"] == before - price      # paid work: not refunded
-    assert credits.status(user["id"])["held"] == 0
+    ad, tries = _place_job(client, monkeypatch, _bug)
+    assert tries["n"] == 1                                               # a bug: no point trying again
+    assert credits.status(user["id"])["balance"] == before               # given back
+    assert projects.load(ad["id"])["place"]["err"]["code"] == "refunded"
+    assert client.get(f"/api/projects/{ad['id']}").json()["place"]["err"]["code"] == "refunded"   # shown to the person
+    assert [h["status"] for h in credits.history(user["id"]) if h["ad_id"] == ad["id"]] == ["refunded"]
 
 
-def test_credits_come_back_when_the_provider_fails(client, user, monkeypatch):
-    ad = new_ad(client)
-    client.put(f"/api/projects/{ad['id']}/script", json=SCRIPT)
-
-    async def make_actor(pid):
-        raise AppError("provider_failed")
-    monkeypatch.setattr(jobs.generators, "make_actor", make_actor)
+def test_saving_is_tried_again_after_a_passing_error(client, user, monkeypatch):
+    def disk_hiccup(n):
+        if n == 1:
+            raise OSError("disk busy")
     before = credits.status(user["id"])["balance"]
-    assert client.post(f"/api/projects/{ad['id']}/actor", json={"description": "A new face"}).status_code == 202
-    _wait(ad["id"], "actor")
+    ad, tries = _place_job(client, monkeypatch, disk_hiccup)
+    assert tries["n"] == 2 and projects.load(ad["id"])["place"]["st"] == "done"
+    assert credits.status(user["id"])["balance"] == before - PLACE_PRICE   # delivered: paid
+
+
+def test_past_the_daily_limit_a_refund_waits_for_an_admin(client, user, monkeypatch):
+    monkeypatch.setattr(config, "AUTO_REFUNDS_PER_DAY", 1)
+    before = credits.status(user["id"])["balance"]
+    _place_job(client, monkeypatch, _bug)                                # given back at once
+    ad, _ = _place_job(client, monkeypatch, _bug)                        # over the limit: waits
+    assert credits.status(user["id"])["balance"] == before - PLACE_PRICE
+    waiting = credits.unsaved_steps()["waiting"]
+    h = next(h for h in waiting if h["ad_id"] == ad["id"])
+    assert credits.usage(user["id"])["used_total"] >= PLACE_PRICE         # still counted as spent meanwhile
+    credits.refund_by_admin(h["id"])
     assert credits.status(user["id"])["balance"] == before
+    with pytest.raises(AppError):
+        credits.refund_by_admin(h["id"])                                 # never twice
+
+
+def test_a_refund_from_an_expired_pack_comes_back_as_a_new_pack(client, user):
+    from app.repositories import credits as repo
+    ad = new_ad(client)
+    h = credits.hold(ad["id"], "test step", 5)
+    credits.capture(h)
+    g = repo.grants(user["id"])[0]
+    with __import__("app.infrastructure.db", fromlist=["db"]).session() as s:
+        from app.infrastructure.models import CreditGrant
+        s.get(CreditGrant, g["id"]).expires_at = 1.0
+    assert credits.refund_unsaved(h)
+    assert any(x["pack"] == "refund" and x["left"] == 5 for x in repo.grants(user["id"]))
+
+
+def test_admins_see_the_paid_steps_that_could_not_be_saved(client, user, monkeypatch):
+    _place_job(client, monkeypatch, _bug)
+    monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()})
+    r = client.get("/api/admin/refunds")
+    assert r.status_code == 200 and r.json()["refunded"]
+    assert client.post("/api/admin/refunds/999999").status_code == 404
 
 
 def test_the_script_cannot_change_while_a_step_is_generating(client, user):

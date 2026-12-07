@@ -170,6 +170,44 @@ def release(h: dict | None) -> None:
         log.info("credits given back user=%s ad=%s step=%r credits=%d", h["user_id"], h["ad_id"], h["step"], h["credits"])
 
 
+def refund_unsaved(h: dict | None) -> bool:
+    """A step we were paid for but could not save (our side: a bug, the disk, the database): give it back at
+    once, up to config.AUTO_REFUNDS_PER_DAY times a day per account. Past that it waits for an admin
+    (status unsaved), so a new way to make saving fail can never become free AI work. True if given back."""
+    if not h:
+        return False
+    recent = repo.refunds_since(h["user_id"], time.time() - DAY)
+    if recent >= config.AUTO_REFUNDS_PER_DAY:
+        repo.mark_unsaved(h["id"])
+        log.warning("paid step not saved, refund waits for an admin user=%s ad=%s step=%r credits=%d hold=%s "
+                    "(refunds in 24 h: %d)", h["user_id"], h["ad_id"], h["step"], h["credits"], h["id"], recent)
+        return False
+    if repo.refund(h["id"], time.time() + VALID_DAYS * DAY):
+        log.warning("paid step not saved, credits given back user=%s ad=%s step=%r credits=%d hold=%s",
+                    h["user_id"], h["ad_id"], h["step"], h["credits"], h["id"])
+        return True
+    return False
+
+
+def refund_by_admin(hold_id: int) -> dict:
+    """An admin gives back a step that waits for review."""
+    rows = [h for h in repo.with_status("unsaved") if h["id"] == hold_id]
+    if not rows:
+        raise AppError("not_found")
+    h = repo.refund(hold_id, time.time() + VALID_DAYS * DAY)
+    if not h:
+        raise AppError("not_found")
+    log.info("credits given back by an admin user=%s ad=%s step=%r credits=%d hold=%s",
+             h["user_id"], h["ad_id"], h["step"], h["credits"], h["id"])
+    return h
+
+
+def unsaved_steps(days: int = 30) -> dict:
+    """For /admin: paid steps that could not be saved, waiting for review or already given back."""
+    since = time.time() - days * DAY
+    return {"waiting": repo.with_status("unsaved"), "refunded": repo.with_status("refunded", since)}
+
+
 def release_open() -> int:
     """At startup: steps that were running when the server stopped never finished, so give their credits back."""
     n = 0
@@ -209,8 +247,8 @@ def status(user_id: int) -> dict:
 
 def for_ad(pid: str) -> dict:
     """Credits this ad has used, step by step (spent and currently set aside)."""
-    rows = [h for h in repo.holds_for_ad(pid) if h["status"] in ("captured", "held")]
-    return {"spent": sum(h["credits"] for h in rows if h["status"] == "captured"),
+    rows = [h for h in repo.holds_for_ad(pid) if h["status"] in (*repo.SPENT, "held")]
+    return {"spent": sum(h["credits"] for h in rows if h["status"] in repo.SPENT),
             "held": sum(h["credits"] for h in rows if h["status"] == "held"),
             "steps": [{"step": h["step"], "credits": h["credits"], "status": h["status"], "at": h["created_at"]} for h in rows]}
 

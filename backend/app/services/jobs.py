@@ -7,6 +7,7 @@ with `await`) or a plain function, which then runs on a helper thread.
 A failed job stores only a code for the UI ({"code", "params", "ref"}); what went wrong in
 detail goes to the log, under the same ref.
 """
+import asyncio
 import contextvars
 import inspect
 import logging
@@ -14,6 +15,7 @@ import threading
 import time
 
 from ..infrastructure import config
+from ..repositories import PASSING_ERRORS
 from . import (actors, assemble, background, brands, credits, generators, naming, places, projects, prompts, scenario,
                script_writer)
 from .errors import ALERTS, AppError, new_ref, raise_alert, status
@@ -79,20 +81,51 @@ async def _do(work) -> None:
         await background.to_thread(work)
 
 
-# The credits held for the job running in this task. A paid step calls _paid() as soon as the provider has
-# delivered: from then on the money is spent, so a later failure (saving, the ad deleted meanwhile…) must not
-# give the credits back. Settling is idempotent: the release on a later error is then a no-op.
+# The credits of the job running in this task.
+# A paid step calls _deliver() as soon as the provider returns: the credits are taken at that moment, so a
+# failure in the step's own code can never quietly give paid work back. If the result then can't be saved
+# (our side: a bug, the disk, the database), _work gives the credits back itself, up to a daily limit.
 _hold_now: contextvars.ContextVar = contextvars.ContextVar("hold_now", default=None)
+
+# Saving is tried again after these pauses (seconds) when it fails for a passing reason (disk, database).
+_RETRY_WAITS = (1, 3)
+
+
+class _PaidNotSaved(Exception):
+    """The provider delivered (and we paid), but the result could not be saved."""
 
 
 async def _paid() -> None:
     await background.to_thread(credits.capture, _hold_now.get())
 
 
+async def _deliver(save, *result) -> None:
+    """Takes the credits for what the provider just delivered, then saves it, trying again on passing errors."""
+    await _paid()
+    for wait in (*_RETRY_WAITS, None):
+        try:
+            await background.to_thread(save, *result)
+            return
+        except PASSING_ERRORS as e:
+            if wait is None:
+                raise _PaidNotSaved() from e
+            log.warning("saving failed, trying again in %ss: %r", wait, e)
+            await asyncio.sleep(wait)
+        except Exception as e:  # noqa: BLE001  (a bug, or the ad changed under the job: trying again won't help)
+            raise _PaidNotSaved() from e
+
+
 async def _work(pid, job, set_status, work, hold, t0):
     _hold_now.set(hold)
     try:
         await _do(work)
+    except _PaidNotSaved as e:   # we paid the provider; the person got nothing: our fault, give it back
+        ref = new_ref()
+        log.error("paid step not saved job=%s ad=%s ref=%s", job, pid, ref, exc_info=e.__cause__)
+        raise_alert(AppError("paid_not_saved", ref=ref, service="Saving"))
+        given = await background.to_thread(credits.refund_unsaved, hold)
+        err = {"code": "refunded" if given else "refund_review", "params": {}, "ref": ref}
+        await background.to_thread(_safe_set, set_status, err, pid, job)
     except AppError as e:   # expected (missing key, no credit…): the code says it all; provider failures carry a ref
         if e.code in ALERTS and e.code not in ("provider_quota", "provider_auth"):   # those alert in provider_error()
             e.ref = e.ref or new_ref()
@@ -137,8 +170,7 @@ def script(pid):
         p = await background.to_thread(projects.load, pid)
         photos = await background.to_thread(_photos, pid)
         sc = await script_writer.write_script(p["brand"], p["info"], photos, pid)
-        await _paid()
-        await background.to_thread(save, sc)
+        await _deliver(save, sc)
 
     _start(pid, "script", st, work, lambda: credits.hold(pid, "script", credits.PRICE["script"]))
 
@@ -183,8 +215,7 @@ def voice(pid, i):
     async def work():
         voice_id = (await background.to_thread(projects.load, pid)).get("voice_id", "")
         out = await generators.convert_voice(pid, i, voice_id)
-        await _paid()
-        await background.to_thread(save, *out)
+        await _deliver(save, *out)
 
     secs = projects.load(pid)["script"]["lines"][i].get("rec_secs") or 0
     if secs > credits.MAX_LINE_SECS:
@@ -216,8 +247,7 @@ def take(pid):
     async def work():
         voice_id = (await background.to_thread(projects.load, pid)).get("voice_id", "")
         out = await generators.convert_take(pid, voice_id)
-        await _paid()
-        await background.to_thread(save, out)
+        await _deliver(save, out)
 
     _start(pid, "voice take", st, work, lambda: credits.hold(pid, "voice (one take)", credits.voice_price(secs)))
 
@@ -254,8 +284,7 @@ def actor(pid, description: str | None = None):
 
     async def work():
         out = await generators.make_actor(pid)
-        await _paid()
-        await background.to_thread(save, out)
+        await _deliver(save, out)
 
     _start(pid, "actor", st, work,
            lambda: credits.hold(pid, "actor image", credits.PRICE["image"] * config.ACTOR_IMAGE_OPTIONS))
@@ -289,7 +318,10 @@ def _name_later(kind: str, pid: str, item_id, rel: str) -> None:
             await (naming.name_actor if kind == "actor" else naming.name_place)(pid, item_id, picture)
         except Exception:  # noqa: BLE001
             log.warning("could not name %s %s", kind, item_id, exc_info=True)
-    background.start(work())
+    try:     # called once the picture is saved: never fails the step
+        background.start(work())
+    except Exception:  # noqa: BLE001
+        log.warning("could not start naming %s %s", kind, item_id, exc_info=True)
 
 
 # ---- the place
@@ -320,8 +352,7 @@ def place(pid: str, description: str | None = None) -> None:
 
     async def work():
         out = await generators.make_place(pid)
-        await _paid()
-        await background.to_thread(save, out)
+        await _deliver(save, out)
 
     _start(pid, "place", st, work,
            lambda: credits.hold(pid, "place image", credits.PRICE["image"] * config.PLACE_IMAGE_OPTIONS))
@@ -375,8 +406,7 @@ def actor_from_photo(pid: str, user_id: int, src_rel: str, improve: bool) -> Non
     async def work():
         base = await background.to_thread(generators.actor_photo, pid, projects.pdir(pid) / src_rel)  # upright and 9:16 first
         out = await generators.make_actor_from_photo(pid, base)
-        await _paid()
-        await background.to_thread(done, out)
+        await _deliver(done, out)
 
     _start(pid, "actor", st, work, lambda: credits.hold(pid, "actor image", config.CREDITS_PER_SCENE_IMAGE))
 
@@ -442,8 +472,7 @@ def scene_image(pid, j, then=None):
 
     async def work():
         out = await generators.make_scene_image(pid, j)
-        await _paid()
-        await background.to_thread(save, out)
+        await _deliver(save, out)
 
     _start(pid, f"scene image={j + 1}", st, work,
            (lambda: credits.hold(pid, f"scene {j + 1} image", price)) if price else None)
@@ -459,12 +488,14 @@ def scene_clip(pid, j, and_next_clip: bool = False):
     def save(rel):
         with projects.edit(pid) as p:
             p["script"]["scenes"][j].update(clip=rel, st_clip="done", err="")
-        _after_clip(pid, j, and_next_clip)
+        try:
+            _after_clip(pid, j, and_next_clip)   # the clip is saved: a failure here must not undo (or refund) it
+        except Exception:  # noqa: BLE001
+            log.exception("follow-up after scene clip failed ad=%s", pid)
 
     async def work():
         out = await generators.make_scene_clip(pid, j)
-        await _paid()
-        await background.to_thread(save, out)
+        await _deliver(save, out)
 
     q = projects.load(pid)
     price = credits.clip_price(q["script"], j, credits.quality_of(q))

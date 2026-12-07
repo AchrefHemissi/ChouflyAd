@@ -212,6 +212,9 @@ BANK_FEE_PCT = float(os.getenv("BANK_FEE_PCT", "3"))
 USD_TO_TND_PAID = USD_TO_TND * (1 + BANK_FEE_PCT / 100)
 # Credits given to every new account (the free trial). Ads made with them carry a watermark.
 TRIAL_CREDITS = int(os.getenv("TRIAL_CREDITS", "160"))
+# A paid step whose result we could not save is given back at once, this many times a day per account;
+# past that it waits for an admin on /admin.
+AUTO_REFUNDS_PER_DAY = int(os.getenv("AUTO_REFUNDS_PER_DAY", "3"))
 # Who can open the cost page (/admin): comma-separated emails.
 ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
 
