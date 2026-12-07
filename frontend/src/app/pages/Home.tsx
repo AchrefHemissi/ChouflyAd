@@ -12,6 +12,7 @@ import { deleteAd, newAd } from "../shared/ads";
 import { day } from "../shared/format";
 import { openViewer } from "../shared/Viewer";
 import { useMainClass } from "../slots";
+import { SkelTiles } from "../shared/Skeleton";
 
 const Speaker = ({ on }: { on: boolean }) => (
   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -42,9 +43,9 @@ export function Home() {
         <div className="hero-actions"><button className="pill dark" id="newAd" onClick={quiet(newAd)}>+ {t("new_ad")}</button></div>
       </section>
       <section className="ads"><h2>{t("your_ads")}</h2>
-        <div className={list ? "reel-grid" : "ad-grid"} id="adGrid">
-          {list && (list.length ? list.map((a) => <Reel key={a.id} a={a} onDelete={() => remove(a)} />) : <div className="empty">{t("no_ads")}</div>)}
-        </div>
+        {list ? <div className="reel-grid" id="adGrid">
+          {list.length ? list.map((a) => <Reel key={a.id} a={a} onDelete={() => remove(a)} />) : <div className="empty">{t("no_ads")}</div>}
+        </div> : <SkelTiles id="adGrid" />}
       </section>
     </>
   );

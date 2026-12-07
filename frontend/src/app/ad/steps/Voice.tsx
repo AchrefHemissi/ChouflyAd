@@ -12,11 +12,13 @@ import { ensureVoiceConsent, openSheet } from "../dialogs";
 import { voicePrice, type Line, type Project } from "../model";
 import { REC, paid, refresh, setP, studioCur, useAd } from "../store";
 import { ActBtn, AdBar, Badge, ICON_MIC, ICON_REDO, ICON_UPLOAD, hasBadge, useView } from "../ui";
+import { AudioPlayer } from "../../shared/AudioPlayer";
+import { SkelLines } from "../../shared/Skeleton";
 
 type VoiceT = { voice_id: string; name: string; about?: string; preview?: string };
 type Key = number | "take";
 let VOICES: VoiceT[] | null = null;            // window.VOICES in the old app
-const loadVoices = async () => VOICES || (VOICES = await api<VoiceT[]>("/api/voices"));
+const loadVoices = async () => VOICES || (VOICES = await api<VoiceT[]>("/api/voices", {}, true));
 
 export function Voice() {
   const { P, studio } = useView();
@@ -72,9 +74,11 @@ function Prompt({ l, i, lean = false, tipsBtn }: { l: Line; i: number; lean?: bo
         <RecLabel k={i} again={!!l.recording} />{tipsBtn}
         {i > 0 && (L[i - 1].converted || L[i - 1].recording) ? <PrevEnd P={P} i={i - 1} /> : null}
         <span className="spacer" />
-        {l.recording ? <div className="take"><small>{t("your_rec")}</small><audio controls preload="none" src={file(l.recording)} /></div> : null}
-        {l.converted ? <div className="take"><small>{t("ai_voice")} <span className="dim">{l.duration.toFixed(1)} s</span></small><audio controls preload="none" src={file(l.converted)} /></div> : null}
       </div>
+      {l.recording || l.converted ? <AudioPlayer key={i} sources={[
+        ...(l.recording ? [{ label: t("your_rec"), url: file(l.recording) }] : []),
+        ...(l.converted ? [{ label: `${t("ai_voice")} · ${l.duration.toFixed(1)} s`, url: file(l.converted) }] : []),
+      ]} /> : null}
       <div className="p-links"><UploadAudio k={i} />
         {l.recording && l.st !== "running" && l.converted ? <ActBtn k={`[data-conv="${i}"]`} className="icon-btn tool" data-conv={i} title={t("convert_again")} aria-label={t("convert_again")}
           onClick={paid(`[data-conv="${i}"]`, () => post(`/api/projects/${P.id}/lines/${i}/convert`))}>{ICON_REDO}</ActBtn> : null}</div>
@@ -104,8 +108,8 @@ function TakeCard() {
         <RecBtn k="take" label={t("record")} />
         <RecLabel k="take" again={!!P.take} />
         <span className="spacer" />
-        {P.take ? <div className="take"><small>{t("your_rec")}</small><audio controls preload="none" src={file(P.take)} /></div> : null}
       </div>
+      {P.take ? <AudioPlayer sources={[{ label: t("your_rec"), url: file(P.take) }]} /> : null}
       {P.take_new && st !== "running" ? <div className="confirm-row"><span>{t("listen_first")}</span>
         <ActBtn k="#convTake" className="pill dark sm" id="convTake" onClick={paid("#convTake", () => post(`/api/projects/${P.id}/take/convert`))}>{t("convert_keep", { n: cr(voicePrice(P.take_secs)) })}</ActBtn></div> : null}
       <div className="p-links"><UploadAudio k="take" /></div>
@@ -195,12 +199,14 @@ function Chooser() {
 function VoiceGrid() {
   const { P } = useView();
   const [voices, setVoices] = useState<VoiceT[] | null>(VOICES);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const [playing, setPlaying] = useState<string | null>(null);
   useEffect(() => {
     let on = true;
     (async () => {
       let v: VoiceT[];
-      try { v = await loadVoices(); } catch (_) { return; }
+      try { v = await loadVoices(); } catch (_) { if (on) setFailed(true); return; }
       // a saved voice that no longer exists (e.g. the test-mode voice after switching to real mode): take the first
       const cur = useAd.getState().P;
       if (cur && v[0] && !v.some((x) => x.voice_id === cur.voice_id)) {
@@ -209,8 +215,11 @@ function VoiceGrid() {
       if (on) setVoices(v);
     })();
     return () => { on = false; };
-  }, []);
-  if (!voices) return <div className="voice-grid" id="voiceGrid" role="radiogroup" aria-labelledby="vcTitle"><span className="muted">{t("loading")}</span></div>;
+  }, [tries]);
+  // the list can't be had (the reason stays on our side): say so and offer to try again, instead of loading forever
+  if (!voices && failed) return <div className="voice-grid" id="voiceGrid"><div className="err">{t("vc_unavailable")}</div>
+    <button type="button" className="pill sm" onClick={() => { setFailed(false); setTries((n) => n + 1); }}>{t("retry")}</button></div>;
+  if (!voices) return <div className="voice-grid" id="voiceGrid" role="radiogroup" aria-labelledby="vcTitle"><SkelLines n={3} /></div>;
   const cur = P.voice_id;
   const listen = (v: VoiceT) => {
     const was = playing === v.preview;

@@ -53,14 +53,24 @@ function Ad() {
   const first = useRef(true);
   useLayoutEffect(() => { if (first.current) { first.current = false; return; } useAd.setState({ finalCta: false }); render(); }, [lang]);
 
-  // The ad's top line (name, steps, actions): when it does not fit, the other steps show their number only
-  // (their name on hover), the current one keeps its name.
+  // The ad's top line (name, steps, actions): when all the step names don't fit, the steps show their number
+  // only (their name on hover) and the current one its name, in the room of the widest name. Decided from the
+  // bar's width and a fixed room for each side, never from the step on screen: the steps don't move.
   useLayoutEffect(() => {
     const fit = () => {
-      const bar = document.getElementById("barMid");
-      if (!bar || !document.getElementById("steps")) return;
+      const bar = document.getElementById("barMid"), steps = document.getElementById("steps");
+      if (!bar || !steps) return;
       bar.classList.remove("tight");
-      const over = bar.scrollWidth > bar.clientWidth + 1 || [...bar.children].some((c) => c.scrollWidth > c.clientWidth + 1);
+      bar.classList.add("measuring");
+      const widest = Math.max(0, ...[...steps.querySelectorAll<HTMLElement>(".st .l")].map((l) => l.getBoundingClientRect().width));
+      const full = steps.scrollWidth;
+      bar.classList.remove("measuring");
+      steps.style.setProperty("--l-w", `${Math.ceil(widest)}px`);
+      const css = getComputedStyle(bar);
+      // the full names only when they still fit in the middle of the bar
+      const side = Math.max(parseFloat(css.getPropertyValue("--title-w") || "0"), parseFloat(css.getPropertyValue("--right-w") || "0"));
+      const room = bar.clientWidth - 2 * side - 2 * (parseFloat(css.columnGap) || 0);
+      const over = innerWidth > 900 && full > room;
       if (over) bar.classList.add("tight");
       if (useMain.getState().tight !== over) useMain.setState({ tight: over });
     };

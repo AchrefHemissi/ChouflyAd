@@ -640,9 +640,12 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 /* ---------------------------------------------------------------- reels and picture tiles: three per row
    Every picture and video sits on a tile with its own edge (a line and a soft shadow) so it stands apart
    from the page in every mode. */
-.reel-grid,.cast-grid.big,.cast-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
-@media (max-width:980px){.reel-grid,.cast-grid.big,.cast-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
-@media (max-width:560px){.reel-grid,.cast-grid.big,.cast-grid{grid-template-columns:1fr}}
+.cast-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+@media (max-width:980px){.cast-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+@media (max-width:560px){.cast-grid{grid-template-columns:1fr}}
+/* the lists (ads, actors, places): as many tiles per row as fit, about five on a laptop, two on a phone */
+.reel-grid,.cast-grid.big{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px}
+@media (max-width:560px){.reel-grid,.cast-grid.big{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 .cast.bare .cast-pic{border-radius:18px;box-shadow:0 0 0 1px var(--line-strong),0 10px 28px rgba(18,20,16,.12)}
 .cast.bare.sel .cast-pic{box-shadow:0 0 0 2px var(--acc-line),0 10px 28px rgba(18,20,16,.14)}
 .cast.bare.new{border-radius:18px}
@@ -658,9 +661,9 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .reel-none{color:#A9ADB0;font-size:14px}
 /* the name sits on a dark fade at the bottom, always readable over any picture */
 .reel::after{content:"";position:absolute;inset:auto 0 0 0;height:42%;background:linear-gradient(to top,rgba(8,9,7,.86),rgba(8,9,7,.5) 45%,rgba(8,9,7,0));pointer-events:none}
-.reel-foot{position:absolute;inset:auto 0 0 0;z-index:2;padding:16px 18px 18px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
-.reel-foot h3{font-size:18px;font-weight:500;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.01em}
-.reel-foot p{font-size:13.5px;color:rgba(255,255,255,.82)}
+.reel-foot{position:absolute;inset:auto 0 0 0;z-index:2;padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px;pointer-events:none}
+.reel-foot h3{font-size:15px;font-weight:500;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.01em}
+.reel-foot p{font-size:12.5px;color:rgba(255,255,255,.82)}
 .reel-steps{display:flex;gap:4px;margin-top:6px}
 .reel-steps i{flex:1;max-width:26px;height:4px;border-radius:2px;background:rgba(255,255,255,.3)}
 .reel-steps i.on{background:#fff}
@@ -1105,3 +1108,65 @@ body.pro header.bar:has(#barMid.with-ad){max-width:none;padding-inline:24px}
 .choices.quality .choice span{font-size:13px}
 .choice.locked{opacity:.55;cursor:not-allowed}
 .q-lock{margin-inline-start:8px;font-size:11.5px;font-weight:500;padding:2px 8px;border-radius:999px;border:1px solid var(--line-strong);color:var(--muted);vertical-align:2px}
+
+/* ---------------------------------------------------------------- the steps of an ad: quiet, centred, and they never move
+   Both sides get a fixed room (--title-w for the name, --right-w for the widest actions of any step), never the
+   width of what the step on screen shows. In the short form, the current step's name gets the room of the
+   widest name (--l-w, set by AdPage). */
+#barMid.with-ad{--title-w:200px;--right-w:460px}
+@media (min-width:901px){
+  #barMid.with-ad{grid-template-columns:minmax(var(--title-w),1fr) auto minmax(var(--right-w),1fr)}
+  #barMid.with-ad > .ad-title{width:var(--title-w)}
+}
+#barMid .ad-title .ad-name{text-overflow:ellipsis}
+#barMid .steps .st{gap:6px;padding:5px 11px 5px 7px;border:0;border-radius:999px;background:none;box-shadow:none;color:var(--muted);font-size:13.5px;font-weight:500}
+[dir=rtl] #barMid .steps .st{padding:5px 7px 5px 11px}
+#barMid .steps .st .n{width:18px;height:18px;border:0;background:none;color:inherit;font-size:12.5px;font-weight:500}
+#barMid .steps .st.done{color:var(--ink-2)}
+#barMid .steps .st.done .n{background:none;color:var(--muted)}
+#barMid .steps .st.now{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc)}
+#barMid .steps .st.now .n{background:none;color:var(--acc)}
+#barMid .steps .st.ready{color:var(--acc)}
+#barMid .steps .st.ready .n{border:0;color:var(--acc)}
+#barMid .steps .st:hover:not(:disabled):not(.now){background:rgb(var(--ink-rgb) / .06)}
+#barMid.tight .steps .st,[dir=rtl] #barMid.tight .steps .st{padding-inline:7px}
+#barMid.tight .steps .st .l{display:none}
+#barMid.tight .steps .st.now .l{min-width:var(--l-w,0)}
+#barMid.tight .steps .st.now .l{display:inline-block}
+#barMid.tight .steps .st.now{padding-inline-end:11px}
+#barMid.measuring .steps .st .l{display:inline-block!important;min-width:0!important}
+@media (max-width:900px){#barMid .steps .st.now .l{display:inline-block;min-width:var(--l-w,0)}}
+
+/* ---------------------------------------------------------------- a voice to listen to (shared/AudioPlayer) */
+.aplayer{display:flex;flex-direction:column;gap:10px;background:var(--field);border-radius:12px;padding:12px 14px;margin-top:12px}
+.ap-label{font-size:12.5px;color:var(--muted)}
+.ap-tabs{display:inline-flex;align-self:flex-start;background:rgb(var(--ink-rgb) / .06);border-radius:999px;padding:3px;gap:2px}
+.ap-tabs button{border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;padding:5px 12px;border-radius:999px;cursor:pointer}
+.ap-tabs button.on{background:var(--paper);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.ap-row{display:flex;align-items:center;gap:12px}
+.ap-btn{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:var(--acc);color:var(--on-acc);display:grid;place-items:center;cursor:pointer}
+.ap-btn:hover{background:#5FCDBE}
+.ap-btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ap-wave{flex:1;min-width:0;display:flex;align-items:center;gap:1.5px;height:32px;overflow:hidden;cursor:pointer}
+.ap-wave i{display:block;flex:1;min-width:0;border-radius:2px;background:rgb(var(--ink-rgb) / .22);transition:background .1s}
+.ap-wave i.p{background:var(--acc)}
+.ap-wave.loading i{animation:pulse 1.2s infinite}
+.ap-time{flex:none;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* Script and Voice: the scene's picture with its words as the subtitle */
+.phone.told::after{content:"";position:absolute;inset:auto 0 0;height:45%;background:linear-gradient(to top,rgba(0,0,0,.62),rgba(0,0,0,0));pointer-events:none}
+.phone-say{position:absolute;z-index:1;bottom:26px;inset-inline:16px;text-align:center;color:#fff;font-size:17px;font-weight:600;line-height:1.35;text-shadow:0 1px 3px rgba(0,0,0,.7);
+  display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.phone-say.quiet{font-size:13.5px;font-weight:500;color:rgb(255 255 255 / .8)}
+.phone.told .phone-note{z-index:1}
+
+/* loading: the shape of what is coming (shared/Skeleton) */
+.sk{border-radius:10px;background:linear-gradient(100deg,rgb(var(--ink-rgb) / .05) 30%,rgb(var(--ink-rgb) / .1) 50%,rgb(var(--ink-rgb) / .05) 70%);background-size:220% 100%;animation:sk 1.4s ease-in-out infinite}
+@keyframes sk{from{background-position:120% 0}to{background-position:-100% 0}}
+html[data-motion=off] .sk{animation:none}
+.sk-card{display:flex;flex-direction:column;gap:9px}
+.sk-media{aspect-ratio:9/16;border-radius:16px}
+.sk-l1{height:13px;width:70%}
+.sk-l2{height:10px;width:45%}
+.sk-lines{display:flex;flex-direction:column;gap:10px;width:100%}
+.sk-line{height:44px}

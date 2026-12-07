@@ -18,6 +18,7 @@ import { LOCALE, PRICE, cr } from "../shared/format";
 import { GraceButton, grace } from "../shared/grace";
 import { closeViewer, openViewer, type ViewerItem } from "../shared/Viewer";
 import { useMainClass } from "../slots";
+import { SkelLines, SkelTiles } from "../shared/Skeleton";
 
 export type LibKind = "actors" | "places" | "brands";
 const LIB_ONE: Record<LibKind, string> = { actors: "actor", places: "place", brands: "brand" };
@@ -143,7 +144,7 @@ function LibList({ kind }: { kind: LibKind }) {
         <h1>{t("my_" + kind)}</h1><p>{t("libp_" + kind + "_sub")}</p>
         <div className="hero-actions"><button className="pill dark" id="libNew" onClick={() => { session.del("libReturn"); go(`${kind}/new`); }}>{t("libp_new_" + LIB_ONE[kind])}</button></div>
       </section>
-      <section className="ads"><h2>{t("libp_yours_" + kind)}</h2>{filterChips}{grid ?? <div className="ad-grid" id="libGrid" />}</section>
+      <section className="ads"><h2>{t("libp_yours_" + kind)}</h2>{filterChips}{grid ?? <SkelTiles id="libGrid" />}</section>
     </>
   );
 }
@@ -168,7 +169,7 @@ function LibPage({ kind, sub }: { kind: LibKind; sub: string }) {
   );
 }
 
-const Loading = () => <span className="muted">{t("loading")}</span>;
+const Loading = () => <SkelLines n={4} />;
 const badge = (s?: string) => s === "running" ? <span className="badge running">{t("working")}</span> :
   s === "error" ? <span className="badge error">{t("failed")}</span> : null;
 
