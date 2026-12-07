@@ -392,7 +392,8 @@ app/
   services/            business logic (no SQL, no HTTP)
     accounts.py          sign-up, log-in, consent, export zip, delete account
     projects.py          an ad's life cycle and progress rules (script, photos, recordings, costs, recovery)
-    jobs.py              runs the slow steps in background threads
+    jobs.py              runs the slow steps in the background (credits, statuses, "already running")
+    background.py        the job loop: jobs wait for the AI providers together (async), limits per provider
     scenario.py          the text AI plans the person's text into scenes (borders, type, label, direction)
     llm.py               the text AI, through OpenRouter (any model)
     script_writer.py     the free cutter, and the old 'AI writes the script' option
@@ -490,6 +491,8 @@ chouflyad.tn {
 ### Scaling later
 
 Today it's one app process: background jobs and login throttling live in memory. That's fine for a first group of users.
+The jobs are async: one process waits for many AI calls at once, up to each provider's limit (`JOB_LIMITS` in `.env`,
+see docs/decisions/005-async-jobs-before-redis.md).
 When you need more: move jobs to a queue (e.g. RQ + Redis) so several app processes can run, and media to object
 storage (S3 / Cloudflare R2). The database part is already ready for that (PostgreSQL, row locking on updates).
 
