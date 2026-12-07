@@ -5,7 +5,7 @@ import pytest
 
 from app.infrastructure import config
 from app.repositories import credits as repo
-from app.services import credits, jobs, projects
+from app.services import background, credits, jobs, projects
 from app.services.errors import AppError
 from tests.test_projects import SCRIPT, new_ad
 
@@ -45,7 +45,7 @@ def test_a_failed_step_gives_its_credits_back(client, user):
         raise AppError("provider_unavailable", service="fal.ai")
 
     h = credits.hold(pid, "actor image", 2)
-    jobs._run(pid, "actor", set_status, fail, h)
+    background.run(jobs._run(pid, "actor", set_status, fail, h))
     assert balance(client) == T
     assert repo.holds_for_ad(pid)[0]["status"] == "released"
 
@@ -53,7 +53,7 @@ def test_a_failed_step_gives_its_credits_back(client, user):
         raise KeyError("bug")
 
     h = credits.hold(pid, "actor image", 2)
-    jobs._run(pid, "actor", set_status, crash, h)
+    background.run(jobs._run(pid, "actor", set_status, crash, h))
     assert balance(client) == T
 
 

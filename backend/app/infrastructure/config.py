@@ -154,6 +154,16 @@ TIERS = {
 def tier(quality: str | None) -> dict:
     return TIERS.get(quality or QUALITY, TIERS[QUALITY])
 
+
+# --- Background jobs (services/background.py) ----------------------------------
+# The jobs wait for the providers on one loop; these say how many calls to each run at the same time, all ads
+# together. Keep them under what your account allows at each provider (fal and ElevenLabs cap simultaneous
+# requests by plan). ffmpeg uses the CPU: by default one per core. JSON in .env, e.g. JOB_LIMITS={"fal": 20}.
+LIMITS = {"fal": 10, "byteplus": 5, "elevenlabs": 3, "openrouter": 8, "ffmpeg": os.cpu_count() or 2,
+          **_json_env("JOB_LIMITS", {})}
+# Helper threads for the short blocking work of the jobs (database, files, Pillow).
+JOB_HELPER_THREADS = max(4, int(os.getenv("JOB_HELPER_THREADS", "16")))
+
 # --- Cost estimates (USD) used for the cost log ----------------------------
 # Check them against your real bills and adjust.
 # --- What each provider charges us (see services/costs.py) -------------------------------------

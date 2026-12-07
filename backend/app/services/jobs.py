@@ -1,30 +1,23 @@
-"""Background jobs: each generation runs in a thread and writes its status into the ad's state.
+"""Background jobs: each generation runs on the job loop and writes its status into the ad's state.
+
+A job is a task on the job loop (services/background.py): it keeps the context of the request that started it,
+so its log lines carry the same request id and user. A job's `work` is either async (it waits for the providers
+with `await`) or a plain function, which then runs on a helper thread.
 
 A failed job stores only a code for the UI ({"code", "params", "ref"}); what went wrong in
 detail goes to the log, under the same ref.
 """
-import contextvars
+import inspect
 import logging
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
 
 from ..infrastructure import config
-from . import actors, assemble, brands, credits, generators, naming, places, projects, prompts, scenario, script_writer
+from . import (actors, assemble, background, brands, credits, generators, naming, places, projects, prompts, scenario,
+               script_writer)
 from .errors import ALERTS, AppError, new_ref, raise_alert, status
 
 log = logging.getLogger("choufly.jobs")
-
-
-class _Pool(ThreadPoolExecutor):
-    """Runs each job with the context of the request that started it, so its log lines
-    carry the same request id and user."""
-
-    def submit(self, fn, /, *args, **kwargs):
-        return super().submit(contextvars.copy_context().run, fn, *args, **kwargs)
-
-
-pool = _Pool(max_workers=4)
 
 
 # What is generating right now, per ad: a second click on the same thing is refused (and never paid)
@@ -58,7 +51,7 @@ def _start(pid, job, set_status, work, hold=None):
     try:
         held = hold() if hold else None
         set_status("running", "")      # at once, so the next page refresh already shows it running
-        pool.submit(_run, pid, job, set_status, work, held)
+        background.start(_run(pid, job, set_status, work, held))
     except Exception:
         credits.release(held)
         with _lock:
@@ -66,35 +59,43 @@ def _start(pid, job, set_status, work, hold=None):
         raise
 
 
-def _run(pid, job, set_status, work, hold=None):
+async def _run(pid, job, set_status, work, hold=None):
     """A failed step gives its credits back; a successful one keeps them."""
     t0 = time.monotonic()
     log.info("job started job=%s ad=%s", job, pid)
     try:
-        _work(pid, job, set_status, work, hold, t0)
+        await _work(pid, job, set_status, work, hold, t0)
     finally:
         with _lock:
             _running.discard((pid, job))
 
 
-def _work(pid, job, set_status, work, hold, t0):
+async def _do(work) -> None:
+    """Awaits an async `work`; runs a plain one on a helper thread."""
+    if inspect.iscoroutinefunction(work):
+        await work()
+    else:
+        await background.to_thread(work)
+
+
+async def _work(pid, job, set_status, work, hold, t0):
     try:
-        work()
+        await _do(work)
     except AppError as e:   # expected (missing key, no credit…): the code says it all; provider failures carry a ref
         if e.code in ALERTS and e.code not in ("provider_quota", "provider_auth"):   # those alert in provider_error()
             e.ref = e.ref or new_ref()
             raise_alert(e)
         log.log(logging.ERROR if e.code in ALERTS else logging.WARNING,
                 "job failed job=%s ad=%s code=%s params=%s ref=%s ms=%d", job, pid, e.code, e.params, e.ref, (time.monotonic() - t0) * 1000)
-        credits.release(hold)
-        _safe_set(set_status, e.as_status(), pid, job)
+        await background.to_thread(credits.release, hold)
+        await background.to_thread(_safe_set, set_status, e.as_status(), pid, job)
     except Exception:  # noqa: BLE001  (a bug: keep the traceback, tell the person only that it failed)
         ref = new_ref()
         log.exception("job crashed job=%s ad=%s ref=%s", job, pid, ref)
-        credits.release(hold)
-        _safe_set(set_status, {"code": "unexpected", "params": {}, "ref": ref}, pid, job)
+        await background.to_thread(credits.release, hold)
+        await background.to_thread(_safe_set, set_status, {"code": "unexpected", "params": {}, "ref": ref}, pid, job)
     else:
-        credits.capture(hold)
+        await background.to_thread(credits.capture, hold)
         log.info("job done job=%s ad=%s ms=%d", job, pid, (time.monotonic() - t0) * 1000)
 
 
@@ -256,7 +257,7 @@ def _name_later(kind: str, pid: str, item_id, rel: str) -> None:
             (naming.name_actor if kind == "actor" else naming.name_place)(pid, item_id, picture)
         except Exception:  # noqa: BLE001
             log.warning("could not name %s %s", kind, item_id, exc_info=True)
-    pool.submit(work)
+    background.start(background.to_thread(work))
 
 
 # ---- the place

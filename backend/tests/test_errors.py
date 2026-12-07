@@ -3,7 +3,7 @@ import logging
 
 import requests
 
-from app.services import errors, jobs, projects
+from app.services import background, errors, jobs, projects
 from app.services.errors import AppError, provider_error
 from tests.test_projects import new_ad
 
@@ -82,7 +82,7 @@ def test_a_failed_job_stores_a_code_not_a_message(client, user, caplog):
     def quota():
         raise provider_error("fal", text="User is locked. Reason: Exhausted balance")
 
-    jobs._run(pid, "actor", set_actor, quota)
+    background.run(jobs._run(pid, "actor", set_actor, quota))
     err = projects.load(pid)["actor"]["err"]
     assert err["code"] == "provider_quota" and err["params"] == {"service": "fal.ai"} and len(err["ref"]) == 8
     shown = client.get(f"/api/projects/{pid}").json()["actor"]["err"]
@@ -92,7 +92,7 @@ def test_a_failed_job_stores_a_code_not_a_message(client, user, caplog):
         raise KeyError("scenes")
 
     with caplog.at_level(logging.ERROR, logger="choufly.jobs"):
-        jobs._run(pid, "actor", set_actor, crash)
+        background.run(jobs._run(pid, "actor", set_actor, crash))
     err = projects.load(pid)["actor"]["err"]
     assert err["code"] == "unexpected" and err["ref"]
     assert any(err["ref"] in r.getMessage() and r.exc_info for r in caplog.records)

@@ -21,7 +21,6 @@ def test_a_second_identical_job_is_refused_and_not_charged(client, user, monkeyp
     price = credits.PRICE["image"] * config.ACTOR_IMAGE_OPTIONS        # the faces to choose from
     assert credits.status(user["id"])["held"] == price                  # set aside once, not twice
     gate.set()
-    jobs.pool.submit(lambda: None).result()
     for _ in range(50):
         if not jobs.is_running(ad["id"], "actor"):
             break
