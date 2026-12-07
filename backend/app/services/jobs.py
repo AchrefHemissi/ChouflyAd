@@ -213,8 +213,7 @@ def actor(pid, description: str | None = None):
         with projects.edit(pid) as q:
             q["actor"]["st"], q["actor"]["err"] = s, e
 
-    def work():
-        rels = generators.make_actor(pid)
+    def save(rels):
         try:     # the first face goes into the library; picking another one replaces it there
             kept = actors.keep(pid, rels[0], p["owner_id"], prompt)["id"]
         except Exception:  # noqa: BLE001  (the ad has its actor; the library copy is a bonus)
@@ -224,6 +223,9 @@ def actor(pid, description: str | None = None):
             q["actor"].update(image=rels[0], st="done", err="", from_actor=kept, made=kept,
                               options=rels if len(rels) > 1 else [])
         _name_later("actor", pid, kept, rels[0])
+
+    async def work():
+        await background.to_thread(save, await generators.make_actor(pid))
 
     _start(pid, "actor", st, work,
            lambda: credits.hold(pid, "actor image", credits.PRICE["image"] * config.ACTOR_IMAGE_OPTIONS))
@@ -272,8 +274,7 @@ def place(pid: str, description: str | None = None) -> None:
         with projects.edit(pid) as q:
             q["place"]["st"], q["place"]["err"] = s, e
 
-    def work():
-        rels = generators.make_place(pid)
+    def save(rels):
         q0 = projects.load(pid)
         desc = prompts.place_text(q0.get("script") or {}, q0["place"].get("description", ""))
         try:     # the first one goes into the library; picking another one replaces it there
@@ -285,6 +286,9 @@ def place(pid: str, description: str | None = None) -> None:
             q["place"].update(image=rels[0], options=rels if len(rels) > 1 else [], st="done", err="",
                               made=kept, from_place=kept)
         _name_later("place", pid, kept, rels[0])
+
+    async def work():
+        await background.to_thread(save, await generators.make_place(pid))
 
     _start(pid, "place", st, work,
            lambda: credits.hold(pid, "place image", credits.PRICE["image"] * config.PLACE_IMAGE_OPTIONS))
@@ -335,9 +339,9 @@ def actor_from_photo(pid: str, user_id: int, src_rel: str, improve: bool) -> Non
         with projects.edit(pid) as q:
             q["actor"]["st"], q["actor"]["err"] = s, e
 
-    def work():
-        base = generators.actor_photo(pid, projects.pdir(pid) / src_rel)     # upright and 9:16 first
-        done(generators.make_actor_from_photo(pid, base))
+    async def work():
+        base = await background.to_thread(generators.actor_photo, pid, projects.pdir(pid) / src_rel)  # upright and 9:16 first
+        await background.to_thread(done, await generators.make_actor_from_photo(pid, base))
 
     _start(pid, "actor", st, work, lambda: credits.hold(pid, "actor image", config.CREDITS_PER_SCENE_IMAGE))
 
@@ -389,8 +393,7 @@ def scene_image(pid, j, then=None):
         with projects.edit(pid) as p:
             p["script"]["scenes"][j]["st_image"], p["script"]["scenes"][j]["err"] = s, e
 
-    def work():
-        rels = generators.make_scene_image(pid, j)
+    def save(rels):
         with projects.edit(pid) as p:
             scenes = p["script"]["scenes"]
             scenes[j].update(image=rels[0], options=rels if len(rels) > 1 else [], st_image="done", err="",
@@ -401,6 +404,9 @@ def scene_image(pid, j, then=None):
                 then()          # e.g. start the other scenes: its failure must not undo this image
             except Exception:  # noqa: BLE001
                 log.exception("follow-up after scene image failed ad=%s", pid)
+
+    async def work():
+        await background.to_thread(save, await generators.make_scene_image(pid, j))
 
     _start(pid, f"scene image={j + 1}", st, work,
            (lambda: credits.hold(pid, f"scene {j + 1} image", price)) if price else None)
@@ -413,11 +419,13 @@ def scene_clip(pid, j, and_next_clip: bool = False):
         with projects.edit(pid) as p:
             p["script"]["scenes"][j]["st_clip"], p["script"]["scenes"][j]["err"] = s, e
 
-    def work():
-        rel = generators.make_scene_clip(pid, j)
+    def save(rel):
         with projects.edit(pid) as p:
             p["script"]["scenes"][j].update(clip=rel, st_clip="done", err="")
         _after_clip(pid, j, and_next_clip)
+
+    async def work():
+        await background.to_thread(save, await generators.make_scene_clip(pid, j))
 
     q = projects.load(pid)
     price = credits.clip_price(q["script"], j, credits.quality_of(q))

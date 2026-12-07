@@ -4,16 +4,16 @@ Takes the picture and the voice of one talking scene of an ad already made, send
 at the same time, keeps every clip, and builds one video that shows them side by side with their names
 and prices. What fal bills is recorded on the ad like any other step (with fal's request id).
 """
+import asyncio
 import logging
 import math
 import shutil
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 from ..infrastructure import config
-from . import costs, credits, generators, media, projects, prompts
+from . import background, costs, credits, generators, media, projects, prompts
 from .errors import AppError
 
 log = logging.getLogger("choufly.compare")
@@ -120,19 +120,20 @@ def run(pid: str, n: int | None = None, names: list[str] | None = None) -> dict:
     audio_rel = "compare/voice.mp3"
     secs = test_audio(p, j, d / audio_rel)
     acting = prompts.acting(scene, "first")
-    image_url = generators._fal_url(pid, scene["image"])
-    audio_url = generators._fal_url(pid, audio_rel)
 
-    def one(name: str):
+    async def one(name: str, image_url: str, audio_url: str):
         model, extra, _ = MODELS[name]
         slot = "compare_" + "".join(c for c in name if c.isalnum())[:40]
         try:
-            res, rid = generators._fal(model, {"image_url": image_url, "audio_url": audio_url, **extra(scene, acting, secs)},
-                                       pid, slot)
+            res, rid = await generators._fal(model, {"image_url": image_url, "audio_url": audio_url,
+                                                     **extra(scene, acting, secs)}, pid, slot)
             out = folder / f"{slot[8:]}.mp4"
-            generators._download(generators._video_url(res), out)
-            costs.fal_call(pid, f"compare {name}", model, rid, seconds=media.duration(out) or secs)
-            generators._collected(pid, slot)
+            await generators._download(generators._video_url(res), out)
+
+            def bill():
+                costs.fal_call(pid, f"compare {name}", model, rid, seconds=media.duration(out) or secs)
+                generators._collected(pid, slot)
+            await background.to_thread(bill)
             return name, out, None
         except AppError as e:
             log.warning("compare failed model=%s code=%s params=%s", name, e.code, e.params)
@@ -141,8 +142,12 @@ def run(pid: str, n: int | None = None, names: list[str] | None = None) -> dict:
             log.exception("compare crashed model=%s", name)
             return name, None, str(e)[:200]
 
-    with ThreadPoolExecutor(max_workers=len(names)) as pool:
-        results = list(pool.map(one, names))
+    async def every_model():
+        image_url = await generators._fal_url(pid, scene["image"])
+        audio_url = await generators._fal_url(pid, audio_rel)
+        return list(await asyncio.gather(*(one(name, image_url, audio_url) for name in names)))   # all at once
+
+    results = background.run(every_model())
     prices = dict(estimate(secs, names))
     done = [(name, f) for name, f, _ in results if f]
     video = side_by_side(done, d / audio_rel, folder / "side_by_side.mp4", prices, secs) if done else None

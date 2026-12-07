@@ -2,7 +2,8 @@
 import pytest
 
 from app.infrastructure import config
-from app.services import costs, generators, projects
+from app.services import background, costs, generators, projects
+from tests.aio import aio
 from tests.test_projects import SCRIPT, new_ad
 
 
@@ -107,9 +108,9 @@ def test_a_real_fal_step_records_fals_request_id(client, user, live, monkeypatch
     ad = new_ad(client)
     client.put(f"/api/projects/{ad['id']}/script", json=SCRIPT)
     monkeypatch.setattr(costs, "fal_price", lambda e: (0.039, "image", "fal-api"))
-    monkeypatch.setattr(generators, "_fal", lambda model, args, pid="", slot="": ({"images": [{"url": "https://x/a.jpg"}]}, "fal-req-42"))
-    monkeypatch.setattr(generators, "_download", lambda url, dst, tries=3: dst.write_bytes(b"jpg") or dst)
-    generators.make_actor(ad["id"])
+    monkeypatch.setattr(generators, "_fal", aio(lambda model, args, pid="", slot="": ({"images": [{"url": "https://x/a.jpg"}]}, "fal-req-42")))
+    monkeypatch.setattr(generators, "_download", aio(lambda url, dst, tries=3: dst.write_bytes(b"jpg") or dst))
+    background.run(generators.make_actor(ad["id"]))
     rows = costs.repo.for_ad(ad["id"])
     assert rows[-1]["request_id"] == "fal-req-42" and rows[-1]["step"] == "actor image" and rows[-1]["user_id"] == user["id"]
 
@@ -118,14 +119,14 @@ def test_the_charge_is_kept_even_if_the_download_fails(client, user, live, monke
     ad = new_ad(client)
     client.put(f"/api/projects/{ad['id']}/script", json=SCRIPT)
     monkeypatch.setattr(costs, "fal_price", lambda e: (0.039, "image", "fal-api"))
-    monkeypatch.setattr(generators, "_fal", lambda model, args, pid="", slot="": ({"images": [{"url": "https://x/a.jpg"}]}, "fal-req-7"))
+    monkeypatch.setattr(generators, "_fal", aio(lambda model, args, pid="", slot="": ({"images": [{"url": "https://x/a.jpg"}]}, "fal-req-7")))
 
     def broken(url, dst, tries=3):
         raise ConnectionError("download cut")
 
-    monkeypatch.setattr(generators, "_download", broken)
+    monkeypatch.setattr(generators, "_download", aio(broken))
     with pytest.raises(ConnectionError):
-        generators.make_actor(ad["id"])
+        background.run(generators.make_actor(ad["id"]))
     assert costs.repo.for_ad(ad["id"])[-1]["request_id"] == "fal-req-7"
 
 

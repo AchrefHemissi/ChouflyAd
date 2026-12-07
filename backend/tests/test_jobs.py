@@ -2,7 +2,7 @@ from app.infrastructure import config
 """Clicking twice never starts (or charges) the same work twice."""
 import threading
 
-from app.services import credits, jobs, projects
+from app.services import background, credits, jobs, projects
 from app.services.errors import AppError
 
 
@@ -12,7 +12,10 @@ def test_a_second_identical_job_is_refused_and_not_charged(client, user, monkeyp
     client.put(f"/api/projects/{ad['id']}/script", json={"actor_prompt": "", "lines": [{"text": "Asma3 hedhy"}],
                                                        "scenes": [{"type": "talking", "line": 0}]})
     gate = threading.Event()
-    monkeypatch.setattr(jobs.generators, "make_actor", lambda pid: gate.wait(5) and "images/actor_0.jpg")
+    async def make_actor(pid):
+        await background.to_thread(gate.wait, 5)
+        return "images/actor_0.jpg"
+    monkeypatch.setattr(jobs.generators, "make_actor", make_actor)
     before = credits.status(user["id"])["balance"]
     assert client.post(f"/api/projects/{ad['id']}/actor", json={"description": "A new face"}).status_code == 202
     assert projects.load(ad["id"])["actor"]["st"] == "running"          # shown at once, before the thread starts

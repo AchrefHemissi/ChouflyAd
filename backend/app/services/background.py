@@ -19,6 +19,8 @@ import os
 import threading
 from typing import Any, Awaitable, Callable, TypeVar
 
+import httpx
+
 from ..infrastructure import config
 
 T = TypeVar("T")
@@ -30,7 +32,7 @@ _start_lock = threading.Lock()
 
 def _the_loop() -> asyncio.AbstractEventLoop:
     """The job loop, started the first time it is needed (by the first job, or a test)."""
-    global _loop, _thread
+    global _loop, _thread, _http
     with _start_lock:
         if _loop is None or _loop.is_closed() or not (_thread and _thread.is_alive()):
             lp = asyncio.new_event_loop()
@@ -39,7 +41,8 @@ def _the_loop() -> asyncio.AbstractEventLoop:
             t = threading.Thread(target=lp.run_forever, name="job-loop", daemon=True)
             t.start()
             _loop, _thread = lp, t
-            _limits.clear()            # semaphores belong to one loop
+            _limits.clear()            # semaphores and the HTTP client belong to one loop
+            _http = None
     return _loop
 
 
@@ -97,3 +100,15 @@ def limit(name: str) -> asyncio.Semaphore:
     if sem is None:
         sem = _limits[name] = asyncio.Semaphore(config.LIMITS.get(name) or os.cpu_count() or 2)
     return sem
+
+
+# ---- one HTTP client for every call from the jobs: its connections are reused (no new TLS handshake per call)
+_http: httpx.AsyncClient | None = None
+
+
+def http() -> httpx.AsyncClient:
+    """The job loop's HTTP client. Redirects are followed, as `requests` did."""
+    global _http
+    if _http is None:
+        _http = httpx.AsyncClient(follow_redirects=True, timeout=60)
+    return _http

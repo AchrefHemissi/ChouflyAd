@@ -21,20 +21,23 @@ from ...infrastructure import config
 
 
 class Provider:
-    """What every provider offers. Status is "running", "done" or "failed"."""
+    """What every provider offers. Status is "running", "done" or "failed".
+
+    submit, status and result are async: they run on the job loop (services/background.py), which waits for
+    many tasks at once. How many run at once at a provider is `background.limit(name)`."""
     name = ""
     label = ""                        # how the service is named in logs and alerts
 
     def available(self) -> bool:      # keys present (an unavailable provider is skipped)
         return False
 
-    def submit(self, model: str, args: dict) -> str:
+    async def submit(self, model: str, args: dict) -> str:
         raise NotImplementedError
 
-    def status(self, model: str, task: str) -> str:
+    async def status(self, model: str, task: str) -> str:
         raise NotImplementedError
 
-    def result(self, model: str, task: str) -> dict:
+    async def result(self, model: str, task: str) -> dict:
         raise NotImplementedError
 
     def price(self, model: str) -> tuple[float, str] | None:

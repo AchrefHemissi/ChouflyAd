@@ -3,17 +3,24 @@
 A fal result we are billed for is never thrown away: each request's id is saved in the ad as soon as
 it is sent, so if we stop waiting (too slow), the download fails or the server restarts, the next
 click on the same thing fetches that result instead of paying for a new one.
+
+The fal.ai steps (pictures, clips) are async: they run on the job loop and wait for the providers with `await`
+(services/background.py). Reading and saving the ad, and other blocking work, goes to a helper thread
+(`await _t(...)`). Never call a provider inside `with projects.edit(...)`: that would hold the ad's lock while
+waiting.
 """
+import asyncio
 import hashlib
 import json
 import shutil
 import time
 from pathlib import Path
 
+import httpx
 import requests
 
 from ..infrastructure import config
-from . import costs, credits, media, projects, prompts
+from . import background, costs, credits, media, projects, prompts
 import logging
 
 from .errors import AppError, new_ref, provider_error
@@ -22,46 +29,54 @@ log = logging.getLogger("choufly.generators")
 
 TIMEOUT = 600
 KEEP_PENDING = 20 * 3600       # fal keeps results for a day; older ids are not worth asking about
+POLL = 2                       # seconds between two "is it done?" questions to a provider
+
+_t = background.to_thread      # blocking work (the ad's state, files, ffmpeg) on a helper thread
 
 
 # ---------------------------------------------------------------- helpers
-def _download(url: str, dst: Path, tries: int = 3) -> Path:
+async def _download(url: str, dst: Path, tries: int = 3) -> Path:
     """Fetches a result file from fal.ai's storage, trying again on a network hiccup:
     the result is already paid for, so it is worth a few seconds."""
     tmp = dst.with_name(dst.name + ".part")
     for n in range(1, tries + 1):
         try:
-            with requests.get(url, stream=True, timeout=TIMEOUT) as r:
+            async with background.http().stream("GET", url, timeout=TIMEOUT) as r:
                 if r.status_code != 200:
+                    await r.aread()
                     if r.status_code < 500 or n == tries:
                         raise provider_error("fal", status=r.status_code, text=f"download {r.status_code}: {r.text[:300]}")
-                    raise requests.RequestException(f"download {r.status_code}")
-                with open(tmp, "wb") as f:
-                    for chunk in r.iter_content(1 << 16):
+                    raise httpx.HTTPError(f"download {r.status_code}")
+                with open(tmp, "wb") as f:              # local disk: each 64 KB write takes microseconds
+                    async for chunk in r.aiter_bytes(1 << 16):
                         f.write(chunk)
             tmp.replace(dst)              # never a half-written file under the real name
             return dst
-        except requests.RequestException as e:
+        except httpx.HTTPError as e:
             if n == tries:
                 raise provider_error("fal", exc=e) from e
-            time.sleep(2 * n)
+            await asyncio.sleep(2 * n)
     return dst
 
 
-def _fal_url(pid: str, rel: str) -> str:
+async def _fal_url(pid: str, rel: str) -> str:
     """Upload a project file to fal.ai storage once and reuse the URL."""
-    p = projects.load(pid)
+    p = await _t(projects.load, pid)
     if rel in p["fal_urls"]:
         return p["fal_urls"][rel]
     import fal_client
 
     try:
-        url = fal_client.upload_file(projects.pdir(pid) / rel)
+        url = await fal_client.upload_file_async(projects.pdir(pid) / rel)
     except Exception as e:  # noqa: BLE001  (any client failure: network, auth, balance)
         raise provider_error("fal", exc=e) from e
+    await _t(_save_fal_url, pid, rel, url)
+    return url
+
+
+def _save_fal_url(pid: str, rel: str, url: str) -> None:
     with projects.edit(pid) as p:
         p["fal_urls"][rel] = url
-    return url
 
 
 def _fingerprint(model: str, args: dict) -> str:
@@ -81,25 +96,29 @@ def _set_pending(pid: str, slot: str, value: dict | None) -> None:
             pend[slot] = value
 
 
-def _fal(model: str, args: dict, pid: str = "", slot: str = "") -> tuple[dict, str]:
+async def _fal(model: str, args: dict, pid: str = "", slot: str = "") -> tuple[dict, str]:
     """Runs a model on the first provider that can (providers/ROUTES: fal unless a route says otherwise).
     Returns (fal-shaped result, task id); the id names its provider and links our cost line to its bill.
 
     With a slot ("actor", "scene3_clip"…), the task id is saved before waiting. If the same request
     (same model, same inputs) was already sent and not collected, we collect it instead. A provider that
     refuses or fails the task hands it to the next one; one that is only slow keeps it (it is still
-    working and will bill us: the next click collects it)."""
+    working and will bill us: the next click collects it).
+
+    Each task holds one of its provider's places (`background.limit`) from sending it to collecting it."""
     from . import providers
     fp = _fingerprint(model, args)
-    old = _pending(pid, slot) if slot else None
+    old = await _t(_pending, pid, slot) if slot else None
     if old and old.get("fp") == fp and time.time() - old.get("t", 0) < KEEP_PENDING:
         name, task = providers.split_task(old["rid"])
         prov = providers.get(name)
         pmodel = old.get("pmodel") or model
         try:
-            if prov and prov.status(pmodel, task) != "failed":   # still known there: wait for it / collect it
-                log.info("request resumed provider=%s model=%s request=%s ad=%s slot=%s", name, pmodel, task, pid, slot)
-                return _wait(prov, pmodel, task), old["rid"]
+            if prov:
+                async with background.limit(prov.name):
+                    if await prov.status(pmodel, task) != "failed":   # still known there: wait for it / collect it
+                        log.info("request resumed provider=%s model=%s request=%s ad=%s slot=%s", name, pmodel, task, pid, slot)
+                        return await _wait(prov, pmodel, task), old["rid"]
         except AppError as e:
             if e.code == "provider_slow":
                 raise
@@ -110,43 +129,45 @@ def _fal(model: str, args: dict, pid: str = "", slot: str = "") -> tuple[dict, s
         raise AppError("missing_key", service="fal.ai", key="FAL_KEY")
     last = None
     for k, rt in enumerate(routes):
-        try:
-            task = rt.provider.submit(rt.model, args)
-        except AppError as e:
-            last = e
-            log.warning("provider refused the task provider=%s model=%s code=%s, trying the next one",
-                        rt.provider.name, rt.model, e.code)
-            continue
-        except Exception as e:  # noqa: BLE001
-            last = provider_error(rt.provider.name, exc=e)
-            continue
-        rid = providers.task_id(rt.provider.name, task)
-        if slot:
-            _set_pending(pid, slot, {"fp": fp, "rid": rid, "model": model, "pmodel": rt.model, "t": time.time(), "costed": False})
-        try:
-            return _wait(rt.provider, rt.model, task), rid
-        except AppError as e:
-            if e.code == "provider_slow" or k == len(routes) - 1:
-                raise
-            last = e
-            log.warning("provider failed the task provider=%s model=%s code=%s, trying the next one",
-                        rt.provider.name, rt.model, e.code)
+        async with background.limit(rt.provider.name):
+            try:
+                task = await rt.provider.submit(rt.model, args)
+            except AppError as e:
+                last = e
+                log.warning("provider refused the task provider=%s model=%s code=%s, trying the next one",
+                            rt.provider.name, rt.model, e.code)
+                continue
+            except Exception as e:  # noqa: BLE001
+                last = provider_error(rt.provider.name, exc=e)
+                continue
+            rid = providers.task_id(rt.provider.name, task)
+            if slot:
+                await _t(_set_pending, pid, slot, {"fp": fp, "rid": rid, "model": model, "pmodel": rt.model,
+                                                   "t": time.time(), "costed": False})
+            try:
+                return await _wait(rt.provider, rt.model, task), rid
+            except AppError as e:
+                if e.code == "provider_slow" or k == len(routes) - 1:
+                    raise
+                last = e
+                log.warning("provider failed the task provider=%s model=%s code=%s, trying the next one",
+                            rt.provider.name, rt.model, e.code)
     raise last
 
 
-def _wait(prov, model: str, task: str) -> dict:
+async def _wait(prov, model: str, task: str) -> dict:
     deadline = time.monotonic() + config.FAL_WAIT
     try:
         while True:
-            st = prov.status(model, task)
+            st = await prov.status(model, task)
             if st == "done":
-                return prov.result(model, task)
+                return await prov.result(model, task)
             if st == "failed":
                 raise provider_error(prov.name, text=f"task {task} failed")
             if time.monotonic() > deadline:
                 # we stop waiting, the provider does not stop working: the next click collects the result for free
                 raise AppError("provider_slow", ref=new_ref())
-            time.sleep(2)
+            await asyncio.sleep(POLL)      # the loop waits for the other jobs meanwhile
     except AppError:
         raise
     except Exception as e:  # noqa: BLE001
@@ -154,7 +175,8 @@ def _wait(prov, model: str, task: str) -> dict:
 
 
 def _cost_once(pid: str, slot: str, step: str, model: str, rid: str | None, **qty) -> None:
-    """Records what fal bills us for this request, once, however many times it is collected."""
+    """Records what fal bills us for this request, once, however many times it is collected.
+    Blocking (the database, maybe fal's price API): call it with `await _t(_cost_once, ...)`."""
     pend = _pending(pid, slot)
     if pend and pend.get("rid") == rid and pend.get("costed"):
         return
@@ -387,51 +409,59 @@ def ambience(pid: str, kind: str) -> Path | None:
 
 
 # ---------------------------------------------------------------- images
-def make_actor(pid: str) -> list[str]:
+def _count(folder: Path, pattern: str) -> int:
+    return len(list(folder.glob(pattern)))
+
+
+async def make_actor(pid: str) -> list[str]:
     """The actor's face: config.ACTOR_IMAGE_OPTIONS faces in one call, the person picks one."""
-    p = projects.load(pid)
+    p = await _t(projects.load, pid)
     d = projects.pdir(pid)
     prompt = prompts.actor_image(p["script"])
-    n = len(list((d / "images").glob("actor_*.jpg")))
+    n = await _t(_count, d / "images", "actor_*.jpg")
     want = config.ACTOR_IMAGE_OPTIONS
     outs = [d / "images" / f"actor_{n + k}.jpg" for k in range(want)]
     if config.MOCK_MODE:
-        for k, out in enumerate(outs):
-            media.placeholder_image(out, f"ACTOR (test mode) face {k + 1}", (40 + 20 * k, 30, 60))
-        costs.fal_call(pid, "actor image", config.FAL_IMAGE_MODEL, None, images=want)
+        def mock():
+            for k, out in enumerate(outs):
+                media.placeholder_image(out, f"ACTOR (test mode) face {k + 1}", (40 + 20 * k, 30, 60))
+            costs.fal_call(pid, "actor image", config.FAL_IMAGE_MODEL, None, images=want)
+        await _t(mock)
         return [str(o.relative_to(d)) for o in outs]
-    res, rid = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, "num_images": want, **config.FAL_IMAGE_EXTRA}, pid, "actor")
+    res, rid = await _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, "num_images": want, **config.FAL_IMAGE_EXTRA}, pid, "actor")
     imgs = _images(res)
-    _cost_once(pid, "actor", "actor image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))  # billed even if a download fails
+    await _t(_cost_once, pid, "actor", "actor image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))  # billed even if a download fails
     got = []
     for img, out in zip(imgs, outs):
-        _download(img["url"], out)
+        await _download(img["url"], out)
         got.append(str(out.relative_to(d)))
-    _collected(pid, "actor")
+    await _t(_collected, pid, "actor")
     return got
 
 
-def make_place(pid: str) -> list[str]:
+async def make_place(pid: str) -> list[str]:
     """The place of the ad, empty: config.PLACE_IMAGE_OPTIONS pictures in one call, the person picks one."""
-    p = projects.load(pid)
+    p = await _t(projects.load, pid)
     d = projects.pdir(pid)
     prompt = prompts.place_image(p.get("script") or {}, (p.get("place") or {}).get("description", ""))
-    n = len(list((d / "images").glob("place_*.jpg")))
+    n = await _t(_count, d / "images", "place_*.jpg")
     want = config.PLACE_IMAGE_OPTIONS
     outs = [d / "images" / f"place_{n + k}.jpg" for k in range(want)]
     if config.MOCK_MODE:
-        for k, out in enumerate(outs):
-            media.placeholder_image(out, f"PLACE (test mode) option {k + 1}", (30, 50 + 20 * k, 40))
-        costs.fal_call(pid, "place image", config.FAL_IMAGE_MODEL, None, images=want)
+        def mock():
+            for k, out in enumerate(outs):
+                media.placeholder_image(out, f"PLACE (test mode) option {k + 1}", (30, 50 + 20 * k, 40))
+            costs.fal_call(pid, "place image", config.FAL_IMAGE_MODEL, None, images=want)
+        await _t(mock)
         return [str(o.relative_to(d)) for o in outs]
-    res, rid = _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, "num_images": want, **config.FAL_IMAGE_EXTRA}, pid, "place")
+    res, rid = await _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, "num_images": want, **config.FAL_IMAGE_EXTRA}, pid, "place")
     imgs = _images(res)
-    _cost_once(pid, "place", "place image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))
+    await _t(_cost_once, pid, "place", "place image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))
     got = []
     for img, out in zip(imgs, outs):
-        _download(img["url"], out)
+        await _download(img["url"], out)
         got.append(str(out.relative_to(d)))
-    _collected(pid, "place")
+    await _t(_collected, pid, "place")
     return got
 
 
@@ -439,7 +469,7 @@ def actor_photo(pid: str, src: Path) -> str:
     """A person's own photo, made into the ad's picture size (upright, cropped to 9:16, a JPEG)."""
     from PIL import Image, ImageOps
     d = projects.pdir(pid)
-    n = len(list((d / "images").glob("actor_*.jpg")))
+    n = _count(d / "images", "actor_*.jpg")
     out = d / "images" / f"actor_{n}.jpg"
     try:
         img = ImageOps.exif_transpose(Image.open(src)).convert("RGB")
@@ -450,27 +480,29 @@ def actor_photo(pid: str, src: Path) -> str:
     return str(out.relative_to(d))
 
 
-def make_actor_from_photo(pid: str, photo_rel: str) -> str:
+async def make_actor_from_photo(pid: str, photo_rel: str) -> str:
     """The same real person, as a clean actor portrait (one picture, paid)."""
     d = projects.pdir(pid)
-    n = len(list((d / "images").glob("actor_*.jpg")))
+    n = await _t(_count, d / "images", "actor_*.jpg")
     out = d / "images" / f"actor_{n}.jpg"
     if config.MOCK_MODE:
-        shutil.copyfile(d / photo_rel, out)
-        costs.fal_call(pid, "actor image", config.FAL_EDIT_MODEL, None, images=1)
+        def mock():
+            shutil.copyfile(d / photo_rel, out)
+            costs.fal_call(pid, "actor image", config.FAL_EDIT_MODEL, None, images=1)
+        await _t(mock)
         return str(out.relative_to(d))
-    res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompts.actor_from_photo(), "image_urls": [_fal_url(pid, photo_rel)],
+    res, rid = await _fal(config.FAL_EDIT_MODEL, {"prompt": prompts.actor_from_photo(), "image_urls": [await _fal_url(pid, photo_rel)],
                                             "num_images": 1, **config.FAL_EDIT_EXTRA}, pid, "actor")
     imgs = _images(res)
-    _cost_once(pid, "actor", "actor image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
-    _download(imgs[0]["url"], out)
-    _collected(pid, "actor")
+    await _t(_cost_once, pid, "actor", "actor image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
+    await _download(imgs[0]["url"], out)
+    await _t(_collected, pid, "actor")
     return str(out.relative_to(d))
 
 
-def make_scene_image(pid: str, j: int) -> list[str]:
+async def make_scene_image(pid: str, j: int) -> list[str]:
     """The scene's starting pictures (config.SCENE_IMAGE_OPTIONS of them, in one call): the person picks one."""
-    p = projects.load(pid)
+    p = await _t(projects.load, pid)
     d = projects.pdir(pid)
     scene = p["script"]["scenes"][j]
     scenes = p["script"]["scenes"]
@@ -479,43 +511,45 @@ def make_scene_image(pid: str, j: int) -> list[str]:
         raise AppError("anchor_first", n=a + 1)       # every scene copies scene 1's place: it comes first
     if credits.shares_anchor(scenes, j):
         return [scenes[a]["image"]]                    # the same picture: free, and identical by design
-    n = len(list((d / "images").glob(f"scene{j}_*.jpg")))
+    n = await _t(_count, d / "images", f"scene{j}_*.jpg")
     want = config.SCENE_IMAGE_OPTIONS
     outs = [d / "images" / f"scene{j}_{n + k}.jpg" for k in range(want)]
-    follow = _last_frame_before(pid, p, j)   # a product shot after a talking clip: continue from its end
+    follow = await _t(_last_frame_before, pid, p, j)   # a product shot after a talking clip: continue from its end
     pls = projects.ad_places(p)
     here = pls[credits.place_of(scene)] if credits.place_of(scene) < len(pls) else (pls[0] if pls else {})
     chosen_place = "" if follow else (here.get("image") or "")      # the place this scene happens in
     if config.MOCK_MODE:
-        for k, out in enumerate(outs):
-            media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}, test mode) option {k + 1}"
-                                    + (" from the previous video" if follow else ""),
-                                    (30 + 25 * k, 30, 38 + 10 * k))
-        costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, None, images=want)
+        def mock():
+            for k, out in enumerate(outs):
+                media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}, test mode) option {k + 1}"
+                                        + (" from the previous video" if follow else ""),
+                                        (30 + 25 * k, 30, 38 + 10 * k))
+            costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, None, images=want)
+        await _t(mock)
         return [str(o.relative_to(d)) for o in outs]
     refs = []
     face = (scene.get("cast") or {}).get("image") or p["actor"]["image"]     # this scene's actor, else the ad's
     if face:
-        refs.append(_fal_url(pid, face))
-    refs += [_fal_url(pid, ph) for ph in p["photos"][:3]]
+        refs.append(await _fal_url(pid, face))
+    refs += [await _fal_url(pid, ph) for ph in p["photos"][:3]]
     if not refs:
         raise AppError("photos_first")
     place = follow or chosen_place or _place_reference(p, j)  # else every scene in the same street as the first one
     if place:
-        refs.append(_fal_url(pid, place))
+        refs.append(await _fal_url(pid, place))
     prompt = prompts.scene_image(scene, has_actor=bool(face), has_place=bool(place),
                                  sheet=prompts.sheet_text(p["script"], here.get("description", "")), follows=bool(follow),
                                  in_place=bool(chosen_place) and not follow)
     slot = f"scene{j}_image"
-    res, rid = _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, "num_images": want,
+    res, rid = await _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, "num_images": want,
                                             **config.FAL_EDIT_EXTRA}, pid, slot)
     imgs = _images(res)
-    _cost_once(pid, slot, f"scene {j + 1} image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
+    await _t(_cost_once, pid, slot, f"scene {j + 1} image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
     got = []
     for img, out in zip(imgs, outs):
-        _download(img["url"], out)
+        await _download(img["url"], out)
         got.append(str(out.relative_to(d)))
-    _collected(pid, slot)
+    await _t(_collected, pid, slot)
     return got
 
 
@@ -557,8 +591,8 @@ def _position(scenes: list[dict], j: int) -> str:
 
 
 # ---------------------------------------------------------------- video clips
-def make_scene_clip(pid: str, j: int) -> str:
-    p = projects.load(pid)
+async def make_scene_clip(pid: str, j: int) -> str:
+    p = await _t(projects.load, pid)
     d = projects.pdir(pid)
     tier = config.tier(credits.quality_of(p))      # HD or Standard (Standard on the free trial): which models make the clip
     lip_min = tier["lipsync_min"]
@@ -566,7 +600,7 @@ def make_scene_clip(pid: str, j: int) -> str:
     if not scene["image"]:
         raise AppError("image_first", n=j + 1)
     line = p["script"]["lines"][scene["line"]] if scene["line"] is not None else None
-    n = len(list((d / "clips").glob(f"scene{j}_*.mp4")))
+    n = await _t(_count, d / "clips", f"scene{j}_*.mp4")
     out = d / "clips" / f"scene{j}_{n}.mp4"
 
     if scene["type"] == "talking":
@@ -577,47 +611,52 @@ def make_scene_clip(pid: str, j: int) -> str:
             raise AppError("line_too_long", n=scene["line"] + 1, max=30)
         rid = None
         if config.MOCK_MODE:
-            media.placeholder_clip(d / scene["image"], out, secs, d / line["converted"])
-            costs.fal_call(pid, f"scene {j + 1} lip sync", tier["lipsync"], None, seconds=media.duration(out))
+            def mock():
+                media.placeholder_clip(d / scene["image"], out, secs, d / line["converted"])
+                costs.fal_call(pid, f"scene {j + 1} lip sync", tier["lipsync"], None, seconds=media.duration(out))
+            await _t(mock)
         else:
             slot = f"scene{j}_clip"
             voice = line["converted"]
             if secs < lip_min:     # too short for the model: send it with silence after it
                 padded = d / "audio" / f"{Path(voice).stem}_min{lip_min:g}.mp3"
-                media.run(["ffmpeg", "-y", "-i", str(d / voice), "-af",
-                           f"apad=whole_dur={lip_min + 0.05:.2f}", "-ac", "1", "-b:a", "192k", str(padded)])
+                await _t(media.run, ["ffmpeg", "-y", "-i", str(d / voice), "-af",
+                                     f"apad=whole_dur={lip_min + 0.05:.2f}", "-ac", "1", "-b:a", "192k", str(padded)])
                 voice = str(padded.relative_to(d))
-            res, rid = _fal(tier["lipsync"], {
-                "image_url": _fal_url(pid, scene["image"]),
-                "audio_url": _fal_url(pid, voice),
+            res, rid = await _fal(tier["lipsync"], {
+                "image_url": await _fal_url(pid, scene["image"]),
+                "audio_url": await _fal_url(pid, voice),
                 "prompt": prompts.acting(scene, _position(p["script"]["scenes"], j),
                                          prompts.sheet_text(p["script"], _place_text(p, scene))),
                 **tier["lipsync_extra"],
             }, pid, slot)
             try:
-                _download(_video_url(res), out)
+                await _download(_video_url(res), out)
             except Exception:
-                _cost_once(pid, slot, f"scene {j + 1} lip sync", tier["lipsync"], rid, seconds=secs)
+                await _t(_cost_once, pid, slot, f"scene {j + 1} lip sync", tier["lipsync"], rid, seconds=secs)
                 raise
             # fal bills the seconds of video it returned: measure them from the file
-            _cost_once(pid, slot, f"scene {j + 1} lip sync", tier["lipsync"], rid, seconds=media.duration(out))
-            _collected(pid, slot)
+            got = await _t(media.duration, out)
+            await _t(_cost_once, pid, slot, f"scene {j + 1} lip sync", tier["lipsync"], rid, seconds=got)
+            await _t(_collected, pid, slot)
     else:
         gen_secs = credits.broll_seconds(scene, line)   # the same rule sets its price in credits
         rid = None
         if config.MOCK_MODE:
-            media.placeholder_clip(d / scene["image"], out, gen_secs)
-            costs.fal_call(pid, f"scene {j + 1} b-roll", tier["video"], None, seconds=float(gen_secs))
+            def mock():
+                media.placeholder_clip(d / scene["image"], out, gen_secs)
+                costs.fal_call(pid, f"scene {j + 1} b-roll", tier["video"], None, seconds=float(gen_secs))
+            await _t(mock)
         else:
             prompt = prompts.scene_motion(scene, prompts.sheet_text(p["script"], _place_text(p, scene)))
             slot = f"scene{j}_clip"
-            res, rid = _fal(tier["video"], {
-                "prompt": prompt, "image_url": _fal_url(pid, scene["image"]),
+            res, rid = await _fal(tier["video"], {
+                "prompt": prompt, "image_url": await _fal_url(pid, scene["image"]),
                 "duration": str(gen_secs), **config.FAL_VIDEO_EXTRA,
             }, pid, slot)
-            _cost_once(pid, slot, f"scene {j + 1} b-roll", tier["video"], rid, seconds=float(gen_secs))
-            _download(_video_url(res), out)
-            _collected(pid, slot)
+            await _t(_cost_once, pid, slot, f"scene {j + 1} b-roll", tier["video"], rid, seconds=float(gen_secs))
+            await _download(_video_url(res), out)
+            await _t(_collected, pid, slot)
     return str(out.relative_to(d))
 
 

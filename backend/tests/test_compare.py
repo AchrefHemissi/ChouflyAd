@@ -6,6 +6,7 @@ import pytest
 from app.infrastructure import config
 from app.presentation import cli
 from app.services import compare, generators, projects
+from tests.aio import aio
 from tests.test_projects import new_ad
 
 
@@ -31,16 +32,16 @@ def ready_ad(client, user, tmp_path):
 def test_every_model_gets_the_same_picture_and_voice(ready_ad, monkeypatch):
     monkeypatch.setattr(config, "MOCK_MODE", False)
     monkeypatch.setattr(config, "FAL_KEY", "test")
-    monkeypatch.setattr(generators, "_fal_url", lambda pid, rel: f"https://fal.example/{rel}")
+    monkeypatch.setattr(generators, "_fal_url", aio(lambda pid, rel: f"https://fal.example/{rel}"))
     sent, billed = [], []
 
     def fake_fal(model, args, pid="", slot=""):
         sent.append((model, args))
         return {"video": {"url": "x"}}, f"req-{len(sent)}"
-    monkeypatch.setattr(generators, "_fal", fake_fal)
-    monkeypatch.setattr(generators, "_download", lambda url, dst, tries=3: subprocess.run(
+    monkeypatch.setattr(generators, "_fal", aio(fake_fal))
+    monkeypatch.setattr(generators, "_download", aio(lambda url, dst, tries=3: subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=720x1280:d=5.5", "-r", "30", str(dst)],
-        check=True) and dst)
+        check=True) and dst))
     monkeypatch.setattr(compare.costs, "fal_call", lambda *a, **k: billed.append(a[1]))
     r = compare.run(ready_ad)
     assert len(sent) == len(compare.MODELS) and all(f for _, f, _ in r["results"])

@@ -80,7 +80,8 @@ def provider_error(service: str, *, status: int | None = None, text: str = "",
     low = raw.lower()
     network = exc is not None and type(exc).__name__ in {
         "ConnectionError", "Timeout", "ReadTimeout", "ConnectTimeout", "APIConnectionError",
-        "APITimeoutError", "TimeoutError", "ConnectError", "ReadError", "RemoteProtocolError"}
+        "APITimeoutError", "TimeoutError", "ConnectError", "ReadError", "RemoteProtocolError",
+        "WriteError", "WriteTimeout", "PoolTimeout", "NetworkError"}
 
     # Only clear statements count: a stray word ("credit", "insufficient") in another error must not
     # turn it into "no credit left" (that happened: a false alarm).

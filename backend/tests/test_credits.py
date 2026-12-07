@@ -148,7 +148,7 @@ def test_each_quality_makes_its_clips_with_its_own_models(client, user):
                 p["script"]["scenes"][0]["image"] = "images/x.jpg"
             from app.services import generators, media
             media.placeholder_image(projects.pdir(ad["id"]) / "images" / "x.jpg", "x", (30, 30, 30))
-            generators.make_scene_clip(ad["id"], 0)
+            background.run(generators.make_scene_clip(ad["id"], 0))
     finally:
         costs.fal_call = orig
     assert config.TIERS["standard"]["video"] in seen and config.TIERS["hd"]["video"] in seen
