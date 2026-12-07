@@ -22,6 +22,7 @@ docs/
 | [005](decisions/005-async-jobs-before-redis.md) | Make the background jobs async before adding Redis | Done |
 | [006](decisions/006-scaling-order.md) | Scaling order: async → more processes (Redis) → more servers (R2) | Agreed |
 | [007](decisions/007-small-rules.md) | Small rules: container user `sbou3i`, no cache files in git, old data folders | Done |
+| [008](decisions/008-keep-the-ad-in-one-record.md) | Keep each ad in one record: the save line is 1 ms, fal is 90 s | Agreed |
 
 ## Concepts
 
