@@ -156,13 +156,16 @@ def voice(pid, i):
         with projects.edit(pid) as p:
             p["script"]["lines"][i]["st"], p["script"]["lines"][i]["err"] = s, e
 
-    def work():
-        rel, secs = generators.convert_voice(pid, i, projects.load(pid).get("voice_id", ""))
+    def save(rel, secs):
         with projects.edit(pid) as p:
             p["script"]["lines"][i].update(converted=rel, duration=secs, st="done", err="")
             for sc in p["script"]["scenes"]:  # new voice -> old lip-sync clip no longer matches
                 if sc["type"] == "talking" and sc["line"] == i and sc["clip"]:
                     sc.update(clip="", st_clip="idle", err=status("voice_changed"))
+
+    async def work():
+        voice_id = (await background.to_thread(projects.load, pid)).get("voice_id", "")
+        await background.to_thread(save, *await generators.convert_voice(pid, i, voice_id))
 
     secs = projects.load(pid)["script"]["lines"][i].get("rec_secs") or 0
     if secs > credits.MAX_LINE_SECS:
@@ -181,8 +184,7 @@ def take(pid):
             for l in p["script"]["lines"]:
                 l["st"], l["err"] = s, e
 
-    def work():
-        pieces = generators.convert_take(pid, projects.load(pid).get("voice_id", ""))
+    def save(pieces):
         with projects.edit(pid) as p:
             p["take_new"] = False
             for i, (rec, rel, secs) in enumerate(pieces):
@@ -191,6 +193,10 @@ def take(pid):
             for sc in p["script"]["scenes"]:   # new voice -> old lip-sync clips no longer match
                 if sc["type"] == "talking" and sc["clip"]:
                     sc.update(clip="", st_clip="idle", err=status("voice_changed"))
+
+    async def work():
+        voice_id = (await background.to_thread(projects.load, pid)).get("voice_id", "")
+        await background.to_thread(save, await generators.convert_take(pid, voice_id))
 
     _start(pid, "voice take", st, work, lambda: credits.hold(pid, "voice (one take)", credits.voice_price(secs)))
 
@@ -451,14 +457,17 @@ def final(pid):
         with projects.edit(pid) as p:
             p["final"]["st"], p["final"]["err"] = s, e
 
-    def work():
-        p = projects.load(pid)
-        amb = None
-        if p.get("ambience", True):
-            amb = generators.ambience(pid, ((p.get("script") or {}).get("sheet") or {}).get("ambience", ""))
+    def save(amb):
         rel = assemble.build(pid, amb)
         with projects.edit(pid) as p:
             p["final"].update(video=rel, st="done", err="")
+
+    async def work():
+        p = await background.to_thread(projects.load, pid)
+        amb = None
+        if p.get("ambience", True):
+            amb = await generators.ambience(pid, ((p.get("script") or {}).get("sheet") or {}).get("ambience", ""))
+        await background.to_thread(save, amb)
 
     _start(pid, "final video", st, work)        # putting the video together is free
 

@@ -230,49 +230,61 @@ def _voice(v: dict) -> dict:
     return {"voice_id": v["voice_id"], "name": name, "about": about, "preview": v.get("preview_url") or ""}
 
 
-def _elevenlabs_sts(wav: Path, voice_id: str) -> requests.Response:
-    with open(wav, "rb") as f:
-        return requests.post(
+async def _elevenlabs_sts(wav: Path, voice_id: str) -> httpx.Response:
+    audio = await _t(wav.read_bytes)
+    async with background.limit("elevenlabs"):
+        return await background.http().post(
             f"https://api.elevenlabs.io/v1/speech-to-speech/{voice_id}",
             params={"output_format": "mp3_44100_128"},
             headers={"xi-api-key": config.ELEVENLABS_API_KEY},
-            files={"audio": ("line.wav", f, "audio/wav")},
+            files={"audio": ("line.wav", audio, "audio/wav")},
             data={"model_id": config.ELEVENLABS_STS_MODEL, "remove_background_noise": "true"},
             timeout=TIMEOUT,
         )
 
 
-def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
+async def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
     """Your recording -> pro AI voice that keeps your Tunisian accent (speech-to-speech)."""
     d = projects.pdir(pid)
-    line = projects.load(pid)["script"]["lines"][i]
+    line = (await _t(projects.load, pid))["script"]["lines"][i]
     if not line["recording"]:
         raise AppError("record_first", n=i + 1)
-    wav = media.to_wav(d / line["recording"], d / "tmp" / f"line{i}.wav")
-    # no dead air: the silence before the first word and after the last one makes the ad drag
-    # (and every second of it is paid again in the talking clip)
-    media.trim_silence(wav, wav)
     out = d / "audio" / f"line{i}_voice.mp3"
 
+    def prepare() -> Path:
+        wav = media.to_wav(d / line["recording"], d / "tmp" / f"line{i}.wav")
+        # no dead air: the silence before the first word and after the last one makes the ad drag
+        # (and every second of it is paid again in the talking clip)
+        media.trim_silence(wav, wav)
+        return wav
+    wav = await _t(prepare)
+
     if config.MOCK_MODE:
-        media.to_mp3(wav, out)
+        await _t(media.to_mp3, wav, out)
     else:
         voice_id = _voice_id(voice_id)
         try:
-            r = _elevenlabs_sts(wav, voice_id)
-        except requests.RequestException as e:
+            r = await _elevenlabs_sts(wav, voice_id)
+        except httpx.HTTPError as e:
             raise provider_error("elevenlabs", exc=e) from e
         if r.status_code != 200:
             raise provider_error("elevenlabs", status=r.status_code, text=r.text[:300])
-        out.write_bytes(r.content)
-        credits = r.headers.get("character-cost") or r.headers.get("x-character-count")
-        sent = media.duration(wav)
-        costs.elevenlabs_call(pid, f"voice line {i + 1}", sent, float(credits) if credits else None,
-                              r.headers.get("request-id"))
-    media.trim_silence(out, out)          # the converted voice can come back with a little silence too
-    secs = media.duration(out)
-    if config.MOCK_MODE:
-        costs.elevenlabs_call(pid, f"voice line {i + 1}", media.duration(wav))
+
+        def keep() -> None:
+            out.write_bytes(r.content)
+            credits = r.headers.get("character-cost") or r.headers.get("x-character-count")
+            sent = media.duration(wav)
+            costs.elevenlabs_call(pid, f"voice line {i + 1}", sent, float(credits) if credits else None,
+                                  r.headers.get("request-id"))
+        await _t(keep)
+
+    def finish() -> float:
+        media.trim_silence(out, out)          # the converted voice can come back with a little silence too
+        secs = media.duration(out)
+        if config.MOCK_MODE:
+            costs.elevenlabs_call(pid, f"voice line {i + 1}", media.duration(wav))
+        return secs
+    secs = await _t(finish)
     return str(out.relative_to(d)), secs
 
 
@@ -310,40 +322,52 @@ def split_points(total: float, pauses: list[tuple[float, float]], texts: list[st
     return cuts
 
 
-def convert_take(pid: str, voice_id: str) -> list[tuple[str, str, float]]:
+async def convert_take(pid: str, voice_id: str) -> list[tuple[str, str, float]]:
     """The whole script recorded in one go -> one AI voice -> one piece per line.
 
     Recording in one take keeps the rhythm and the energy of a real person talking, and the pieces
     join without a gap, so the ad sounds like one continuous video."""
-    p = projects.load(pid)
+    p = await _t(projects.load, pid)
     d = projects.pdir(pid)
     lines = p["script"]["lines"]
     if not p.get("take"):
         raise AppError("record_first", n=1)
-    wav = media.to_wav(d / p["take"], d / "tmp" / "take.wav")
-    media.trim_silence(wav, wav)
+
+    def prepare() -> Path:
+        wav = media.to_wav(d / p["take"], d / "tmp" / "take.wav")
+        media.trim_silence(wav, wav)
+        return wav
+    wav = await _t(prepare)
     voice = d / "audio" / "take_voice.mp3"
     if config.MOCK_MODE:
-        media.to_mp3(wav, voice)
-        costs.elevenlabs_call(pid, "voice (one take)", media.duration(wav))
+        def mock():
+            media.to_mp3(wav, voice)
+            costs.elevenlabs_call(pid, "voice (one take)", media.duration(wav))
+        await _t(mock)
     else:
         voice_id = _voice_id(voice_id)
         try:
-            r = _elevenlabs_sts(wav, voice_id)
-        except requests.RequestException as e:
+            r = await _elevenlabs_sts(wav, voice_id)
+        except httpx.HTTPError as e:
             raise provider_error("elevenlabs", exc=e) from e
         if r.status_code != 200:
             raise provider_error("elevenlabs", status=r.status_code, text=r.text[:300])
-        voice.write_bytes(r.content)
-        used = r.headers.get("character-cost") or r.headers.get("x-character-count")
-        costs.elevenlabs_call(pid, "voice (one take)", media.duration(wav), float(used) if used else None,
-                              r.headers.get("request-id"))
-    media.trim_silence(voice, voice)
-    texts = [l["text"] for l in lines]
-    voice_parts = _split(voice, texts, d / "audio", "line{i}_voice.mp3")
-    # your own recording is cut the same way, so any single line can later be re-recorded or reconverted alone
-    rec_parts = _split(wav, texts, d / "audio", "line{i}_rec_take.wav")
-    return [(rec, v, secs) for (rec, _), (v, secs) in zip(rec_parts, voice_parts)]
+
+        def keep() -> None:
+            voice.write_bytes(r.content)
+            used = r.headers.get("character-cost") or r.headers.get("x-character-count")
+            costs.elevenlabs_call(pid, "voice (one take)", media.duration(wav), float(used) if used else None,
+                                  r.headers.get("request-id"))
+        await _t(keep)
+
+    def cut() -> list[tuple[str, str, float]]:
+        media.trim_silence(voice, voice)
+        texts = [l["text"] for l in lines]
+        voice_parts = _split(voice, texts, d / "audio", "line{i}_voice.mp3")
+        # your own recording is cut the same way, so any single line can later be re-recorded or reconverted alone
+        rec_parts = _split(wav, texts, d / "audio", "line{i}_rec_take.wav")
+        return [(rec, v, secs) for (rec, _), (v, secs) in zip(rec_parts, voice_parts)]
+    return await _t(cut)
 
 
 def _split(src: Path, texts: list[str], folder: Path, name: str) -> list[tuple[str, float]]:
@@ -371,35 +395,43 @@ def _voice_id(voice_id: str) -> str:
 AMBIENCE_SECS = 22
 
 
-def ambience(pid: str, kind: str) -> Path | None:
+async def ambience(pid: str, kind: str) -> Path | None:
     """The loop of background sound for a kind of place, made once and kept for every ad.
     None when there is no sound to add (kind "none") or it could not be made: the video is made without it."""
     kind = kind or "street"
     if kind == "none" or kind not in prompts.AMBIENCE:
         return None
     folder = config.MEDIA_DIR / "ambience"
-    folder.mkdir(parents=True, exist_ok=True)
     out = folder / f"{kind}.mp3"
-    if out.is_file() and out.stat().st_size > 1000:
+
+    def made() -> bool:
+        folder.mkdir(parents=True, exist_ok=True)
+        return out.is_file() and out.stat().st_size > 1000
+    if await _t(made):
         return out
     tmp = out.with_suffix(".part")
     try:
         if config.MOCK_MODE:     # soft noise stands in for the real sound
-            media.run(["ffmpeg", "-y", "-f", "lavfi", "-i", f"anoisesrc=color=brown:amplitude=0.05:d={AMBIENCE_SECS}",
-                       "-ac", "2", "-f", "mp3", str(tmp)])
+            await _t(media.run, ["ffmpeg", "-y", "-f", "lavfi", "-i", f"anoisesrc=color=brown:amplitude=0.05:d={AMBIENCE_SECS}",
+                                 "-ac", "2", "-f", "mp3", str(tmp)])
         else:
             if not config.ELEVENLABS_API_KEY:
                 return None
-            r = requests.post("https://api.elevenlabs.io/v1/sound-generation",
-                              headers={"xi-api-key": config.ELEVENLABS_API_KEY},
-                              json={"text": prompts.AMBIENCE[kind], "duration_seconds": AMBIENCE_SECS, "loop": True,
-                                    "prompt_influence": 0.5, "model_id": config.AMBIENCE_MODEL}, timeout=120)
+            async with background.limit("elevenlabs"):
+                r = await background.http().post(
+                    "https://api.elevenlabs.io/v1/sound-generation",
+                    headers={"xi-api-key": config.ELEVENLABS_API_KEY},
+                    json={"text": prompts.AMBIENCE[kind], "duration_seconds": AMBIENCE_SECS, "loop": True,
+                          "prompt_influence": 0.5, "model_id": config.AMBIENCE_MODEL}, timeout=120)
             if r.status_code >= 400:
                 raise provider_error("elevenlabs", status=r.status_code, text=r.text[:500])
-            tmp.write_bytes(r.content)
-            used = r.headers.get("character-cost")
-            costs.elevenlabs_call(pid, f"ambience {kind}", AMBIENCE_SECS,
-                                  credits=float(used) if used and used.replace(".", "").isdigit() else None)
+
+            def keep() -> None:
+                tmp.write_bytes(r.content)
+                used = r.headers.get("character-cost")
+                costs.elevenlabs_call(pid, f"ambience {kind}", AMBIENCE_SECS,
+                                      credits=float(used) if used and used.replace(".", "").isdigit() else None)
+            await _t(keep)
         tmp.replace(out)
         return out
     except Exception:  # noqa: BLE001  (a nice extra: the ad is made without it)
