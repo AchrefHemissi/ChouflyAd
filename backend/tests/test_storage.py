@@ -61,3 +61,17 @@ def test_import_legacy_puts_old_ads_under_the_email(monkeypatch, tmp_path):
 def test_healthz(client):
     r = client.get("/healthz")
     assert r.status_code == 200 and r.json()["database"] is True
+
+
+def test_old_data_folders_are_used_until_moved(tmp_path):
+    # copies from before the backend/ folder kept data/ and projects/ at the repository root
+    from app.infrastructure.config import _local_dir
+    new, old = tmp_path / "backend" / "projects", tmp_path / "projects"
+    new.mkdir(parents=True)
+    (new / ".keep").touch()
+    assert _local_dir("projects", new, old) == new              # nothing in the old place
+    old.mkdir()
+    (old / "ad1").mkdir()
+    assert _local_dir("projects", new, old) == old              # old ads, none in backend/ yet
+    (new / "ad2").mkdir()
+    assert _local_dir("projects", new, old) == new              # backend/ has data: it wins

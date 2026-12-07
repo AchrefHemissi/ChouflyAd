@@ -10,13 +10,22 @@ REPO = ROOT.parent                          # the repository folder (README.md, 
 load_dotenv(REPO / ".env")
 
 # --- Storage -----------------------------------------------------------------
+def _local_dir(name: str, new: Path | None = None, old: Path | None = None) -> Path:
+    """backend/<name>; or <name> in the repository folder, where versions before the backend/ folder kept it,
+    while it still holds data and backend/<name> holds none (see README, "Updating")."""
+    new, old = new or ROOT / name, old or REPO / name
+    has = lambda d: d.is_dir() and any(p.name != ".keep" for p in d.iterdir())  # noqa: E731
+    return old if has(old) and not has(new) else new
+
+
 # Accounts and every ad's progress live in the database. SQLite on your computer;
 # PostgreSQL on a server, e.g. DATABASE_URL=postgresql+psycopg://user:pass@db:5432/chouflyad
-DATA_DIR = Path(os.getenv("DATA_DIR", ROOT / "data"))
+DATA_DIR = Path(os.getenv("DATA_DIR") or _local_dir("data"))
 DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{(DATA_DIR / 'chouflyad.db').as_posix()}"
 # Media files (photos, recordings, images, clips, videos): one folder per ad.
 # On a server this must be a persistent volume.
-MEDIA_DIR = Path(os.getenv("MEDIA_DIR") or os.getenv("PROJECTS_DIR") or ROOT / "projects")
+MEDIA_DIR = Path(os.getenv("MEDIA_DIR") or os.getenv("PROJECTS_DIR") or _local_dir("projects"))
+OLD_PLACES = [d for d in (DATA_DIR, MEDIA_DIR) if d.parent == REPO]   # still in the old place: main.py warns
 PROJECTS_DIR = MEDIA_DIR  # older name, still used by the media code
 # Database used before this version (only read by: python -m app.cli import-legacy)
 LEGACY_DB_PATH = DATA_DIR / "choufly.db"

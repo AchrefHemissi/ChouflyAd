@@ -22,9 +22,9 @@ COPY migrations ./migrations
 COPY app ./app
 
 # Run as a normal user; /data and /media are volumes that must survive restarts.
-RUN useradd --create-home --uid 1000 Sbou3i \
- && mkdir -p /data /media && chown -R Sbou3i /data /media
-USER Sbou3i
+RUN useradd --create-home --uid 1000 sbou3i \
+ && mkdir -p /data /media && chown -R sbou3i /data /media
+USER sbou3i
 VOLUME ["/data", "/media"]
 
 EXPOSE 8000

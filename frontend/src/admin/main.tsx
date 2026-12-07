@@ -76,28 +76,33 @@ function Admin() {
   const users: Record<number, string> = {};
   data?.users.forEach((u) => { if (u.user_id != null) users[u.user_id] = u.name || u.email || "deleted account"; });
 
-  const load = useCallback(async () => {
+  // `current` says whether the answer is still wanted (the days or the user may have changed meanwhile)
+  const load = useCallback(async (current: () => boolean = () => true) => {
     try {
       const s = await get<Costs>(`/api/admin/costs?days=${days}`);
       const list = picked != null ? (await get<Call[]>(`/api/admin/costs/users/${picked}`)).reverse().slice(0, 200) : s.recent;
+      if (!current()) return;
       setData(s); setCalls(list);
       setUpdated(`Live · updated ${new Date().toLocaleTimeString("fr-FR")}`);
       setErr("");
     } catch (e) {
-      if (e instanceof Stop) return;
+      if (e instanceof Stop || !current()) return;
       setErr((e as Error).message);
     }
   }, [days, picked]);
 
   // Load now, then every 5 seconds while the tab is visible, and when the tab comes back.
+  // Other days or another user: this loop stops (even mid-request) and a new one starts.
   useEffect(() => {
-    load();
+    let stopped = false;
+    const current = () => !stopped;
+    load(current);
     let timer = 0;
-    const schedule = () => { timer = window.setTimeout(async () => { if (!document.hidden) await load(); schedule(); }, 5000); };
+    const schedule = () => { timer = window.setTimeout(async () => { if (!document.hidden) await load(current); if (!stopped) schedule(); }, 5000); };
     schedule();
-    const onVisible = () => { if (!document.hidden) load(); };
+    const onVisible = () => { if (!document.hidden) load(current); };
     document.addEventListener("visibilitychange", onVisible);
-    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
+    return () => { stopped = true; clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [load]);
 
   async function checkFal() {

@@ -25,6 +25,8 @@ async def lifespan(_: FastAPI):
         log.warning("Gave back the credits of %d step(s) interrupted by the last shutdown.", given_back)
     if n:
         log.warning("Marked %d ad(s) with steps interrupted by the last shutdown.", n)
+    for d in config.OLD_PLACES:
+        log.warning("Using %s (where older versions kept it). Move it into backend/ (README, Updating).", d)
     if config.SECRET_KEY_IS_DEFAULT:
         log.warning("SECRET_KEY is not set in .env. Fine on your own computer; set it before anyone else uses the app.")
     costs.start_confirming()

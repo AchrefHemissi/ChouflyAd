@@ -65,6 +65,10 @@ Stop each server with `Ctrl+C`.
 
 **Updating from an older version:** run `pip install -r requirements.txt` again (new packages), start the app once,
 then put the ads you already made under your account (see section 8).
+If your copy is from before the `backend/` folder, its database and media are still in `data/` and `projects/` at the
+repository root. The app keeps using them there (and says so in its log) until you move them, with the server stopped:
+`mkdir -p backend/data && mv data/* backend/data/ && mv projects/* backend/projects/ && rmdir data projects`
+(on Windows, move what is inside the two folders with Explorer).
 
 ## 3. Try it free first (test mode)
 

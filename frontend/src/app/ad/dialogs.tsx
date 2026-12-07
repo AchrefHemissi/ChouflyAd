@@ -18,6 +18,7 @@ export function closeSheet() { useSheet.setState({ open: false }); }
 export function SheetDialog() {
   useLang();
   const { open, title, wide, body } = useSheet();
+  const hasAd = useAd((s) => !!s.P);
   const ref = useRef<HTMLDialogElement>(null);
   const [cls, setCls] = useState("dlg sheet");     // the "wide" look stays as it was set last, as classList.toggle did
   useEffect(() => { if (open) setCls("dlg sheet" + (wide ? " wide" : "")); }, [open, wide]);
@@ -26,6 +27,8 @@ export function SheetDialog() {
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
   }, [open]);
+  // the ad was left (Back, a link) while the window was open: its content follows that ad, so it closes too
+  useEffect(() => { if (open && !hasAd) closeSheet(); }, [open, hasAd]);
   useEffect(() => {
     const d = ref.current; if (!d) return;
     const onClose = () => {
@@ -42,7 +45,7 @@ export function SheetDialog() {
   return (
     <dialog ref={ref} id="sheet" className={cls} aria-labelledby="sheetTitle" onClick={(e) => { if (e.target === ref.current) closeSheet(); }}>
       <div className="sheet-head"><h2 id="sheetTitle">{title}</h2><button type="button" className="icon-btn" id="sheetClose" aria-label={t("close")} onClick={closeSheet}>✕</button></div>
-      <div className="sheet-body" id="sheetBody">{open ? body : null}</div>
+      <div className="sheet-body" id="sheetBody">{open && hasAd ? body : null}</div>
     </dialog>
   );
 }
