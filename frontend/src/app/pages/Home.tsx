@@ -6,7 +6,7 @@ import { api, fileOf, quiet } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import type { AdSummary } from "../../lib/types";
 import { useLang } from "../../lib/useLang";
-import { go } from "../nav";
+import { adPath, go } from "../nav";
 import { refreshSide } from "../session";
 import { deleteAd, newAd } from "../shared/ads";
 import { day } from "../shared/format";
@@ -75,10 +75,10 @@ function Reel({ a, onDelete }: { a: AdSummary; onDelete: () => void }) {
   }, []);
 
   const open = () => {
-    if (!ready) { go(a.id); return; }
+    if (!ready) { go(adPath(a.id)); return; }
     vid.current?.pause();
     openViewer([{ video: fileOf(a.id, a.video), title: a.name, lines: [a.brand, day(a.created)],
-      actions: [{ label: t("open_ad"), dark: true, run: () => { go(`${a.id}/${a.done.length}`); } },
+      actions: [{ label: t("open_ad"), dark: true, run: () => { go(adPath(a.id, a.done.length - 1)); } },
                 { label: t("download"), run: () => { const l = document.createElement("a"); l.href = fileOf(a.id, a.video); l.download = `${a.name}.mp4`; l.click(); return true; } }] }]);
   };
 

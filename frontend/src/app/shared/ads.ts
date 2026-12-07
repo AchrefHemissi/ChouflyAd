@@ -3,12 +3,12 @@ import { api, del } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 import { confirmBox } from "../confirm";
-import { go } from "../nav";
+import { adPath, go } from "../nav";
 
 export async function newAd() {
   const fd = new FormData(); fd.append("name", t("new_ad_name"));
   const p = await api<{ id: string }>("/api/projects", { method: "POST", body: fd });
-  go(`${p.id}/1`);
+  go(adPath(p.id, 0));
 }
 
 /** Asks first. Resolves true when the ad was deleted. */

@@ -9,7 +9,7 @@ import { t } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 import { useLang } from "../../lib/useLang";
 import { confirmBox } from "../confirm";
-import { go } from "../nav";
+import { adPath, go } from "../nav";
 import { useSession } from "../session";
 import { loadActors, setActors } from "../shared/actors";
 import { CastCard, castDate, castImg, castName, chips, type CastItem } from "../shared/cast";
@@ -52,7 +52,7 @@ async function libFinish(kind: LibKind, id: number | string | null | undefined) 
       if (kind === "brands") await putJSON(`/api/projects/${back.pid}`, { brand_id: id });
       toast(t("libp_used_in_ad"));
     }
-    go(`${back.pid}/${back.step}`);
+    go(adPath(back.pid, back.step - 1));
     return;
   }
   go(kind);
@@ -157,7 +157,7 @@ function LibPage({ kind, sub }: { kind: LibKind; sub: string }) {
   const fromAd = !!back && back.kind === kind;
   const cancel = () => {
     session.del("libNew_" + kind); if (fromAd) session.del("libReturn");
-    go(fromAd ? `${back!.pid}/${back!.step}` : kind);
+    go(fromAd ? adPath(back!.pid, back!.step - 1) : kind);
   };
   const cancelBtn = <button className="pill ghost" id="libCancel" onClick={cancel}>{t(fromAd ? "libp_back_ad" : "back")}</button>;
   return (

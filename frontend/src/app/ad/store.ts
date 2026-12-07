@@ -5,7 +5,7 @@ import { create } from "zustand";
 import { api, putJSON, quiet } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
-import { go } from "../nav";
+import { adPath, go, href } from "../nav";
 import { refreshSide } from "../session";
 import { grace } from "../shared/grace";
 import { LAST_STEP, STEP_KEYS, clone, progress, reachable, type Project, type Script } from "./model";
@@ -94,7 +94,7 @@ export async function openAd(id: string, n: number | null) {
   if (step < 0 || step > LAST_STEP || !reachable(P, step)) step = last;
   set((s) => ({ P, draft: P.script ? clone(P.script) : null, dirty: false, step, open: +(session.get("scene_open_" + P.id) || 0) || 0,
     finalCta: false, rev: s.rev + 1 }));
-  if (location.hash !== `#${P.id}/${step + 1}`) location.replace(`#${P.id}/${step + 1}`);
+  if (location.pathname !== href(adPath(P.id, step))) go(adPath(P.id, step), true);
   poll(); refreshSide();
 }
 
@@ -122,7 +122,7 @@ export function closeAd() {
 }
 
 // ---- moving between steps
-export function goStep(i: number) { stopPlay(); const P = get().P; if (P) go(`${P.id}/${i + 1}`); }
+export function goStep(i: number) { stopPlay(); const P = get().P; if (P) go(adPath(P.id, i)); }
 export function goHome() { stopPlay(); stopRecorder(); go(""); }
 // leaving Script with unsaved changes saves them first, so every tool works on the same scenes
 export async function leaveTo(i: number) {

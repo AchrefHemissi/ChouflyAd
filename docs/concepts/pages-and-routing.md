@@ -1,12 +1,12 @@
 # Pages and routing: who decides what you see
 
 ## Two levels of "address"
-A URL like `https://chouflyad.tn/app#abc123/3` has two parts that are handled in different places:
+A URL like `https://chouflyad.tn/app/ads/abc123/voice` is handled in two places:
 
 | Part | Example | Handled by |
 |---|---|---|
-| **path** | `/app` | the **server**: it chooses which HTML page to send |
-| **hash** (after `#`) | `#abc123/3` | the **browser**: JavaScript chooses which screen to draw |
+| **the page** | `/app` | the **server**: it chooses which HTML page to send |
+| **the screen** | `/ads/abc123/voice` (after `/app`) | the **browser**: JavaScript chooses which screen to draw |
 
 ## Level 1: the server picks the page by its path
 There is one HTML file per page:
@@ -23,33 +23,29 @@ The HTML is almost empty: a frame, the CSS and the JavaScript. Before the migrat
 (`pages.py`). Now nginx sends them and asks the backend for the redirects (see
 [decision 003](../decisions/003-nginx-serves-the-frontend.md) and [nginx.md](nginx.md)).
 
-## Level 2: inside `/app`, the hash picks the screen
-- `/app` (no hash) → my ads;
-- `/app#settings` → settings;
-- `/app#actors`, `#places`, `#brands` → the libraries (`#actors/new` → make a new one);
-- `/app#<ad id>/3` → step 3 of an ad.
+## Level 2: inside `/app`, the rest of the path picks the screen
+- `/app` → my ads;
+- `/app/settings` → settings;
+- `/app/actors`, `/app/places`, `/app/brands` → the libraries (`/app/actors/new` → make a new one, `/app/brands/<id>` → edit a brand);
+- `/app/ads/<ad id>/voice` → an ad at one of its steps: `product`, `script`, `voice`, `actor`, `place`, `scenes`, `video`.
 
-When the hash changes, the JavaScript draws the matching screen **without reloading the page**. This is called
-**client-side routing**. It's the same old app (`web/js/app.js`, `route()`) and new app (React Router's hash router,
-`frontend/src/app/routes.tsx`), which is why every old link still works.
+The server sends `app.html` for every `/app/...` address. React Router (`frontend/src/app/routes.tsx`) reads the
+path and draws the matching screen. Moving to another screen changes the address **without reloading the page**:
+this is called **client-side routing**.
 
 The screens get their data from the API as JSON (`GET /api/projects/<id>`), never as HTML.
 
-## Hash vs query parameters
-| | Query parameters (`/app?page=settings`) | Hash (`/app#settings`) |
-|---|---|---|
-| Sent to the server? | yes | **no**, it stays in the browser |
-| Changing it reloads the page? | yes | **no**, JavaScript draws another screen |
-| Back / Forward buttons | work | work |
+Old links like `/app#abc123/3` or `/app#settings` (the app used the hash before) are turned into the new address
+when the page opens, so bookmarks still work (`fromOldHash` in `frontend/src/app/nav.ts`).
 
-Query parameters are for things the **server** must know (like `/api/admin/costs?days=7`). The hash is for things
-only the **browser** needs, such as which screen to show.
+## Path vs query parameters
+Query parameters (`?key=value`) are for things that filter what is shown, like `/api/admin/costs?days=7`. Which
+screen to show is part of the path.
 
 ## Words to know
 | Word | Meaning |
 |---|---|
-| Path | the part of the URL after the domain, before `?` and `#` |
+| Path | the part of the URL after the domain, before `?` |
 | Query parameters | `?key=value` after the path; sent to the server |
-| Hash / fragment | the part after `#`; never sent to the server |
 | Client-side routing | the browser's JavaScript chooses the screen from the URL, without asking the server for a page |
 | Server-side redirect | the server answers "go to this other URL instead" (a 303 or 307) before sending any page |
