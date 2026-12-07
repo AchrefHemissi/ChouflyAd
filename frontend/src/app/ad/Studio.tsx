@@ -138,7 +138,6 @@ function scriptMove(from: number, to: number) {
 }
 
 type Run = { k: string; j: number; n: number };
-let actorsAsked = false;
 
 /** The timeline as an editor's tracks: one column per scene, as wide as its seconds, and a track per layer. */
 export function Timeline({ edit }: { edit: boolean }) {
@@ -157,10 +156,9 @@ export function Timeline({ edit }: { edit: boolean }) {
   const cur = studioCur(S.length);
   const canPlay = mode === "voice" || mode === "scenes";
   useEffect(() => { if (!canPlay && PLAY.now) stopPlay(); }, [canPlay]);
-  // the actors' names: the timeline loads the list once per page (the old drawStudio.loading flag was never
-  // reset), then shows whatever list the app holds, which is dropped when an actor or place is made
-  useEffect(() => { if (peekActors() === null && !actorsAsked) { actorsAsked = true; loadActors().then(() => actorsLoaded((n) => n + 1)); } }, []);
+  // the actors' names: the list the app holds, loaded again whenever it was dropped (an actor or place was made)
   const actors = peekActors();
+  useEffect(() => { if (actors === null) loadActors().then(() => actorsLoaded((n) => n + 1)); }, [actors === null]);
 
   const pls = adPlaces(P);
   const placeOf = (j: number) => pls.length ? pls[placeIndex(S[j], pls.length)] : null;
@@ -190,6 +188,7 @@ export function Timeline({ edit }: { edit: boolean }) {
   const allDone = S.length > 0 && S.every((_, j) => sceneDone(j));
   const finalCta = allDone && mode !== "video";
   useEffect(() => { useAd.setState({ finalCta }); });
+  useEffect(() => () => useAd.setState({ finalCta: false }), []);   // out of the studio: no stale button in the top bar
 
   // the scene on the video track: select it (and move it, on Script); a block on another track: that tool, that scene
   const open = (track: string, j: number) => {
