@@ -73,3 +73,20 @@ def test_repositories_never_use_services_presentation_or_http():
 
 def test_infrastructure_never_uses_the_layers_above():
     assert violations(layer("infrastructure"), ("app.services", "app.repositories", "app.presentation") + HTTP) == []
+
+
+def test_nothing_is_awaited_while_an_ad_is_being_edited():
+    """`with projects.edit(pid)` holds the ad's lock: waiting for a provider inside it would block every other
+    change to that ad for minutes. Every provider call is awaited, so: no `await` inside such a block."""
+    found = []
+    for path in (APP / "services").rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, (ast.With, ast.AsyncWith)):
+                continue
+            if not any("edit" in ast.unparse(item.context_expr) for item in node.items):
+                continue
+            for inner in node.body:
+                for sub in ast.walk(inner):
+                    if isinstance(sub, (ast.Await, ast.AsyncFor, ast.AsyncWith)):
+                        found.append(f"{path.relative_to(APP)}:{sub.lineno}")
+    assert not found, f"awaited inside `with ...edit(...)`: {found}"
