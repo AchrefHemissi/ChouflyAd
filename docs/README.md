@@ -1,7 +1,25 @@
-# chouflyAd: project notes
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../frontend/public/img/logo-dark.svg">
+    <img alt="chouflyAd" src="../frontend/public/img/logo.svg" width="72">
+  </picture>
+</p>
 
-Why the project is built the way it is, and the technical ideas behind it, explained simply.
-The main [README](../README.md) says **how** to install, run and deploy. These notes say **why**.
+<h1 align="center">chouflyAd · project notes</h1>
+
+<p align="center">
+  Why the project is built the way it is, and the technical ideas behind it, explained simply.<br>
+  <sub>The main <a href="../README.md">README</a> says <b>how</b> to install, run and deploy. These notes say <b>why</b>.</sub>
+</p>
+
+<p align="center">
+  <a href="#decisions">Decisions</a> ·
+  <a href="#concepts">Concepts</a> ·
+  <a href="roadmap.md">Roadmap</a> ·
+  <a href="../README.md">Back to the README</a>
+</p>
+
+---
 
 ```
 docs/
@@ -9,6 +27,7 @@ docs/
   roadmap.md       what is planned next, in which order, and why
   decisions/       one file per decision: the problem, what we chose, what we rejected
   concepts/        technical ideas explained from zero (threads, async, nginx, Docker…)
+  assets/          the brand: logo, colors, font, the README banners
 ```
 
 ## Decisions

@@ -1,28 +1,113 @@
-# chouflyAd
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+    <img alt="chouflyAd: Video ads that talk like your customers" src="docs/assets/banner-light.svg" width="100%">
+  </picture>
+</p>
 
-Video ads in Tunisian Derja for e-commerce sellers. *Chouf* = look.
+<p align="center">
+  <img alt="Python 3.11" src="https://img.shields.io/badge/Python-3.11-1FC7B0?style=flat-square&logo=python&logoColor=F6F7F2&labelColor=0F1011">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-backend-1FC7B0?style=flat-square&logo=fastapi&logoColor=F6F7F2&labelColor=0F1011">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-1FC7B0?style=flat-square&logo=react&logoColor=F6F7F2&labelColor=0F1011">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Vite-1FC7B0?style=flat-square&logo=typescript&logoColor=F6F7F2&labelColor=0F1011">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-database-1FC7B0?style=flat-square&logo=postgresql&logoColor=F6F7F2&labelColor=0F1011">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-compose-1FC7B0?style=flat-square&logo=docker&logoColor=F6F7F2&labelColor=0F1011">
+  <img alt="License: proprietary" src="https://img.shields.io/badge/license-proprietary-F6F7F2?style=flat-square&labelColor=0F1011">
+</p>
 
-Makes a 9:16 video ad in Tunisian Derja from product photos:
+<p align="center">
+  <b>Product photos + your voice in Derja → a 9:16 video ad, ready for TikTok, Instagram and Facebook.</b><br>
+  <sub><i>Chouf</i> = look. Made for Tunisian online sellers. In French, English and Arabic.</sub>
+</p>
 
-1. **Products**: upload photos and the seller's text (Arabizi / Derja / French is fine)
-2. **Script**: paste your Derja text and press *Let's plan the scenes*: the text AI (through OpenRouter) cuts it into scenes; adjust them
-3. **Voice**: you record each line in the browser, and ElevenLabs turns it into a pro voice **keeping your Tunisian accent**
-4. **Actor**: one AI person used in every scene
-5. **Scenes**: image of each scene (actor + the real product), then a lip-synced talking clip or a b-roll clip
-6. **Final video**: everything joined with voice, on-screen text and optional music, then download the MP4
-
-The site has a public homepage (`/`), log in / sign up (`/login`, `/signup`) and the app itself (`/app`), which
-works one step at a time (Retour / Continuer). Everything is in **French, English or Arabic** (language menu in the top corner). The app has two styles, picked in **Paramètres** (Settings): **Pro** (a left sidebar with your recent ads and help) and **Cool** (the original top bar).
-Each user only sees their own ads; each step can be redone on its own, and the app logs the cost of every ad.
+<p align="center">
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#real-mode">Real mode</a> ·
+  <a href="#costs-and-credits">Costs and credits</a> ·
+  <a href="#deploying-on-a-server">Deploy</a> ·
+  <a href="docs/README.md">Project notes</a>
+</p>
 
 ---
 
-## 1. Install (once)
+## How it works
+
+The seller brings photos and their own voice. The AI makes the actor, the scenes and the video.
+
+| | Step | What happens |
+|:-:|---|---|
+| **1** | **Products** | Upload photos and the seller's text (Arabizi, Derja or French is fine). |
+| **2** | **Script** | Paste your Derja text and press *Let's plan the scenes*: the text AI (through OpenRouter) cuts it into scenes. Adjust them. |
+| **3** | **Voice** | Record each line in the browser. ElevenLabs turns it into a pro voice **keeping your Tunisian accent**. |
+| **4** | **Actor** | One AI person, used in every scene. |
+| **5** | **Scenes** | A picture of each scene (actor + the real product), then a lip-synced talking clip or a product shot. |
+| **6** | **Final video** | Everything joined with the voice, on-screen text and optional music. Download the MP4. |
+
+The site has a public homepage (`/`), log in / sign up (`/login`, `/signup`) and the app itself (`/app`), which works
+one step at a time (Retour / Continuer). Everything is in **French, English or Arabic** (language menu in the top
+corner). The app has two styles, picked in **Paramètres** (Settings): **Pro** (a left sidebar with your recent ads
+and help) and **Cool** (the original top bar). Each user only sees their own ads, each step can be redone on its own,
+and the app logs the cost of every ad.
+
+### Highlights
+
+- **Your voice, your accent.** Speech-to-speech keeps the Tunisian Derja and the energy of the seller.
+- **Scenes that look like one shoot.** One character and place sheet, one light, a camera move per scene.
+- **Credits that are fair.** Each step sets its credits aside and gives them back if it fails.
+- **Never paid twice.** A result the provider already billed is collected, never ordered again.
+- **Libraries.** Actors, places and brands are made once, then reused for free in any ad.
+- **Costs in the open.** Every provider call is logged with its request id and checked against fal's bills.
+
+### Architecture
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#0F1011','primaryTextColor':'#F6F7F2','primaryBorderColor':'#1FC7B0','lineColor':'#1FC7B0','secondaryColor':'#14302C','tertiaryColor':'#F6F7F2','fontFamily':'Readex Pro, Segoe UI, sans-serif'}}}%%
+flowchart LR
+  B["Browser"] --> N["nginx<br/>pages and /assets"]
+  N -- "/api · /files" --> F["FastAPI<br/>API + job loop"]
+  F --> D[("PostgreSQL")]
+  F --> M[("Media files")]
+  F -. "async jobs" .-> P["fal.ai · ElevenLabs<br/>OpenRouter · BytePlus"]
+  F -- "ffmpeg" --> V["Final 9:16 video"]
+```
+
+Two servers behind one address: **nginx** sends the pages and asks the backend before opening a protected one;
+**FastAPI** answers the API and runs the AI steps on an async job loop. Why it is built this way:
+[docs/](docs/README.md).
+
+---
+
+## Quick start
+
+On Linux or Mac, with **Python 3.11+**, **Node.js 20+** and **FFmpeg** installed:
+
+```bash
+make install    # Python packages (backend/.venv), npm packages, .env from .env.example
+make dev        # backend (8000) + frontend (5173) in one terminal; Ctrl+C stops both
+```
+
+Open **http://localhost:5173** and click **Créer un compte** to make your account. Use only this address: it passes
+the API and the media files on to the backend (port 8000, or set `BACKEND_URL`), so logging in works as on one
+server; port 8000 alone answers the API only.
+
+`make` lists every command. The ones you'll use most:
+
+| Command | What it does |
+|---|---|
+| `make dev` | both servers in one terminal |
+| `make check` | all the tests + the frontend build: run it before a pull request |
+| `make cli ARGS="list-users"` | the admin commands |
+| `make deploy` | on the server: `git pull`, rebuild, restart |
+| `make backup` | on the server: the database into `backups/` |
+
+<details>
+<summary><b>Without <code>make</code> (Windows, or by hand)</b></summary>
 
 **Windows**
 1. Install **Python 3.11+** from python.org (tick *"Add Python to PATH"*).
 2. Install **FFmpeg**: open PowerShell and run `winget install Gyan.FFmpeg`, then close and reopen PowerShell.
-3. In the `ad-studio` folder, open PowerShell and run:
+3. In the `ChouflyAd` folder, open PowerShell and run:
    ```
    copy .env.example .env
    cd backend
@@ -34,16 +119,14 @@ Each user only sees their own ads; each step can be redone on its own, and the a
 **Mac**
 ```
 brew install python ffmpeg
-cd ad-studio
+cd ChouflyAd
 cp .env.example .env
 cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## 2. Run
-
-Two servers, two terminals. The **backend** (the API, port 8000):
+**Run:** two servers, two terminals. The **backend** (the API, port 8000):
 ```
 cd backend
 python run.py
@@ -54,39 +137,32 @@ cd frontend
 npm install        # once, and after pulling changes to package.json
 npm run dev
 ```
-Every `python …` command in this README runs from the `backend` folder. `.env` stays in the repository folder, next to this README.
-Open **http://localhost:5173** (`python run.py` opens it for you). Use only this address: it passes the API and the media
-files on to the backend (port 8000, or set `BACKEND_URL`), so logging in works as on one server; port 8000 alone answers
-the API only. Click **Créer un compte** to make your account, then you land in the app.
-Stop each server with `Ctrl+C`.
+Every `python …` command in this README runs from the `backend` folder. `.env` stays in the repository folder, next
+to this README. `python run.py` opens http://localhost:5173 for you. Stop each server with `Ctrl+C`.
 
-`npm test` runs the frontend tests, `npm run build` checks the types and builds the production files into `frontend/dist/`,
-`npm run preview` serves those built files the way production will.
+`npm test` runs the frontend tests, `npm run build` checks the types and builds the production files into
+`frontend/dist/`, `npm run preview` serves those built files the way production will.
+</details>
 
-**Short commands (Linux, Mac, the server):** the `Makefile` at the root of the repository does the same in one word.
-Run `make` to list them all; the ones you'll use most:
-```
-make install    # once, and after pulling: Python and npm packages, .env
-make dev        # both servers in one terminal (Ctrl+C stops both)
-make check      # all the tests + the frontend build: run it before a pull request
-make deploy     # on the server: git pull, rebuild, restart
-make backup     # on the server: the database into backups/
-```
-Windows has no `make` by default: use the commands above.
+<details>
+<summary><b>Updating from an older version</b></summary>
 
-**Updating from an older version:** run `pip install -r requirements.txt` again (new packages), start the app once,
-then put the ads you already made under your account (see section 8).
+Run `make install` (or `pip install -r requirements.txt`) again for new packages, start the app once, then put the
+ads you already made under your account (see [Bring the ads you made before](#bring-the-ads-you-made-before-under-your-account)).
+
 If your copy is from before the `backend/` folder, its database and media are still in `data/` and `projects/` at the
 repository root. The app keeps using them there (and says so in its log) until you move them, with the server stopped:
 `mkdir -p backend/data && mv data/* backend/data/ && mv projects/* backend/projects/ && rmdir data projects`
 (on Windows, move what is inside the two folders with Explorer).
+</details>
 
-## 3. Try it free first (test mode)
+### Test mode (free)
 
-`.env` starts with `MOCK_MODE=1`. No API is called and it costs nothing: you get a sample Hares script, placeholder images
-and clips, and your own voice. Use it to learn the flow and check that recording, FFmpeg and the final video all work.
+`.env` starts with `MOCK_MODE=1`. No API is called and it costs nothing: you get a sample Hares script, placeholder
+images and clips, and your own voice. Use it to learn the flow and check that recording, FFmpeg and the final video
+all work.
 
-## 4. Real mode
+## Real mode
 
 Get the keys and put them in `.env`:
 
@@ -95,38 +171,49 @@ Get the keys and put them in `.env`:
 | `OPENROUTER_API_KEY` | openrouter.ai → Keys (add credit) | Planning the scenes from your text. Pick the model with `LLM_MODEL` (default `anthropic/claude-sonnet-5`) |
 | `ELEVENLABS_API_KEY` | elevenlabs.io → Profile → API keys (**Starter plan or higher**: the free plan is not licensed for ads) | Voice |
 | `ELEVENLABS_VOICE_ID` | optional, you can pick the voice in the app | Default voice |
-| `FAL_KEY` | fal.ai → Dashboard → Keys (add credit) | Images, lip sync, b-roll |
+| `FAL_KEY` | fal.ai → Dashboard → Keys (add credit) | Images, lip sync, product shots |
 
-Then set `MOCK_MODE=0` and restart `python run.py`. The status line under the title on the app's home page turns green for each key found.
+Then set `MOCK_MODE=0` and restart the backend. The status line under the title on the app's home page turns green
+for each key found.
 
-**Tip:** start with a cheap test. Make 1 talking scene and 1 b-roll scene, check the quality, then do the whole ad.
+> [!TIP]
+> Start with a cheap test. Make 1 talking scene and 1 product shot, check the quality, then do the whole ad.
 
-## 5. Models and cost
+### Models and cost
 
-Default models (change them in `.env` if fal.ai renames them or you find a better/cheaper one):
+Each ad is made in **HD** or **Standard** (Standard on the free trial; the default for new ads is `QUALITY` in
+`.env`). Change any model in `.env` if fal.ai renames it or you find a better or cheaper one:
 
-| Step | Model | Approx. price |
-|---|---|---|
-| Actor image | `fal-ai/nano-banana` | ~$0.04 / image |
-| Scene image (actor + product) | `fal-ai/nano-banana/edit` | ~$0.04 / image |
-| Talking clip (lip sync + acting) | `fal-ai/bytedance/omnihuman/v1.5` (1080p, any line length) | ~$0.16 / second |
-| B-roll clip | `fal-ai/kling-video/v2.5-turbo/pro/image-to-video` | ~$0.07 / second (5 s or 10 s) |
-| Voice | ElevenLabs speech-to-speech | part of your plan's credits |
+| Step | HD | Standard | Approx. price |
+|---|---|---|---|
+| Actor and scene pictures | `fal-ai/nano-banana-pro` (scenes: `…/edit`) | the same | ~$0.15 / image |
+| Talking clip (lip sync + acting) | `fal-ai/bytedance/omnihuman/v1.5` (1080p, any line length) | `bytedance/omnihuman/v2` | ~$0.16 / s (HD), ~$0.105 / s (Standard) |
+| Product shot | `fal-ai/kling-video/v2.5-turbo/pro/image-to-video` | `…/v2.5-turbo/standard/image-to-video` | ~$0.07 / s (HD), ~$0.042 / s (Standard); 5 s or 10 s |
+| Voice | ElevenLabs speech-to-speech | the same | ~$0.12 / min, from your plan's credits |
+| Scene planning | OpenRouter, `LLM_MODEL` | the same | reported by OpenRouter for each call |
 
 A ~30 s ad with 4 talking scenes is roughly **$3–6** if each shot works first time. Every "Redo" costs again.
-The cost box at the bottom of each ad is an **estimate** from the rates in `.env`; compare it with your real
-fal.ai and ElevenLabs bills and fix the rates so your numbers are right.
+The cost box at the bottom of each ad is an **estimate** from the rates in `.env`; compare it with your real fal.ai
+and ElevenLabs bills and fix the rates so your numbers are right.
 
-## 6. Writing your own script
+How many calls run at once per provider is `JOB_LIMITS` in `.env` (fal 10, ElevenLabs 3… by default): set it to what
+your accounts allow.
+
+---
+
+## Using the app
+
+### Writing your own script
 
 Click **J'écris moi-même**. You get 3 starter lines (hook → product → price + call to action) and matching scenes.
 - Type each voice line in Derja, the way you will say it. Keep French words in Latin letters ("اعمل commande توّا").
-- **+ Ajouter une phrase** adds a line with its own talking scene. Under **Scènes et acteur**, change a scene to **Plan produit** to show the product while your voice plays.
-- Image prompts are in English and describe each scene ("The same man wearing the baggy pants, Sidi Bou Said, sunset").
-  Leave the defaults if you are not sure.
+- **+ Ajouter une phrase** adds a line with its own talking scene. Under **Scènes et acteur**, change a scene to
+  **Plan produit** to show the product while your voice plays.
+- Image prompts are in English and describe each scene ("The same man wearing the baggy pants, Sidi Bou Said,
+  sunset"). Leave the defaults if you are not sure.
 - Click **Enregistrer et continuer** to go to the Voice step.
 
-## 7. Tips for good results
+### Tips for good results
 
 - **Voice:** quiet room (a closet full of clothes is perfect), phone/mic ~20 cm away, read like a real ad with energy.
   The actor's face and body follow the energy of your voice: a flat reading gives a flat actor.
@@ -175,19 +262,24 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
   the actor is the same at every cut; give a talking scene its own "What we see" to change that.
 - **The edit:** clean cuts (no fades, `SCENE_FADE`), talking scenes alternate wide and close-up with a slow
   push-in, product shots up to 7 s use a 5-second clip played a little slower. Derja subtitles from your text,
-  prices placed where they never cover the face (the app finds the face in each scene), and an end card (brand, last price, *Commandi tawa*). Subtitles and end card can be switched
-  off in the Video step; changing them is free (make the video again).
+  prices placed where they never cover the face (the app finds the face in each scene), and an end card (brand,
+  last price, *Commandi tawa*). Subtitles and end card can be switched off in the Video step; changing them is free
+  (make the video again).
 - **Before posting:** have a Tunisian listen, and tick the *AI-generated* label on Meta/TikTok.
 
-## 8. Where things are saved
+---
+
+## Data and privacy
+
+### Where things are saved
 
 | What | Where | Notes |
 |---|---|---|
 | Accounts, and every ad's progress (script, scenes, statuses, costs) | the database: `backend/data/chouflyad.db` (SQLite) on your computer, PostgreSQL on a server | the schema is created and upgraded automatically at startup (Alembic migrations) |
 | Photos, recordings, AI voices, images, clips, final videos | `backend/projects/<ad id>/` (the media folder, `MEDIA_DIR`) | the database stores only the paths |
 
-Back up **both** together. To delete an ad, hover over its card in the app and click the ✕: its database row and media
-folder are removed, and this can't be undone.
+Back up **both** together. To delete an ad, hover over its card in the app and click the ✕: its database row and
+media folder are removed, and this can't be undone.
 
 If the server stops while something is generating, that step is marked **"Interrupted, try again"** at the next start.
 
@@ -196,31 +288,40 @@ If the server stops while something is generating, that step is marked **"Interr
 Ads made with an older version (before this storage) are only folders with a `project.json`. Import them once:
 
 ```bash
-python -m app.cli import-legacy --email you@example.com
+python -m app.cli import-legacy --email you@example.com      # or: make cli ARGS="import-legacy --email you@example.com"
 ```
 
-- If you already had an account with that email, it keeps the **same password**. If not, the command creates the account and asks for a password.
-- Every old ad goes under that email. Running it again skips ads already imported. The old `project.json` files stay as a backup.
+- If you already had an account with that email, it keeps the **same password**. If not, the command creates the
+  account and asks for a password.
+- Every old ad goes under that email. Running it again skips ads already imported. The old `project.json` files stay
+  as a backup.
 
 Other admin commands: `python -m app.cli list-users`, `create-user --email …`, `reset-password --email …`.
 
 ### Users' data and privacy
 
-- **Consent:** sign-up requires accepting the terms and privacy policy; the first recording asks the user to confirm the voice
-  is theirs (or that they have written permission). Both are saved with a date. The server refuses recordings without it.
-  Accounts created before this (or with `create-user` / `import-legacy`) are asked to accept the terms once when they open the app.
-- **Download my data:** account menu › *Mon compte* › *Télécharger mes données*: a zip with the account, each ad's progress and all its files.
-- **Delete my account:** same window; needs the password, removes the account, every ad and every file from your server.
-  Copies already sent to fal.ai / ElevenLabs / Anthropic follow those companies' own retention rules.
-- **Legal pages:** `/privacy` and `/terms`, in French, English and Arabic. They are **drafts**: fill in every highlighted
-  `[à compléter]` (legal name, address, contact email, host, retention times, prices…), remove the red "provisional" note,
-  and have a Tunisian lawyer review them before opening to the public (Organic Law 2004-63, INPDP).
+- **Consent:** sign-up requires accepting the terms and privacy policy; the first recording asks the user to confirm
+  the voice is theirs (or that they have written permission). Both are saved with a date. The server refuses
+  recordings without it. Accounts created before this (or with `create-user` / `import-legacy`) are asked to accept
+  the terms once when they open the app.
+- **Download my data:** account menu › *Mon compte* › *Télécharger mes données*: a zip with the account, each ad's
+  progress and all its files.
+- **Delete my account:** same window; needs the password, removes the account, every ad and every file from your
+  server. Copies already sent to fal.ai / ElevenLabs / Anthropic follow those companies' own retention rules.
+- **Legal pages:** `/privacy` and `/terms`, in French, English and Arabic. They are **drafts**: fill in every
+  highlighted `[à compléter]` (legal name, address, contact email, host, retention times, prices…), remove the red
+  "provisional" note, and have a Tunisian lawyer review them before opening to the public (Organic Law 2004-63, INPDP).
 - **Logs** contain IP addresses; the Docker setup keeps at most 3 × 10 MB of app logs.
+
+---
+
+## Costs and credits
 
 ### What each ad costs us
 
 Every call to a paid AI provider writes one line in the `usage_events` table **the moment it finishes**: who it was
-for (the ad's owner), the ad, the step, the provider and model, the provider's **request id**, the units it billed and the cost.
+for (the ad's owner), the ad, the step, the provider and model, the provider's **request id**, the units it billed and
+the cost.
 
 ```
 cost = units the provider billed  ×  its price per unit
@@ -232,23 +333,24 @@ cost = units the provider billed  ×  its price per unit
 | ElevenLabs (voice) | the credits ElevenLabs reports in its answer, else the seconds of audio sent | `ELEVENLABS_USD_PER_MIN` (its published rate, the same on every plan) |
 | OpenRouter (scene planning) | the cost OpenRouter reports in its answer (else its tokens) | `LLM_USD_PER_MTOK_IN` / `_OUT`, only as a fallback |
 
-- **Confirmed by fal:** every hour, the server compares its fal lines with fal's own billing records (same request id)
-  and keeps fal's exact figure. Lines show *measured*, then *confirmed*. Run it by hand with `python -m app.cli confirm-costs`.
-  It needs a fal key with billing read access (the BILLING or FULL preset).
+- **Confirmed by fal:** every hour, the server compares its fal lines with fal's own billing records (same request
+  id) and keeps fal's exact figure. Lines show *measured*, then *confirmed*. Run it by hand with
+  `python -m app.cli confirm-costs`. It needs a fal key with billing read access (the BILLING or FULL preset).
 - **In dinars:** `USD_TO_TND` (the BCT rate) plus `BANK_FEE_PCT` (what your bank adds when it pays in dollars).
 - **Test mode** writes the same lines with status *test*: nothing is charged, but you see what the ad would have cost.
-- Lines are **kept when an ad or an account is deleted**, because the money was spent. Only the link to the user is removed.
+- Lines are **kept when an ad or an account is deleted**, because the money was spent. Only the link to the user is
+  removed.
 - **Fixed monthly costs** (ElevenLabs plan, server, domain) are not in this table.
 
-**The cost page:** `/admin` shows it all live, refreshed every 5 seconds: totals, per provider, per user, per ad, and every call.
-Only the emails in `ADMIN_EMAILS` can open it, and they get a "Provider costs" link in the account menu.
+**The cost page:** `/admin` shows it all live, refreshed every 5 seconds: totals, per provider, per user, per ad, and
+every call. Only the emails in `ADMIN_EMAILS` can open it, and they get a "Provider costs" link in the account menu.
 In a terminal: `python -m app.cli costs --days 30`.
 
 ### Credits: what users spend
 
-Users never see our provider costs. They see **credits**. One credit is worth about $0.02 of what the providers charge us.
-Packs are sized on a **25-second ad** (5 lines of 5 s: 3 talking scenes, 2 product shots), which uses 158 credits on the first try:
-so one ad = 160 credits.
+Users never see our provider costs. They see **credits**. One credit is worth about $0.02 of what the providers
+charge us. Packs are sized on a **25-second ad** (5 lines of 5 s: 3 talking scenes, 2 product shots), which uses 158
+credits on the first try: so one ad = 160 credits.
 
 | Action | Credits |
 |---|---|
@@ -258,15 +360,17 @@ so one ad = 160 credits.
 | Product shot | 18 (5 s) / 35 (10 s) |
 | Putting the video together | free |
 
-- **Each step sets its credits aside before it starts.** It keeps them if it succeeds and **gives them back if it fails**,
-  for any reason. A redo the user asks for costs credits again. Steps cut by a server restart get their credits back at startup.
+- **Each step sets its credits aside before it starts.** It keeps them if it succeeds and **gives them back if it
+  fails**, for any reason. A redo the user asks for costs credits again. Steps cut by a server restart get their
+  credits back at startup.
 - If the balance is too low, the step doesn't start, and the user sees how many credits they need and have.
   "Make all images" and "make all clips" check the total first: all or nothing.
 - **Packs** last 12 months. The ones that expire first are spent first. Every new account gets the **trial**
-  (`TRIAL_CREDITS`, 160 by default, one 25-second ad), and an ad made with trial credits gets the **chouflyAd watermark** on its video.
+  (`TRIAL_CREDITS`, 160 by default, one 25-second ad), and an ad made with trial credits gets the **chouflyAd
+  watermark** on its video.
 
 | Pack | Credits | ≈ 25 s ads | Price | Our cost (worst case) | Margin |
-|---|---|---|---|---|---|
+|---|---:|---:|---:|---:|---:|
 | Essai (trial) | 160 | 1 | free | ≈ 10 TND | — |
 | Starter | 480 | 3 | 59 TND | ≈ 30 TND | ≈ 38% |
 | Pro | 1,280 | 8 | 129 TND | ≈ 80 TND | ≈ 24% |
@@ -279,29 +383,61 @@ Payment isn't built yet. Until it is, give packs by hand:
 See an account's credits with `python -m app.cli credits --email someone@x.com`.
 Prices and packs are in `backend/app/services/credits.py`.
 
-### Errors and logs
+### Money we never waste
 
-**What people see.** The server never sends a raw error, a traceback or a provider's message to the browser. Every error is a short code with a few values:
+- One click = one job: a second click on the same thing is refused before any credit is set aside.
+- Every fal request id is saved the moment it is sent. If we stop waiting (`FAL_WAIT`), a download fails or the
+  server restarts, the next click on the same thing collects that result: fal is never paid twice for it.
+- Editing the script keeps every voice, image and clip that still fits (lines matched by their words, scenes by
+  what they show). Fixing a typo keeps the voice.
+- A recording is converted only when the person presses *Keep and convert*, priced by its length.
+- In-progress protection lives in the server process: run **one** app process (one uvicorn worker) until it is moved
+  to Redis ([decision 006](docs/decisions/006-scaling-order.md)).
+
+### Trying cheaper lip-sync models
+
+`python -m app.cli compare-lipsync --list you@example.com` lists your ads and their ids. Then
+`python -m app.cli compare-lipsync --ad <id>` takes the first talking scene of that ad (its picture and 4–8 s
+of its voice), sends it to OmniHuman v1.5 (1080p and 720p), OmniHuman v2, HeyGen Avatar 6, Kling Avatar v2
+Pro and the open-source InfiniteTalk (720p) at the same time, and builds `compare/side_by_side.mp4` in the ad's
+folder with each model's name and price. It shows the cost and asks before sending anything (about $7 for all
+six; InfiniteTalk costs more on fal than at other hosts, about $0.06/s, which the video also shows).
+`--models v2,heygen` tries only some. To switch model afterwards, set `FAL_LIPSYNC_MODEL` (and
+`FAL_LIPSYNC_EXTRA`) in `.env`.
+
+---
+
+## Errors and logs
+
+**What people see.** The server never sends a raw error, a traceback or a provider's message to the browser. Every
+error is a short code with a few values:
 
 ```json
 {"detail": "provider_quota", "params": {"service": "fal.ai"}, "ref": "3f9a1c2e"}
 ```
 
-The UI turns the code into a sentence in the person's language (`err_<code>` in `frontend/src/lib/texts.ts`), for example *"Crédit épuisé chez fal.ai. Rechargez votre compte, puis réessayez. (réf. 3f9a1c2e)"*. A failed generation step stores the same kind of value in the ad, so it's shown the same way.
+The UI turns the code into a sentence in the person's language (`err_<code>` in `frontend/src/lib/texts.ts`), for
+example *"Crédit épuisé chez fal.ai. Rechargez votre compte, puis réessayez. (réf. 3f9a1c2e)"*. A failed generation
+step stores the same kind of value in the ad, so it's shown the same way.
 
-- **Expected problems** (an empty line, a missing key, no credit left) are an `AppError` raised in `services/` with a code (`services/errors.py`). `presentation/errors.py` picks the HTTP status.
+- **Expected problems** (an empty line, a missing key, no credit left) are an `AppError` raised in `services/` with a
+  code (`services/errors.py`). `presentation/errors.py` picks the HTTP status.
 - **Clients never see problems on our side.** No credit at a provider, a refused key, a missing setting, a provider
   that is down: sellers only see *"Le service est momentanément indisponible… Aucun crédit n'a été utilisé."* (code
-  `service_busy`), with the ref. Content a provider refused becomes `request_refused`. No provider names, and no costs
-  (`for_client()` in `services/errors.py`). **Admins** (`ADMIN_EMAILS`) see the real code everywhere, and problems only we
-  can fix show as a **red alert on /admin** (kept in memory for 24 h; the logs keep everything).
-- **Provider failures** (fal.ai, ElevenLabs, OpenRouter) go through `provider_error()`. "No credit" is only recognised from
-  clear statements (HTTP 402, "exhausted balance", "insufficient balance"…), never from a stray word. It recognises no credit, a bad key, too many requests, a refused request and the service being down. It logs the provider's raw answer and returns a clean code.
+  `service_busy`), with the ref. Content a provider refused becomes `request_refused`. No provider names, and no
+  costs (`for_client()` in `services/errors.py`). **Admins** (`ADMIN_EMAILS`) see the real code everywhere, and
+  problems only we can fix show as a **red alert on /admin** (kept in memory for 24 h; the logs keep everything).
+- **Provider failures** (fal.ai, ElevenLabs, OpenRouter) go through `provider_error()`. "No credit" is only recognised
+  from clear statements (HTTP 402, "exhausted balance", "insufficient balance"…), never from a stray word. It
+  recognises no credit, a bad key, too many requests, a refused request and the service being down. It logs the
+  provider's raw answer and returns a clean code.
 - **Bugs** become `unexpected`, with a `ref`.
 
-**Finding a problem from a reference.** When someone sends you "réf. 3f9a1c2e", search the logs for it: `grep 3f9a1c2e backend/data/logs/chouflyad.log`. The line has the full detail and, for a bug, the traceback.
+**Finding a problem from a reference.** When someone sends you "réf. 3f9a1c2e", search the logs for it:
+`grep 3f9a1c2e backend/data/logs/chouflyad.log`. The line has the full detail and, for a bug, the traceback.
 
-**The logs.** They go to the console and to `backend/data/logs/chouflyad.log`, which rotates through 5 files of 5 MB. Every line carries the request id and the user id:
+**The logs.** They go to the console and to `backend/data/logs/chouflyad.log`, which rotates through 5 files of 5 MB.
+Every line carries the request id and the user id:
 
 ```
 2026-11-28 15:21:58 WARNING choufly.jobs [req=42e277e34b8c user=1] job failed job=actor ad=… code=missing_key ref=…
@@ -312,28 +448,7 @@ The UI turns the code into a sentence in the person's language (`err_<code>` in 
 - `LOG_FILE=` (empty) logs to the console only, which is what you want in Docker.
 - Logs never contain passwords, API keys, cookies or request bodies.
 
-### Money we never waste
-
-- One click = one job: a second click on the same thing is refused before any credit is set aside.
-- Every fal request id is saved the moment it is sent. If we stop waiting (`FAL_WAIT`), a download fails or the
-  server restarts, the next click on the same thing collects that result: fal is never paid twice for it.
-- Editing the script keeps every voice, image and clip that still fits (lines matched by their words, scenes by
-  what they show). Fixing a typo keeps the voice.
-- A recording is converted only when the person presses *Keep and convert*, priced by its length.
-- In-progress protection lives in the server process: run **one** app process (one uvicorn worker) until it is moved
-  to the database.
-
-### Trying cheaper lip-sync models
-
-`python -m app.cli compare-lipsync --list you@example.com` lists your ads and their ids. Then
-`python -m app.cli compare-lipsync --ad <id>` takes the first talking scene of that ad (its picture and 4–8 s
-of its voice), sends it to OmniHuman v1.5 (1080p and 720p), OmniHuman v2, HeyGen Avatar 6, Kling Avatar v2
-Pro and the open-source InfiniteTalk (720p) at the same time, and builds `compare/side_by_side.mp4` in the ad's
-folder with each model's name and price. It shows the cost and asks before sending anything (about $7 for all
-six; InfiniteTalk costs more on fal than at other hosts, about $0.06/s, which the video also shows). `--models v2,heygen` tries only
-some. To switch model afterwards, set `FAL_LIPSYNC_MODEL` (and `FAL_LIPSYNC_EXTRA`) in `.env`.
-
-## 9. Problems
+## Troubleshooting
 
 | Problem | Fix |
 |---|---|
@@ -345,27 +460,31 @@ some. To switch model afterwards, set `FAL_LIPSYNC_MODEL` (and `FAL_LIPSYNC_EXTR
 | Lip sync error about length | A line is over 30 s. Split it into two lines. |
 | Arabic letters look wrong on the video | Set `FONT_PATH` in `.env` to a font with Arabic (e.g. `C:/Windows/Fonts/arialbd.ttf`). |
 
-## 10. Rules
+## Rules
 
-- Only clone or convert voices you have **written permission** to use.
-- Don't use real people's faces without permission. The AI actor is generated.
-- Label AI ads as AI-generated where platforms require it.
+> [!IMPORTANT]
+> - Only clone or convert voices you have **written permission** to use.
+> - Don't use real people's faces without permission. The AI actor is generated.
+> - Label AI ads as AI-generated where platforms require it.
 
-## 11. How the code is organized
+---
 
-Why it is built this way, the decisions we made and the technical ideas behind them: see [docs/](docs/README.md).
+## For developers
 
-The repository has two layers:
+Why it is built this way, the decisions we made and the technical ideas behind them: **[docs/](docs/README.md)**.
 
 ```
 backend/     FastAPI: the API, background jobs, video assembly (Python). Paths below are inside this folder.
 frontend/    React + Vite: the pages (TypeScript). In production nginx serves the built files and passes
              /api, /files and /healthz on to the backend (frontend/Dockerfile, frontend/nginx.conf).
+docs/        decisions, concepts and the roadmap
 .env         settings for both, next to this README
+Makefile     the short commands (make help)
 docker-compose.yml   deployment: db, backend, frontend
 ```
 
-The backend is one web server (FastAPI) serving the API, organized in **layers**. Each layer only calls the one below it:
+The backend is one web server (FastAPI) serving the API, organized in **layers**. Each layer only calls the one
+below it:
 
 ```
 app/main.py, app/cli.py          entry points: wire the layers together (web server, admin commands)
@@ -379,9 +498,12 @@ app/repositories/                the only code that touches the database, the me
 app/infrastructure/              settings, database connection and tables, password hashing
 ```
 
-`tests/test_architecture.py` **fails if a file breaks these rules**: a file outside the layer folders, a router importing
-the database, a service importing FastAPI, infrastructure importing a service, and so on. If it fails, move the code to the
-right layer instead of loosening the rule.
+`tests/test_architecture.py` **fails if a file breaks these rules**: a file outside the layer folders, a router
+importing the database, a service importing FastAPI, infrastructure importing a service, and so on. If it fails, move
+the code to the right layer instead of loosening the rule.
+
+<details>
+<summary><b>Every backend file</b></summary>
 
 ```
 app/
@@ -432,8 +554,12 @@ assets/music/        the default music track (default.mp3, not in git)
 tests/               pytest: architecture rules, accounts, consent, export, deletion, ownership, ads, storage, import
 Dockerfile           the backend image (docker-compose.yml)
 ```
+</details>
 
-The frontend (`frontend/`): React + TypeScript, built by Vite. One HTML file per page, at the same URLs as always:
+<details>
+<summary><b>Every frontend folder</b></summary>
+
+React + TypeScript, built by Vite. One HTML file per page, at the same URLs as always:
 
 ```
 index.html  terms.html  privacy.html    /  /terms  /privacy  (static HTML, a little script for the language)
@@ -455,34 +581,39 @@ Dockerfile, nginx.conf, proxy.inc, headers.inc   the production server (nginx)
 
 The code was ported one-to-one from the first frontend (plain HTML/JS, removed after the port); comments like
 `(web/js/app.js: renderHome)` name the function it came from, in the git history.
+</details>
 
-**Where to put new code:** a new URL goes in `presentation/routers/`; what it decides goes in `services/`; how it's stored
-goes in `repositories/` (plus a change in `infrastructure/models.py` and a migration if a table changes).
+**Where to put new code:** a new URL goes in `presentation/routers/`; what it decides goes in `services/`; how it's
+stored goes in `repositories/` (plus a change in `infrastructure/models.py` and a migration if a table changes).
 
-**Run the tests** (in `backend/`): `pip install -r requirements-dev.txt`, then `python -m pytest`.
+**Run the tests:** `make test` (or, in `backend/`: `pip install -r requirements-dev.txt`, then `python -m pytest`).
 To run them on PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@host/db python -m pytest`.
+Before a pull request: `make check`.
 
-**Changing the database schema:** edit `app/infrastructure/models.py`, then (in `backend/`) `alembic revision --autogenerate -m "what changed"`,
-check the new file in `migrations/versions/`, and commit it. It's applied automatically at the next start.
+**Changing the database schema:** edit `app/infrastructure/models.py`, then (in `backend/`)
+`alembic revision --autogenerate -m "what changed"`, check the new file in `migrations/versions/`, and commit it.
+It's applied automatically at the next start.
 
-## 12. Deploying on a server
+---
+
+## Deploying on a server
 
 One Linux server (a small VPS is enough to start) with Docker:
 
 ```bash
-git clone https://github.com/AchrefHemissi/ad-studio.git && cd ad-studio
+git clone git@github.com:AchrefHemissi/ChouflyAd.git && cd ChouflyAd
 cp .env.example .env
 #   in .env set: MOCK_MODE=0, the API keys, SESSION_HTTPS_ONLY=1,
 #   SECRET_KEY=<python -c "import secrets; print(secrets.token_urlsafe(48))">
 #   POSTGRES_PASSWORD=<another long random value>
-docker compose up -d --build --remove-orphans
-docker compose exec backend python -m app.cli create-user --email you@example.com
+make up                                                      # docker compose up -d --build --remove-orphans
+make cli-docker ARGS="create-user --email you@example.com"
 ```
 
 This starts three containers: **db** (PostgreSQL), **backend** (the API, with FFmpeg and Arabic fonts inside) and
-**frontend** (nginx: the pages, and the way in to the backend, which is not reachable from outside). Data lives in Docker
-volumes: `pgdata` (database) and `media` (files). The frontend listens on `127.0.0.1:8000` only, so put **HTTPS** in front, e.g. with Caddy
-(`/etc/caddy/Caddyfile`, it gets the certificate automatically):
+**frontend** (nginx: the pages, and the way in to the backend, which is not reachable from outside). Data lives in
+Docker volumes: `pgdata` (database) and `media` (files). The frontend listens on `127.0.0.1:8000` only, so put
+**HTTPS** in front, e.g. with Caddy (`/etc/caddy/Caddyfile`, it gets the certificate automatically):
 
 ```
 chouflyad.tn {
@@ -490,27 +621,36 @@ chouflyad.tn {
 }
 ```
 
-- **Health check:** `GET /healthz` returns `{"ok": true}` when the app and database are fine (Docker uses it too).
-- **Logs:** `docker compose logs -f backend` (and `frontend` for nginx).
-- **Update:** `git pull && docker compose up -d --build --remove-orphans` (migrations run by themselves).
-  The first update after the split into backend + frontend needs `--remove-orphans`, to stop the old `app` container
-  that held port 8000.
-- **Backups (daily):** `docker compose exec db pg_dump -U chouflyad chouflyad > backup.sql`, plus a copy of the `media` volume.
+| Task | With `make` | The same without `make` |
+|---|---|---|
+| Health check | | `GET /healthz` returns `{"ok": true}` when the app and database are fine (Docker uses it too) |
+| Logs | `make logs S=backend` (`S=frontend` for nginx) | `docker compose logs -f backend` |
+| Update (migrations run by themselves) | `make deploy` | `git pull && docker compose up -d --build --remove-orphans` |
+| Backup (daily), plus a copy of the `media` volume | `make backup` | `docker compose exec db pg_dump -U chouflyad chouflyad > backup.sql` |
+| Admin commands | `make cli-docker ARGS="list-users"` | `docker compose exec backend python -m app.cli list-users` |
+
+No `make` on the server yet? `sudo apt install make` (Debian, Ubuntu).
+
+- The first update after the split into backend + frontend needs `--remove-orphans` (included in `make up` and
+  `make deploy`), to stop the old `app` container that held port 8000.
 - **Moving your local ads to the server:** copy your `backend/projects/` folder into the `media` volume, then run
-  `docker compose exec backend python -m app.cli import-legacy --email you@example.com`.
+  `make cli-docker ARGS="import-legacy --email you@example.com"`.
 
 ### Scaling later
 
-Today it's one app process: background jobs and login throttling live in memory. That's fine for a first group of users.
-The jobs are async: one process waits for many AI calls at once, up to each provider's limit (`JOB_LIMITS` in `.env`,
-see docs/decisions/005-async-jobs-before-redis.md).
-When you need more: move jobs to a queue (e.g. RQ + Redis) so several app processes can run, and media to object
-storage (S3 / Cloudflare R2). The database part is already ready for that (PostgreSQL, row locking on updates).
+Today it's one app process: background jobs and login throttling live in memory. That's fine for a first group of
+users. The jobs are async: one process waits for many AI calls at once, up to each provider's limit (`JOB_LIMITS` in
+`.env`, see [decision 005](docs/decisions/005-async-jobs-before-redis.md)). When you need more: move jobs to a queue
+(e.g. RQ + Redis) so several app processes can run, and media to object storage (S3 / Cloudflare R2). The database
+part is already ready for that (PostgreSQL, row locking on updates). The order: [roadmap](docs/roadmap.md).
 
 ### Not built yet
 
-Payment for credit packs (Konnect / Flouci), phone check for the free trial, email verification and password reset by email, usage limits per account,
-a library of consenting Tunisian voice actors, and the final (lawyer-reviewed) version of the legal pages.
+Payment for credit packs (Konnect / Flouci), phone check for the free trial, email verification and password reset by
+email, usage limits per account, a library of consenting Tunisian voice actors, and the final (lawyer-reviewed)
+version of the legal pages.
+
+---
 
 ## License
 
@@ -518,6 +658,14 @@ Copyright © 2026 ChouflyAd. All rights reserved.
 
 This code is proprietary. No one may copy, modify, host, distribute or reuse it, in whole or in part,
 without a written agreement from ChouflyAd. See [LICENSE](LICENSE) (French and English).
-Third-party libraries keep their own licenses.
+Third-party libraries keep their own licenses. Contributors are listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
-Contributors are listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).
+<p align="center">
+  <br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="frontend/public/img/logo-dark.svg">
+    <img alt="chouflyAd" src="frontend/public/img/logo.svg" width="56">
+  </picture>
+  <br>
+  <sub>chouflyAd · Video ads in Tunisian Derja</sub>
+</p>
