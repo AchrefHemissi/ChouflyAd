@@ -268,30 +268,6 @@ body.pro #backHome{display:none}
 
 /* ---------------------------------------------------------------- settings page */
 main.settings{max-width:860px}
-.set-title{font-size:clamp(30px,3.4vw,40px);padding:26px 0 22px}
-.set-sec{background:rgb(var(--glass) / .8);border:1px solid rgb(var(--ink-rgb) / .05);border-radius:var(--r-box);box-shadow:var(--shadow);padding:22px 26px;margin-bottom:18px}
-.set-sec h2{font-size:20px;font-weight:400;margin-bottom:6px}
-.set-row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:16px 0;border-top:1px solid var(--line-2)}
-.set-sec h2+.set-row{border-top:0}
-.set-label{min-width:0;max-width:44ch}
-.set-label h3{font-size:15px;font-weight:500;letter-spacing:0;line-height:1.4}
-.set-label p{color:var(--muted);font-size:14px;margin-top:2px}
-.set-ctl{flex:none;display:flex;justify-content:flex-end}
-.set-val{color:var(--ink-2);font-size:14.5px;text-align:end;display:block}
-.set-val a{color:var(--ink-2)}
-/* tiny drawings of each style */
-.danger-sec{border-color:var(--bad);background:var(--bad-bg)}
-.danger-sec h2{color:var(--bad)}
-.set-note{color:var(--ink-2);font-size:14px;max-width:60ch}
-.del-form{display:flex;align-items:flex-end;gap:12px;margin-top:14px;flex-wrap:wrap}
-.del-form label{flex:1 1 260px}
-.danger-sec .form-err{margin-top:10px}
-@media (max-width:700px){
-  .set-row{flex-direction:column;align-items:stretch;gap:10px}
-  .set-ctl{justify-content:flex-start}
-  .set-val{text-align:start}
-  .set-sec{padding:18px}
-}
 
 /* account menu: settings, help, language, home, log out */
 .user-menu{min-width:250px}
@@ -305,22 +281,15 @@ main.settings{max-width:860px}
 .menu-lang .seg button svg{color:inherit}
 
 /* credits */
-.cred-wrap{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
-.cred-big{font-size:26px;font-weight:400;line-height:1.2}
 .packs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;min-width:260px}
 .packs li{display:grid;grid-template-columns:1fr auto;gap:0 14px;padding:8px 12px;border:1px solid var(--line-2);border-radius:12px;background:var(--paper)}
 .packs li b{font-weight:500}
 .packs li span{text-align:end;font-variant-numeric:tabular-nums}
 .packs li small{grid-column:1/-1;color:var(--muted);font-size:12.5px}
 .packs li.gone{opacity:.55}
-.price-list{border-collapse:collapse;font-size:14px;min-width:280px}
-.price-list td{padding:4px 0;border-bottom:1px solid var(--line-2)}
-.price-list td+td{text-align:end;padding-inline-start:16px;white-space:nowrap}
 .buy-row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .buy{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:118px;padding:9px 12px;border:1px solid var(--line-2);border-radius:12px;background:var(--paper)}
 .buy b{font-weight:500;font-size:14px}.buy span{font-size:13.5px;font-variant-numeric:tabular-nums}.buy small{color:var(--muted);font-size:12.5px}
-.plan-name{font-size:20px;font-weight:400}
-.ad-link{color:var(--ink);text-decoration:none}.ad-link:hover{text-decoration:underline}
 
 .take-card{margin-bottom:22px}
 .take-card .muted{margin:6px 0 10px;max-width:62ch}
