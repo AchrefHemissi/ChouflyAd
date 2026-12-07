@@ -1,0 +1,1396 @@
+[
+ {
+  "verdict": "confirmed",
+  "fingerprint": "account-export:public_state-bypasses-_for_viewer",
+  "title": "Data export shows non-admins the internal supplier error codes (and legacy provider costs) that the ad view hides",
+  "description": "projects.view runs every ad through _for_viewer. For non-admins, that filter removes provider costs (costs/total_usd/total_tnd) and passes every err field through errors.for_client(saved=True). That call drops internal setup or supplier errors (provider_quota, provider_auth, missing_key, provider_error, provider_unavailable, provider_busy, ffmpeg_missing, unexpected), along with their service name and log ref, and it drops legacy raw-text errors. accounts.export_zip writes projects.public_state(projects.load(pid)) straight into ads/<id>/progress.json. public_state removes only PRIVATE_KEYS {fal_urls,_version,pending}. As a result, any logged-in non-admin who downloads GET /api/account/export receives the stored internal error objects for their own ads: the code (for example provider_quota, which means the operator's provider balance is exhausted), the supplier name (for example fal.ai) and the log ref. For ads brought in through the operator-only import-legacy CLI, the export also contains the per-step USD provider cost estimates and the raw provider error text.",
+  "root_cause": "The export is a second reader of the same ad state. It builds its copy with public_state() and never applies _for_viewer, the function that defines what non-admins may see, so the viewer policy is not enforced on this copy.",
+  "intended_behavior": "errors.py:17-18 and projects._for_viewer say non-admins never see provider costs, internal error codes, or which suppliers the app uses. Every copy of ad state that goes to a user, the export included, should apply the same non-admin filter.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/app/presentation/routers/account.py",
+    "line": 24,
+    "scope": "export_data",
+    "description": "Any logged-in user (deps.current_user, no admin requirement) calls GET /api/account/export, which calls accounts.export_zip(user['id'])."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/jobs.py",
+    "line": 91,
+    "scope": "_work",
+    "description": "When a paid step fails with an AppError, e.as_status() ({code, params:{service}, ref}) is stored in the ad's err field. errors.provider_error (errors.py:106) builds that error with the supplier's display name as params.service, including INTERNAL codes such as provider_quota."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/projects.py",
+    "line": 251,
+    "scope": "public_state",
+    "description": "Removes only PRIVATE_KEYS {fal_urls,_version,pending} (line 28). The err fields, script_err and any stored legacy 'costs' list are kept."
+   },
+   {
+    "kind": "sink",
+    "file": "backend/app/services/accounts.py",
+    "line": 120,
+    "scope": "export_zip",
+    "description": "The unfiltered state from line 119 is written to ads/<pid>/progress.json in the zip returned to the user. _for_viewer (projects.py:87) is never applied."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/app/services/errors.py",
+    "line": 17,
+    "description": "Policy comment: problems with our setup or suppliers must not be shown to the person, nor which suppliers are used. The INTERNAL set is defined at line 19."
+   },
+   {
+    "file": "backend/app/services/errors.py",
+    "line": 113,
+    "description": "for_client: for non-admins with saved=True, it returns None for INTERNAL/service_busy codes and for legacy raw-string errors."
+   },
+   {
+    "file": "backend/app/services/projects.py",
+    "line": 87,
+    "description": "_for_viewer pops costs/total_usd/total_tnd and maps script_err, actor/final err and every line/scene err through for_client(saved=True) for non-admins. Only view() calls it (line 84)."
+   },
+   {
+    "file": "backend/app/services/accounts.py",
+    "line": 119,
+    "description": "The export uses projects.public_state(projects.load(pid)) with no viewer filter."
+   },
+   {
+    "file": "backend/app/services/projects.py",
+    "line": 28,
+    "description": "PRIVATE_KEYS = {fal_urls, _version, pending}. It contains no costs or error fields."
+   }
+  ],
+  "conditions": [
+   {
+    "kind": "authentication_level",
+    "description": "Any logged-in non-admin account (email not in ADMIN_EMAILS)."
+   },
+   {
+    "kind": "data_state",
+    "description": "One of that account's ads has a stored internal error from a failed provider step, for example the operator's fal.ai or ElevenLabs balance or key failing. The legacy 'costs' list and raw-text errors appear only on ads brought in through the operator-only import-legacy CLI."
+   },
+   {
+    "kind": "third_party_dependency",
+    "description": "An internal error code is stored only after a provider call fails on the operator's side (quota, auth, outage, bad request). The user cannot force this failure on demand."
+   }
+  ],
+  "execution": {
+   "attacker_perspective": "A logged-in non-admin user who downloads the data export for their own account.",
+   "payloads": [
+    "generators.make_actor patched to raise errors.provider_error('fal', status=402, text='User is locked. Reason: Exhausted balance.'). This simulates the operator's fal.ai key being out of balance; the error then follows the real jobs._run/_work path.",
+    "POST /api/projects/{pid}/actor {\"description\": \"Photorealistic woman, 30\"}",
+    "legacy-import fixture written with projects.edit: script_err='legacy raw provider text: HTTP 402 exhausted balance at fal.run', costs=[{'step':'actor image','usd':0.04,'at':1.0}]",
+    "GET /api/projects/{pid}",
+    "GET /api/account/export"
+   ],
+   "instructions": [
+    "In the sandbox (MOCK_MODE=1, fresh SQLite, no network), run agents/v-13/scratch/test_v13_export.py. It signs up the dummy non-admin dummy-v13@example.test, creates an ad and saves a script, makes the actor job fail with a provider_quota error through the real job runner, adds the legacy fields, then compares the ad view with progress.json in the export zip.",
+    "Command: tools/sbx.sh v-13 export-vs-view-1.txt 'python -m pytest -q -s -p no:cacheprovider --rootdir /target/backend -c /target/backend/pytest.ini /input/test_v13_export.py'",
+    "Artifact: agents/v-13/artifacts/export-vs-view-1.txt"
+   ],
+   "observed_result": "is_admin: False. The job stored actor.err {'code': 'provider_quota', 'params': {'service': 'fal.ai'}, 'ref': '2a76817d'}. VIEW (GET /api/projects/{pid}): actor.err: None | script_err: None | has costs: False. EXPORT (GET /api/account/export, 200 application/zip, ads/<pid>/progress.json): actor.err: {'code': 'provider_quota', 'params': {'service': 'fal.ai'}, 'ref': '2a76817d'} | script_err: legacy raw provider text: HTTP 402 exhausted balance at fal.run | costs: [{'step': 'actor image', 'usd': 0.04, 'at': 1.0}]"
+  },
+  "remediation": {
+   "strategy": "Pass the exported state through the same non-admin viewer filter as projects.view before writing it to the zip. Ideally, expose one public function such as projects.for_viewer(state) that both readers call, so the two readers cannot drift apart again. The filter keys on errors.viewer_admin, which the request middleware sets, so admins keep the full detail and non-admins get the filtered copy. _for_viewer changes nested dicts in place, which is safe here because each pid is a fresh load. Regression test: on a non-admin user's ad, store a provider_quota err from a failed job, a legacy raw-string script_err and a legacy costs list, then assert that none of them appear in the exported progress.json.",
+   "code_changes": [
+    {
+     "file_name": "backend/app/services/accounts.py",
+     "fixed_code": "        for pid in projects.ids_for(uid):\n            state = projects._for_viewer(projects.public_state(projects.load(pid)))\n            z.writestr(f\"ads/{pid}/progress.json\", json.dumps(state, ensure_ascii=False, indent=2))"
+    }
+   ]
+  },
+  "severity": {
+   "likelihood": {
+    "score": "medium",
+    "reason": "Any user can download their export at any time. Internal error codes are stored whenever a paid step fails on the operator's side (quota, auth, outage, provider_error), which happens in normal operation but cannot be triggered at will. The legacy costs and raw text exist only on operator-imported ads."
+   },
+   "impact": {
+    "score": "low",
+    "reason": "It reveals operator-internal information about the user's own ads only: which suppliers are used, that the operator's provider balance or key failed, log refs, and legacy per-step USD costs. No other tenant's data, credentials or provider keys are exposed."
+   },
+   "overall_severity": "low"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "Source shows the two readers apply different filters to the same state. My own sandbox run sent a real provider_quota failure through jobs._work and showed the view hiding it while the export returned it verbatim, along with the legacy fields."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "backend/Dockerfile:forwarded-allow-ips-wildcard-leftmost-xff-login-throttle-key",
+  "title": "Wildcard proxy-header trust lets a client-supplied X-Forwarded-For entry choose the login-throttle key unless the outer proxy overwrites it",
+  "description": "The backend runs uvicorn with --proxy-headers --forwarded-allow-ips \"*\" (backend/Dockerfile:35-36). With trust-all, uvicorn's ProxyHeadersMiddleware sets request.client.host to the leftmost X-Forwarded-For entry (always_trust -> x_forwarded_for_hosts[0], seen in the 0.55.0 venv source). nginx forwards `X-Forwarded-For $proxy_add_x_forwarded_for` (frontend/proxy.inc:5), which keeps any incoming X-Forwarded-For and appends its peer. nginx has no real_ip handling and no limit_req. The login throttle key is `request.client.host|email` (auth.py:30, accounts.py:76; 5 failures per 10 minutes, config.py:51-52), and there is no per-account limit. So if the out-of-repo TLS proxy passes a client-supplied X-Forwarded-For through, an anonymous attacker can put a new leftmost address on each request and make unlimited online password guesses against any account email. They are limited only by scrypt time (about 30 ms per attempt). Client IPs in the logs can be spoofed the same way. Local reproduction (agents/v-12/artifacts/xff-uvicorn-live.txt) ran the real uvicorn CLI with the Dockerfile flags over loopback HTTP and added the address nginx would append. A constant X-Forwarded-For got 429 after 5 failures. Rotating the leftmost entry gave 12 failures in a row with no 429, then a 200 with the correct password for the dummy account victim@example.com. When the outer proxy replaces the header with the real client address (emulated), the throttle held (429 after 5). Exploitability therefore depends on the deployed outer proxy. The README's suggested setup (Caddy `reverse_proxy` with no trusted_proxies) drops client X-Forwarded-For on Caddy 2.5 and later, which would close the hole. Older Caddy, `trusted_proxies` set, a CDN or load balancer in front, or another reverse proxy would leave it open.",
+  "claimed_root_cause": "backend/Dockerfile:35-36 trusts forwarded headers from every peer (`--forwarded-allow-ips \"*\"`) instead of only the nginx container. frontend/proxy.inc:5 appends to the incoming X-Forwarded-For instead of replacing it or deriving it from a trusted hop. The login-throttle identity (accounts.py:76) is therefore chosen by the client, unless an unobserved outer proxy removes client-supplied X-Forwarded-For.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "frontend/proxy.inc",
+    "line": 5,
+    "scope": "nginx proxied locations (/api/, /files/, @backend, /_gate/), anonymous POST /api/auth/login",
+    "description": "`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for` keeps the X-Forwarded-For the client sent and appends nginx's peer address."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/Dockerfile",
+    "line": 36,
+    "scope": "uvicorn CMD",
+    "description": "`--proxy-headers --forwarded-allow-ips \"*\"`: with always_trust, uvicorn sets scope client host to the leftmost X-Forwarded-For entry."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/presentation/routers/auth.py",
+    "line": 30,
+    "scope": "login route",
+    "description": "request.client.host is passed as client_key to accounts.log_in."
+   },
+   {
+    "kind": "sink",
+    "file": "backend/app/services/accounts.py",
+    "line": 76,
+    "scope": "log_in",
+    "description": "Throttle key is f\"{client_key}|{email}\". Each new spoofed leftmost address gets a new 5-attempt budget (LoginThrottle, security.py:43-71)."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/Dockerfile",
+    "line": 36,
+    "description": "Forwarded headers are trusted from any peer."
+   },
+   {
+    "file": "frontend/proxy.inc",
+    "line": 5,
+    "description": "Incoming X-Forwarded-For is kept and appended to, not replaced with $remote_addr. nginx.conf has no real_ip or limit_req."
+   },
+   {
+    "file": "backend/app/services/accounts.py",
+    "line": 76,
+    "description": "Throttle is keyed by IP and email only, with no per-account limit."
+   },
+   {
+    "file": "backend/app/infrastructure/config.py",
+    "line": 51,
+    "description": "LOGIN_MAX_ATTEMPTS = 5 per IP+email within LOGIN_WINDOW_SECONDS = 600 (line 52)."
+   },
+   {
+    "file": "README.md",
+    "line": 620,
+    "description": "The documented outer proxy is an operator-supplied Caddy `reverse_proxy 127.0.0.1:8000`, not in the repo. Its X-Forwarded-For handling decides whether this can be exploited."
+   },
+   {
+    "file": "docker-compose.yml",
+    "line": 57,
+    "description": "Only nginx is published, on 127.0.0.1:8000, so every internet request reaches it through the outer proxy."
+   }
+  ],
+  "blockers": [
+   "The deployed outer proxy is not in the repository. It is not observable whether it replaces client-supplied X-Forwarded-For (Caddy 2.5 or later with no trusted_proxies, as in the README example) or passes or appends it (older Caddy, a trusted_proxies setting, a CDN or load balancer in front, or a different proxy). Local source and the sandbox reproduction show the bypass whenever a client-controlled X-Forwarded-For reaches nginx."
+  ],
+  "validation_plan": {
+   "local": "Done (agents/v-12/artifacts/xff-uvicorn-live.txt, harness agents/v-12/scratch/xff_live.py). In the sandbox, uvicorn 0.55.0 ran with the Dockerfile flags `--proxy-headers --forwarded-allow-ips *` on loopback. Requests sent nginx-style X-Forwarded-For values '<client>, 172.18.0.3' to POST /api/auth/login for the dummy account victim@example.com. Results: constant X-Forwarded-For gave [401 x5, 429, 429]. A rotated leftmost entry (198.51.100.1..12) gave 12 x 401, then 200 with the correct password. An emulated overwriting outer proxy (constant 203.0.113.9) gave [401 x5, 429, 429]. Regression test after the fix: set --forwarded-allow-ips to the nginx container address only, and have nginx set X-Forwarded-For from a trusted hop only (`$remote_addr`, or real_ip with set_real_ip_from limited to the outer proxy). The same rotated sequence must then reach 429 after 5 failures.",
+   "deployment": "The owner checks the production Caddyfile and the output of `caddy version` (or the actual outer proxy/CDN configuration). Confirm there is no `trusted_proxies` global or server option, that the version is 2.5 or later, and that nothing else sits in front of Caddy. Then, on a staging copy only, send one request with the dummy header `X-Forwarded-For: 192.0.2.1`. Check whether the X-Forwarded-For that nginx logs as received (or a temporary debug echo of request.client.host) shows the real client address or 192.0.2.1. Do not send audit traffic to production."
+  }
+ },
+ {
+  "verdict": "confirmed",
+  "fingerprint": "backend/app/infrastructure/config.py:SECRET_KEY-default-fallback-dev-only-change-me",
+  "title": "An empty SECRET_KEY from the shipped .env template falls back to a public signing key, so anyone can forge a session for any account, including admins",
+  "description": "The compose deployment loads .env through env_file. .env is copied from .env.example, which ships `SECRET_KEY=` empty. config.py treats the empty value as unset and signs Starlette session cookies with `dev-only-change-me`, a constant committed in the repository. Startup only logs a warning, whatever MOCK_MODE is. The session cookie holds only `{\"uid\": <int>}`, and user ids are sequential integer primary keys. Anyone who reads the public default can therefore mint a valid cookie for uid 1, which is the operator's first account created by the README deploy step and normally the one listed in ADMIN_EMAILS, or for any other uid. They then act as that user: read and change the user's ads, brands and recordings, spend the user's credits, and, for an ADMIN_EMAILS account, call /api/admin/* (all users' costs, give credit packs). docker-compose.yml fails closed when POSTGRES_PASSWORD is empty but has no matching guard for SECRET_KEY.",
+  "root_cause": "backend/app/infrastructure/config.py:39 `SECRET_KEY = os.getenv(\"SECRET_KEY\") or _DEV_SECRET` falls back to a public constant (line 38) instead of refusing to start or using an unguessable key. Nothing downstream rejects that state: main.py:30-31 only logs a warning, and docker-compose.yml passes .env through env_file (line 33) with no `${SECRET_KEY:?}` interpolation guard.",
+  "intended_behavior": "Session cookies must never be signed with a value that can be learned from the repository. A deployment must refuse to start when SECRET_KEY is empty, unset or equal to the dev default. A local run with no key must use an unguessable per-process key or an explicit opt-in, never the public constant.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/app/main.py",
+    "line": 56,
+    "scope": "create_app / SessionMiddleware",
+    "description": "An anonymous HTTP client's `choufly_session` cookie is checked by SessionMiddleware using `secret_key=config.SECRET_KEY`. Any cookie signed with that key is accepted, and its JSON payload becomes request.session."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/infrastructure/config.py",
+    "line": 39,
+    "scope": "module config",
+    "description": "When SECRET_KEY is empty (the .env.example value, passed through compose env_file) or unset, `or _DEV_SECRET` makes the key the public constant `dev-only-change-me` from line 38."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/main.py",
+    "line": 30,
+    "scope": "lifespan",
+    "description": "SECRET_KEY_IS_DEFAULT only triggers log.warning (line 31). Startup continues, including with MOCK_MODE=0."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/presentation/deps.py",
+    "line": 9,
+    "scope": "current_user",
+    "description": "The uid from the forged session is trusted without further checks."
+   },
+   {
+    "kind": "sink",
+    "file": "backend/app/presentation/deps.py",
+    "line": 10,
+    "scope": "current_user",
+    "description": "accounts.get(uid) loads the chosen user and returns it as the authenticated principal. admin_user (deps.py:17-21) then grants /api/admin when that user's email is in ADMIN_EMAILS (accounts.py:43)."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/app/infrastructure/config.py",
+    "line": 38,
+    "description": "Hardcoded fallback `_DEV_SECRET = \"dev-only-change-me\"`."
+   },
+   {
+    "file": "backend/app/infrastructure/config.py",
+    "line": 39,
+    "description": "`os.getenv(\"SECRET_KEY\") or _DEV_SECRET`: an empty or unset value falls back to the public constant."
+   },
+   {
+    "file": ".env.example",
+    "line": 9,
+    "description": "The shipped template, which the README deploy steps and `make install` copy to .env, leaves `SECRET_KEY=` empty."
+   },
+   {
+    "file": "docker-compose.yml",
+    "line": 33,
+    "description": "The backend gets .env through env_file, so SECRET_KEY='' reaches the app."
+   },
+   {
+    "file": "docker-compose.yml",
+    "line": 15,
+    "description": "The sibling secret POSTGRES_PASSWORD uses `${POSTGRES_PASSWORD:?...}` to fail closed. SECRET_KEY has no equivalent guard."
+   },
+   {
+    "file": "backend/app/main.py",
+    "line": 31,
+    "description": "The only reaction to the default key is a log warning."
+   },
+   {
+    "file": "backend/app/presentation/routers/auth.py",
+    "line": 14,
+    "description": "The session holds only `uid`, so a forged cookie needs no other secret."
+   },
+   {
+    "file": "backend/app/infrastructure/models.py",
+    "line": 34,
+    "description": "User ids are integer primary keys assigned in sequence, so target uids are guessable (uid 1 is the first account)."
+   },
+   {
+    "file": "backend/app/services/accounts.py",
+    "line": 43,
+    "description": "is_admin is computed from the loaded user's email in ADMIN_EMAILS, so a forged uid of an admin account carries admin authority."
+   },
+   {
+    "file": "backend/app/presentation/routers/admin.py",
+    "line": 9,
+    "description": "The /api/admin router is protected only by the admin_user dependency, which the forged session satisfies."
+   }
+  ],
+  "conditions": [
+   {
+    "kind": "system_configuration",
+    "description": "The deployed .env leaves SECRET_KEY empty or unset, which is the state shipped in .env.example. The README deploy steps tell the operator to set it. If they do not, the only signal is one startup log warning."
+   },
+   {
+    "kind": "authentication_level",
+    "description": "None. An anonymous client only needs the public default key from the repository and a guessable integer user id."
+   },
+   {
+    "kind": "authorization_role",
+    "description": "Admin functions require the forged uid to belong to an account whose email is in ADMIN_EMAILS. Without that, the attacker gets full user-level access to the targeted account."
+   }
+  ],
+  "execution": {
+   "attacker_perspective": "Anonymous internet client of a deployment whose .env kept the template's empty SECRET_KEY.",
+   "payloads": [
+    "Environment: SECRET_KEY='' (what compose env_file passes for `SECRET_KEY=`), ADMIN_EMAILS=owner@example.com, MOCK_MODE=1",
+    "Cookie choufly_session = itsdangerous.TimestampSigner('dev-only-change-me').sign(base64.b64encode(json.dumps({\"uid\": 1})))",
+    "Control cookie: the same payload signed with 'not-the-key'"
+   ],
+   "instructions": [
+    "In the sandbox, set SECRET_KEY to the empty string and ADMIN_EMAILS=owner@example.com before importing app.main.",
+    "Using one TestClient, sign up owner@example.com (uid 1, admin) and victim@example.com (uid 2).",
+    "With a fresh TestClient that has no cookie, call GET /api/auth/me and GET /api/admin/costs. Both should return 401.",
+    "With a fresh TestClient, set choufly_session to {\"uid\":1} signed with 'dev-only-change-me'. Call GET /api/auth/me, GET /api/auth/gate/admin and GET /api/admin/costs. Repeat with {\"uid\":2}.",
+    "Control: set choufly_session to {\"uid\":1} signed with 'not-the-key' and repeat the three calls."
+   ],
+   "observed_result": "config.SECRET_KEY_IS_DEFAULT was True with key 'dev-only-change-me', and startup logged only a warning. With no cookie: /api/auth/me 401 and /api/admin/costs 401. Forged uid=1: /api/auth/me 200 {id:1, email:owner@example.com, is_admin:true}, /api/auth/gate/admin 204, /api/admin/costs 200 with the cost report JSON. Forged uid=2: /api/auth/me 200 {id:2, email:victim@example.com, is_admin:false}, /api/admin/costs 403. Control key: 401 on all three (agents/v-03/artifacts/v03-default-secret-forgery.txt)."
+  },
+  "remediation": {
+   "strategy": "Remove the public constant as a signing key. If SECRET_KEY is empty, unset or equal to the old default, refuse to start unless local development is explicitly opted in. In that case, sign with a random per-process key from `secrets.token_urlsafe` (sessions end on restart) rather than a value in the repository. A MOCK_MODE=1 exemption alone is not enough, because .env.example ships MOCK_MODE=1, so a deployment left at template values would still be exempt. Also add a compose interpolation guard that mirrors POSTGRES_PASSWORD, so `docker compose up` fails when the key is missing. Regression tests: importing config with SECRET_KEY='' and no opt-in raises. With the opt-in, the key differs from 'dev-only-change-me' and a cookie signed with 'dev-only-change-me' gets 401.",
+   "code_changes": [
+    {
+     "file_name": "backend/app/infrastructure/config.py",
+     "fixed_code": "import secrets\n\n_DEV_SECRET = \"dev-only-change-me\"   # old public default: never accepted as a signing key\nSECRET_KEY = (os.getenv(\"SECRET_KEY\") or \"\").strip()\nSECRET_KEY_IS_DEFAULT = not SECRET_KEY or SECRET_KEY == _DEV_SECRET\nif SECRET_KEY_IS_DEFAULT:\n    if os.getenv(\"ALLOW_EPHEMERAL_SECRET\") != \"1\":\n        raise RuntimeError(\"SECRET_KEY must be set to a long random value in .env (see .env.example)\")\n    SECRET_KEY = secrets.token_urlsafe(48)   # local only: unguessable, sessions end on restart"
+    },
+    {
+     "file_name": "docker-compose.yml",
+     "fixed_code": "    env_file: .env\n    environment:\n      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}\n      DATABASE_URL: postgresql+psycopg://chouflyad:${POSTGRES_PASSWORD}@db:5432/chouflyad\n      DATA_DIR: /data\n      MEDIA_DIR: /media"
+    }
+   ]
+  },
+  "severity": {
+   "likelihood": {
+    "score": "low",
+    "reason": "The operator has to skip a documented deploy step (README and the docker-compose.yml header both say to set SECRET_KEY). However, the shipped template and compose file allow it with only a log warning, and exploiting it needs nothing beyond the public repository."
+   },
+   "impact": {
+    "score": "critical",
+    "reason": "It was shown that an unauthenticated client can forge an authenticated session for any user id, including the ADMIN_EMAILS account, which yields every tenant's account-scoped data and credits plus the admin cost and credit-grant endpoints."
+   },
+   "overall_severity": "medium"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "Every trace line was checked against main @ 5d42263, and v-03 reproduced the result independently in the sandbox with the shipped empty value, including a negative control with a different key. The only remaining condition is the operator's .env value."
+  }
+ },
+ {
+  "verdict": "confirmed",
+  "fingerprint": "backend/app/presentation/deps.py:current_user:session-uid-not-bound-to-account-instance",
+  "title": "On the default SQLite database, a deleted account's saved session cookie logs in as the next account to sign up (user id reuse)",
+  "description": "The Starlette SessionMiddleware cookie is signed but stateless, and it holds only {'uid': <int>}. deps.current_user and the /api/auth/gate route accept any validly signed uid that matches a row in users. Deleting an account (DELETE /api/account) clears only the session of the browser that sent the request. A copy of the signed cookie stays valid for up to SESSION_MAX_AGE (30 days by default), and no server-side revocation state exists. On SQLite (used when DATABASE_URL is unset), users.id is a plain INTEGER PRIMARY KEY with no AUTOINCREMENT, so SQLite gives the next insert max(rowid)+1. When the deleted account had the highest id, the next account to sign up gets that same id. An attacker can sign up, copy their cookie, delete their own account with their own password, and wait. The next account created on the instance then receives the attacker's old id, and the saved cookie authenticates as that account. This exposes the account's identity and private ads, and every other current_user/owned_project route (photos, voice recordings, brands, credits, data export) accepts it the same way. If the next signup's email is in ADMIN_EMAILS, the cookie also passes admin_user, because is_admin is computed from the resolved account's email. That admin case was not reproduced. Before the victim signs up, the stale cookie is correctly rejected with 401. Deleting an account that is not the highest id does not cause reuse.",
+  "root_cause": "The session credential is bound only to a reusable integer primary key. _start_session stores only uid, and current_user and gate resolve it with accounts.get(uid) and check nothing else, such as a creation time, a per-account session nonce or version, or a non-reusable random id. Account deletion has no server-side revocation. The SQLite users table (migration 0001, unchanged by the batch rebuild in 0002) has no AUTOINCREMENT, so the id of the highest deleted row is handed to the next insert.",
+  "intended_behavior": "Every session issued for an account stops authenticating once that account is deleted. A session can never resolve to a different account created later.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/app/presentation/routers/auth.py",
+    "line": 19,
+    "scope": "signup",
+    "description": "Anonymous POST /api/auth/signup creates the attacker's account and calls _start_session."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/presentation/routers/auth.py",
+    "line": 14,
+    "scope": "_start_session",
+    "description": "Only request.session['uid'] = user['id'] goes into the signed stateless cookie. The attacker keeps a copy of the cookie value."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/presentation/routers/account.py",
+    "line": 38,
+    "scope": "delete_account",
+    "description": "After accounts.delete_account succeeds, only the requesting client's session is cleared. Saved copies of the signed cookie are not revoked."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/accounts.py",
+    "line": 136,
+    "scope": "delete_account",
+    "description": "After the password check and ad cleanup, repo.delete(uid) removes the user. No revocation state is recorded."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/repositories/users.py",
+    "line": 73,
+    "scope": "delete",
+    "description": "The users row is hard-deleted."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/migrations/versions/0001_initial.py",
+    "line": 22,
+    "scope": "upgrade",
+    "description": "users.id is created as INTEGER PRIMARY KEY without sqlite_autoincrement. The observed DDL is 'id INTEGER NOT NULL ... PRIMARY KEY (id)' and there is no sqlite_sequence table, so SQLite reuses max(rowid)+1."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/repositories/users.py",
+    "line": 26,
+    "scope": "insert",
+    "description": "s.flush() assigns the next signup the deleted account's id."
+   },
+   {
+    "kind": "sink",
+    "file": "backend/app/presentation/deps.py",
+    "line": 10,
+    "scope": "current_user",
+    "description": "accounts.get(uid) resolves the stale uid to the new account. current_user, owned_project and admin_user then authorize the replayed cookie as that account."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/app/presentation/deps.py",
+    "line": 9,
+    "description": "uid is read from the session with no other binding, and it is accepted whenever accounts.get returns a row."
+   },
+   {
+    "file": "backend/app/presentation/routers/auth.py",
+    "line": 55,
+    "description": "The nginx page gate uses the same uid-only lookup (observed 204 for /api/auth/gate/app with the stale cookie)."
+   },
+   {
+    "file": "backend/app/infrastructure/models.py",
+    "line": 34,
+    "description": "User.id is mapped_column(Integer, primary_key=True) with no autoincrement or sqlite_autoincrement option."
+   },
+   {
+    "file": "backend/app/infrastructure/config.py",
+    "line": 24,
+    "description": "DATABASE_URL falls back to SQLite under DATA_DIR when it is unset."
+   },
+   {
+    "file": "backend/app/infrastructure/config.py",
+    "line": 48,
+    "description": "SESSION_MAX_AGE defaults to 30 days. It is the only limit on how long a saved cookie is accepted."
+   },
+   {
+    "file": "backend/app/main.py",
+    "line": 58,
+    "description": "SessionMiddleware is stateless and signed with max_age=SESSION_MAX_AGE. There is no server-side session store to revoke."
+   }
+  ],
+  "conditions": [
+   {
+    "kind": "system_configuration",
+    "description": "The database is SQLite (DATABASE_URL unset, the config.py default). With PostgreSQL, as in docker-compose, sequences do not reuse ids, so that setup is not affected."
+   },
+   {
+    "kind": "authentication_level",
+    "description": "The attacker needs only a self-registered account (open signup) and its password, to delete it."
+   },
+   {
+    "kind": "data_state",
+    "description": "When it is deleted, the attacker's account must hold the highest users.id, which is true right after the attacker's own signup. A control run showed that deleting a non-highest id is not reused."
+   },
+   {
+    "kind": "timing_dependency",
+    "description": "The victim is whoever creates the next account after the deletion, and must do so before the saved cookie's max_age (30 days by default) runs out."
+   },
+   {
+    "kind": "user_interaction",
+    "description": "A victim must sign up normally. The attacker cannot choose who it is."
+   }
+  ],
+  "execution": {
+   "attacker_perspective": "An anonymous internet user who can sign up on an instance that uses the default SQLite database, keep their own session cookie, and delete their own account.",
+   "payloads": [
+    "POST /api/auth/signup {\"name\":\"n\",\"email\":\"attacker@example.test\",\"password\":\"secret123\",\"accept_terms\":true} -> save the choufly_session cookie",
+    "DELETE /api/account {\"password\":\"secret123\"}",
+    "(victim, separate client) POST /api/auth/signup {\"email\":\"victim@example.test\",...}; POST /api/projects name=Victim private ad",
+    "GET /api/auth/me, GET /api/projects and GET /api/auth/gate/app with the saved attacker choufly_session cookie"
+   ],
+   "instructions": [
+    "Sandbox (no network, MOCK_MODE=1, SECRET_KEY=test-secret, fresh SQLite under /scratch/data): tools/sbx.sh v-04 v04-stale-session.txt 'python -m pytest -q -s -p no:cacheprovider --rootdir /target/backend -c /target/backend/pytest.ini /input/test_v04.py'",
+    "The test uses FastAPI TestClient against app.main:app. It signs up the attacker and saves the cookie, deletes the account, checks that the stale cookie is rejected before any new signup, signs up the victim on a separate client and creates an ad, then replays the saved cookie on a third client. It also runs a control that deletes a non-highest id and dumps the SQLite users DDL."
+   ],
+   "observed_result": "agents/v-04/artifacts/v04-stale-session.txt: attacker id 1; delete attacker: 200 {'ok': True}; stale cookie before victim signup -> /api/auth/me: 401; victim id 1 (same as attacker: True); stale attacker cookie -> /api/auth/me: 200 {'id': 1, 'email': 'victim@example.test', 'is_admin': False}; -> /api/projects: 200 ['Victim private ad']; -> /api/auth/gate/app: 204. Control: deleting middle id 2 while top id is 3, the next signup got id 4 (no reuse). users DDL has 'id INTEGER NOT NULL ... PRIMARY KEY (id)' with no AUTOINCREMENT, and no sqlite_sequence table."
+  },
+  "remediation": {
+   "strategy": "Bind every session to the specific account instance and check that binding in one shared lookup, used by both current_user and the gate route. Store a per-account value that cannot be reused when the session starts: preferably a random session_nonce column, rotated on password reset and on deletion, or else the account's created_at. Reject the session when the value does not match. Also stop id reuse on SQLite with a batch migration that rebuilds users with sqlite_autoincrement=True, set the same option on the User model, or move to non-reusable ids. Existing cookies without the binding will be rejected once, which forces a single re-login. Regression test: sign up, keep the cookie, delete the account, sign up another user, and assert that the kept cookie gets 401 on /api/auth/me and the gate route returns 401.",
+   "code_changes": [
+    {
+     "file_name": "backend/app/presentation/deps.py",
+     "fixed_code": "def session_user(request: Request) -> dict | None:\n    \"\"\"The logged-in account, only if the cookie was issued for this exact account instance.\"\"\"\n    uid = request.session.get(\"uid\")\n    user = accounts.get(uid) if uid else None\n    if user and request.session.get(\"since\") != user[\"created_at\"]:\n        user = None\n    return user\n\n\ndef current_user(request: Request) -> dict:\n    user = session_user(request)\n    if not user:\n        request.session.clear()\n        raise AppError(\"not_logged_in\")\n    return user"
+    },
+    {
+     "file_name": "backend/app/presentation/routers/auth.py",
+     "fixed_code": "from ..deps import current_user, session_user\n\ndef _start_session(request: Request, user: dict) -> dict:\n    request.session.clear()          # new session after login (no session fixation)\n    request.session[\"uid\"] = user[\"id\"]\n    request.session[\"since\"] = user[\"created_at\"]   # binds the cookie to this account instance, not just its id\n    return user\n\n# in gate():\n#     user = session_user(request)"
+    },
+    {
+     "file_name": "backend/migrations/versions/0009_users_autoincrement.py",
+     "fixed_code": "def upgrade() -> None:\n    # SQLite only: rebuild users with AUTOINCREMENT so deleted ids are never handed out again.\n    if op.get_bind().dialect.name == \"sqlite\":\n        with op.batch_alter_table(\"users\", recreate=\"always\", table_kwargs={\"sqlite_autoincrement\": True}) as b:\n            pass"
+    }
+   ]
+  },
+  "severity": {
+   "likelihood": {
+    "score": "low",
+    "reason": "The attack needs the SQLite configuration, which is the default when DATABASE_URL is unset but not the documented docker-compose/PostgreSQL deployment. The victim is whoever signs up next, so the attacker cannot choose them. With SQLite, the steps are easy and need no special access."
+   },
+   "impact": {
+    "score": "high",
+    "reason": "Demonstrated: the stale cookie authenticates fully as another user's account, returning their identity and private ads, and every current_user/owned_project route accepts it the same way (photos, recordings, brands, credits, export). Admin authority follows only if the next signup is an ADMIN_EMAILS address. That case was not reproduced."
+   },
+   "overall_severity": "medium"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "Every trace line was verified in source, and v-04 independently reproduced the attack in the sandbox against the real app and the real Alembic SQLite schema. The run includes a negative pre-condition check (401 before the victim signs up) and a non-reuse control for a non-highest id."
+  }
+ },
+ {
+  "verdict": "confirmed",
+  "fingerprint": "backend/app/presentation/routers/brands.py:_logo:mkdtemp-never-removed",
+  "title": "Brand logo uploads leave an orphaned temp file (up to 15 MiB) per request, on success and on every error path",
+  "description": "_logo() in the brands router writes every uploaded logo into a new tempfile.mkdtemp('logo-') directory and returns the path. brands.create/update decode it with Pillow and save a PNG thumbnail under MEDIA_DIR/brands. Nothing in the source ever deletes the temp file or its directory: the only rmtree in backend/app is the ad-folder removal in repositories/media_files.py. `await _logo(logo)` is evaluated as a call argument before brands.update runs get_for(), so the full upload is also kept when the brand is someone else's or does not exist (404). It is also kept for non-image content (400) and for normal successful creates and updates. Deleting the brand removes only MEDIA_DIR/brands/brand_<id>.png. When save_upload aborts an oversized upload it deletes the file but leaves the empty logo-* directory. The Dockerfile sets no TMPDIR and docker-compose.yml mounts no tmpfs for the backend, so in the shipped container these files go to /tmp in the container's writable layer. They are invisible to the app, are not counted against any account, survive brand deletion, account deletion and container restarts (restart: unless-stopped keeps the same layer), and are reclaimed only when the container is recreated or someone cleans them up by hand. Calibration: the app has no per-account storage quota anywhere, so a user can already use unbounded disk through tracked uploads such as product photos. This bug adds untracked retention that the app's own deletion paths cannot recover. It does not give a cheaper route to filling the disk: the requester uploads every retained byte.",
+  "root_cause": "The brands router's _logo creates a temp directory for each upload and hands the path to brands.create/update. No try/finally or other cleanup exists in the router or the service, so the temp copy is never removed on any outcome.",
+  "intended_behavior": "The temporary logo copy and its directory are deleted after processing, whatever the outcome (success, 404, 400, 413). Ideally ownership is checked before the upload is stored, and the logo never sits outside tracked storage.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/app/presentation/routers/brands.py",
+    "line": 39,
+    "scope": "update",
+    "description": "PUT /api/brands/{brand_id} (authenticated, current_user) accepts a multipart logo. POST /api/brands at line 33 (create) takes the same path."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/presentation/routers/brands.py",
+    "line": 41,
+    "scope": "update",
+    "description": "await _logo(logo) is evaluated as an argument before brands.update() runs its get_for ownership check, so the upload is stored even for another user's or a missing brand."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/presentation/routers/brands.py",
+    "line": 22,
+    "scope": "_logo",
+    "description": "dst = Path(tempfile.mkdtemp(prefix='logo-')) / f'logo{ext}' runs after only an extension allowlist check (IMAGE_TYPES)."
+   },
+   {
+    "kind": "sink",
+    "file": "backend/app/presentation/routers/brands.py",
+    "line": 23,
+    "scope": "_logo",
+    "description": "save_upload streams up to MAX_IMAGE (15 MiB) into dst. No code path removes dst or its directory afterwards."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/app/services/brands.py",
+    "line": 55,
+    "description": "update() calls get_for() only after the temp file already exists. AppError('not_found') propagates with no cleanup."
+   },
+   {
+    "file": "backend/app/services/brands.py",
+    "line": 35,
+    "description": "_save_logo opens src with Pillow and raises bad_image (line 37) on decode failure without deleting src. On success it saves a separate PNG and also leaves src."
+   },
+   {
+    "file": "backend/app/services/brands.py",
+    "line": 72,
+    "description": "remove() deletes only MEDIA_DIR/brands/<logo>, never the temp copy."
+   },
+   {
+    "file": "backend/app/presentation/routers/projects.py",
+    "line": 29,
+    "description": "save_upload deletes the file only when it exceeds max_bytes, which leaves the empty logo-* directory behind. The 15 MiB per-file cap (line 17) is the only bound."
+   },
+   {
+    "file": "docker-compose.yml",
+    "line": 38,
+    "description": "The backend's only volumes are /media and /data, with no tmpfs, and the Dockerfile sets no TMPDIR, so /tmp is the container writable layer."
+   }
+  ],
+  "conditions": [
+   {
+    "kind": "authentication_level",
+    "description": "Any signed-up user (self-service signup)."
+   },
+   {
+    "kind": "environmental_dependency",
+    "description": "The shared effect is the gradual growth of the filesystem behind the container's /tmp (the Docker writable layer on the host disk). When exhaustion would happen depends on the deployment's disk size, and the app has no storage quota on its tracked uploads either."
+   }
+  ],
+  "execution": {
+   "attacker_perspective": "Authenticated ordinary user using the brand endpoints. A second ordinary user owns a target brand.",
+   "payloads": [
+    "POST /api/brands name=A logo=a.png (8x8 PNG)",
+    "PUT /api/brands/{other_users_brand_id} name=pwn logo=b.png (8x8 PNG)",
+    "PUT /api/brands/{own_brand_id} name=A2 logo=c.png (8x8 PNG)",
+    "POST /api/brands name=N logo=d.png (3 MiB of zero bytes)",
+    "DELETE /api/brands/{own_brand_id}"
+   ],
+   "instructions": [
+    "In the approved sandbox (MOCK_MODE=1, TMPDIR=/scratch/tmp), use the repository's tests/conftest.py fixtures `client`, `user` and `second_user`. The second user creates a brand without a logo.",
+    "Record glob(tempfile.gettempdir()/logo-*/logo*) before the requests, send the five requests as the first user, then list the new entries and their sizes."
+   ],
+   "observed_result": "Victim brand create without a logo left 0 temp files. Responses: own create 201, update of the other user's brand 404 not_found (victim brand unchanged), own update 200, 3 MiB non-image create 400 bad_image, own brand delete 200. Afterwards 4 new logo-*/logo.png files remained in TMPDIR (77, 77, 77 and 3145728 bytes; 3145959 bytes in total) in 4 new logo-* directories (artifact agents/v-05/artifacts/logo-retention.txt)."
+  },
+  "remediation": {
+   "strategy": "Make the router own the temp copy and remove it in a finally block on every outcome, including when save_upload aborts, so the invariant does not depend on the services. In update, check ownership before accepting the upload so a 404 costs no disk. A cleaner option: pass the upload stream straight to Pillow (logos are at most 15 MiB, decoded to at most 1200 px), so that no untracked temp file is ever created.",
+   "code_changes": [
+    {
+     "file_name": "backend/app/presentation/routers/brands.py",
+     "fixed_code": "import shutil\nimport tempfile\nfrom contextlib import asynccontextmanager\nfrom pathlib import Path\n\n\n@asynccontextmanager\nasync def _logo(up: UploadFile | None):\n    if not up or not up.filename:\n        yield None\n        return\n    ext = Path(up.filename).suffix.lower()\n    if ext not in IMAGE_TYPES:\n        raise AppError(\"bad_image\")\n    tmpdir = Path(tempfile.mkdtemp(prefix=\"logo-\"))\n    try:\n        dst = tmpdir / f\"logo{ext}\"\n        await save_upload(up, dst, MAX_IMAGE)\n        yield dst\n    finally:\n        shutil.rmtree(tmpdir, ignore_errors=True)\n\n\n@router.post(\"\", status_code=201)\nasync def create(name: str = Form(...), description: str = Form(\"\"), logo: UploadFile | None = File(None),\n                 user: dict = Depends(current_user)):\n    async with _logo(logo) as src:\n        return brands.create(user[\"id\"], name[:120], description[:1000], src)\n\n\n@router.put(\"/{brand_id}\")\nasync def update(brand_id: int, name: str | None = Form(None), description: str | None = Form(None),\n                 logo: UploadFile | None = File(None), user: dict = Depends(current_user)):\n    brands.get_for(user[\"id\"], brand_id)          # 404 before any upload is stored\n    async with _logo(logo) as src:\n        return brands.update(user[\"id\"], brand_id, name, description, src)"
+    }
+   ]
+  },
+  "severity": {
+   "likelihood": {
+    "score": "medium",
+    "reason": "Any self-registered account can trigger it with ordinary requests, and every legitimate logo upload leaks as well, so retention builds up even without abuse. There is no per-account rate limit and nginx accepts bodies up to 200 MB. The requester must upload every byte that is retained (no amplification)."
+   },
+   "impact": {
+    "score": "low",
+    "reason": "Demonstrated: untracked, persistent retention of uploaded bytes (up to 15 MiB per request) in the container's /tmp, which survives brand and account deletion and container restarts. Exhaustion of the host disk would affect every tenant, but it was not demonstrated and depends on disk size. The app already lets any user use unbounded tracked storage (no quotas), so the capability this bug adds is mainly unrecoverable, invisible growth, not a new or cheaper way to fill the disk."
+   },
+   "overall_severity": "low"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "The source has no cleanup anywhere for the mkdtemp directory. Retention was reproduced independently in the sandbox on success (create and update), on the cross-owner 404, on the non-image 400, and after brand deletion, including a 3 MiB file kept at full size."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "backend/app/services/accounts.py:public:admin-by-unverified-signup-email",
+  "title": "Admin authority goes to whoever first signs up with an unregistered ADMIN_EMAILS address, because signup does not verify email ownership",
+  "description": "Admin status is not stored. It is recomputed on every request as u['email'].lower() in config.ADMIN_EMAILS (accounts.public). Anonymous POST /api/auth/signup accepts any well-formed email after strip() and lower(), inserts the account and starts a session at once. It never checks that the registrant controls the address, and email verification is listed as 'Not built yet' in the README. So if an address in the deployed ADMIN_EMAILS has no account row, the first person to register it becomes admin. That can happen when an admin was planned but never signed up, when the operator signed up under a different address or spelling, or when an admin deleted their account (repo.delete frees the email and ADMIN_EMAILS is unchanged). The new admin can then use every /api/admin/* route: provider-cost totals across all users and ads (GET /api/admin/costs), any user's call history (GET /api/admin/costs/users/{uid}), POST /api/admin/costs/confirm, and handing out credit packs to any account (POST /api/admin/users/{uid}/packs). Because is_admin is also checked elsewhere, the claimer additionally gets unfiltered provider error codes, the admin page gate, HD without a pack (credits.py) and the ability to share actors with every account (actors.py). The real owner can no longer sign up with that address (409 email_taken). My sandbox run reproduced every step except the deciding deployment fact. With ADMIN_EMAILS=owner@example.test and no account for it, signing up as ' OWNER@Example.test' returned 201 with is_admin=true. GET /api/admin/costs then returned 200 with every user's cost data, GET /api/admin/costs/users/1 returned 200 for another user's history, and gate/admin returned 204. A non-listed user got 403 on /api/admin/costs. A later signup by the real owner got 409 (agents/v-06/artifacts/v06-admin-email-signup.txt). ADMIN_EMAILS is empty by default (.env.example), so a stock install is not exposed. Whether anyone can exploit this depends only on the production ADMIN_EMAILS list compared with the users table.",
+  "claimed_root_cause": "The admin authorization decision is derived from a self-asserted, unverified attribute: the email typed at open signup. It is matched against an environment list of email strings each time it is computed. Nothing proves the caller controls the address, and no operator-set admin flag is bound to a specific account. Any account row that holds a listed address is admin, whoever created it.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/app/presentation/routers/auth.py",
+    "line": 18,
+    "scope": "signup",
+    "description": "POST /api/auth/signup is open to anonymous callers. Line 21 calls accounts.sign_up with the caller-supplied email, and line 24 starts a session for the new uid."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/presentation/schemas.py",
+    "line": 25,
+    "scope": "SignupIn._email",
+    "description": "The email gets only strip(), lower() and the EMAIL_RE shape check. Nothing proves ownership."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/accounts.py",
+    "line": 62,
+    "scope": "sign_up",
+    "description": "The account is inserted with the normalized email and returned through public() immediately, with no verification step or pending state."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/accounts.py",
+    "line": 43,
+    "scope": "public",
+    "description": "is_admin = u['email'].lower() in config.ADMIN_EMAILS. This is recomputed for every request through accounts.get(uid)."
+   },
+   {
+    "kind": "sink",
+    "file": "backend/app/presentation/deps.py",
+    "line": 19,
+    "scope": "admin_user",
+    "description": "The router-level admin gate allows any user whose is_admin is true."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/app/infrastructure/config.py",
+    "line": 197,
+    "description": "ADMIN_EMAILS is a set of lower-cased email strings read from the environment. It is not tied to account ids."
+   },
+   {
+    "file": "backend/app/presentation/routers/admin.py",
+    "line": 9,
+    "description": "All /api/admin routes depend only on admin_user."
+   },
+   {
+    "file": "backend/app/presentation/routers/admin.py",
+    "line": 33,
+    "description": "POST /api/admin/users/{uid}/packs: an admin can give credit packs to any account."
+   },
+   {
+    "file": "backend/app/presentation/routers/admin.py",
+    "line": 17,
+    "description": "GET /api/admin/costs/users/{uid}: any user's provider-call history."
+   },
+   {
+    "file": "backend/app/services/credits.py",
+    "line": 128,
+    "description": "HD access is also granted by email membership in ADMIN_EMAILS."
+   },
+   {
+    "file": "backend/app/services/accounts.py",
+    "line": 136,
+    "description": "Account deletion removes the user row, so a previously registered admin address becomes claimable again while it is still in ADMIN_EMAILS."
+   },
+   {
+    "file": ".env.example",
+    "line": 19,
+    "description": "ADMIN_EMAILS is empty by default, so a stock install is not exposed. Exposure needs a configured address with no account."
+   },
+   {
+    "file": "README.md",
+    "line": 649,
+    "description": "Email verification is listed under 'Not built yet'."
+   }
+  ],
+  "blockers": [
+   "Whether any address in the production ADMIN_EMAILS has no matching row in the users table (never registered, registered under a different address, or since deleted) is a deployment data/configuration fact. It is not visible in source and cannot be observed locally. Every other step was reproduced locally (agents/v-06/artifacts/v06-admin-email-signup.txt)."
+  ],
+  "validation_plan": {
+   "local": "Done (agents/v-06/artifacts/v06-admin-email-signup.txt): in the sandbox with ADMIN_EMAILS=owner@example.test and a fresh SQLite database, signing up as ' OWNER@Example.test' returned 201 with is_admin=true. /api/admin/costs and /api/admin/costs/users/1 returned 200 and /api/auth/gate/admin returned 204. A non-listed user got 403 on /api/admin/costs, and a later signup by the real owner got 409 email_taken.",
+   "deployment": "Owner-only and read-only; send no audit traffic. On the production host, read the ADMIN_EMAILS value the backend container runs with (docker compose exec backend printenv ADMIN_EMAILS). Then check each lower-cased, trimmed entry against the users table (docker compose exec backend python -m app.cli list-users, or SELECT lower(email) FROM users WHERE lower(email) IN (...)). Any entry with no row can be claimed by anyone through open signup. Also confirm that every existing row for a listed address was created by the intended person. If an entry is unregistered, remove it from ADMIN_EMAILS or register it yourself right away. The durable fix is an operator-set admin flag on the account, set through the CLI (or email verification required before is_admin applies), instead of matching emails at request time."
+  }
+ },
+ {
+  "verdict": "needs_validation",
+  "fingerprint": "backend/app/services/assemble.py:build:free-final-rebuild-unbounded-out-files",
+  "title": "Free, unlimited final-video rebuilds keep every output file and share global ffmpeg slots",
+  "description": "POST /api/projects/{pid}/final (ad owner only, via deps.owned_project) starts the final assembly with no credit hold: jobs.final calls _start without a hold. The only guard is _clashes, which refuses a second 'final video' for the same ad while one is running. assemble.build names its output out/ad_{n+1}.mp4, where n is the number of existing ad_*.mp4 files, and nothing ever deletes an older build. Old builds go away only when the whole ad folder is deleted (media_files.delete_dir), and no route removes a single out/ file. Once an ad has its clips, the owner can rebuild it without limit, one rebuild at a time per ad and in parallel across ads. Clips can be bought with the 160 trial credits a free signup gets, and signup has no email verification. Each rebuild runs roughly 18 ffmpeg processes, including full x264 encodes, under the one process-wide BoundedSemaphore(LIMITS['ffmpeg'] = cpu_count) that serves every user. Each rebuild also adds a full-size video to the shared projects volume (appdata in docker-compose.yml). There is no per-account rebuild count, rate limit or storage quota in source, and nginx has no limit_req or limit_conn. Local reproduction (agents/v-07/artifacts/free-rebuilds-3.txt, MOCK_MODE, dummy account): one ad with mock clips was built 3 times in a row. Every POST returned 202 and every build reached 'done'. The credit balance stayed at 56 before and after each build. The builds ran 19, 18 and 18 ffmpeg calls through media._sub, and out/ held ad_1.mp4, ad_2.mp4 and ad_3.mp4 (758,505 bytes each). The mechanism is therefore shown locally. Whether this causes a shared outage (the volume fills, or other users' jobs wait for ffmpeg slots) depends on deployment facts that are not in the repository.",
+  "claimed_root_cause": "The free final job has no per-account rate, count or storage bound, and assemble.build adds a new out/ad_{n+1}.mp4 on every run instead of replacing the previous output, so retained disk and shared ffmpeg time grow without limit at no credit cost.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/app/presentation/routers/projects.py",
+    "line": 329,
+    "scope": "build_video",
+    "description": "POST /api/projects/{pid}/final by the authenticated ad owner (owned_project). The only check is need_script. It returns 202 and can be repeated."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/jobs.py",
+    "line": 475,
+    "scope": "final",
+    "description": "_start(pid, 'final video', st, work) with no hold argument, so no credits are held or spent. _clashes refuses a new build only while the same ad's 'final video' is running."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/media.py",
+    "line": 29,
+    "scope": "_sub",
+    "description": "Every ffmpeg step of the build takes one slot of the process-wide _ffmpeg_slots semaphore, which all users share, with no per-account share."
+   },
+   {
+    "kind": "sink",
+    "file": "backend/app/services/assemble.py",
+    "line": 345,
+    "scope": "build",
+    "description": "final = out/ad_{n+1}.mp4 and the full join encode is written there. Earlier ad_*.mp4 files are never removed."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/app/services/assemble.py",
+    "line": 344,
+    "description": "n = len(list((d / 'out').glob('ad_*.mp4'))), so every successful build adds a new file instead of overwriting the last one"
+   },
+   {
+    "file": "backend/app/services/jobs.py",
+    "line": 475,
+    "description": "Comment and code say putting the video together is free: _start is called with no hold"
+   },
+   {
+    "file": "backend/app/services/jobs.py",
+    "line": 30,
+    "description": "_clashes deduplicates only by (pid, job name) while the job runs: there is no count, rate or per-account limit"
+   },
+   {
+    "file": "backend/app/services/media.py",
+    "line": 23,
+    "description": "One global threading.BoundedSemaphore(config.LIMITS['ffmpeg']) for all users"
+   },
+   {
+    "file": "backend/app/infrastructure/config.py",
+    "line": 162,
+    "description": "LIMITS['ffmpeg'] defaults to os.cpu_count(), the only ffmpeg concurrency bound"
+   },
+   {
+    "file": "backend/app/infrastructure/config.py",
+    "line": 195,
+    "description": "Every new account gets TRIAL_CREDITS = 160. In the local run this was enough to buy the clips for one ad, with 56 credits left over"
+   },
+   {
+    "file": "backend/app/repositories/media_files.py",
+    "line": 33,
+    "description": "The only removal of out/ files is delete_dir of the whole ad folder; delete_file is used only for product photos"
+   }
+  ],
+  "blockers": [
+   "The deployed size of the appdata/PROJECTS_DIR volume, any filesystem or per-user quota, any disk monitoring, and any host-side cleanup of old out/ad_*.mp4 files are not in the repository. They decide whether free rebuilds can realistically fill shared storage before an operator notices.",
+   "Real production per-build output size and duration (real fal/BytePlus clips, final X264 preset and CRF from deployment env, host cpu_count) are not observable locally. The mock build is 758,505 bytes and about 18 ffmpeg processes. These figures decide how many free rebuilds fill the volume or keep every ffmpeg slot busy, and so how much paying users' jobs are delayed."
+  ],
+  "validation_plan": {
+   "local": "Done in the sandbox: agents/v-07/artifacts/free-rebuilds-3.txt (harness agents/v-07/scratch/test_v07_free_rebuilds.py, MOCK_MODE). The harness signs up one dummy account and creates one ad. It plans the HARES script, uploads 2.5 s sine recordings and converts them, then buys the actor, images and clips with trial credits. It then calls POST /api/projects/{pid}/final 3 times, waiting for final.st == 'done' each time. Result: 202/done each time, balance 56 -> 56, 18-19 ffmpeg calls per build, out/ holds ad_1.mp4, ad_2.mp4 and ad_3.mp4. The harness forces '-threads 1' and '-filter_threads 1' only because the sandbox has TasksMax=64; the application code paths are unchanged. Optional extension in the same bounded fixture: run two ads' /final in parallel and record the peak number of held _ffmpeg_slots, keeping total output under the 64 MiB tmpfs.",
+   "deployment": "Owner-observed only; send no audit traffic. (1) Report the size and free space of the appdata volume that holds PROJECTS_DIR, and whether any filesystem quota, disk alert or cron/host cleanup removes old projects/*/out/ad_*.mp4. (2) From existing production data, report the typical size of one out/ad_*.mp4 and the typical 'final video' job time from the 'job done job=final video ... ms=' log lines, plus the host cpu_count or any JOB_LIMITS override for ffmpeg. (3) Report whether Caddy or another proxy in front of nginx applies any per-IP or per-account rate limit to POST /api/projects/*/final. Together these give how many free rebuilds fill the volume, and how many parallel rebuilds across ads fill every ffmpeg slot."
+  }
+ },
+ {
+  "verdict": "confirmed",
+  "fingerprint": "backend/app/services/generators.py:_elevenlabs_sts:voice_id-url-path",
+  "title": "User-controlled voice_id is put unencoded into the ElevenLabs URL path, so a user can choose which ElevenLabs API endpoint the operator's key calls",
+  "description": "Any signed-up user can set an ad's voice_id to any text up to 100 characters with PUT /api/projects/{pid}. When the user starts a voice conversion (POST /api/projects/{pid}/lines/{i}/convert or /take/convert), the background job builds f\"https://api.elevenlabs.io/v1/speech-to-speech/{voice_id}\" and POSTs the user's audio with the server's xi-api-key header. httpx resolves dot segments, so voice_id 'x/../../audio-isolation' sends the request to /v1/audio-isolation and '../../v1/voices/add#' sends it to /v1/voices/add. The user can therefore make operator-authenticated multipart POSTs (fields: audio, model_id, remove_background_noise; query fixed to output_format=mp3_44100_128) to any path on api.elevenlabs.io, which they cannot do directly. If the provider returns 200, the response body is saved as the user's audio/line{i}_voice.mp3, and the user pays only the normal voice price. The host cannot be changed and the key is not disclosed. A query injected through voice_id is dropped because params= replaces the URL query. A percent-encoded traversal ('..%2F..') is sent as is and does not change the path at the client. Which ElevenLabs endpoints accept this body, and what they do, is provider behavior that was not observed.",
+  "root_cause": "voice_id has no format check anywhere. schemas.ProjectUpdate.voice_id only limits its length to 100, services/projects.update_details stores it unchanged, and generators._voice_id only replaces 'mock' or an empty value with the default. generators._elevenlabs_sts then puts the raw value into the request URL path. Both convert_voice and convert_take reach this code.",
+  "intended_behavior": "voice_id should only choose a voice. It must match the ElevenLabs voice id format (alphanumeric), and the request must always go to /v1/speech-to-speech/<that id>.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/app/presentation/routers/projects.py",
+    "line": 84,
+    "scope": "update_project",
+    "description": "An authenticated user PUTs a ProjectUpdate body for their own ad (owned_project). model_dump(exclude_none) is passed to projects.update_details."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/presentation/schemas.py",
+    "line": 66,
+    "scope": "ProjectUpdate.voice_id",
+    "description": "voice_id is accepted as any string of up to 100 characters, with no pattern"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/projects.py",
+    "line": 109,
+    "scope": "update_details",
+    "description": "voice_id is in the allowed set, so it is stored in the ad state unchanged"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/jobs.py",
+    "line": 170,
+    "scope": "voice.work",
+    "description": "The voice job, started by POST /lines/{i}/convert, reads the stored voice_id and passes it to generators.convert_voice. jobs.py:201 does the same for convert_take."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/generators.py",
+    "line": 383,
+    "scope": "_voice_id",
+    "description": "Only maps 'mock' or an empty value to the default. Any other value is returned unchanged."
+   },
+   {
+    "kind": "sink",
+    "file": "backend/app/services/generators.py",
+    "line": 237,
+    "scope": "_elevenlabs_sts",
+    "description": "f-string URL https://api.elevenlabs.io/v1/speech-to-speech/{voice_id}, POSTed with the header xi-api-key=config.ELEVENLABS_API_KEY"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/app/services/generators.py",
+    "line": 237,
+    "description": "voice_id is put raw into the URL path of a request made with the operator's key"
+   },
+   {
+    "file": "backend/app/services/generators.py",
+    "line": 239,
+    "description": "The operator's ElevenLabs key is attached to the request"
+   },
+   {
+    "file": "backend/app/services/generators.py",
+    "line": 274,
+    "description": "A 200 response body from whichever endpoint was reached is written to the user's audio/line{i}_voice.mp3"
+   },
+   {
+    "file": "backend/app/services/generators.py",
+    "line": 350,
+    "description": "convert_take sends the same unchecked voice_id to the same sink"
+   },
+   {
+    "file": "backend/app/presentation/schemas.py",
+    "line": 66,
+    "description": "The only check on voice_id is a length limit"
+   },
+   {
+    "file": "backend/app/services/background.py",
+    "line": 113,
+    "description": "Shared httpx.AsyncClient (follow_redirects=True). httpx normalizes dot segments in the path before sending."
+   }
+  ],
+  "conditions": [
+   {
+    "kind": "authentication_level",
+    "description": "Any signed-up user who owns an ad. Signup is open, with no email verification."
+   },
+   {
+    "kind": "data_state",
+    "description": "The ad has a script and an uploaded line recording or take. The user has given voice consent (POST /api/account/consent) and has the trial credits needed for one voice step."
+   },
+   {
+    "kind": "system_configuration",
+    "description": "Production setup: MOCK_MODE off and ELEVENLABS_API_KEY set"
+   },
+   {
+    "kind": "third_party_dependency",
+    "description": "The concrete effect depends on which ElevenLabs POST endpoints accept a multipart body with audio, model_id and remove_background_noise. This was not observed because the provider was not contacted."
+   }
+  ],
+  "execution": {
+   "attacker_perspective": "A signed-up user editing their own ad through the normal API and then starting a voice conversion",
+   "payloads": [
+    "PUT /api/projects/{pid} {\"voice_id\": \"x/../../audio-isolation\"}",
+    "PUT /api/projects/{pid} {\"voice_id\": \"../../v1/voices/add#\"}"
+   ],
+   "instructions": [
+    "In the sandbox (no network), with TestClient, sign up a dummy user, POST /api/account/consent {kind: voice}, create an ad, and PUT a one-line script",
+    "PUT /api/projects/{pid} with the payload voice_id",
+    "Upload a 2 s ffmpeg sine wav through POST /api/projects/{pid}/lines/0/recording (or /take)",
+    "Replace background.http with an httpx.AsyncClient on a MockTransport that records requests, and set config.MOCK_MODE=False and ELEVENLABS_API_KEY='dummy-operator-key'",
+    "POST /api/projects/{pid}/lines/0/convert (or /take/convert), wait for the job, and print the recorded outgoing URL and whether the key header was sent",
+    "Command: tools/sbx.sh v-08 v08-voice-id-e2e.txt 'python -m pytest -q -s -p no:cacheprovider --rootdir /target/backend -c /target/backend/pytest.ini /input/test_v08_voice_id.py' (artifact agents/v-08/artifacts/v08-voice-id-e2e.txt)"
+   ],
+   "observed_result": "Every PUT returned 200 and stored the voice_id unchanged. Every convert returned 202, and the job finished with st='done' after charging 1 credit. The control 'abc123' sent POST https://api.elevenlabs.io/v1/speech-to-speech/abc123?output_format=mp3_44100_128. 'x/../../audio-isolation' sent POST https://api.elevenlabs.io/v1/audio-isolation?output_format=mp3_44100_128, both through /lines/0/convert and through /take/convert. '../../v1/voices/add#' sent POST /v1/voices/add?output_format=mp3_44100_128. Every request carried xi-api-key=dummy-operator-key, and the host was always api.elevenlabs.io. '..%2F..%2Fvoices%2Fadd' was sent with its path unchanged. The mocked 200 body was saved as audio/line0_voice.mp3. 5 passed."
+  },
+  "remediation": {
+   "strategy": "Allow only the voice id format, both at input and again at use, so that values already stored are also rejected. Percent-encode the path segment as defense in depth. Then a stored voice_id can only choose a voice under /v1/speech-to-speech/, whatever value was saved before. The default config.ELEVENLABS_VOICE_ID and the 'mock' value are alphanumeric and still pass.",
+   "code_changes": [
+    {
+     "file_name": "backend/app/presentation/schemas.py",
+     "fixed_code": "    voice_id: str | None = Field(None, max_length=64, pattern=r\"^[A-Za-z0-9]{0,64}$\")"
+    },
+    {
+     "file_name": "backend/app/services/generators.py",
+     "fixed_code": "import re\nfrom urllib.parse import quote\n_VOICE_ID = re.compile(r\"[A-Za-z0-9]{1,64}\")\n\ndef _voice_id(voice_id: str) -> str:\n    if not config.ELEVENLABS_API_KEY:\n        raise AppError(\"missing_key\", service=\"ElevenLabs\", key=\"ELEVENLABS_API_KEY\")\n    if voice_id == \"mock\":\n        voice_id = \"\"\n    voice_id = voice_id or config.ELEVENLABS_VOICE_ID\n    if not voice_id or not _VOICE_ID.fullmatch(voice_id):\n        raise AppError(\"pick_voice\")\n    return voice_id\n\n# in _elevenlabs_sts:\n#     f\"https://api.elevenlabs.io/v1/speech-to-speech/{quote(voice_id, safe='')}\""
+    }
+   ]
+  },
+  "severity": {
+   "likelihood": {
+    "score": "medium",
+    "reason": "Any self-registered user can set the field through the normal API. After that it only needs voice consent, a recording and one conversion that costs trial credits."
+   },
+   "impact": {
+    "score": "low",
+    "reason": "Demonstrated effect: a POST made with the operator's key to an ElevenLabs path the user chooses, on a fixed host, with a fixed multipart body and a fixed query. A 200 response body is stored in the user's ad. The key is not disclosed. Billing or account effects at particular endpoints depend on provider behavior that was not verified."
+   },
+   "overall_severity": "low"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "The source trace from the API to the sink is complete. I reproduced the changed request path independently through the real HTTP routes (PUT, recording or take upload, convert) and the real job path, with a mocked transport only, for both convert_voice and convert_take."
+  }
+ },
+ {
+  "verdict": "confirmed",
+  "fingerprint": "backend/app/services/jobs.py:_work:release-after-provider-work-on-save-failure",
+  "title": "Owner can get paid steps refunded after the provider work is done by editing the script mid-job, and the generated file stays downloadable",
+  "description": "Each paid job (scene clip, scene image, voice line) sets credits aside with credits.hold. jobs._work releases that hold on any exception, including one raised in the job's save() after the provider has already generated (and billed) the result. PUT /api/projects/{pid}/script has no busy check (DELETE /api/projects/{pid} refuses with ad_busy). While a job runs, the owner can save a script with fewer scenes or lines. projects.set_script replaces p['script'], so when the provider returns, scene_clip.save indexes scenes[j] out of range and raises IndexError. The generic except branch in _work then releases the full hold. The operator's provider cost row stays recorded, and the output file stays at clips/scene{j}_{n}.mp4 (audio/line{i}_voice.mp3 and images/... for the variants), where the owner can download it through GET /files/{pid}/{rel}. The balance is back where it started, so the owner can repeat this as often as they like. Every paid generation step becomes free for that account, including HD clips for accounts that hold a pack.",
+  "root_cause": "jobs._work (backend/app/services/jobs.py:92-96) treats every exception as a failed step and calls credits.release(hold). It does not tell a provider failure apart from a failure while saving the state after the paid provider call succeeded. projects.set_script, reached from PUT /script (routers/projects.py:137-142), can remove the scene or line a running job will write to, because nothing refuses the edit while the ad is busy.",
+  "intended_behavior": "credits.py (lines 3-4) says a step keeps its credits if it succeeds and gives them back only if it fails. Once the provider has returned a result, the hold should be captured. Script edits that would remove a running step's scene or line should be refused while the ad is busy, as delete_project already does.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/app/presentation/routers/projects.py",
+    "line": 292,
+    "scope": "make_scene_clip",
+    "description": "Owner calls POST /api/projects/{pid}/scenes/{j}/clip (owned_project dependency, index checked against the current script)"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/jobs.py",
+    "line": 441,
+    "scope": "scene_clip",
+    "description": "_start holds clip_price credits, sets st_clip=running and schedules the job on the job loop"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/generators.py",
+    "line": 636,
+    "scope": "make_scene_clip",
+    "description": "Output path clips/scene{j}_{n}.mp4 is chosen. The provider call (or MOCK placeholder) writes the clip and records the operator's cost before the function returns."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/presentation/routers/projects.py",
+    "line": 141,
+    "scope": "save_script",
+    "description": "A concurrent PUT /api/projects/{pid}/script with fewer scenes or lines is accepted: validate() runs but there is no is_busy check"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/projects.py",
+    "line": 446,
+    "scope": "set_script",
+    "description": "p['script'] is replaced with the new, shorter lines and scenes lists, so index j no longer exists"
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/jobs.py",
+    "line": 433,
+    "scope": "scene_clip.save",
+    "description": "p['script']['scenes'][j].update(...) raises IndexError after the provider work is done"
+   },
+   {
+    "kind": "sink",
+    "file": "backend/app/services/jobs.py",
+    "line": 95,
+    "scope": "_work",
+    "description": "The generic except branch calls credits.release(hold), giving back the full hold even though the paid provider work completed"
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/app/services/jobs.py",
+    "line": 95,
+    "description": "except Exception -> credits.release(hold), with no distinction between a provider failure and a failure to save after generation"
+   },
+   {
+    "file": "backend/app/presentation/routers/projects.py",
+    "line": 138,
+    "description": "save_script has no projects.is_busy check, while delete_project (line 96) refuses with ad_busy"
+   },
+   {
+    "file": "backend/app/services/jobs.py",
+    "line": 164,
+    "description": "Voice-line save indexes lines[i] the same way (variant: the ElevenLabs conversion is refunded when the line is removed)"
+   },
+   {
+    "file": "backend/app/services/jobs.py",
+    "line": 408,
+    "description": "Scene-image save indexes scenes[j] the same way (variant: the image generation is refunded)"
+   },
+   {
+    "file": "backend/app/presentation/routers/files.py",
+    "line": 12,
+    "description": "GET /files/{pid}/{rel:path} lets the owner download any media file in the ad folder except project.json, including the orphaned generated output"
+   },
+   {
+    "file": "backend/app/services/credits.py",
+    "line": 3,
+    "description": "Stated rule: a step keeps its credits if it succeeds and gives them back only if it fails"
+   }
+  ],
+  "conditions": [
+   {
+    "kind": "authentication_level",
+    "description": "Any signed-in user acting on their own ad (a free trial account is enough)"
+   },
+   {
+    "kind": "data_state",
+    "description": "A balance large enough to place the hold, an ad whose script contains the targeted scene or line, and the step's prerequisite (scene image, or recording for a voice line)"
+   },
+   {
+    "kind": "timing_dependency",
+    "description": "PUT /script has to land after the job loaded the ad state and before save() runs, which covers the whole provider latency (seconds to minutes). The client sees the job as running in the meantime."
+   }
+  ],
+  "execution": {
+   "attacker_perspective": "Authenticated owner of an ad with trial credits, calling the API directly",
+   "payloads": [
+    "POST /api/projects/{pid}/scenes/1/clip",
+    "PUT /api/projects/{pid}/script {\"actor_prompt\":\"A young Tunisian man\",\"lines\":[{\"text\":\"<line 0>\"}],\"scenes\":[{\"type\":\"talking\",\"line\":0,\"image_prompt\":\"street\",\"motion_prompt\":\"\",\"overlay\":\"\",\"duration\":3}]}",
+    "GET /files/{pid}/clips/scene1_0.mp4"
+   ],
+   "instructions": [
+    "Sandboxed pytest (MOCK_MODE=1, no network) with agents/v-09/scratch/test_v09_refund.py. Sign up (160 trial credits), create an ad, save the 2-line/2-scene test script and give scene 2 an image.",
+    "Wrap generators.make_scene_clip so the real MOCK generator runs first (it writes clips/scene1_0.mp4 with ffmpeg and records the cost row), then waits on a gate. The gate stands in for provider latency.",
+    "POST the scene 2 clip (11 credits held, balance 149). While the job waits, PUT /script with only line 0 and scene 0 (200), then release the gate.",
+    "Read the balance, the ad's holds and cost rows, and GET the clip file. As a control, run the same flow without the PUT."
+   ],
+   "observed_result": "Edit run: the PUT returned 200 and the job crashed with IndexError at jobs.py:433 (scene_clip.save). The log shows 'credits given back ... scene 2 clip credits=11'. The balance was 160 before and 160 after, and the hold is [('scene 2 clip', 11, 'released')]. A provider usage row 'scene 2 b-roll' (mock cost_usd=0.2100) is recorded for the ad. GET /files/{pid}/clips/scene1_0.mp4 returned 200 video/mp4, 61074 bytes. Control run without the edit: the hold was 'captured' and the balance went from 160 to 149, for the same cost row and the same file. Artifact: agents/v-09/artifacts/v09-refund-1.txt."
+  },
+  "remediation": {
+   "strategy": "Refuse owner script edits while any step of the ad is running, and check this inside the same locked edit() transaction so there is no check-then-act gap. Do not put the check inside set_script itself: the script-generation job calls projects.set_script from its own save() while script_st is 'running', so the check would break that job. As defense in depth, capture the hold as soon as the paid provider call has returned, before save(), so a later save failure cannot refund paid work. save() should also tolerate a scene or line that disappeared by keeping the file and capturing instead of raising.",
+   "code_changes": [
+    {
+     "file_name": "backend/app/services/projects.py",
+     "fixed_code": "def set_script(pid: str, script: dict, refuse_busy: bool = False) -> None:\n    with edit(pid) as p:\n        if refuse_busy and is_busy(p):\n            raise AppError(\"ad_busy\")\n        old = p.get(\"script\") or {\"lines\": [], \"scenes\": []}\n        ...  # unchanged"
+    },
+    {
+     "file_name": "backend/app/presentation/routers/projects.py",
+     "fixed_code": "@router.put(\"/{pid}/script\")\ndef save_script(body: ScriptIn, p: dict = Depends(owned_project)):\n    script = body.model_dump()\n    script_writer.validate(script)\n    projects.set_script(p[\"id\"], script, refuse_busy=True)   # 409 ad_busy while any step runs\n    return projects.view(p[\"id\"])"
+    },
+    {
+     "file_name": "backend/app/services/jobs.py",
+     "fixed_code": "# in each paid work(): the provider has returned, so the step is paid for; capture before saving\nasync def work():\n    rel = await generators.make_scene_clip(pid, j)\n    await background.to_thread(credits.capture, held_ref())   # settle() is idempotent: _work's later release/capture is a no-op\n    await background.to_thread(save, rel)\n# regression: start a clip, PUT a shorter script mid-job -> 409 ad_busy; and if save() raises after generation, the hold stays 'captured'"
+    }
+   ]
+  },
+  "severity": {
+   "likelihood": {
+    "score": "high",
+    "reason": "Any authenticated user can do it on their own ad with two ordinary API calls. The window is the whole provider latency, and nothing on PUT /script blocks it."
+   },
+   "impact": {
+    "score": "high",
+    "reason": "It bypasses billing for every paid generation step (clips, scene images, voice lines). The operator pays the provider each time, the owner downloads the output, and the same balance can be reused without limit, including HD clips for accounts that hold a pack. Impact is financial only: no other user's data is affected."
+   },
+   "overall_severity": "high"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "Reproduced independently in the sandbox with the real job, credits, set_script, files and MOCK generator code. Only provider latency was simulated with a gate. The control run shows the hold is captured when there is no edit. The voice and image variants share the same source pattern but were not run separately."
+  }
+ },
+ {
+  "verdict": "confirmed",
+  "fingerprint": "backend/app/services/jobs.py:pick_actor+pick_place/stale-made-library-id/replace_picture-no-owner-check",
+  "title": "A stale library id in ad state plus SQLite id reuse lets one account overwrite another account's private actor or place picture",
+  "description": "Generating a face or place stores the new library record id in the ad state as actor.made or place.made (jobs.py:232, jobs.py:295-296) and keeps the generated options. Deleting that library record (DELETE /api/actors/{id}, DELETE /api/places/{id}) removes the row and the file but leaves made and options in the ad. A later POST .../actor/pick/{k} or .../place/pick/{k}, either in the library workspace or on any ad the caller owns, calls actors.replace_picture or places.replace_picture(pid, made, opts[k]). Those functions look the id up without checking the owner and copy the caller's option file over that record's library file. On the default SQLite database, the actors and places tables use a plain INTEGER PRIMARY KEY without AUTOINCREMENT (migrations 0005 and 0007), so a deleted max id is given to the next record any account creates. The attacker's stale made then names the victim's private record, and the pick overwrites the victim's picture with attacker-prompted generated content. That content then flows into the victim's later ads through actors.use and places.use. Not executed: if the reused id were taken by the shared default actor (owner None), the same path would change the face every account uses.",
+  "root_cause": "actors.replace_picture (services/actors.py:73-77) and places.replace_picture (services/places.py:53-56) trust an id read back from ad state and check only that the record and its file exist. They do not re-check the owner the way file_for, rename and remove do. Library deletion does not invalidate made or options in ad state, and SQLite rowid reuse (the tables have no AUTOINCREMENT) lets that stale id later name another tenant's record.",
+  "intended_behavior": "Picking among the options of the ad owner's own generation should replace only the library picture of the record that this generation created, for that owner or as the shared default it created itself. It must never write to a library record owned by another account.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/app/presentation/routers/library.py",
+    "line": 43,
+    "scope": "POST /api/library/actor/pick/{k}",
+    "description": "An authenticated attacker picks option k in their own workspace; the pid comes from the session user via _ws(user). The same flow is reachable as POST /api/library/place/pick/{k} (library.py:74) and POST /api/projects/{pid}/actor|place/pick/{k} (projects.py:247/241) on any owned ad."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/jobs.py",
+    "line": 232,
+    "scope": "jobs.actor.save",
+    "description": "The id of the library actor just kept is stored in ad state as made and from_actor, with the generated options kept. The place twin is jobs.py:295-296."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/actors.py",
+    "line": 126,
+    "scope": "actors.remove",
+    "description": "The owner deletes the library actor (DELETE /api/actors/{id}, routers/actors.py:22). The row and file are removed, but no ad state that references made is cleared. places.remove (places.py:77) behaves the same way."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/repositories/actors.py",
+    "line": 17,
+    "scope": "actors repo insert",
+    "description": "The next actor insert by any account reuses the freed max id on SQLite (INTEGER PRIMARY KEY without AUTOINCREMENT) and keep() names its file actor_{id}.jpg."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/jobs.py",
+    "line": 252,
+    "scope": "jobs.pick_actor",
+    "description": "made is read from the attacker's own ad state and passed to actors.replace_picture with the attacker's option file opts[k] (line 255). pick_place reads place.made at line 314 and calls places.replace_picture at line 317."
+   },
+   {
+    "kind": "sink",
+    "file": "backend/app/services/actors.py",
+    "line": 77,
+    "scope": "actors.replace_picture",
+    "description": "After repo.get(actor_id) and a file-exists check only (line 76), shutil.copyfile writes the attacker's option file over the library file of whichever record now holds that id. The place twin is places.py:56."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/app/services/actors.py",
+    "line": 76,
+    "description": "The replace_picture guard is only `if a and _path(a).exists()`. It has no owner_id comparison, unlike file_for (line 47), rename (line 32), share (line 121) and remove (line 128)."
+   },
+   {
+    "file": "backend/app/services/places.py",
+    "line": 55,
+    "description": "places.replace_picture has the same existence-only guard, unlike places.file_for (line 38) and remove (line 79)."
+   },
+   {
+    "file": "backend/app/services/jobs.py",
+    "line": 314,
+    "description": "pick_place reads place.made from ad state and calls places.replace_picture at line 317."
+   },
+   {
+    "file": "backend/migrations/versions/0005_actors.py",
+    "line": 19,
+    "description": "The actors table, created by Alembic at startup, has id sa.Integer primary_key with no sqlite_autoincrement, so SQLite reuses a deleted max rowid. models.py:111 matches."
+   },
+   {
+    "file": "backend/migrations/versions/0007_places.py",
+    "line": 19,
+    "description": "The places table id is defined the same way (models.py:136)."
+   },
+   {
+    "file": "backend/app/infrastructure/config.py",
+    "line": 24,
+    "description": "DATABASE_URL defaults to SQLite when unset. docker-compose.yml:35 sets PostgreSQL, whose sequences do not reuse ids."
+   },
+   {
+    "file": "backend/app/services/actors.py",
+    "line": 90,
+    "description": "Only actors.use resets made=None. Deleting a library actor never touches ad state."
+   }
+  ],
+  "conditions": [
+   {
+    "kind": "authentication_level",
+    "description": "The attacker is any signed-up user (signup is open). Trial credits (160) cover one actor or place generation (24 credits)."
+   },
+   {
+    "kind": "system_configuration",
+    "description": "The deployment uses the default SQLite DATABASE_URL. The docker-compose PostgreSQL setup uses sequences that do not reuse ids, which blocks the cross-account effect."
+   },
+   {
+    "kind": "data_state",
+    "description": "The attacker's deleted actor or place must hold the current maximum id, and the next actor or place insert must belong to the victim. The attacker cannot choose the victim."
+   },
+   {
+    "kind": "timing_dependency",
+    "description": "The pick must come after the victim's record is created and before the victim deletes it. Polling is cheap and free because a pick on an id with no record or file is a no-op."
+   }
+  ],
+  "execution": {
+   "attacker_perspective": "User A (attacker) and user B (victim) are dummy accounts on a local MOCK_MODE instance with the default SQLite database. A never has read or write access to B's actor or place (GET /api/actors/1/image and /api/places/1/image return 404 for A).",
+   "payloads": [
+    "A: POST /api/library/actor {\"description\":\"v10 attacker face\"}; DELETE /api/actors/1",
+    "B: POST /api/library/actor {\"description\":\"v10 victim face\"}  -> B's actor gets id 1",
+    "A: POST /api/library/actor/pick/1",
+    "Same sequence with POST /api/library/place, DELETE /api/places/1, POST /api/library/place/pick/1"
+   ],
+   "instructions": [
+    "Run agents/v-10/scratch/test_v10_idreuse.py inside the approved sandbox: python -m pytest -q -s -p no:cacheprovider --rootdir /target/backend -c /target/backend/pytest.ini /input/test_v10_idreuse.py (MOCK_MODE=1, SQLite under /scratch, no network).",
+    "The test signs up A and B on separate TestClients. A generates a library actor and deletes it; A's workspace state still holds made=1. B generates an actor and receives id 1. The test records B's image hash and A's option-1 file hash, A calls pick/1, and B's image is fetched again. The same steps are repeated for places.",
+    "Stop at the observed overwrite; no further use of the changed picture is needed."
+   ],
+   "observed_result": "Artifact agents/v-10/artifacts/v10-idreuse.txt: db scheme sqlite. 'A state after delete still made= 1'; 'B actor id 1 equals A stale made: True'; 'A GET B actor image: 404'; 'A pick status 200 ... ACTOR_CHANGED True EQUALS_ATTACKER_OPT True'. Places: 'B place id 1 equals A stale made: True'; 'A GET B place image: 404'; 'A place pick status 200 PLACE_CHANGED True EQUALS_ATTACKER_OPT True'. Result: 1 passed. This independently reproduces the hunter's result."
+  },
+  "remediation": {
+   "strategy": "Bind replace_picture to the ad's owner and to the exact record that this generation created. Pass the ad's owner_id, and store the kept record's created_at next to made when the record is kept. Refuse unless owner_id equals the ad owner (or owner_id is None and the record is the shared default this ad created) and created_at equals the stored value. The ownership check alone stops cross-tenant writes; the created_at binding also covers a reused id taken by the shared default. Defense in depth: make actors and places ids non-reusable on SQLite (a migration rebuilding the tables with sqlite_autoincrement=True), and clear made and options in an ad's state when its pick target no longer exists or is not the owner's. Regression test: A deletes its actor or place, B creates one with the reused id, A picks, and B's image is unchanged.",
+   "code_changes": [
+    {
+     "file_name": "backend/app/services/actors.py",
+     "fixed_code": "def replace_picture(pid: str, owner_id: int, actor_id: int, made_at: float | None, rel: str) -> None:\n    \"\"\"The face kept in the library from a set of choices becomes the one the person picked.\"\"\"\n    a = repo.get(actor_id)\n    if (not a or a[\"owner_id\"] not in (owner_id, None) or made_at is None\n            or a[\"created_at\"] != made_at or not _path(a).exists()):\n        return                     # not the record this ad made (deleted, reused id, someone else's)\n    shutil.copyfile(projects.pdir(pid) / rel, _path(a))"
+    },
+    {
+     "file_name": "backend/app/services/places.py",
+     "fixed_code": "def replace_picture(pid: str, owner_id: int, place_id: int, made_at: float | None, rel: str) -> None:\n    p = repo.get(place_id)\n    if (not p or p[\"owner_id\"] != owner_id or made_at is None\n            or p[\"created_at\"] != made_at or not _path(p).exists()):\n        return\n    shutil.copyfile(projects.pdir(pid) / rel, _path(p))"
+    },
+    {
+     "file_name": "backend/app/services/jobs.py",
+     "fixed_code": "# actor.save: rec = actors.keep(pid, rels[0], p[\"owner_id\"], prompt); kept, kept_at = rec[\"id\"], rec[\"created_at\"]\n#   q[\"actor\"].update(..., made=kept, made_at=kept_at, ...)\n# pick_actor:\n    with projects.edit(pid) as p:\n        ...\n        made, made_at, owner = p[\"actor\"].get(\"made\"), p[\"actor\"].get(\"made_at\"), p[\"owner_id\"]\n    if made:\n        actors.replace_picture(pid, owner, made, made_at, opts[k])\n# place.save / pick_place: same pattern with places.keep / places.replace_picture(pid, owner, made, made_at, opts[k])"
+    }
+   ]
+  },
+  "severity": {
+   "likelihood": {
+    "score": "low",
+    "reason": "It needs the default SQLite configuration; the documented server setup in docker-compose uses PostgreSQL. The attacker's deleted record must hold the newest id, and the next library record must be the victim's, so the attacker cannot target a chosen victim and must win an ordering race against all other users."
+   },
+   "impact": {
+    "score": "medium",
+    "reason": "This is an unauthorized cross-account write: the victim's private library actor or place picture is replaced with attacker-prompted generated content, which then appears in the victim's future ads. Nothing is disclosed. Only one record per id-reuse event is affected. The shared-default variant was not demonstrated and is not counted."
+   },
+   "overall_severity": "low"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "The full source lineage was checked line by line, including the Alembic migrations that actually create the tables. The cross-account overwrite was independently reproduced end to end through the HTTP API with two dummy accounts in the sandbox, for both actors and places (agents/v-10/artifacts/v10-idreuse.txt)."
+  }
+ },
+ {
+  "verdict": "confirmed",
+  "fingerprint": "backend/app/services/projects.py:_secs:upload-ffmpeg-blocks-event-loop",
+  "title": "Recording/take uploads run ffmpeg synchronously on the single worker's event loop with no timeout, stalling every tenant's requests",
+  "description": "upload_recording and upload_take (backend/app/presentation/routers/projects.py) are async def handlers. After saving the upload (up to 30 MiB), they call the synchronous projects.attach_recording / attach_take directly. Those call _secs, which runs media.to_wav (ffmpeg -y -i <upload> ... measure.wav) and media.duration (ffprobe) through media._sub -> subprocess.run with no timeout, on the asyncio event-loop thread. The shipped backend runs one uvicorn worker (backend/Dockerfile --workers 1), so while the conversion runs no other request from any user is served, including /healthz, /files, the auth gate and sync def routes, whose threadpool dispatch also needs the loop. media._sub also takes the process-wide _ffmpeg_slots semaphore on that thread. When background jobs hold every slot, the event loop itself blocks until a slot frees. Conversion time scales with the decoded duration of the accepted input, not with the request size. On a real in-process uvicorn server, a 1.29 MB Ogg upload that decodes to 180 s stalled a concurrent /healthz for 0.75 s. With all 12 ffmpeg slots held for 3 s, a 1-second WAV take upload stalled /healthz for 2.77 s. Any self-registered user who gives voice consent (self-service) can repeat this without a rate limit. Brand logo create/update (Pillow decode and resize in brands._save_logo, called from async handlers) shares the root cause; that variant was confirmed from source only and not measured.",
+  "root_cause": "Blocking CPU and process work (ffmpeg/ffprobe via subprocess.run, a threading.BoundedSemaphore acquire, and Pillow decode for brand logos) runs inside async def FastAPI handlers without run_in_threadpool. media._sub sets no subprocess timeout, and to_wav sets no cap on decoded duration.",
+  "intended_behavior": "Upload handlers should only store the file and return, or do any measuring or conversion off the event loop (thread pool or background job) under the ffmpeg semaphore, with a wall-clock timeout and a maximum decoded duration, so one user's upload cannot pause request handling for other tenants.",
+  "trace": [
+   {
+    "kind": "entrypoint",
+    "file": "backend/app/presentation/routers/projects.py",
+    "line": 160,
+    "scope": "upload_take",
+    "description": "async def handler for POST /api/projects/{pid}/take (authenticated owner with voice consent). It saves the upload (max 30 MiB, extension in AUDIO_TYPES) to audio/take_rec.<ext>."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/presentation/routers/projects.py",
+    "line": 168,
+    "scope": "upload_take",
+    "description": "Calls the synchronous projects.attach_take(p[\"id\"], rel) directly on the event loop. upload_recording does the same with attach_recording at line 154."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/projects.py",
+    "line": 176,
+    "scope": "_secs",
+    "description": "media.duration(media.to_wav(d / rel, d / \"tmp\" / \"measure.wav\")) runs during the request."
+   },
+   {
+    "kind": "propagation",
+    "file": "backend/app/services/media.py",
+    "line": 56,
+    "scope": "to_wav",
+    "description": "run([\"ffmpeg\", \"-y\", \"-i\", src, \"-ac\", \"1\", \"-ar\", \"44100\", dst]), with no duration cap and no timeout."
+   },
+   {
+    "kind": "sink",
+    "file": "backend/app/services/media.py",
+    "line": 30,
+    "scope": "_sub",
+    "description": "Acquires _ffmpeg_slots and calls subprocess.run(cmd, **kwargs) with no timeout on the calling thread, which is the event-loop thread here."
+   }
+  ],
+  "evidence": [
+   {
+    "file": "backend/app/presentation/routers/projects.py",
+    "line": 147,
+    "description": "upload_recording is async def and calls projects.attach_recording synchronously at line 154."
+   },
+   {
+    "file": "backend/app/services/media.py",
+    "line": 26,
+    "description": "_sub passes no timeout. The ffmpeg branch blocks on the process-wide BoundedSemaphore(config.LIMITS[\"ffmpeg\"]) on the caller's thread."
+   },
+   {
+    "file": "backend/app/services/media.py",
+    "line": 23,
+    "description": "_ffmpeg_slots is shared with background jobs (size os.cpu_count() by default, backend/app/infrastructure/config.py line 162)."
+   },
+   {
+    "file": "backend/Dockerfile",
+    "line": 35,
+    "description": "uvicorn runs with --workers 1: one event loop serves all users."
+   },
+   {
+    "file": "backend/app/presentation/routers/brands.py",
+    "line": 35,
+    "description": "Variant, source only: the async create handler (and update at line 41) calls brands.create/update, which run the Pillow decode, exif_transpose and LANCZOS thumbnail in backend/app/services/brands.py line 35 on the event loop."
+   }
+  ],
+  "conditions": [
+   {
+    "kind": "authentication_level",
+    "description": "Any signed-up user (self-service signup, no email verification) who owns an ad with a saved script."
+   },
+   {
+    "kind": "authorization_role",
+    "description": "The user has given voice consent via POST /api/account/consent {\"kind\":\"voice\"}, which is self-service."
+   },
+   {
+    "kind": "system_configuration",
+    "description": "Single uvicorn worker, as shipped in backend/Dockerfile."
+   },
+   {
+    "kind": "data_state",
+    "description": "Stall length grows with the decoded duration of the uploaded audio. Separately, the loop blocks for as long as background ffmpeg jobs hold all _ffmpeg_slots."
+   }
+  ],
+  "execution": {
+   "attacker_perspective": "An authenticated ordinary user uploads a take recording to their own ad, while another client polls GET /healthz on the same single-process server.",
+   "payloads": [
+    "take.ogg: 1,289,283-byte Ogg Vorbis file (lavfi anoisesrc, 180 s, stereo, q0) sent as multipart field audio to POST /api/projects/{pid}/take",
+    "take.wav: 1 s 300 Hz sine WAV sent to POST /api/projects/{pid}/take while all config.LIMITS[\"ffmpeg\"] (12) _ffmpeg_slots are held for 3 s, standing in for background jobs"
+   ],
+   "instructions": [
+    "In the approved sandbox (MOCK_MODE=1, loopback only), start the real app with uvicorn.Server(Config(app, host=127.0.0.1, workers=1)) in-process.",
+    "Over HTTP: POST /api/auth/signup, POST /api/projects with one PNG, PUT /api/projects/{pid}/script with one line and one talking scene, then POST /api/account/consent {\"kind\":\"voice\"}.",
+    "From a second thread, poll GET /healthz every 20 ms and record latencies before and during the upload.",
+    "Upload take.ogg as the take and record the upload wall time and the maximum /healthz latency during the upload.",
+    "Acquire all _ffmpeg_slots, schedule their release after 3 s, upload take.wav as the take, and record the same measurements. Harness: agents/v-11/scratch/test_v11.py. Output: agents/v-11/artifacts/v11-event-loop-stall.txt."
+   ],
+   "observed_result": "A: status 200, take_secs=180.0, upload_wall=0.76 s, /healthz max latency 0.004 s before and 0.750 s during the upload. B: status 200, upload_wall=2.78 s, /healthz max latency 0.014 s before and 2.766 s during the upload. Unrelated requests were blocked for the whole conversion or semaphore wait. Larger inputs (up to 30 MiB with a much longer decoded duration) were deliberately not tested, so the worst-case stall length is unmeasured."
+  },
+  "remediation": {
+   "strategy": "Keep upload-time ffmpeg, ffprobe, semaphore and Pillow work off the event loop. Either run attach_recording/attach_take and brand logo processing through starlette's run_in_threadpool (or make that step a plain def / background job), or defer measurement to the existing background job path. Also bound the work: give media._sub a wall-clock timeout (ffmpeg and ffprobe), treat subprocess.TimeoutExpired as ffmpeg_failed, and cap decoded duration in to_wav (-t) so it cannot grow with input duration. Moving work to the threadpool alone keeps the loop responsive but lets slow conversions tie up threadpool tokens, so the timeout and duration cap are needed too.",
+   "code_changes": [
+    {
+     "file_name": "backend/app/presentation/routers/projects.py",
+     "fixed_code": "from starlette.concurrency import run_in_threadpool\n...\n    await save_upload(audio, dst, MAX_AUDIO)\n    await run_in_threadpool(projects.attach_take, p[\"id\"], rel)\n    return projects.view(p[\"id\"])\n# upload_recording: await run_in_threadpool(projects.attach_recording, p[\"id\"], i, rel)"
+    },
+    {
+     "file_name": "backend/app/services/media.py",
+     "fixed_code": "FFMPEG_TIMEOUT = 300\nMAX_INPUT_SECS = 600\n\ndef _sub(cmd, **kwargs):\n    kwargs.setdefault(\"timeout\", FFMPEG_TIMEOUT)\n    if cmd[0] != \"ffmpeg\":\n        return subprocess.run(cmd, **kwargs)\n    with _ffmpeg_slots:\n        return subprocess.run(cmd, **kwargs)\n\ndef run(cmd):\n    try:\n        r = _sub(cmd, capture_output=True, text=True)\n    except subprocess.TimeoutExpired:\n        raise AppError(\"ffmpeg_failed\", ref=new_ref())\n    ...\n\ndef to_wav(src, dst):\n    run([\"ffmpeg\", \"-y\", \"-i\", str(src), \"-t\", str(MAX_INPUT_SECS), \"-ac\", \"1\", \"-ar\", \"44100\", str(dst)])\n    return dst"
+    },
+    {
+     "file_name": "backend/app/presentation/routers/brands.py",
+     "fixed_code": "from starlette.concurrency import run_in_threadpool\n...\n    return await run_in_threadpool(brands.create, user[\"id\"], name[:120], description[:1000], await _logo(logo))\n# update: return await run_in_threadpool(brands.update, user[\"id\"], brand_id, name, description, await _logo(logo))"
+    }
+   ]
+  },
+  "severity": {
+   "likelihood": {
+    "score": "medium",
+    "reason": "Needs only a free self-registered account, self-granted voice consent, an ad with a script and an ordinary audio upload. It can be repeated with no per-account rate limit. Ordinary use and busy background ffmpeg jobs also trigger it."
+   },
+   "impact": {
+    "score": "medium",
+    "reason": "A cross-tenant availability effect was demonstrated locally: every request on the single worker stalled for the full conversion or semaphore wait (0.75 s for a 1.29 MB, 180 s input; 2.77 s while the slots were held). Service recovers when ffmpeg exits. There is no data or confidentiality impact, and longer stalls are extrapolated, not measured."
+   },
+   "overall_severity": "medium"
+  },
+  "confidence": {
+   "score": "high",
+   "reason": "Every trace line was checked against source. I reproduced the stall independently on a real uvicorn server in the sandbox (artifact agents/v-11/artifacts/v11-event-loop-stall.txt), and the single-worker topology is set in the repository Dockerfile. The brand-logo variant is source-only, and the worst-case stall for a 30 MiB input is unmeasured."
+  }
+ }
+]

@@ -16,6 +16,7 @@
   <a href="#decisions">Decisions</a> ·
   <a href="#concepts">Concepts</a> ·
   <a href="roadmap.md">Roadmap</a> ·
+  <a href="security/README.md">Security</a> ·
   <a href="../README.md">Back to the README</a>
 </p>
 
@@ -27,6 +28,7 @@ docs/
   roadmap.md       what is planned next, in which order, and why
   decisions/       one file per decision: the problem, what we chose, what we rejected
   concepts/        technical ideas explained from zero (threads, async, nginx, Docker…)
+  security/        security audits: what was checked, what was found, what is still open
   assets/          the brand: logo, colors, font, the README banners
 ```
 
