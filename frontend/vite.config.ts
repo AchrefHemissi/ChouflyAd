@@ -11,6 +11,8 @@
 // login cookie works as on one server. In production nginx does the same (frontend/nginx.conf).
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import { fileURLToPath } from "node:url";
 
 const BACKEND = process.env.BACKEND_URL || "http://127.0.0.1:8000";
 
@@ -41,7 +43,8 @@ function pageUrls(): Plugin {
 const toBackend = { target: BACKEND, changeOrigin: false };
 
 export default defineConfig({
-  plugins: [react(), pageUrls()],
+  plugins: [react(), tailwindcss(), pageUrls()],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: {
     port: 5173,
     strictPort: true,
