@@ -10,7 +10,7 @@ several threads, and the operating system switches between them.
 comes. The thread can't leave that job halfway to start another one, because nothing in the code says
 "you can pause me here".
 
-**Today:** a pool of 4 threads runs our jobs, so 4 jobs at a time, even when all 4 are just waiting.
+**Before December 2026:** a pool of 4 threads ran our jobs, so 4 jobs at a time, even when all 4 were just waiting.
 
 ```
 thread 1: [job A: send to fal ...... waiting 90 s ...... save]
@@ -58,6 +58,23 @@ See decision [005](../decisions/005-async-jobs-before-redis.md).
 | `subprocess.run([...])` | `await asyncio.create_subprocess_exec(...)` |
 | a short database call | `await asyncio.to_thread(fn, ...)` |
 
+## How our backend does it now
+```
+backend process
+├── web server thread(s)   pages and API requests (uvicorn)
+├── "job-loop" thread      ONE event loop: every job waits here for fal, ElevenLabs, OpenRouter
+└── "job-helper" threads   short blocking work: the database, files, ffmpeg (16 by default)
+```
+- A job awaits the providers on the job loop. When it needs the database or ffmpeg, it hands that call to a
+  helper thread (`await background.to_thread(...)`) and the loop keeps serving the other jobs.
+- **Limits per provider** (`async with background.limit("fal")`): a **semaphore** is a counter of free places.
+  Ten places for fal means the 11th job waits its turn on the loop, without using a thread.
+- **ffmpeg stays a plain call on a helper thread.** It works the processor instead of waiting on the network, so
+  an event loop wouldn't make it faster. At most one runs per processor core.
+
+Code: `backend/app/services/background.py`. Measured result and details:
+[decision 005](../decisions/005-async-jobs-before-redis.md#how-it-was-built).
+
 ## Words to know
 | Word | Meaning |
 |---|---|
@@ -67,3 +84,5 @@ See decision [005](../decisions/005-async-jobs-before-redis.md).
 | Event loop | the scheduler that runs coroutines and switches between them |
 | Concurrency | many things *in progress* at once (waiting together) |
 | Parallelism | many things *running at the same instant* on different CPU cores (see [the GIL](gil-threads-processes.md)) |
+| Semaphore | a counter of free places: `async with` takes one, or waits for one to be freed |
+| Helper thread | a thread from a small pool that runs one blocking call for the loop, then takes the next |

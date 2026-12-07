@@ -1,7 +1,7 @@
 # 005: Make the background jobs async before adding Redis
 
 - **Date:** 2026-12-07
-- **Status:** Agreed, next to build
+- **Status:** Done (2026-12-07, branch `async-jobs`)
 
 ## The problem
 The slow AI work runs in background **threads** inside the backend process: scene pictures, clips, voices and the
@@ -68,3 +68,52 @@ Do async first, without changing what the app does. Redis comes later ([006](006
 - **The limits move out of our code:** providers' limits per account, CPU for ffmpeg, database connections.
 - **It prepares the queue:** every job becomes a clean "do X for ad Y with these inputs" function, which is exactly
   what a Redis queue needs later.
+
+## How it was built
+**The pieces:**
+- **`backend/app/services/background.py`:** the job loop.
+  - `start(coro)` starts a job and returns at once.
+  - `run(coro)` lets non-async code (a web request, the command line) wait for an answer.
+  - `to_thread(fn)` sends blocking work to a helper thread.
+  - `limit("fal")` holds one of a provider's places.
+  - `http()` is the shared HTTP client.
+- **`jobs.py`:** each job is a task on that loop. The rules around it did not change: credits held, then kept or
+  given back; "already running"; statuses; error codes.
+- **Now async:**
+  - fal.ai and BytePlus (`providers/`, `generators._fal`, `_wait`, `_download`, `_fal_url`, the `make_*` steps);
+  - ElevenLabs (`convert_voice`, `convert_take`, `ambience`);
+  - OpenRouter (`llm.achat`, script writing, naming the actors and places).
+- **Saving to the ad** (`projects.edit`, the database, files) runs on helper threads, and never while waiting for a
+  provider. `tests/test_architecture.py` checks that nothing is awaited inside `with projects.edit(...)`.
+
+**Where we did not follow the plan, and why:**
+| Plan | What we did | Why |
+|---|---|---|
+| `asyncio.create_subprocess_exec` for ffmpeg | ffmpeg stays a plain call on a helper thread, with **at most one per processor core** at once (`media._sub`) | ffmpeg uses the processor, not the network: waiting for it with an event loop makes nothing faster. The real limit is the cores. Without the cap, 16 helper threads could start 16 encodes that slow each other down. The video code (`assemble.py`, `media.py`) is a long chain of plain calls; rewriting it would be risky for no gain. |
+| Async cost checks | `costs.fal_price` and `confirm_fal` stay plain calls | the price is asked once per model per cache period; the check of fal's bills runs once an hour on its own thread. Neither keeps a job waiting. |
+| `respx` and `pytest-asyncio` for tests | none: httpx's built-in `MockTransport` fakes the HTTP answers, and tests run coroutines with `background.run()` | no new libraries |
+| BytePlus in step 4 | moved with fal in step 2 | both go through the same `_fal` (one route can hand a task to the other) |
+
+**Still waiting inside a web request, as before:** planning the scenario (`llm.chat` waits for `achat` on the job
+loop) and the voice list (`list_voices`). Making them async wouldn't help: the request has to wait for the answer
+anyway.
+
+**Settings** (`.env`):
+- `JOB_LIMITS`: how many calls at once per provider, as JSON. The defaults are
+  `{"fal": 10, "byteplus": 5, "elevenlabs": 3, "openrouter": 8, "ffmpeg": <cores>}`. For example
+  `JOB_LIMITS={"fal": 20}` if your fal account allows it.
+- `JOB_HELPER_THREADS`: helper threads for the blocking work (16 by default, at least 4).
+
+**Measured** (40 actor jobs started at once, each taking 3 s at a fake fal; the real job code otherwise):
+| | All 40 done in |
+|---|---|
+| Before: 4 job threads | 30.5 s |
+| Now, fal limit 10 (default) | 12.4 s |
+| Now, fal limit 100 | 4.3 s |
+
+The process used at most 8 threads in every run. With async, the provider's limit sets the speed, not our thread
+count.
+
+**What did not change:** the jobs still live in this one process's memory. A restart still stops the jobs in
+progress (their credits are given back), and two processes would each have their own "already running" list. That
+is what Redis is for ([006](006-scaling-order.md), [job-queue-redis.md](../concepts/job-queue-redis.md)).
