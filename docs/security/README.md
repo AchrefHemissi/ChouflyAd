@@ -20,17 +20,19 @@ Security audits of chouflyAd: what was checked, what was found, and what is stil
 
 Paths such as `agents/v-04/artifacts/...` inside the reports point to the audit's evidence files (test harnesses and their output). They were kept outside the repository with the rest of the audit run.
 
-## Open findings (2026-12-07)
+## Findings (2026-12-07)
 
-| Severity | Finding | Where to fix |
+All 8 confirmed findings are fixed in the `fix/security-audit` branch, with regression tests in `backend/tests/test_security.py`.
+
+| Severity | Finding | Status |
 |---|---|---|
-| High | Credits are given back after the provider already did the work, when the script is edited mid-job | `backend/app/services/jobs.py`, `backend/app/presentation/routers/projects.py` |
-| Medium | An empty `SECRET_KEY` falls back to a public key: anyone can forge a login | `backend/app/infrastructure/config.py`, `docker-compose.yml` |
-| Medium | On SQLite, a deleted account's cookie logs in as the next new account | `backend/app/presentation/deps.py`, `routers/auth.py`, a migration |
-| Medium | Voice uploads run ffmpeg on the single worker's event loop, with no timeout | `backend/app/presentation/routers/projects.py`, `backend/app/services/media.py` |
-| Low | The data export shows internal provider error codes the app hides | `backend/app/services/accounts.py` |
-| Low | Every brand logo upload leaves a temp file behind | `backend/app/presentation/routers/brands.py` |
-| Low | `voice_id` is put unencoded in the ElevenLabs URL | `backend/app/presentation/schemas.py`, `backend/app/services/generators.py` |
-| Low | On SQLite, one account can overwrite another's actor or place picture | `backend/app/services/actors.py`, `places.py`, `jobs.py` |
+| High | Credits are given back after the provider already did the work, when the script is edited mid-job | Fixed: credits are captured as soon as the provider delivers (`jobs._paid`); the script can't be saved while a step runs (`ad_busy`) |
+| Medium | An empty `SECRET_KEY` falls back to a public key: anyone can forge a login | Fixed: a random key kept in `DATA_DIR/.secret_key` (0600); `docker-compose.yml` refuses to start without `SECRET_KEY` |
+| Medium | On SQLite, a deleted account's cookie logs in as the next new account | Fixed: the cookie also carries the account's creation time (`deps.session_user`). Everyone is logged out once after the update |
+| Medium | Voice uploads run ffmpeg on the single worker's event loop, with no timeout | Fixed: run on a thread; ffmpeg stopped after 15 min (ffprobe 1 min); recordings converted up to 10 min |
+| Low | The data export shows internal provider error codes the app hides | Fixed: the export filters each ad like the app does |
+| Low | Every brand logo upload leaves a temp file behind | Fixed: removed after the request; someone else's brand refused before the upload is processed |
+| Low | `voice_id` is put unencoded in the ElevenLabs URL | Fixed: `[A-Za-z0-9_-]{1,64}` only, and URL-encoded |
+| Low | On SQLite, one account can overwrite another's actor or place picture | Fixed: only the very library item the ad made (same owner and creation time) |
 
-To check against production: Caddy's `X-Forwarded-For` handling (login throttle), that every `ADMIN_EMAILS` address already has an account, and the disk size (free final-video rebuilds).
+Still open, to check against production: Caddy's `X-Forwarded-For` handling (login throttle), that every `ADMIN_EMAILS` address already has an account, and the disk size (free final-video rebuilds).

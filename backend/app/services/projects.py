@@ -391,15 +391,20 @@ def fresh_scene(s: dict) -> dict:
     }
 
 
-def set_script(pid: str, script: dict) -> None:
+def set_script(pid: str, script: dict, refuse_busy: bool = False) -> None:
     """Replace the script. Keeps everything already paid for that still fits.
 
     Lines are matched by their text, not their place: adding, deleting or moving a line keeps the
     voice of every other line. A line whose words were edited keeps its recording and AI voice
     (the text is only what the person reads), with a notice to record again if the words changed.
     Scenes are matched by what they are (type, prompts and the line they show), so their images
-    and clips follow them when lines or scenes move."""
+    and clips follow them when lines or scenes move.
+
+    refuse_busy: refused while a step of the ad is generating (a person's edit). A job that finishes
+    writes into the lines and scenes by position: they must not move under it."""
     with edit(pid) as p:
+        if refuse_busy and is_busy(p):
+            raise errors.AppError("ad_busy")
         old = p.get("script") or {"lines": [], "scenes": []}
         new_texts = [l["text"] if isinstance(l, dict) else str(l) for l in script.get("lines", [])]
         moved: dict[int, int] = {}                    # old line index -> new line index

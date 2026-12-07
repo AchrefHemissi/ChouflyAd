@@ -116,7 +116,7 @@ def export_zip(uid: int) -> Path:
                    "ads/<id>/progress.json: each ad (script, scenes, statuses)\n"
                    "ads/<id>/...: the ad's photos, recordings, images, clips and videos\n")
         for pid in projects.ids_for(uid):
-            state = projects.public_state(projects.load(pid))
+            state = projects._for_viewer(projects.public_state(projects.load(pid)))   # as the app shows it: no provider costs or internal errors
             z.writestr(f"ads/{pid}/progress.json", json.dumps(state, ensure_ascii=False, indent=2))
             for f, rel in media_files.list_files(pid, skip_dirs={"tmp"}, skip_names={"project.json"}):
                 z.write(f, f"ads/{pid}/{rel}")

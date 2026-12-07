@@ -35,15 +35,34 @@ for _d in (MEDIA_DIR, DATA_DIR):
 # --- Accounts and sessions ----------------------------------------------------
 # SECRET_KEY signs the login cookie. Set a long random value in .env before
 # opening the app to other people: python -c "import secrets; print(secrets.token_urlsafe(48))"
-_DEV_SECRET = "dev-only-change-me"
-SECRET_KEY = os.getenv("SECRET_KEY") or _DEV_SECRET
+# Not set: a random key is made once and kept in DATA_DIR/.secret_key (readable by this user only), so the
+# cookie can never be signed with a value that is public (it used to fall back to one written in this file).
+def _secret_key() -> tuple[str, bool]:
+    if os.getenv("SECRET_KEY"):
+        return os.environ["SECRET_KEY"], False
+    import secrets
+    f = DATA_DIR / ".secret_key"
+    try:
+        fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        key = f.read_text().strip()
+        if len(key) >= 32:
+            return key, True
+        f.unlink()
+        fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    key = secrets.token_urlsafe(48)
+    with os.fdopen(fd, "w") as out:
+        out.write(key)
+    return key, True
+
+
+SECRET_KEY, SECRET_KEY_IS_DEFAULT = _secret_key()
 
 # --- Logs ---
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 LOG_FORMAT = os.getenv("LOG_FORMAT", "text").lower()     # "text" (readable) or "json" (for log tools)
 # A rotating log file (5 files of 5 MB). Set LOG_FILE= (empty) to log to the console only.
 LOG_FILE = os.getenv("LOG_FILE", str(DATA_DIR / "logs" / "chouflyad.log"))
-SECRET_KEY_IS_DEFAULT = SECRET_KEY == _DEV_SECRET
 SESSION_COOKIE = "choufly_session"
 SESSION_MAX_AGE = int(os.getenv("SESSION_MAX_AGE_DAYS", "30")) * 24 * 3600
 # Set to 1 when the app is served over https (public deployment).
