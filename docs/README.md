@@ -1,0 +1,44 @@
+# chouflyAd: project notes
+
+Why the project is built the way it is, and the technical ideas behind it, explained simply.
+The main [README](../README.md) says **how** to install, run and deploy. These notes say **why**.
+
+```
+docs/
+  README.md        this page
+  roadmap.md       what is planned next, in which order, and why
+  decisions/       one file per decision: the problem, what we chose, what we rejected
+  concepts/        technical ideas explained from zero (threads, async, nginx, Docker…)
+```
+
+## Decisions
+
+| # | Decision | Status |
+|---|---|---|
+| [001](decisions/001-two-servers-react-frontend.md) | Two layers, two servers: FastAPI backend (API only) and React frontend | Done |
+| [002](decisions/002-one-to-one-port-proven-by-tests.md) | Port the frontend one-to-one, and prove nothing changed | Done |
+| [003](decisions/003-nginx-serves-the-frontend.md) | nginx serves the pages and protects them by asking the backend | Done |
+| [004](decisions/004-old-bugs-fixed-in-a-separate-pr.md) | Keep the old app's bugs during the port, fix them in a separate PR | Done |
+| [005](decisions/005-async-jobs-before-redis.md) | Make the background jobs async before adding Redis | Agreed, next |
+| [006](decisions/006-scaling-order.md) | Scaling order: async → more processes (Redis) → more servers (R2) | Agreed |
+| [007](decisions/007-small-rules.md) | Small rules: container user `sbou3i`, no cache files in git, old data folders | Done |
+
+## Concepts
+
+| Concept | In one line |
+|---|---|
+| [Frontend, backend and the proxy](concepts/frontend-backend-proxy.md) | Why the browser sees one address while there are two servers |
+| [nginx](concepts/nginx.md) | The web server in front: pages, redirects, caching, security headers |
+| [Docker and docker compose](concepts/docker-compose.md) | Images, containers, services, volumes, healthchecks, orphans |
+| [Threads, async and the event loop](concepts/threads-async-event-loop.md) | Why `await` lets one thread wait for hundreds of jobs |
+| [The GIL: threads vs processes](concepts/gil-threads-processes.md) | Why more threads don't make Python faster, and processes do |
+| [Database connection pool](concepts/database-connection-pool.md) | What "15 connections per process" means |
+| [Job queue and Redis](concepts/job-queue-redis.md) | How several processes share the work without paying twice |
+| [Object storage (R2) and CDN](concepts/object-storage-cdn.md) | Where media goes when one disk is not enough |
+| [Proving the UI didn't change](concepts/visual-comparison-testing.md) | Pixel diffs, accessibility trees, behaviour flows |
+| [Git, GitHub and pull requests](concepts/git-github-prs.md) | SSH keys, `gh` login, branches, PR order |
+
+## Adding to these notes
+
+- **A new decision:** copy the template in [decisions/README.md](decisions/README.md), number it, and add it to the table above.
+- **A new concept:** one file in `concepts/`, written for someone who has never heard of it, and one line in the table above.
