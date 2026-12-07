@@ -1,4 +1,15 @@
-# Decisions
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../frontend/public/img/logo-dark.svg">
+    <img alt="chouflyAd" src="../../frontend/public/img/logo.svg" width="56">
+  </picture>
+</p>
+
+<h1 align="center">Decisions</h1>
+
+<p align="center"><a href="../README.md">All the notes</a> · <a href="../roadmap.md">Roadmap</a></p>
+
+---
 
 One file per decision. Each one answers: what was the problem, what did we choose, what did we not choose and why,
 and what it means for later. When a decision changes, don't edit the old file: write a new one that replaces it,
