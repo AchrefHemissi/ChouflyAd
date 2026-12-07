@@ -77,3 +77,25 @@ def test_limit_lets_only_so_many_run_at_once(monkeypatch):
         await asyncio.gather(*(call() for _ in range(10)))
     background.run(many())
     assert top == 2
+
+
+def test_only_so_many_ffmpeg_run_at_once(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from app.services import media
+    monkeypatch.setattr(media, "_ffmpeg_slots", threading.BoundedSemaphore(2))
+    now = top = 0
+    lock = threading.Lock()
+
+    def fake_run(cmd, **kwargs):
+        nonlocal now, top
+        with lock:
+            now += 1
+            top = max(top, now)
+        time.sleep(0.05)
+        with lock:
+            now -= 1
+        return type("R", (), {"returncode": 0, "stdout": "1.0", "stderr": ""})()
+    monkeypatch.setattr(media.subprocess, "run", fake_run)
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda _: media.run(["ffmpeg", "-i", "x"]), range(8)))
+    assert top == 2

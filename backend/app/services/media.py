@@ -1,7 +1,13 @@
-"""Small FFmpeg helpers and the placeholder media used in MOCK_MODE."""
+"""Small FFmpeg helpers and the placeholder media used in MOCK_MODE.
+
+These are plain (blocking) functions: the jobs call them on helper threads (services/background.py). ffmpeg uses
+the processor, not the network, so waiting for it with an event loop would not make it faster; what matters is
+how many run at once (`_sub`).
+"""
 import logging
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -12,8 +18,20 @@ from .errors import AppError, new_ref
 log = logging.getLogger("choufly.media")
 
 
+# At most config.LIMITS["ffmpeg"] ffmpeg at once (one per processor core by default): more would only make each
+# one slower. ffprobe only reads a file's header: it never waits.
+_ffmpeg_slots = threading.BoundedSemaphore(config.LIMITS["ffmpeg"])
+
+
+def _sub(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
+    if cmd[0] != "ffmpeg":
+        return subprocess.run(cmd, **kwargs)
+    with _ffmpeg_slots:
+        return subprocess.run(cmd, **kwargs)
+
+
 def run(cmd: list[str]) -> None:
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = _sub(cmd, capture_output=True, text=True)
     if r.returncode != 0:
         ref = new_ref()
         log.error("ffmpeg failed ref=%s code=%s cmd=%s stderr=%r", ref, r.returncode, " ".join(cmd[:3]) + " …", r.stderr[-1500:])
@@ -25,7 +43,7 @@ def check_ffmpeg() -> bool:
 
 
 def duration(path: Path) -> float:
-    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+    r = _sub(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                         "-of", "default=nw=1:nk=1", str(path)], capture_output=True, text=True)
     try:
         return float(r.stdout.strip())
@@ -57,7 +75,7 @@ def trim_silence(src: Path, dst: Path, keep: float = 0.12, threshold: str = "-40
 def loudness(path: Path) -> float | None:
     """Integrated loudness in LUFS (how loud it sounds, not its peaks), or None for silence."""
     import re as _re
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128", "-f", "null", "-"],
+    r = _sub(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "ebur128", "-f", "null", "-"],
                        capture_output=True, text=True)
     m = _re.findall(r"I:\s+(-?[\d.]+|-inf)\s+LUFS", r.stderr)
     if not m or m[-1] == "-inf":
@@ -75,7 +93,7 @@ def gain_to(lufs: float | None, target: float = -16.0, most: float = 20.0) -> fl
 
 def silences(path: Path, threshold: str = "-35dB", min_len: float = 0.18) -> list[tuple[float, float]]:
     """The pauses in a recording, as (start, end) in seconds."""
-    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af",
+    r = _sub(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af",
                         f"silencedetect=noise={threshold}:d={min_len}", "-f", "null", "-"],
                        capture_output=True, text=True)
     out, start = [], None
@@ -117,7 +135,7 @@ def face_band(clip: Path, tmp: Path) -> tuple[float, float] | None:
     tops, bottoms = [], []
     for k, at in enumerate((0.1, 0.5, 0.9)):
         png = tmp / f"face_{clip.stem}_{k}.png"
-        r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{secs * at:.2f}", "-i", str(clip), "-frames:v", "1",
+        r = _sub(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{secs * at:.2f}", "-i", str(clip), "-frames:v", "1",
                             "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", str(png)],
                            capture_output=True)
         if r.returncode or not png.exists():
