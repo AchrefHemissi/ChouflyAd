@@ -5,9 +5,18 @@ from ..services import accounts, projects
 from ..services.errors import AppError
 
 
-def current_user(request: Request) -> dict:
+def session_user(request: Request) -> dict | None:
+    """The account the login cookie names, or None. The cookie also carries when that account was made: a deleted
+    account's number can be given again to a new one (SQLite), and its old cookie must not open the new account."""
     uid = request.session.get("uid")
     user = accounts.get(uid) if uid else None
+    if user and request.session.get("since") != user["created_at"]:
+        return None
+    return user
+
+
+def current_user(request: Request) -> dict:
+    user = session_user(request)
     if not user:
         request.session.clear()
         raise AppError("not_logged_in")

@@ -37,3 +37,20 @@ def give_pack(uid: int, body: PackIn):
         raise AppError("not_found")
     credits.give_pack(uid, body.pack, source="admin", note=body.note)
     return credits.status(uid)
+
+
+@router.get("/refunds")
+def refunds():
+    """Paid steps whose result could not be saved: waiting for review, and given back in the last 30 days."""
+    out = credits.unsaved_steps(30)
+    for rows in out.values():
+        for h in rows:
+            u = accounts.get(h["user_id"])
+            h["email"] = u["email"] if u else ""
+    return out
+
+
+@router.post("/refunds/{hold_id}")
+def refund(hold_id: int):
+    """Give back a paid step that could not be saved (one waiting for review)."""
+    return credits.refund_by_admin(hold_id)

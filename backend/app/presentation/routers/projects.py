@@ -3,6 +3,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from ..deps import current_user, owned_project
 from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
@@ -138,7 +139,7 @@ def plan_script(body: PlanIn, p: dict = Depends(owned_project)):
 def save_script(body: ScriptIn, p: dict = Depends(owned_project)):
     script = body.model_dump()
     script_writer.validate(script)   # raises AppError("line_empty", n=2) and so on
-    projects.set_script(p["id"], script)
+    projects.set_script(p["id"], script, refuse_busy=True)
     return projects.view(p["id"])
 
 
@@ -151,7 +152,7 @@ async def upload_recording(i: int, audio: UploadFile = File(...), p: dict = Depe
     check_index(need_script(p)["lines"], i, "Line")
     dst, rel = projects.new_media_file(p["id"], "audio", audio_ext(audio, ".webm"), stem=f"line{i}_rec")
     await save_upload(audio, dst, MAX_AUDIO)
-    projects.attach_recording(p["id"], i, rel)
+    await run_in_threadpool(projects.attach_recording, p["id"], i, rel)   # ffmpeg: off the event loop
     # not converted yet: the person listens first, and pays only for the take they keep
     return projects.view(p["id"])
 
@@ -165,7 +166,7 @@ async def upload_take(audio: UploadFile = File(...), p: dict = Depends(owned_pro
     need_script(p)
     dst, rel = projects.new_media_file(p["id"], "audio", audio_ext(audio, ".webm"), stem="take_rec")
     await save_upload(audio, dst, MAX_AUDIO)
-    projects.attach_take(p["id"], rel)
+    await run_in_threadpool(projects.attach_take, p["id"], rel)
     return projects.view(p["id"])     # converted only once the person confirms it
 
 
@@ -262,7 +263,7 @@ async def actor_from_photo(photo: UploadFile = File(...), consent: bool = Form(F
         raise AppError("bad_image")
     dst, rel = projects.new_media_file(p["id"], "uploads", ext, stem=f"person_{uuid.uuid4().hex[:8]}")
     await save_upload(photo, dst, MAX_IMAGE)
-    jobs.actor_from_photo(p["id"], user["id"], rel, improve)
+    await run_in_threadpool(jobs.actor_from_photo, p["id"], user["id"], rel, improve)
     return projects.view(p["id"])
 
 
@@ -315,7 +316,7 @@ def make_all_clips(p: dict = Depends(owned_project)):
 async def add_music(audio: UploadFile = File(...), p: dict = Depends(owned_project)):
     dst, rel = projects.new_media_file(p["id"], "uploads", audio_ext(audio), stem="music")
     await save_upload(audio, dst, MAX_AUDIO)
-    projects.set_music(p["id"], rel)
+    await run_in_threadpool(projects.set_music, p["id"], rel)
     return projects.view(p["id"])
 
 

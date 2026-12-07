@@ -92,6 +92,56 @@ def settle(hold_id: int, status: str) -> dict | None:
         return _h(h)
 
 
+# Spent: paid for, whatever happened next (unsaved steps stay spent until an admin gives them back).
+SPENT = ("captured", "unsaved")
+
+
+def mark_unsaved(hold_id: int) -> dict | None:
+    """A captured step whose result could not be saved, kept for an admin to look at."""
+    with db.session() as s:
+        h = s.scalars(select(CreditHold).where(CreditHold.id == hold_id).with_for_update()).first()
+        if h is None or h.status != "captured":
+            return None
+        h.status = "unsaved"
+        return _h(h)
+
+
+def refund(hold_id: int, valid_until: float) -> dict | None:
+    """Gives a paid step back (captured or unsaved -> refunded), once. Credits return to the packs they came from;
+    the part of a pack that has expired since comes back as a new "refund" pack valid until `valid_until`."""
+    now = time.time()
+    with db.session() as s:
+        h = s.scalars(select(CreditHold).where(CreditHold.id == hold_id).with_for_update()).first()
+        if h is None or h.status not in SPENT:
+            return None
+        lost = 0
+        for part in h.split:
+            g = s.scalars(select(CreditGrant).where(CreditGrant.id == part["grant"]).with_for_update()).first()
+            if g is not None and g.expires_at > now:
+                g.left += part["n"]
+            else:
+                lost += part["n"]
+        if lost:
+            s.add(CreditGrant(user_id=h.user_id, pack="refund", source="refund", credits=lost, left=lost,
+                              price_tnd=0.0, created_at=now, expires_at=valid_until, note=f"hold {h.id}"))
+        h.status, h.settled_at = "refunded", now
+        return _h(h)
+
+
+def refunds_since(user_id: int, since: float) -> int:
+    with db.session() as s:
+        return int(s.scalar(select(func.count()).select_from(CreditHold)
+                            .where(CreditHold.user_id == user_id, CreditHold.status == "refunded",
+                                   CreditHold.settled_at >= since)) or 0)
+
+
+def with_status(status: str, since: float = 0.0, limit: int = 100) -> list[dict]:
+    with db.session() as s:
+        rows = s.scalars(select(CreditHold).where(CreditHold.status == status, CreditHold.created_at >= since)
+                         .order_by(CreditHold.id.desc()).limit(limit))
+        return [_h(h) for h in rows]
+
+
 def holds_for_ad(ad_id: str) -> list[dict]:
     with db.session() as s:
         return [_h(h) for h in s.scalars(select(CreditHold).where(CreditHold.ad_id == ad_id).order_by(CreditHold.id))]
@@ -111,7 +161,7 @@ def open_holds() -> list[dict]:
 def spent_by_user(since: float) -> dict[int, int]:
     with db.session() as s:
         rows = s.execute(select(CreditHold.user_id, func.sum(CreditHold.credits))
-                         .where(CreditHold.status == "captured", CreditHold.created_at >= since)
+                         .where(CreditHold.status.in_(SPENT), CreditHold.created_at >= since)
                          .group_by(CreditHold.user_id))
         return {uid: int(n or 0) for uid, n in rows}
 
@@ -120,7 +170,7 @@ def used_by_ad(user_id: int) -> list[dict]:
     """Credits spent (or set aside) per ad, newest activity first."""
     with db.session() as s:
         rows = s.execute(select(CreditHold.ad_id, func.sum(CreditHold.credits), func.max(CreditHold.created_at))
-                         .where(CreditHold.user_id == user_id, CreditHold.status.in_(("captured", "held")))
+                         .where(CreditHold.user_id == user_id, CreditHold.status.in_((*SPENT, "held")))
                          .group_by(CreditHold.ad_id).order_by(func.max(CreditHold.created_at).desc()))
         return [{"ad_id": a, "credits": int(n or 0), "last_at": last} for a, n, last in rows]
 
@@ -128,5 +178,5 @@ def used_by_ad(user_id: int) -> list[dict]:
 def used_since(user_id: int, since: float) -> int:
     with db.session() as s:
         return int(s.scalar(select(func.coalesce(func.sum(CreditHold.credits), 0))
-                            .where(CreditHold.user_id == user_id, CreditHold.status.in_(("captured", "held")),
+                            .where(CreditHold.user_id == user_id, CreditHold.status.in_((*SPENT, "held")),
                                    CreditHold.created_at >= since)) or 0)

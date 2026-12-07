@@ -12,9 +12,11 @@ waiting.
 import asyncio
 import hashlib
 import json
+import re
 import shutil
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 import requests
@@ -234,7 +236,7 @@ async def _elevenlabs_sts(wav: Path, voice_id: str) -> httpx.Response:
     audio = await _t(wav.read_bytes)
     async with background.limit("elevenlabs"):
         return await background.http().post(
-            f"https://api.elevenlabs.io/v1/speech-to-speech/{voice_id}",
+            f"https://api.elevenlabs.io/v1/speech-to-speech/{quote(voice_id, safe='')}",
             params={"output_format": "mp3_44100_128"},
             headers={"xi-api-key": config.ELEVENLABS_API_KEY},
             files={"audio": ("line.wav", audio, "audio/wav")},
@@ -386,7 +388,7 @@ def _voice_id(voice_id: str) -> str:
     if voice_id == "mock":  # left over from test mode
         voice_id = ""
     voice_id = voice_id or config.ELEVENLABS_VOICE_ID
-    if not voice_id:
+    if not voice_id or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", voice_id):   # it goes into the URL path, with our key
         raise AppError("pick_voice")
     return voice_id
 

@@ -23,11 +23,21 @@ log = logging.getLogger("choufly.media")
 _ffmpeg_slots = threading.BoundedSemaphore(config.LIMITS["ffmpeg"])
 
 
+# No ffmpeg/ffprobe may run forever (a crafted upload, a stuck read): past this it is stopped and the step fails.
+TIMEOUT = {"ffmpeg": 900, "ffprobe": 60}
+
+
 def _sub(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
-    if cmd[0] != "ffmpeg":
-        return subprocess.run(cmd, **kwargs)
-    with _ffmpeg_slots:
-        return subprocess.run(cmd, **kwargs)
+    kwargs.setdefault("timeout", TIMEOUT.get(cmd[0], 900))
+    try:
+        if cmd[0] != "ffmpeg":
+            return subprocess.run(cmd, **kwargs)
+        with _ffmpeg_slots:
+            return subprocess.run(cmd, **kwargs)
+    except subprocess.TimeoutExpired:
+        ref = new_ref()
+        log.error("%s timed out ref=%s after=%ss cmd=%s", cmd[0], ref, kwargs["timeout"], " ".join(cmd[:3]) + " …")
+        raise AppError("ffmpeg_failed", ref=ref)
 
 
 def run(cmd: list[str]) -> None:
@@ -51,9 +61,12 @@ def duration(path: Path) -> float:
         return 0.0
 
 
+MAX_WAV_SECS = 600   # far longer than any line or take; a file that claims hours is cut here
+
+
 def to_wav(src: Path, dst: Path) -> Path:
     """Browser recordings are webm/ogg; convert to clean 44.1 kHz mono WAV."""
-    run(["ffmpeg", "-y", "-i", str(src), "-ac", "1", "-ar", "44100", str(dst)])
+    run(["ffmpeg", "-y", "-i", str(src), "-t", str(MAX_WAV_SECS), "-ac", "1", "-ar", "44100", str(dst)])
     return dst
 
 

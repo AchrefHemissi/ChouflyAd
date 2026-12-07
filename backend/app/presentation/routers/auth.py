@@ -1,7 +1,7 @@
 """Sign up, log in, log out, who am I."""
 from fastapi import APIRouter, Depends, Request, Response
 
-from ..deps import current_user
+from ..deps import current_user, session_user
 from ..schemas import LoginIn, SignupIn
 from ...services import accounts
 from ...services.errors import AppError
@@ -12,6 +12,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 def _start_session(request: Request, user: dict) -> dict:
     request.session.clear()          # new session after login (no session fixation)
     request.session["uid"] = user["id"]
+    request.session["since"] = user["created_at"]   # ties the cookie to this account (see deps.session_user)
     return user
 
 
@@ -51,8 +52,7 @@ def me(user: dict = Depends(current_user)):
 # people not logged in yet (403: to /app). 204: show the page.
 @router.get("/gate/{page}", include_in_schema=False)
 def gate(page: str, request: Request):
-    uid = request.session.get("uid")
-    user = accounts.get(uid) if uid else None
+    user = session_user(request)
     if page == "app":
         code = 204 if user else 401
     elif page == "admin":

@@ -124,7 +124,7 @@ def for_client(err, saved: bool = False):
         return None if saved else {"code": "try_again", "params": {}}
     if code in FOR_CLIENT:
         return {"code": FOR_CLIENT[code], "params": {}}
-    if code == "voice_not_found":
+    if code in ("voice_not_found", "refunded", "refund_review"):   # our side failed: credits back, or soon
         return {"code": code, "params": {}}
     return err
 

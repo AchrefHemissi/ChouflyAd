@@ -63,7 +63,7 @@ class ProjectUpdate(BaseModel):
     name: str | None = Field(None, max_length=120)
     brand: str | None = Field(None, max_length=120)
     info: str | None = Field(None, max_length=5000)
-    voice_id: str | None = Field(None, max_length=100)
+    voice_id: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_-]*$")   # an ElevenLabs voice id: goes into a URL path
     captions: bool | None = None
     end_card: bool | None = None
     format: Literal["auto", "try_on", "review", "unboxing", "offer"] | None = None

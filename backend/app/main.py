@@ -28,7 +28,8 @@ async def lifespan(_: FastAPI):
     for d in config.OLD_PLACES:
         log.warning("Using %s (where older versions kept it). Move it into backend/ (README, Updating).", d)
     if config.SECRET_KEY_IS_DEFAULT:
-        log.warning("SECRET_KEY is not set in .env. Fine on your own computer; set it before anyone else uses the app.")
+        log.warning("SECRET_KEY is not set in .env: using a random key kept in the data folder. "
+                    "Fine on your own computer; set SECRET_KEY before anyone else uses the app.")
     costs.start_confirming()
     log.info("chouflyAd started mode=%s database=%s", "test" if config.MOCK_MODE else "live",
              config.DATABASE_URL.split(":", 1)[0])

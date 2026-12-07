@@ -98,7 +98,9 @@ class CreditHold(Base):
     ad_id: Mapped[str] = mapped_column(String(40), index=True)
     step: Mapped[str] = mapped_column(String(60))
     credits: Mapped[int] = mapped_column(Integer)
-    status: Mapped[str] = mapped_column(String(10), index=True)  # held, captured, released
+    # held, captured, released; unsaved: paid but the result could not be saved (waits for an admin);
+    # refunded: such a step given back after it was paid
+    status: Mapped[str] = mapped_column(String(10), index=True)
     split: Mapped[list] = mapped_column(JSONType)                # [{"grant": id, "n": credits}, …]
     trial: Mapped[int] = mapped_column(Integer, default=0)        # credits taken from the trial pack
     created_at: Mapped[float] = mapped_column(Float, default=time.time)

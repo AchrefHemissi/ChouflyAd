@@ -32,6 +32,7 @@ services:
         max-file: "3"
     env_file: .env
     environment:
+      SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY in .env}   # signs the login cookie: the server never runs without it
       DATABASE_URL: postgresql+psycopg://chouflyad:${POSTGRES_PASSWORD}@db:5432/chouflyad
       DATA_DIR: /data
       MEDIA_DIR: /media

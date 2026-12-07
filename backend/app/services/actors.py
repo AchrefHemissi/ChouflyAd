@@ -70,10 +70,13 @@ def keep(pid: str, rel: str, owner_id: int, prompt: str) -> dict:
     return {**a, "file": name}
 
 
-def replace_picture(pid: str, actor_id: int, rel: str) -> None:
-    """The face kept in the library from a set of choices becomes the one the person picked."""
+def replace_picture(pid: str, actor_id: int, rel: str, owner_id: int, made_at: float | None) -> None:
+    """The face kept in the library from a set of choices becomes the one the person picked. Only that very
+    actor: the ad keeps its number and when it was made, and a number can be given again once it is deleted."""
     a = repo.get(actor_id)
-    if a and _path(a).exists():
+    if not a or made_at is None or a["created_at"] != made_at or a["owner_id"] not in (owner_id, None):
+        return
+    if _path(a).exists():
         shutil.copyfile(projects.pdir(pid) / rel, _path(a))
 
 

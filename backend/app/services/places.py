@@ -50,9 +50,12 @@ def keep(pid: str, rel: str, owner_id: int, description: str) -> dict:
     return {**p, "file": name}
 
 
-def replace_picture(pid: str, place_id: int, rel: str) -> None:
+def replace_picture(pid: str, place_id: int, rel: str, owner_id: int, made_at: float | None) -> None:
+    """The place kept in the library becomes the picture the person picked: only that very place (see actors)."""
     p = repo.get(place_id)
-    if p and _path(p).exists():
+    if not p or made_at is None or p["created_at"] != made_at or p["owner_id"] != owner_id:
+        return
+    if _path(p).exists():
         shutil.copyfile(projects.pdir(pid) / rel, _path(p))
 
 
