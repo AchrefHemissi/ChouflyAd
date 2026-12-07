@@ -6,13 +6,13 @@
 </p>
 
 <p align="center">
-  <img alt="Python 3.11" src="https://img.shields.io/badge/Python-3.11-1FC7B0?style=flat-square&logo=python&logoColor=F6F7F2&labelColor=0F1011">
-  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-backend-1FC7B0?style=flat-square&logo=fastapi&logoColor=F6F7F2&labelColor=0F1011">
-  <img alt="React 19" src="https://img.shields.io/badge/React-19-1FC7B0?style=flat-square&logo=react&logoColor=F6F7F2&labelColor=0F1011">
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Vite-1FC7B0?style=flat-square&logo=typescript&logoColor=F6F7F2&labelColor=0F1011">
-  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-database-1FC7B0?style=flat-square&logo=postgresql&logoColor=F6F7F2&labelColor=0F1011">
-  <img alt="Docker" src="https://img.shields.io/badge/Docker-compose-1FC7B0?style=flat-square&logo=docker&logoColor=F6F7F2&labelColor=0F1011">
-  <img alt="License: proprietary" src="https://img.shields.io/badge/license-proprietary-F6F7F2?style=flat-square&labelColor=0F1011">
+  <img alt="Python 3.11" src="https://img.shields.io/badge/Python-3.11-2D3034?style=flat-square&logo=python&logoColor=4FC1B1&labelColor=1A1C1E">
+  <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-backend-2D3034?style=flat-square&logo=fastapi&logoColor=4FC1B1&labelColor=1A1C1E">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-2D3034?style=flat-square&logo=react&logoColor=4FC1B1&labelColor=1A1C1E">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Vite-2D3034?style=flat-square&logo=typescript&logoColor=4FC1B1&labelColor=1A1C1E">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-database-2D3034?style=flat-square&logo=postgresql&logoColor=4FC1B1&labelColor=1A1C1E">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-compose-2D3034?style=flat-square&logo=docker&logoColor=4FC1B1&labelColor=1A1C1E">
+  <img alt="License: proprietary" src="https://img.shields.io/badge/license-proprietary-2D3034?style=flat-square&labelColor=1A1C1E">
 </p>
 
 <p align="center">
