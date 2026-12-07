@@ -4,7 +4,7 @@ import re
 from pathlib import Path  # noqa: F401  (photos are paths)
 
 from ..infrastructure import config
-from . import costs, llm
+from . import background, costs, llm
 from .errors import AppError, provider_error
 
 SYSTEM = """You write short video ads for Tunisian e-commerce brands, in authentic Tunisian Derja.
@@ -84,15 +84,16 @@ def validate(script: dict) -> dict:
     return script
 
 
-def write_script(brand: str, info: str, photos: list[Path], pid: str) -> dict:
+async def write_script(brand: str, info: str, photos: list[Path], pid: str) -> dict:
+    """Runs on the job loop: it waits for the text AI with `await`."""
     if config.MOCK_MODE:
-        costs.llm_call(pid, "script", {"prompt_tokens": 8000, "completion_tokens": 1500})   # what it would cost
+        await background.to_thread(costs.llm_call, pid, "script", {"prompt_tokens": 8000, "completion_tokens": 1500})   # what it would cost
         return json.loads(json.dumps(MOCK_SCRIPT))
     text = (f"Brand: {brand}\n\nSeller's description of the products, prices and offer "
             f"(may be in Arabizi / Derja / French):\n{info}\n\n"
             "The attached images are the product photos. Write the ad.")
-    answer, usage, rid = llm.chat(SYSTEM, text, photos[:4])
-    costs.llm_call(pid, "script", usage, rid)
+    answer, usage, rid = await llm.achat(SYSTEM, text, photos[:4])
+    await background.to_thread(costs.llm_call, pid, "script", usage, rid)
     m = re.search(r"\{.*\}", answer, re.S)
     if not m:
         raise provider_error("openrouter", text=f"no JSON in answer: {answer[:300]}")

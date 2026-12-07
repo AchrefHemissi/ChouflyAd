@@ -2,13 +2,17 @@
 
 Change the model with LLM_MODEL in .env (e.g. anthropic/claude-sonnet-5, google/gemini-2.5-pro,
 openai/gpt-5): the rest of the app doesn't change. OpenRouter reports what each call cost.
+
+`achat` is async: the jobs (script writing, naming) await it on the job loop. `chat` is the same call for code
+that is not async (the scenario, planned inside a web request): it waits for `achat` on the job loop.
 """
 import base64
 from pathlib import Path
 
-import requests
+import httpx
 
 from ..infrastructure import config
+from . import background
 from .errors import AppError, provider_error
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
@@ -25,19 +29,29 @@ def image_part(path: Path) -> dict | None:
 
 
 def chat(system: str, text: str, images: list[Path] | None = None, max_tokens: int = 4000) -> tuple[str, dict, str]:
+    """`achat`, for code that is not async. Never from the job loop itself: there, `await achat(...)`."""
+    return background.run(achat(system, text, images, max_tokens))
+
+
+def _parts(images: list[Path] | None) -> list[dict]:
+    return [p for p in (image_part(i) for i in (images or [])) if p]
+
+
+async def achat(system: str, text: str, images: list[Path] | None = None, max_tokens: int = 4000) -> tuple[str, dict, str]:
     """One question to the model. Returns (answer text, usage, request id).
     usage: prompt_tokens, completion_tokens and, from OpenRouter, cost (in USD)."""
     if not config.OPENROUTER_API_KEY:
         raise AppError("missing_key", service="OpenRouter", key="OPENROUTER_API_KEY")
-    parts = [p for p in (image_part(i) for i in (images or [])) if p]
+    parts = await background.to_thread(_parts, images)       # the photos are read from disk
     parts.append({"type": "text", "text": text})
     body = {"model": config.LLM_MODEL, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": parts}]}
     headers = {"Authorization": f"Bearer {config.OPENROUTER_API_KEY}", "Content-Type": "application/json",
                "X-Title": "chouflyAd"}
     try:
-        r = requests.post(URL, json=body, headers=headers, timeout=180)
-    except requests.RequestException as e:
+        async with background.limit("openrouter"):
+            r = await background.http().post(URL, json=body, headers=headers, timeout=180)
+    except httpx.HTTPError as e:
         raise provider_error("openrouter", exc=e) from e
     try:
         data = r.json()

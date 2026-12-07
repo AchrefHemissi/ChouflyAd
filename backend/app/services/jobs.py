@@ -117,11 +117,14 @@ def script(pid):
         with projects.edit(pid) as p:
             p["script_st"], p["script_err"] = s, e
 
-    def work():
-        p = projects.load(pid)
-        sc = script_writer.write_script(p["brand"], p["info"], _photos(pid), pid)
+    def save(sc):
         projects.set_script(pid, sc)
         st("done", "")
+
+    async def work():
+        p = await background.to_thread(projects.load, pid)
+        photos = await background.to_thread(_photos, pid)
+        await background.to_thread(save, await script_writer.write_script(p["brand"], p["info"], photos, pid))
 
     _start(pid, "script", st, work, lambda: credits.hold(pid, "script", credits.PRICE["script"]))
 
@@ -260,12 +263,12 @@ def _name_later(kind: str, pid: str, item_id, rel: str) -> None:
         return
     picture = projects.pdir(pid) / rel
 
-    def work():
+    async def work():
         try:
-            (naming.name_actor if kind == "actor" else naming.name_place)(pid, item_id, picture)
+            await (naming.name_actor if kind == "actor" else naming.name_place)(pid, item_id, picture)
         except Exception:  # noqa: BLE001
             log.warning("could not name %s %s", kind, item_id, exc_info=True)
-    background.start(background.to_thread(work))
+    background.start(work())
 
 
 # ---- the place
