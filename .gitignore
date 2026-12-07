@@ -1,7 +1,30 @@
+# Secrets
 .env
+
+# Python
 .venv/
 __pycache__/
-projects/*
-!projects/.keep
-data/
+*.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Backend local data (database, logs, media)
+data/
+backend/projects/*
+!backend/projects/.keep
+# where versions before backend/ kept the media (README, Updating)
+/projects/
+
+# Frontend (Node / Vite)
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+
+# Editors / OS
+.DS_Store
+.idea/

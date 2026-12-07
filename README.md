@@ -24,31 +24,51 @@ Each user only sees their own ads; each step can be redone on its own, and the a
 2. Install **FFmpeg**: open PowerShell and run `winget install Gyan.FFmpeg`, then close and reopen PowerShell.
 3. In the `ad-studio` folder, open PowerShell and run:
    ```
+   copy .env.example .env
+   cd backend
    python -m venv .venv
    .venv\Scripts\activate
    pip install -r requirements.txt
-   copy .env.example .env
    ```
 
 **Mac**
 ```
 brew install python ffmpeg
 cd ad-studio
+cp .env.example .env
+cd backend
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
 ```
 
 ## 2. Run
 
+Two servers, two terminals. The **backend** (the API, port 8000):
 ```
+cd backend
 python run.py
 ```
-The homepage opens at **http://127.0.0.1:8000**. Click **Créer un compte** to make your account, then you land in the app.
-Stop the server with `Ctrl+C`.
+The **frontend** (the pages; needs Node.js 20+):
+```
+cd frontend
+npm install        # once, and after pulling changes to package.json
+npm run dev
+```
+Every `python …` command in this README runs from the `backend` folder. `.env` stays in the repository folder, next to this README.
+Open **http://localhost:5173** (`python run.py` opens it for you). Use only this address: it passes the API and the media
+files on to the backend (port 8000, or set `BACKEND_URL`), so logging in works as on one server; port 8000 alone answers
+the API only. Click **Créer un compte** to make your account, then you land in the app.
+Stop each server with `Ctrl+C`.
+
+`npm test` runs the frontend tests, `npm run build` checks the types and builds the production files into `frontend/dist/`,
+`npm run preview` serves those built files the way production will.
 
 **Updating from an older version:** run `pip install -r requirements.txt` again (new packages), start the app once,
 then put the ads you already made under your account (see section 8).
+If your copy is from before the `backend/` folder, its database and media are still in `data/` and `projects/` at the
+repository root. The app keeps using them there (and says so in its log) until you move them, with the server stopped:
+`mkdir -p backend/data && mv data/* backend/data/ && mv projects/* backend/projects/ && rmdir data projects`
+(on Windows, move what is inside the two folders with Explorer).
 
 ## 3. Try it free first (test mode)
 
@@ -135,7 +155,7 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
   For full Derja captions, add them in CapCut after downloading.
 - **Music:** only use music you have the right to use in ads. Music runs under the whole ad, which is a big part
   of what makes the scenes feel like one video. Put a track you have the rights to at
-  `web/assets/music/default.mp3` (or set `DEFAULT_MUSIC` in `.env`): every ad without its own music uses it.
+  `backend/assets/music/default.mp3` (or set `DEFAULT_MUSIC` in `.env`): every ad without its own music uses it.
 - **Actor library:** a face is made (and paid) once, then reused for free in any ad. The first actor made from the
   default description becomes the shared default actor for every account; actors someone describes are kept in
   their own library (private). Pick one in the Actor step, or describe a new one.
@@ -152,8 +172,8 @@ Click **J'écris moi-même**. You get 3 starter lines (hook → product → pric
 
 | What | Where | Notes |
 |---|---|---|
-| Accounts, and every ad's progress (script, scenes, statuses, costs) | the database: `data/chouflyad.db` (SQLite) on your computer, PostgreSQL on a server | the schema is created and upgraded automatically at startup (Alembic migrations) |
-| Photos, recordings, AI voices, images, clips, final videos | `projects/<ad id>/` (the media folder, `MEDIA_DIR`) | the database stores only the paths |
+| Accounts, and every ad's progress (script, scenes, statuses, costs) | the database: `backend/data/chouflyad.db` (SQLite) on your computer, PostgreSQL on a server | the schema is created and upgraded automatically at startup (Alembic migrations) |
+| Photos, recordings, AI voices, images, clips, final videos | `backend/projects/<ad id>/` (the media folder, `MEDIA_DIR`) | the database stores only the paths |
 
 Back up **both** together. To delete an ad, hover over its card in the app and click the ✕: its database row and media
 folder are removed, and this can't be undone.
@@ -246,7 +266,7 @@ Margins are after 19% VAT and a 2% payment fee, with the dollar at 3.05 TND + 3%
 Payment isn't built yet. Until it is, give packs by hand:
 `python -m app.cli give-pack --email someone@x.com --pack pro`, or the **Give** button on `/admin`.
 See an account's credits with `python -m app.cli credits --email someone@x.com`.
-Prices and packs are in `app/services/credits.py`.
+Prices and packs are in `backend/app/services/credits.py`.
 
 ### Errors and logs
 
@@ -256,7 +276,7 @@ Prices and packs are in `app/services/credits.py`.
 {"detail": "provider_quota", "params": {"service": "fal.ai"}, "ref": "3f9a1c2e"}
 ```
 
-The UI turns the code into a sentence in the person's language (`err_<code>` in `web/js/i18n.js`), for example *"Crédit épuisé chez fal.ai. Rechargez votre compte, puis réessayez. (réf. 3f9a1c2e)"*. A failed generation step stores the same kind of value in the ad, so it's shown the same way.
+The UI turns the code into a sentence in the person's language (`err_<code>` in `frontend/src/lib/texts.ts`), for example *"Crédit épuisé chez fal.ai. Rechargez votre compte, puis réessayez. (réf. 3f9a1c2e)"*. A failed generation step stores the same kind of value in the ad, so it's shown the same way.
 
 - **Expected problems** (an empty line, a missing key, no credit left) are an `AppError` raised in `services/` with a code (`services/errors.py`). `presentation/errors.py` picks the HTTP status.
 - **Clients never see problems on our side.** No credit at a provider, a refused key, a missing setting, a provider
@@ -268,9 +288,9 @@ The UI turns the code into a sentence in the person's language (`err_<code>` in 
   clear statements (HTTP 402, "exhausted balance", "insufficient balance"…), never from a stray word. It recognises no credit, a bad key, too many requests, a refused request and the service being down. It logs the provider's raw answer and returns a clean code.
 - **Bugs** become `unexpected`, with a `ref`.
 
-**Finding a problem from a reference.** When someone sends you "réf. 3f9a1c2e", search the logs for it: `grep 3f9a1c2e data/logs/chouflyad.log`. The line has the full detail and, for a bug, the traceback.
+**Finding a problem from a reference.** When someone sends you "réf. 3f9a1c2e", search the logs for it: `grep 3f9a1c2e backend/data/logs/chouflyad.log`. The line has the full detail and, for a bug, the traceback.
 
-**The logs.** They go to the console and to `data/logs/chouflyad.log`, which rotates through 5 files of 5 MB. Every line carries the request id and the user id:
+**The logs.** They go to the console and to `backend/data/logs/chouflyad.log`, which rotates through 5 files of 5 MB. Every line carries the request id and the user id:
 
 ```
 2026-11-28 15:21:58 WARNING choufly.jobs [req=42e277e34b8c user=1] job failed job=actor ad=… code=missing_key ref=…
@@ -308,7 +328,7 @@ some. To switch model afterwards, set `FAL_LIPSYNC_MODEL` (and `FAL_LIPSYNC_EXTR
 |---|---|
 | Every page sends me back to the login | Log in again. If it keeps happening, check that `SECRET_KEY` in `.env` didn't change (changing it logs everyone out). |
 | `ffmpeg` pill is red | FFmpeg not installed or not in PATH. Reinstall and reopen the terminal. |
-| Microphone does not work | Use the app at `http://127.0.0.1:8000` (browsers only allow the mic on localhost/https) and allow the mic. Or upload an audio file instead. |
+| Microphone does not work | Use the app at `http://localhost:5173` (browsers only allow the mic on localhost/https) and allow the mic. Or upload an audio file instead. |
 | "FAL_KEY is missing" / red pills | Check `.env` spelling, no spaces around `=`, then restart. |
 | A fal.ai model error like "not found" or "unexpected field" | The model ID or its settings changed. Check the model page on fal.ai and update `FAL_*_MODEL` / `FAL_*_EXTRA` in `.env`. |
 | Lip sync error about length | A line is over 30 s. Split it into two lines. |
@@ -322,7 +342,17 @@ some. To switch model afterwards, set `FAL_LIPSYNC_MODEL` (and `FAL_LIPSYNC_EXTR
 
 ## 11. How the code is organized
 
-One web server (FastAPI) serving the pages and the API, organized in **layers**. Each layer only calls the one below it:
+The repository has two layers:
+
+```
+backend/     FastAPI: the API, background jobs, video assembly (Python). Paths below are inside this folder.
+frontend/    React + Vite: the pages (TypeScript). In production nginx serves the built files and passes
+             /api, /files and /healthz on to the backend (frontend/Dockerfile, frontend/nginx.conf).
+.env         settings for both, next to this README
+docker-compose.yml   deployment: db, backend, frontend
+```
+
+The backend is one web server (FastAPI) serving the API, organized in **layers**. Each layer only calls the one below it:
 
 ```
 app/main.py, app/cli.py          entry points: wire the layers together (web server, admin commands)
@@ -347,8 +377,7 @@ app/
 
   presentation/        HTTP and command line
     routers/             one file per area
-      pages.py             /  /login  /signup  /app  /privacy  /terms
-      auth.py              /api/auth/signup, login, logout, me
+      auth.py              /api/auth/signup, login, logout, me; gate/<page> (asked by nginx before a page)
       account.py           /api/account: consent, download my data, delete my account
       projects.py          /api/projects/...  (the 6 steps; also receives uploaded files)
       files.py             /files/<ad>/...  (media, owner only)
@@ -385,21 +414,41 @@ app/
     security.py          password hashing (scrypt) and login throttling
 
 migrations/          database schema versions (Alembic)
-web/                 frontend (plain HTML/CSS/JS, no build step)
-  index.html  auth.html  app.html  privacy.html  terms.html
-  css/base.css (shared design)  landing.css  auth.css  app.css  legal.css
-  js/i18n.js (French/Arabic texts)  auth.js  app.js
+assets/music/        the default music track (default.mp3, not in git)
 tests/               pytest: architecture rules, accounts, consent, export, deletion, ownership, ads, storage, import
-Dockerfile, docker-compose.yml   deployment (app + PostgreSQL)
+Dockerfile           the backend image (docker-compose.yml)
 ```
+
+The frontend (`frontend/`): React + TypeScript, built by Vite. One HTML file per page, at the same URLs as always:
+
+```
+index.html  terms.html  privacy.html    /  /terms  /privacy  (static HTML, a little script for the language)
+auth.html  app.html  admin.html         /login + /signup,  /app,  /admin  (React)
+src/
+  lib/                 shared by every page: api.ts (calls to the backend), i18n.ts + texts.ts (French/English/Arabic),
+                       toast.ts, types.ts
+  components/          shared pieces: dialogs, toasts, the language menu, the glow
+  styles/              the CSS: base.css (shared design), landing, auth, app, admin, legal
+  pages/               the scripts of the static pages
+  auth/  admin/        the /login + /signup and /admin pages
+  app/                 /app: main.tsx (start), Layout.tsx (sidebar, top bar), routes.tsx (the #addresses)
+    pages/               home, my actors / places / brands, settings
+    ad/                  an ad, step by step: store.ts (state), model.ts (rules), AdPage.tsx, Studio.tsx, steps/
+    shared/              pieces used by several screens
+public/              copied as is (images, display.js)
+Dockerfile, nginx.conf, proxy.inc, headers.inc   the production server (nginx)
+```
+
+The code was ported one-to-one from the first frontend (plain HTML/JS, removed after the port); comments like
+`(web/js/app.js: renderHome)` name the function it came from, in the git history.
 
 **Where to put new code:** a new URL goes in `presentation/routers/`; what it decides goes in `services/`; how it's stored
 goes in `repositories/` (plus a change in `infrastructure/models.py` and a migration if a table changes).
 
-**Run the tests:** `pip install -r requirements-dev.txt`, then `python -m pytest`.
+**Run the tests** (in `backend/`): `pip install -r requirements-dev.txt`, then `python -m pytest`.
 To run them on PostgreSQL: `DATABASE_URL=postgresql+psycopg://user:pass@host/db python -m pytest`.
 
-**Changing the database schema:** edit `app/infrastructure/models.py`, then `alembic revision --autogenerate -m "what changed"`,
+**Changing the database schema:** edit `app/infrastructure/models.py`, then (in `backend/`) `alembic revision --autogenerate -m "what changed"`,
 check the new file in `migrations/versions/`, and commit it. It's applied automatically at the next start.
 
 ## 12. Deploying on a server
@@ -412,12 +461,13 @@ cp .env.example .env
 #   in .env set: MOCK_MODE=0, the API keys, SESSION_HTTPS_ONLY=1,
 #   SECRET_KEY=<python -c "import secrets; print(secrets.token_urlsafe(48))">
 #   POSTGRES_PASSWORD=<another long random value>
-docker compose up -d --build
-docker compose exec app python -m app.cli create-user --email you@example.com
+docker compose up -d --build --remove-orphans
+docker compose exec backend python -m app.cli create-user --email you@example.com
 ```
 
-This starts **PostgreSQL** and the app (with FFmpeg and Arabic fonts inside). Data lives in Docker volumes:
-`pgdata` (database) and `media` (files). The app listens on `127.0.0.1:8000` only, so put **HTTPS** in front, e.g. with Caddy
+This starts three containers: **db** (PostgreSQL), **backend** (the API, with FFmpeg and Arabic fonts inside) and
+**frontend** (nginx: the pages, and the way in to the backend, which is not reachable from outside). Data lives in Docker
+volumes: `pgdata` (database) and `media` (files). The frontend listens on `127.0.0.1:8000` only, so put **HTTPS** in front, e.g. with Caddy
 (`/etc/caddy/Caddyfile`, it gets the certificate automatically):
 
 ```
@@ -427,11 +477,13 @@ chouflyad.tn {
 ```
 
 - **Health check:** `GET /healthz` returns `{"ok": true}` when the app and database are fine (Docker uses it too).
-- **Logs:** `docker compose logs -f app`.
-- **Update:** `git pull && docker compose up -d --build` (migrations run by themselves).
+- **Logs:** `docker compose logs -f backend` (and `frontend` for nginx).
+- **Update:** `git pull && docker compose up -d --build --remove-orphans` (migrations run by themselves).
+  The first update after the split into backend + frontend needs `--remove-orphans`, to stop the old `app` container
+  that held port 8000.
 - **Backups (daily):** `docker compose exec db pg_dump -U chouflyad chouflyad > backup.sql`, plus a copy of the `media` volume.
-- **Moving your local ads to the server:** copy your `projects/` folder into the `media` volume, then run
-  `docker compose exec app python -m app.cli import-legacy --email you@example.com`.
+- **Moving your local ads to the server:** copy your `backend/projects/` folder into the `media` volume, then run
+  `docker compose exec backend python -m app.cli import-legacy --email you@example.com`.
 
 ### Scaling later
 

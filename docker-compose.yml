@@ -1,6 +1,9 @@
-# Production-style setup on one server: the app + PostgreSQL, with persistent volumes.
+# Production-style setup on one server, with persistent volumes:
+#   frontend  nginx: the pages and the built JS/CSS; passes /api, /files, /healthz on to the backend
+#   backend   the API (FastAPI), only reachable through the frontend
+#   db        PostgreSQL
 #   1. cp .env.example .env   and fill in SECRET_KEY, POSTGRES_PASSWORD, API keys, MOCK_MODE=0
-#   2. docker compose up -d --build
+#   2. docker compose up -d --build --remove-orphans
 #   3. put a reverse proxy with HTTPS in front of port 8000 (see README, "Deploying")
 services:
   db:
@@ -18,8 +21,9 @@ services:
       timeout: 5s
       retries: 10
 
-  app:
-    build: .
+  backend:
+    build:
+      context: ./backend
     restart: unless-stopped
     logging:            # logs contain IP addresses: keep them small and short-lived (see the privacy policy)
       driver: json-file
@@ -34,10 +38,25 @@ services:
     volumes:
       - media:/media
       - appdata:/data
-    ports:
-      - "127.0.0.1:8000:8000"   # only reachable through the reverse proxy on the same server
     depends_on:
       db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      BACKEND_ADDR: backend:8000
+    ports:
+      - "127.0.0.1:8000:8080"   # only reachable through the reverse proxy on the same server
+    depends_on:
+      backend:
         condition: service_healthy
 
 volumes:

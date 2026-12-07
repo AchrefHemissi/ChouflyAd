@@ -1,0 +1,4 @@
+/* React draws each page inside <div id="root">. display:contents takes that box out of the layout, so the
+   page's elements behave as direct children of <body>, as in the old HTML (e.g. app.css lays out body as a
+   flex column). */
+#root{display:contents}

@@ -1,0 +1,226 @@
+"""All settings in one place. Values come from the .env file next to README.md (the repository folder)."""
+import json
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parents[2]  # the backend folder
+REPO = ROOT.parent                          # the repository folder (README.md, .env)
+load_dotenv(REPO / ".env")
+
+# --- Storage -----------------------------------------------------------------
+def _local_dir(name: str, new: Path | None = None, old: Path | None = None) -> Path:
+    """backend/<name>; or <name> in the repository folder, where versions before the backend/ folder kept it,
+    while it still holds data and backend/<name> holds none (see README, "Updating")."""
+    new, old = new or ROOT / name, old or REPO / name
+    has = lambda d: d.is_dir() and any(p.name != ".keep" for p in d.iterdir())  # noqa: E731
+    return old if has(old) and not has(new) else new
+
+
+# Accounts and every ad's progress live in the database. SQLite on your computer;
+# PostgreSQL on a server, e.g. DATABASE_URL=postgresql+psycopg://user:pass@db:5432/chouflyad
+DATA_DIR = Path(os.getenv("DATA_DIR") or _local_dir("data"))
+DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{(DATA_DIR / 'chouflyad.db').as_posix()}"
+# Media files (photos, recordings, images, clips, videos): one folder per ad.
+# On a server this must be a persistent volume.
+MEDIA_DIR = Path(os.getenv("MEDIA_DIR") or os.getenv("PROJECTS_DIR") or _local_dir("projects"))
+OLD_PLACES = [d for d in (DATA_DIR, MEDIA_DIR) if d.parent == REPO]   # still in the old place: main.py warns
+PROJECTS_DIR = MEDIA_DIR  # older name, still used by the media code
+# Database used before this version (only read by: python -m app.cli import-legacy)
+LEGACY_DB_PATH = DATA_DIR / "choufly.db"
+for _d in (MEDIA_DIR, DATA_DIR):
+    _d.mkdir(parents=True, exist_ok=True)
+
+# --- Accounts and sessions ----------------------------------------------------
+# SECRET_KEY signs the login cookie. Set a long random value in .env before
+# opening the app to other people: python -c "import secrets; print(secrets.token_urlsafe(48))"
+_DEV_SECRET = "dev-only-change-me"
+SECRET_KEY = os.getenv("SECRET_KEY") or _DEV_SECRET
+
+# --- Logs ---
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
+LOG_FORMAT = os.getenv("LOG_FORMAT", "text").lower()     # "text" (readable) or "json" (for log tools)
+# A rotating log file (5 files of 5 MB). Set LOG_FILE= (empty) to log to the console only.
+LOG_FILE = os.getenv("LOG_FILE", str(DATA_DIR / "logs" / "chouflyad.log"))
+SECRET_KEY_IS_DEFAULT = SECRET_KEY == _DEV_SECRET
+SESSION_COOKIE = "choufly_session"
+SESSION_MAX_AGE = int(os.getenv("SESSION_MAX_AGE_DAYS", "30")) * 24 * 3600
+# Set to 1 when the app is served over https (public deployment).
+SESSION_HTTPS_ONLY = os.getenv("SESSION_HTTPS_ONLY", "0") == "1"
+LOGIN_MAX_ATTEMPTS = 5          # per IP + email ...
+LOGIN_WINDOW_SECONDS = 600      # ... within 10 minutes
+
+# MOCK_MODE=1 -> no paid API is called. Everything is faked locally so you can
+# test the whole flow for free.
+MOCK_MODE = os.getenv("MOCK_MODE", "1") == "1"
+# "Claude writes the script for me". Off for now: sellers write their own lines. SCRIPT_AI=1 brings it back.
+SCRIPT_AI = os.getenv("SCRIPT_AI", "0") == "1"
+
+# --- API keys -------------------------------------------------------------
+# The text AI (scenario planning) goes through OpenRouter: one key, any model -> https://openrouter.ai/keys
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
+ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY", "")
+FAL_KEY = os.getenv("FAL_KEY", "")
+if FAL_KEY:
+    os.environ["FAL_KEY"] = FAL_KEY  # fal_client reads it from the environment
+
+# --- Text AI (scenario planning, script writing) via OpenRouter ---------
+# Any model OpenRouter lists, e.g. anthropic/claude-sonnet-5, google/gemini-2.5-pro, openai/gpt-5.
+# It must read images (the product photos are sent with the text).
+LLM_MODEL = os.getenv("LLM_MODEL", "anthropic/claude-sonnet-5")
+
+# --- Voice (ElevenLabs speech-to-speech) ----------------------------------
+ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "")
+ELEVENLABS_STS_MODEL = os.getenv("ELEVENLABS_STS_MODEL", "eleven_multilingual_sts_v2")
+
+# --- fal.ai models ----------------------------------------------------------
+# Model IDs change often. If fal.ai renames one, change it here (or in .env).
+# Nano Banana Pro: more natural skin and finer product detail than Nano Banana ($0.15 a picture instead of
+# $0.039). 1K is enough for a 720p video (and 2K costs the same, if ever wanted).
+FAL_IMAGE_MODEL = os.getenv("FAL_IMAGE_MODEL", "fal-ai/nano-banana-pro")            # text -> image (actor)
+FAL_EDIT_MODEL = os.getenv("FAL_EDIT_MODEL", "fal-ai/nano-banana-pro/edit")         # actor + product photos -> scene image
+# image + audio (+ acting prompt) -> talking video. OmniHuman v1.5: 1080p, takes lines of any length.
+# v2 ("bytedance/omnihuman/v2"): about a third cheaper, 720p (scaled to 1080p), lines under 4 s padded.
+# The resolution, the shortest line and the fallback price below follow whichever model is set.
+FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman/v1.5")
+# The shortest voice the lip-sync model takes (v1.5: no minimum; v2: 4 s). A shorter line is sent padded with silence,
+# and the clip is cut back to the line's real length when the video is put together.
+FAL_LIPSYNC_MIN_SECS = float(os.getenv("FAL_LIPSYNC_MIN_SECS", "4" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0"))
+FAL_VIDEO_MODEL = os.getenv("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")  # image -> b-roll
+# Standard quality (720p): the cheaper sibling of each clip model. HD (1080p) uses the two models above.
+FAL_LIPSYNC_MODEL_STANDARD = os.getenv("FAL_LIPSYNC_MODEL_STANDARD", "bytedance/omnihuman/v2")
+FAL_VIDEO_MODEL_STANDARD = os.getenv("FAL_VIDEO_MODEL_STANDARD", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video")
+# The quality a new ad starts with: "hd" or "standard" (QUALITY=standard is handy for tests).
+QUALITY = os.getenv("QUALITY", "hd") if os.getenv("QUALITY", "hd") in ("hd", "standard") else "hd"
+
+# Which providers run a model, tried in order (providers without keys are skipped; a model with no route
+# runs on fal). JSON in .env: AI_ROUTES={"<model as the app names it>": ["<provider>:<its name there>", ...]}.
+# OmniHuman 1.5 goes to BytePlus first (about 25% cheaper) when its keys are set, else to fal.
+AI_ROUTES = {
+    "fal-ai/bytedance/omnihuman/v1.5": ["byteplus:realman_avatar_picture_omni15_cv", "fal:fal-ai/bytedance/omnihuman/v1.5"],
+}
+
+# Extra arguments sent to each model (JSON in .env), e.g. FAL_LIPSYNC_EXTRA={"resolution":"1080p"}
+def _json_env(name, default):
+    raw = os.getenv(name)
+    if not raw:
+        return default
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        import logging
+        logging.getLogger("choufly.config").warning("%s is not valid JSON, ignoring it", name)
+        return default
+
+_PRO_SIZE = {"resolution": "1K"}
+FAL_IMAGE_EXTRA = _json_env("FAL_IMAGE_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg",
+                                                **(_PRO_SIZE if "nano-banana-pro" in FAL_IMAGE_MODEL else {})})
+FAL_EDIT_EXTRA = _json_env("FAL_EDIT_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg",
+                                              **(_PRO_SIZE if "nano-banana-pro" in FAL_EDIT_MODEL else {})})
+# Pictures to choose from. The choices that matter are made once per ad: the actor's face and the place
+# (every scene picture is then made from them), so each scene gets a single picture by default.
+SCENE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("SCENE_IMAGE_OPTIONS", "1"))))
+ACTOR_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("ACTOR_IMAGE_OPTIONS", "3"))))
+PLACE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("PLACE_IMAGE_OPTIONS", "3"))))
+# Credits per picture: 2 for Nano Banana ($0.039), 8 for Nano Banana Pro ($0.15).
+CREDITS_PER_SCENE_IMAGE = int(os.getenv("CREDITS_PER_SCENE_IMAGE", "8" if "nano-banana-pro" in FAL_EDIT_MODEL else "2"))
+CREDITS_PER_ACTOR_IMAGE = int(os.getenv("CREDITS_PER_ACTOR_IMAGE", "8" if "nano-banana-pro" in FAL_IMAGE_MODEL else "2"))
+# A product shot right after a talking scene starts from that clip's last frame (same moment, light and pose),
+# so its picture is made once that video is ready. CHAIN_PRODUCT_SHOTS=0 makes it from scene 1's picture at once.
+CHAIN_PRODUCT_SHOTS = os.getenv("CHAIN_PRODUCT_SHOTS", "1") == "1"
+FAL_LIPSYNC_EXTRA = _json_env("FAL_LIPSYNC_EXTRA", {} if "omnihuman/v2" in FAL_LIPSYNC_MODEL else {"resolution": "1080p"})
+AI_ROUTES = {**AI_ROUTES, **_json_env("AI_ROUTES", {})}
+FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distort, low quality, extra fingers, deformed clothes, text, logo"})
+
+
+def _lip_min(model: str) -> float:
+    return 4.0 if "omnihuman/v2" in model else 0.0
+
+
+def _lip_extra(model: str) -> dict:
+    return {} if "omnihuman/v2" in model else {"resolution": "1080p"}
+
+
+# What each quality uses for the clips (pictures are the same in both).
+TIERS = {
+    "hd": {"lipsync": FAL_LIPSYNC_MODEL, "lipsync_min": FAL_LIPSYNC_MIN_SECS, "lipsync_extra": FAL_LIPSYNC_EXTRA,
+           "video": FAL_VIDEO_MODEL},
+    "standard": {"lipsync": FAL_LIPSYNC_MODEL_STANDARD, "lipsync_min": _lip_min(FAL_LIPSYNC_MODEL_STANDARD),
+                 "lipsync_extra": _lip_extra(FAL_LIPSYNC_MODEL_STANDARD), "video": FAL_VIDEO_MODEL_STANDARD},
+}
+
+
+def tier(quality: str | None) -> dict:
+    return TIERS.get(quality or QUALITY, TIERS[QUALITY])
+
+# --- Cost estimates (USD) used for the cost log ----------------------------
+# Check them against your real bills and adjust.
+# --- What each provider charges us (see services/costs.py) -------------------------------------
+# fal.ai: the live price comes from fal's pricing API. These are only used if that API can't be
+# reached, and in test mode, to show what a step would have cost.
+FAL_FALLBACK_PRICES = {
+    FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", "0.15" if "nano-banana-pro" in FAL_IMAGE_MODEL else "0.039")), "image"),
+    # scene pictures: Nano Banana $0.039; Nano Banana Pro $0.15 (1K or 2K), $0.30 (4K)
+    FAL_EDIT_MODEL: (float(os.getenv("COST_SCENE_IMAGE", "0.15" if "nano-banana-pro" in FAL_EDIT_MODEL
+                                     else os.getenv("COST_IMAGE", "0.039"))), "image"),
+    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.105" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0.16")), "second"),
+    FAL_VIDEO_MODEL: (float(os.getenv("COST_VIDEO_PER_SEC", "0.07")), "second"),
+    FAL_LIPSYNC_MODEL_STANDARD: (0.105 if "omnihuman/v2" in FAL_LIPSYNC_MODEL_STANDARD else 0.16, "second"),
+    FAL_VIDEO_MODEL_STANDARD: (float(os.getenv("COST_VIDEO_STANDARD_PER_SEC", "0.042")), "second"),
+}
+FAL_PRICE_TTL = 6 * 3600          # ask fal for its prices again after 6 hours
+# ElevenLabs has no price API: its published Voice Changer rate, the same on every plan.
+ELEVENLABS_USD_PER_MIN = float(os.getenv("ELEVENLABS_USD_PER_MIN", "0.12"))
+ELEVENLABS_CREDITS_PER_MIN = float(os.getenv("ELEVENLABS_CREDITS_PER_MIN", "1000"))
+# The text AI's price per million tokens: used only if OpenRouter doesn't say what a call cost
+# (it normally does), and for the estimate in test mode.
+LLM_USD_PER_MTOK_IN = float(os.getenv("LLM_USD_PER_MTOK_IN", "2"))
+LLM_USD_PER_MTOK_OUT = float(os.getenv("LLM_USD_PER_MTOK_OUT", "10"))
+# Dinars: the BCT rate, plus what your bank adds when it pays the providers in dollars.
+USD_TO_TND = float(os.getenv("USD_TO_TND", "3.05"))
+BANK_FEE_PCT = float(os.getenv("BANK_FEE_PCT", "3"))
+USD_TO_TND_PAID = USD_TO_TND * (1 + BANK_FEE_PCT / 100)
+# Credits given to every new account (the free trial). Ads made with them carry a watermark.
+TRIAL_CREDITS = int(os.getenv("TRIAL_CREDITS", "160"))
+# Who can open the cost page (/admin): comma-separated emails.
+ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
+
+# --- Final video -----------------------------------------------------------
+# How long we wait for one fal result before telling the person to come back (fal keeps working;
+# the next click collects the result without paying again). 1080p talking clips can take minutes.
+FAL_WAIT = int(os.getenv("FAL_WAIT", "1500"))
+# The ad's size: 720 x 1280, the size the talking model makes (OmniHuman v2), so nothing is blown up.
+# VIDEO_SIZE=1080 makes 1080 x 1920 (only worth it with 1080p clips, e.g. OmniHuman v1.5 at 1080p).
+WIDTH, HEIGHT = (1080, 1920) if os.getenv("VIDEO_SIZE", "720") == "1080" else (720, 1280)
+FPS = 30
+# Final video encoding. CRF 17 is visually clean for faces and fabric; "medium" packs it better than "veryfast".
+VIDEO_CRF = os.getenv("VIDEO_CRF", "17")
+VIDEO_PRESET = os.getenv("VIDEO_PRESET", "medium")
+X264 = ["-c:v", "libx264", "-preset", VIDEO_PRESET, "-crf", VIDEO_CRF, "-pix_fmt", "yuv420p", "-profile:v", "high"]
+# scenes are encoded once more when joined, so the in-between files are kept near-lossless
+X264_WORK = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p"]
+# a cross-fade between scenes (seconds). 0 = clean cuts, as real ads are edited; the voice is never cross-faded.
+SCENE_FADE = float(os.getenv("SCENE_FADE", "0"))
+END_CARD_CTA = os.getenv("END_CARD_CTA", "Commandi tawa")   # used when no scene shows a call to action
+# Subtitles burned into the video: off for now (SUBTITLES=1 turns them back on, with the option on the Video step).
+SUBTITLES = os.getenv("SUBTITLES", "0") == "1"
+# Background music: off for now (MUSIC=1 turns it back on: the ad's own track, else the default one).
+MUSIC = os.getenv("MUSIC", "0") == "1"
+# Music under every ad that has none of its own: put a track you have the rights to at this path.
+DEFAULT_MUSIC = Path(os.getenv("DEFAULT_MUSIC", str(ROOT / "assets" / "music" / "default.mp3")))
+MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.12"))
+# The sound of the place (street, shop, café…) under the voice, so it sounds filmed there. Made once per kind
+# of place with ElevenLabs sound effects, then kept in MEDIA_DIR/ambience for every ad.
+AMBIENCE_VOLUME = float(os.getenv("AMBIENCE_VOLUME", "0.18"))
+AMBIENCE_MODEL = os.getenv("AMBIENCE_MODEL", "eleven_text_to_sound_v2")
+FONT_PATH = os.getenv("FONT_PATH", "")
+FONT_CANDIDATES = [
+    FONT_PATH,
+    "C:/Windows/Fonts/arialbd.ttf",
+    "C:/Windows/Fonts/tahomabd.ttf",
+    "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    "/Library/Fonts/Arial Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf",
+]
