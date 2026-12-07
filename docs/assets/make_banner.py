@@ -62,10 +62,10 @@ def banner(theme):
     W, H = 1280, 320
     if theme == "dark":
         bg, ink, muted, eye1, pupil = "#0F1011", "#F6F7F2", "#A9ADB0", "#F6F7F2", "#0F1011"
-        tiles = "#1FC7B0"
+        tiles, stars, bar = "#1FC7B0", 0.07, False      # quiet on dark: faint stars, no bar
     else:
         bg, ink, muted, eye1, pupil = "#F6F7F2", "#0F1011", "#5C6157", "#0F1011", "#F6F7F2"
-        tiles = "#12917F"
+        tiles, stars, bar = "#12917F", 0.22, True
     zellige = "#1FC7B0"
 
     # the wordmark row: logo + "choufly" + "Ad"
@@ -97,6 +97,7 @@ def banner(theme):
     step = 56
     tile = (star(0, 0, 17) + star(step, 0, 17) + star(step / 2, step, 17)
             + star(0, 2 * step, 17) + star(step, 2 * step, 17))
+    bar_rect = f'\n    <rect x="0" y="{H - 6}" width="{W}" height="6" fill="{zellige}"/>' if bar else ""
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="chouflyAd: Video ads that talk like your customers">
   <defs>
     <linearGradient id="fade" x1="0" x2="1" y1="0" y2="0">
@@ -108,13 +109,12 @@ def banner(theme):
     <mask id="sides"><rect width="{W}" height="{H}" fill="url(#fade)"/></mask>
     <clipPath id="card"><rect width="{W}" height="{H}" rx="28"/></clipPath>
     <pattern id="zellige" width="{step}" height="{2 * step}" patternUnits="userSpaceOnUse">
-      <g fill="none" stroke="{tiles}" stroke-opacity="0.22" stroke-width="1.4">{tile}</g>
+      <g fill="none" stroke="{tiles}" stroke-opacity="{stars}" stroke-width="1.4">{tile}</g>
     </pattern>
   </defs>
   <g clip-path="url(#card)">
     <rect width="{W}" height="{H}" fill="{bg}"/>
-    <rect width="{W}" height="{H}" fill="url(#zellige)" mask="url(#sides)"/>
-    <rect x="0" y="{H - 6}" width="{W}" height="6" fill="{zellige}"/>
+    <rect width="{W}" height="{H}" fill="url(#zellige)" mask="url(#sides)"/>{bar_rect}
   </g>
   {logo}
   {p1}

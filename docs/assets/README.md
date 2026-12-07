@@ -38,5 +38,6 @@ image can't load a web font). To change the tagline or the colors, edit `banner(
 command is at the top of the file).
 
 ## Badges
-The badges at the top of the README use the brand colors from [shields.io](https://shields.io):
-`labelColor=0F1011` (graphite), color `1FC7B0` (Zellige), logos in `F6F7F2` (jasmine).
+The badges at the top of the README ([shields.io](https://shields.io)) are quiet greys from the app's dark theme:
+`labelColor=1A1C1E`, color `2D3034`, and the soft Zellige `4FC1B1` only on the small logos. Solid Zellige blocks
+were too loud next to the banner.
