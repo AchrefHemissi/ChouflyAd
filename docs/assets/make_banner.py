@@ -59,13 +59,13 @@ def star(cx, cy, r):
 
 
 def banner(theme):
-    W, H = 1280, 380
+    W, H = 1280, 320
     if theme == "dark":
         bg, ink, muted, eye1, pupil = "#0F1011", "#F6F7F2", "#A9ADB0", "#F6F7F2", "#0F1011"
-        pill_bg, pill_ink, tiles = "#14302C", "#1FC7B0", "#1FC7B0"
+        tiles = "#1FC7B0"
     else:
         bg, ink, muted, eye1, pupil = "#F6F7F2", "#0F1011", "#5C6157", "#0F1011", "#F6F7F2"
-        pill_bg, pill_ink, tiles = "#E2F5F1", "#12917F", "#12917F"
+        tiles = "#12917F"
     zellige = "#1FC7B0"
 
     # the wordmark row: logo + "choufly" + "Ad"
@@ -76,7 +76,7 @@ def banner(theme):
     gap = 26
     row_w = logo_w + gap + w1 + w2
     x0 = (W - row_w) / 2
-    base = 168
+    base = 150
     s = logo_h / 60                                  # the logo's viewBox is "6 30 108 60"
     lx, ly = x0, base - 30 - logo_h / 2              # eyes centred on the letters' middle
     logo = (f'<g transform="translate({lx:.1f} {ly:.1f}) scale({s:.4f}) translate(-6 -30)">'
@@ -91,16 +91,7 @@ def banner(theme):
     tag = "Video ads that talk like your customers"
     ts = 36
     tw = width(tag, 300, ts)
-    pt, _ = text(tag, 300, ts, (W - tw) / 2, 240, muted)
-
-    # the pill
-    pill = "Tunisian Derja  ·  TikTok  ·  Instagram  ·  Facebook"
-    ps = 19
-    pw = width(pill, 500, ps, 0.02)
-    padx = 22
-    bw, bh = pw + 2 * padx, 42
-    bx, by = (W - bw) / 2, 284
-    pp, _ = text(pill, 500, ps, bx + padx, by + 28, pill_ink, 0.02)
+    pt, _ = text(tag, 300, ts, (W - tw) / 2, 222, muted)
 
     # zellige stars, fading in from the sides: one tile, repeated (offset every other row)
     step = 56
@@ -129,8 +120,6 @@ def banner(theme):
   {p1}
   {p2}
   {pt}
-  <rect x="{bx:.1f}" y="{by}" width="{bw:.1f}" height="{bh}" rx="21" fill="{pill_bg}"/>
-  {pp}
 </svg>
 '''
 
