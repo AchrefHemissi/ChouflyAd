@@ -3,8 +3,9 @@
 // a "New…" button that opens a creation page (the same card as an ad step). Inside an ad they are only picked.
 // Coming from an ad ("Create a new actor"), the new item goes straight into that ad and we go back to it.
 import { useCallback, useEffect, useState } from "react";
+import { ErrLine } from "../../components/ErrLine";
 import { api, del, fileOf, post, putJSON, quiet } from "../../lib/api";
-import { errText, t } from "../../lib/i18n";
+import { t } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 import { useLang } from "../../lib/useLang";
 import { confirmBox } from "../confirm";
@@ -272,7 +273,7 @@ function LibMake({ kind, cancelBtn }: { kind: "actors" | "places"; cancelBtn: Re
               {t("rp_as_is")}</GraceButton></div>
           {mine && item.st !== "done" ? badge(item.st) : null}</div>}
         {running ? <p className="muted">{t("working")}… {t(actorsPage ? "libp_making_faces" : "libp_making_places")}</p> : null}
-        {mine && item.err ? <div className="err" role="alert">{errText(item.err as string)}</div> : null}
+        {mine ? <ErrLine err={item.err} /> : null}
         {opts.length ? <>
           <h3 className="choose-title">{t(opts.length > 1 ? "libp_choose_one" : "libp_result")}</h3>
           <div className="choose-grid">{opts.map((o, k) => {

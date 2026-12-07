@@ -85,13 +85,12 @@ def view(pid: str) -> dict:
 
 
 def _for_viewer(out: dict) -> dict:
-    """Non-admins never see our provider costs, nor errors about our setup or suppliers."""
-    if errors.viewer_admin.get():
-        return out
-    for k in ("costs", "total_usd", "total_tnd"):
-        out.pop(k, None)
+    """Non-admins never see our provider costs; nobody sees errors about our setup or suppliers."""
+    if not errors.viewer_admin.get():
+        for k in ("costs", "total_usd", "total_tnd"):
+            out.pop(k, None)
     out["script_err"] = errors.for_client(out.get("script_err"), saved=True)
-    for part in ("actor", "final"):
+    for part in ("actor", "place", "final"):
         if isinstance(out.get(part), dict):
             out[part]["err"] = errors.for_client(out[part].get("err"), saved=True)
     sc = out.get("script") or {}

@@ -1,8 +1,9 @@
 // 3 · Voice (web/js/app.js: renderVoice, drawVoices, toggleRecord, sendAudio). The person picks the AI voice,
 // records each scene's words (or everything in one take), listens, then turns the recording into that voice.
 import { useEffect, useState } from "react";
+import { ErrLine } from "../../../components/ErrLine";
 import { api, fileOf, post, putJSON, quiet } from "../../../lib/api";
-import { errText, t } from "../../../lib/i18n";
+import { t } from "../../../lib/i18n";
 import { toast } from "../../../lib/toast";
 import { confirmBox } from "../../confirm";
 import { useSession } from "../../session";
@@ -79,7 +80,7 @@ function Prompt({ l, i, lean = false, tipsBtn }: { l: Line; i: number; lean?: bo
           onClick={paid(`[data-conv="${i}"]`, () => post(`/api/projects/${P.id}/lines/${i}/convert`))}>{ICON_REDO}</ActBtn> : null}</div>
       {l.recording && !l.converted && l.st !== "running" ? <div className="confirm-row"><span>{t("listen_first")}</span>
         <ActBtn k={`[data-conv="${i}"]`} className="pill dark sm" data-conv={i} onClick={paid(`[data-conv="${i}"]`, () => post(`/api/projects/${P.id}/lines/${i}/convert`))}>{t("convert_keep", { n: cr(voicePrice(l.rec_secs)) })}</ActBtn></div> : null}
-      {l.err ? <div className="err" role="alert">{errText(l.err as string)}</div> : null}</div>
+      <ErrLine err={l.err} /></div>
   );
 }
 
