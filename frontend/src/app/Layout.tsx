@@ -1,7 +1,7 @@
 // The app's frame, ported from web/app.html: the left sidebar (menu, ads, account), the top bar,
 // <main> where each screen draws, the dialogs and the toasts.
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import { Dialog } from "../components/Dialog";
 import { Glow } from "../components/Glow";
 import { Toasts } from "../components/Toasts";
@@ -12,7 +12,7 @@ import { SheetDialog, VoiceDialog } from "./ad/dialogs";
 import { ConfirmDialog } from "./confirm";
 import { newAd as makeAd } from "./shared/ads";
 import { Viewer } from "./shared/Viewer";
-import { go, href } from "./nav";
+import { adPath, go, href, to } from "./nav";
 import { giveConsent, logout, useSession } from "./session";
 import { useMain } from "./slots";
 
@@ -54,9 +54,9 @@ export function Layout() {
     <>
       <Glow />
       <aside className="side" id="side" aria-label={t("my_ads")}
-        onClick={(e) => { if ((e.target as HTMLElement).closest("a[href^='#']")) closeSide(); }}>
+        onClick={(e) => { if ((e.target as HTMLElement).closest("a[href^='/app']")) closeSide(); }}>
         <div className="side-top">
-          <a href="#" className="logo" id="sideLogo" aria-label="chouflyAd" onClick={(e) => { e.preventDefault(); goHome(); }}>
+          <a href={href("")} className="logo" id="sideLogo" aria-label="chouflyAd" onClick={(e) => { e.preventDefault(); goHome(); }}>
             <img className="logo-l" src="/img/logo.svg" width="47" height="26" alt="" /><img className="logo-d" src="/img/logo-dark.svg" width="47" height="26" alt="" />
             <span className="wordmark lbl">choufly<b>Ad</b></span>
           </a>
@@ -79,7 +79,7 @@ export function Layout() {
         <button type="button" className="icon-btn menu-btn" id="menuBtn" aria-label={t("open_menu")} onClick={() => document.body.classList.add("side-open")}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
-        <a href="#" className="logo" id="logo" aria-label="chouflyAd" onClick={(e) => { e.preventDefault(); goHome(); }}>
+        <a href={href("")} className="logo" id="logo" aria-label="chouflyAd" onClick={(e) => { e.preventDefault(); goHome(); }}>
           <img className="logo-l" src="/img/logo.svg" width="47" height="26" alt="" /><img className="logo-d" src="/img/logo-dark.svg" width="47" height="26" alt="" />
           <span className="wordmark">choufly<b>Ad</b></span>
         </a>
@@ -106,22 +106,22 @@ function SideNav({ onHome }: { onHome: () => void }) {
   const on = (k: string) => "side-link" + (where === k ? " on" : "");
   return (
     <nav className="side-nav">
-      <a href="#" className={"side-link" + (!where ? " on" : "")} id="navAds" onClick={(e) => { e.preventDefault(); onHome(); }}>
+      <a href={href("")} className={"side-link" + (!where ? " on" : "")} id="navAds" onClick={(e) => { e.preventDefault(); onHome(); }}>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></svg>
         <span className="lbl">{t("my_ads")}</span><span className="count lbl" id="adCount">{ads.length || ""}</span>
       </a>
-      <a href={href("actors")} className={on("actors")} id="navActors">
+      <Link to={to("actors")} className={on("actors")} id="navActors">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>
         <span className="lbl">{t("my_actors")}</span>
-      </a>
-      <a href={href("places")} className={on("places")} id="navPlaces">
+      </Link>
+      <Link to={to("places")} className={on("places")} id="navPlaces">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M3 16l5-5 4 4 3-3 6 6" /><circle cx="16" cy="9" r="1.6" /></svg>
         <span className="lbl">{t("my_places")}</span>
-      </a>
-      <a href={href("brands")} className={on("brands")} id="navBrands">
+      </Link>
+      <Link to={to("brands")} className={on("brands")} id="navBrands">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><path d="M4 12l8-8h8v8l-8 8z" /><circle cx="15.5" cy="8.5" r="1.5" /></svg>
         <span className="lbl">{t("my_brands")}</span>
-      </a>
+      </Link>
     </nav>
   );
 }
@@ -129,7 +129,8 @@ function SideNav({ onHome }: { onHome: () => void }) {
 // The five most recent ads, with a status dot.
 function SideRecent() {
   const ads = useSession((s) => s.ads);
-  const cur = useLocation().pathname.slice(1).split("/")[0];
+  const [where, ad] = useLocation().pathname.slice(1).split("/");
+  const cur = where === "ads" ? ad : "";
   const recent = [...ads].sort((a, b) => b.created - a.created).slice(0, 5);
   return (
     <section className={"side-sec" + (recent.length ? "" : " hidden")}>
@@ -138,14 +139,14 @@ function SideRecent() {
         {recent.map((a) => {
           const on = a.id === cur;
           return (
-            <a key={a.id} href={href(a.id)} className={"side-ad" + (on ? " on" : "")} aria-current={on ? "page" : undefined}
+            <Link key={a.id} to={to(adPath(a.id))} className={"side-ad" + (on ? " on" : "")} aria-current={on ? "page" : undefined}
               title={`${a.name} · ${t("st_" + a.status)}`}>
               <span className="side-pic">
                 {a.photo ? <img src={fileOf(a.id, a.photo)} alt="" loading="lazy" /> : <span>{(a.name.trim()[0] || "?").toUpperCase()}</span>}
                 <i className={`sdot s-${a.status}`} aria-hidden="true" />
               </span>
               <span className="lbl">{a.name}</span><span className="sr">{t("st_" + a.status)}</span>
-            </a>
+            </Link>
           );
         })}
       </div>
@@ -179,9 +180,9 @@ function UserMenu({ onHelp }: { onHelp: () => void }) {
       </button>
       <div className={"user-menu" + (open ? "" : " hidden")} id="userMenu" role="menu">
         <p className="muted" id="userEmail">{me.email}</p>
-        <a href={href("settings")} role="menuitem" id="openSettings" onClick={() => setOpen(false)}>
+        <Link to={to("settings")} role="menuitem" id="openSettings" onClick={() => setOpen(false)}>
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M4.2 7.5l2.1 1.2M17.7 15.3l2.1 1.2M4.2 16.5l2.1-1.2M17.7 8.7l2.1-1.2" /><circle cx="12" cy="12" r="6.6" /></svg><span>{t("settings")}</span>
-        </a>
+        </Link>
         <a href="/admin" role="menuitem" id="openAdmin" className={me.is_admin ? undefined : "hidden"}>
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-6" /></svg><span>{t("admin_costs")}</span>
         </a>

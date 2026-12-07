@@ -9,6 +9,7 @@ import { refreshSide } from "../../session";
 import { quality, type Project } from "../model";
 import { render, setP, useAd } from "../store";
 import { useView } from "../ui";
+import { SkelLines } from "../../shared/Skeleton";
 
 type Brand = { id: number; name: string; description: string; has_logo: boolean; created: number };
 
@@ -80,7 +81,7 @@ function Brands({ P, onNew }: { P: Project; onNew: () => void }) {
     toast(t("saved")); load(); refreshSide();
   });
   return (
-    <div className="brand-grid" id="brandGrid">{list === null ? <span className="muted">{t("loading")}</span> : <>
+    <div className="brand-grid" id="brandGrid">{list === null ? <SkelLines n={1} /> : <>
       <button className="brand-tile new" id="newBrandBtn" onClick={onNew}><span className="brand-logo"><span className="plus">+</span></span><span>{t("libp_new_brand")}</span></button>
       {list.map((b) => {
         const sel = b.id === P.brand_id;

@@ -15,7 +15,7 @@ from collections import deque
 log = logging.getLogger("choufly.errors")
 
 # Problems with OUR setup or OUR suppliers: the person can do nothing about them, and must not see
-# them (nor which suppliers we use). They see one calm message; admins and the logs see the real code.
+# them (nor which suppliers we use). The app shows one calm message; the logs and /admin keep the real code.
 INTERNAL = {"provider_quota", "provider_auth", "missing_key", "provider_error", "provider_unavailable",
             "provider_busy", "ffmpeg_missing", "unexpected"}
 FOR_CLIENT = {**{c: "service_busy" for c in INTERNAL - {"unexpected"}}, "provider_rejected": "request_refused"}
@@ -110,14 +110,12 @@ def provider_error(service: str, *, status: int | None = None, text: str = "",
 
 
 # ---------------------------------------------------------------- what the person sees
-def for_client(err, admin: bool | None = None, saved: bool = False):
-    """An error as the person may see it. Admins get the real code. For everyone else, a problem on our
-    side (a provider down, a bug) says nothing about it: no service, no ref, no details; those stay in the
-    logs. Saved with a job (saved=True) it is not sent at all: the step shows as failed, ready to try again.
+def for_client(err, saved: bool = False):
+    """An error as the app shows it, to everyone, admins included: a problem on our side (a provider down,
+    a key, a bug) says nothing about it: no service, no ref, no details. Those stay in the logs and on /admin.
+    Saved with a job (saved=True) it is not sent at all: the step shows as failed, ready to try again.
     Answering a click, it is a plain "try again"."""
-    if admin is None:
-        admin = viewer_admin.get()
-    if not err or admin:
+    if not err:
         return err
     if isinstance(err, str):                  # older saved errors were raw text: never show it
         return None if saved else {"code": "try_again", "params": {}}

@@ -3,12 +3,13 @@
 // a "New…" button that opens a creation page (the same card as an ad step). Inside an ad they are only picked.
 // Coming from an ad ("Create a new actor"), the new item goes straight into that ad and we go back to it.
 import { useCallback, useEffect, useState } from "react";
+import { ErrLine } from "../../components/ErrLine";
 import { api, del, fileOf, post, putJSON, quiet } from "../../lib/api";
-import { errText, t } from "../../lib/i18n";
+import { t } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 import { useLang } from "../../lib/useLang";
 import { confirmBox } from "../confirm";
-import { go } from "../nav";
+import { adPath, go } from "../nav";
 import { useSession } from "../session";
 import { loadActors, setActors } from "../shared/actors";
 import { CastCard, castDate, castImg, castName, chips, type CastItem } from "../shared/cast";
@@ -17,6 +18,7 @@ import { LOCALE, PRICE, cr } from "../shared/format";
 import { GraceButton, grace } from "../shared/grace";
 import { closeViewer, openViewer, type ViewerItem } from "../shared/Viewer";
 import { useMainClass } from "../slots";
+import { SkelLines, SkelTiles } from "../shared/Skeleton";
 
 export type LibKind = "actors" | "places" | "brands";
 const LIB_ONE: Record<LibKind, string> = { actors: "actor", places: "place", brands: "brand" };
@@ -50,7 +52,7 @@ async function libFinish(kind: LibKind, id: number | string | null | undefined) 
       if (kind === "brands") await putJSON(`/api/projects/${back.pid}`, { brand_id: id });
       toast(t("libp_used_in_ad"));
     }
-    go(`${back.pid}/${back.step}`);
+    go(adPath(back.pid, back.step - 1));
     return;
   }
   go(kind);
@@ -142,7 +144,7 @@ function LibList({ kind }: { kind: LibKind }) {
         <h1>{t("my_" + kind)}</h1><p>{t("libp_" + kind + "_sub")}</p>
         <div className="hero-actions"><button className="pill dark" id="libNew" onClick={() => { session.del("libReturn"); go(`${kind}/new`); }}>{t("libp_new_" + LIB_ONE[kind])}</button></div>
       </section>
-      <section className="ads"><h2>{t("libp_yours_" + kind)}</h2>{filterChips}{grid ?? <div className="ad-grid" id="libGrid" />}</section>
+      <section className="ads"><h2>{t("libp_yours_" + kind)}</h2>{filterChips}{grid ?? <SkelTiles id="libGrid" />}</section>
     </>
   );
 }
@@ -155,7 +157,7 @@ function LibPage({ kind, sub }: { kind: LibKind; sub: string }) {
   const fromAd = !!back && back.kind === kind;
   const cancel = () => {
     session.del("libNew_" + kind); if (fromAd) session.del("libReturn");
-    go(fromAd ? `${back!.pid}/${back!.step}` : kind);
+    go(fromAd ? adPath(back!.pid, back!.step - 1) : kind);
   };
   const cancelBtn = <button className="pill ghost" id="libCancel" onClick={cancel}>{t(fromAd ? "libp_back_ad" : "back")}</button>;
   return (
@@ -167,7 +169,7 @@ function LibPage({ kind, sub }: { kind: LibKind; sub: string }) {
   );
 }
 
-const Loading = () => <span className="muted">{t("loading")}</span>;
+const Loading = () => <SkelLines n={4} />;
 const badge = (s?: string) => s === "running" ? <span className="badge running">{t("working")}</span> :
   s === "error" ? <span className="badge error">{t("failed")}</span> : null;
 
@@ -272,7 +274,7 @@ function LibMake({ kind, cancelBtn }: { kind: "actors" | "places"; cancelBtn: Re
               {t("rp_as_is")}</GraceButton></div>
           {mine && item.st !== "done" ? badge(item.st) : null}</div>}
         {running ? <p className="muted">{t("working")}… {t(actorsPage ? "libp_making_faces" : "libp_making_places")}</p> : null}
-        {mine && item.err ? <div className="err" role="alert">{errText(item.err as string)}</div> : null}
+        {mine ? <ErrLine err={item.err} /> : null}
         {opts.length ? <>
           <h3 className="choose-title">{t(opts.length > 1 ? "libp_choose_one" : "libp_result")}</h3>
           <div className="choose-grid">{opts.map((o, k) => {

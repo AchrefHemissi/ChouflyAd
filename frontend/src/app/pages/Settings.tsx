@@ -1,10 +1,12 @@
 // Settings: credits and usage, appearance, account, deleting the account (web/js/app.js: renderSettings).
 import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { create } from "zustand";
 import { api } from "../../lib/api";
 import { LANGS, errText, setLang, t, type ApiError } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 import { useLang } from "../../lib/useLang";
+import { adPath, to } from "../nav";
 import { useSession } from "../session";
 import { DISPLAY, LOCALE, cr, day } from "../shared/format";
 import { undoSecs } from "../shared/grace";
@@ -75,7 +77,7 @@ export function Settings() {
         <Row title={t("used_month")} sub={C.held ? t("credits_held", { n: C.held }) : ""}><span className="set-val">{cr(C.used_month)}</span></Row>
         <Row title={t("used_per_ad")} sub={t("credits_refund_note")}>
           {C.per_ad.length ? <table className="price-list"><tbody>{C.per_ad.map((a, i) => (
-            <tr key={i}><td>{a.deleted ? <span className="muted">{t("deleted_ad")}</span> : <a href={`#${a.ad_id}`} className="ad-link">{a.name}</a>}</td><td>{cr(a.credits)}</td></tr>
+            <tr key={i}><td>{a.deleted ? <span className="muted">{t("deleted_ad")}</span> : <Link to={to(adPath(a.ad_id))} className="ad-link">{a.name}</Link>}</td><td>{cr(a.credits)}</td></tr>
           ))}</tbody></table> : <span className="set-val">{t("no_usage")}</span>}
         </Row>
       </section>

@@ -11,6 +11,7 @@ import { loadActors, peekActors } from "../shared/actors";
 import { STEP_KEYS, adPlaces, blankScene, cardsOf, fromCards, picOutdated, placeIndex, reachable, sceneSecs, type Scene } from "./model";
 import { PLAY, leaveTo, render, setOpen, stopPlay, studioCur, studioGo, studioScenes, useAd } from "./store";
 import { CHECK_SM, ICON_FILM, ICON_MIC, ICON_NOTE, ICON_PAUSE, ICON_PIN, ICON_PLAY, ICON_PLAY_L, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
+import { usePeaks } from "../shared/waves";
 
 // ---- the stage: the clip if there is one, else the picture, else what it will start from
 export function Stage() {
@@ -35,8 +36,18 @@ export function Stage() {
   const sig = [P.id, mode, cur, media && media.src, s.overlay, words, S.length, !!s.image, !!s.clip, face,
     place && place.image, line && line.converted, line && line.duration].join("|");
   const boardWords = words.trim() ? <p className="board-words" dir="auto">{words}</p> : <p className="board-empty">{t(mode === "voice" ? "no_words_scene" : "st_silent")}</p>;
-  const phone = mode === "script" ? <div className="phone board">{s.overlay ? <span className="phone-ov">{s.overlay}</span> : null}{boardWords}</div>
-    : mode === "voice" ? <div className="phone board">{boardWords}</div>
+  // Script and Voice show the scene as it will look: its picture (or, until it is made, the actor or the
+  // product, marked as a preview) with the words as the subtitle. The plain board only when there is no picture.
+  const still = media && media.kind === "img" ? media : s.image ? { kind: "img", src: file(s.image), hint: false } : null;
+  const told = still ? (
+    <div className="phone told"><img src={still.src} alt="" className={still.hint ? "hint" : ""} />
+      {still.hint ? <span className="phone-note">{t("stage_not_made")}</span> : null}
+      {mode === "script" && s.overlay ? <span className="phone-ov">{s.overlay}</span> : null}
+      {words.trim() ? <span className="phone-say" dir="auto">{words}</span>
+        : <span className="phone-say quiet">{t(mode === "voice" ? "no_words_scene" : "st_silent")}</span>}</div>
+  ) : null;
+  const phone = mode === "script" ? told || <div className="phone board">{s.overlay ? <span className="phone-ov">{s.overlay}</span> : null}{boardWords}</div>
+    : mode === "voice" ? told || <div className="phone board">{boardWords}</div>
     : mode === "actor" ? <div className="phone">{face ? <img src={face} alt="" /> : <span className="phone-empty">{t("st_no_actor")}</span>}</div>
     : mode === "place" ? <div className="phone">{place ? <img src={file(place.image)} alt="" /> : <span className="phone-empty">{t("st_no_place")}</span>}</div>
     : null;
@@ -89,25 +100,9 @@ function playAt(j: number) {
   else p.timer = setTimeout(next, sceneSecs(S, L, j) * 1000);
 }
 
-// ---- the shape of a voice, drawn from the audio itself (read once per file, then kept)
-const WAVES = new Map<string, number[] | null>();
-let WAVE_CTX: AudioContext | null = null;
+// ---- the shape of a voice (read from the audio, shared with the voice players)
 function Wave({ url }: { url: string }) {
-  useAd((s) => s.waves);
-  if (!WAVES.has(url)) {
-    WAVES.set(url, null);
-    fetch(url).then((r) => r.arrayBuffer()).then((buf) => {
-      WAVE_CTX = WAVE_CTX || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-      return WAVE_CTX.decodeAudioData(buf);
-    }).then((audio) => {
-      const d = audio.getChannelData(0), n = 60, step = Math.floor(d.length / n) || 1, out: number[] = [];
-      for (let i = 0; i < n; i++) { let m = 0; for (let k = i * step; k < (i + 1) * step && k < d.length; k += 16) m = Math.max(m, Math.abs(d[k])); out.push(m); }
-      const top = Math.max(...out, 0.01);
-      WAVES.set(url, out.map((v) => v / top));
-      useAd.setState((s) => ({ waves: s.waves + 1 }));
-    }).catch(() => WAVES.set(url, []));
-  }
-  const p = WAVES.get(url);
+  const p = usePeaks(url);
   if (!p || !p.length) return <span className="tk-wave-flat" />;
   return <svg className="tk-wave" viewBox={`0 0 ${p.length * 3} 20`} preserveAspectRatio="none" aria-hidden="true">{p.map((v, i) => { const h = Math.max(1.5, v * 18); return <rect key={i} x={i * 3} y={(20 - h) / 2} width="2" height={h} rx="1" />; })}</svg>;
 }

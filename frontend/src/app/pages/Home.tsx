@@ -6,12 +6,13 @@ import { api, fileOf, quiet } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import type { AdSummary } from "../../lib/types";
 import { useLang } from "../../lib/useLang";
-import { go } from "../nav";
+import { adPath, go } from "../nav";
 import { refreshSide } from "../session";
 import { deleteAd, newAd } from "../shared/ads";
 import { day } from "../shared/format";
 import { openViewer } from "../shared/Viewer";
 import { useMainClass } from "../slots";
+import { SkelTiles } from "../shared/Skeleton";
 
 const Speaker = ({ on }: { on: boolean }) => (
   <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -42,9 +43,9 @@ export function Home() {
         <div className="hero-actions"><button className="pill dark" id="newAd" onClick={quiet(newAd)}>+ {t("new_ad")}</button></div>
       </section>
       <section className="ads"><h2>{t("your_ads")}</h2>
-        <div className={list ? "reel-grid" : "ad-grid"} id="adGrid">
-          {list && (list.length ? list.map((a) => <Reel key={a.id} a={a} onDelete={() => remove(a)} />) : <div className="empty">{t("no_ads")}</div>)}
-        </div>
+        {list ? <div className="reel-grid" id="adGrid">
+          {list.length ? list.map((a) => <Reel key={a.id} a={a} onDelete={() => remove(a)} />) : <div className="empty">{t("no_ads")}</div>}
+        </div> : <SkelTiles id="adGrid" />}
       </section>
     </>
   );
@@ -74,10 +75,10 @@ function Reel({ a, onDelete }: { a: AdSummary; onDelete: () => void }) {
   }, []);
 
   const open = () => {
-    if (!ready) { go(a.id); return; }
+    if (!ready) { go(adPath(a.id)); return; }
     vid.current?.pause();
     openViewer([{ video: fileOf(a.id, a.video), title: a.name, lines: [a.brand, day(a.created)],
-      actions: [{ label: t("open_ad"), dark: true, run: () => { go(`${a.id}/${a.done.length}`); } },
+      actions: [{ label: t("open_ad"), dark: true, run: () => { go(adPath(a.id, a.done.length - 1)); } },
                 { label: t("download"), run: () => { const l = document.createElement("a"); l.href = fileOf(a.id, a.video); l.download = `${a.name}.mp4`; l.click(); return true; } }] }]);
   };
 

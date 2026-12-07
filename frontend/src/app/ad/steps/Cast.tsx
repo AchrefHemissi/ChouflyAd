@@ -1,8 +1,9 @@
 // 4 · Actor and 5 · Places (web/js/app.js: renderActor, renderPlace). Both are picked from the person's
 // library (free); "+ New" makes one in the library and comes back here. In the studio, each scene has its own.
 import { useEffect, useState } from "react";
+import { ErrLine } from "../../../components/ErrLine";
 import { api, del, putJSON, quiet } from "../../../lib/api";
-import { errText, t } from "../../../lib/i18n";
+import { t } from "../../../lib/i18n";
 import { toast } from "../../../lib/toast";
 import { libCreateFromAd } from "../../pages/Library";
 import { refreshSide } from "../../session";
@@ -48,7 +49,7 @@ export function Actor() {
             {list.map((x) => <button key={x.id} className={`place-opt ${x.id === here ? "on" : ""}`} role="radio" aria-checked={x.id === here} data-la={x.id} aria-label={castName(x, "actors")} title={castName(x, "actors")} onClick={pick(x)}>
               <img src={castImg(x, "actors")} alt="" loading="lazy" /></button>)}
             <button className="place-opt add-opt" id="newActor" aria-label={t("libp_new_actor")} title={t("libp_new_actor")} onClick={() => libCreateFromAd("actors", P.id, step)}><span>+</span></button></div>
-          {a.err ? <div className="err" role="alert">{errText(a.err as string)}</div> : null}</section>
+          <ErrLine err={a.err} /></section>
       </>
     );
   }
@@ -65,7 +66,7 @@ export function Actor() {
   const busy = (x: CastItem) => waiting.includes(`[data-use="${x.id}"]`);
   return (
     <>
-      {a.err ? <div className="err" role="alert">{errText(a.err as string)}</div> : null}
+      <ErrLine err={a.err} />
       <section className="cast-sec" id="gallery"><div className="cast-head"><h3>{t("cast_who")}</h3>{ch.el}<button className="pill ghost sm" id="newItem" onClick={() => libCreateFromAd("actors", P.id, step)}>+ {t("libp_new_actor")}</button></div>
         <div className="cast-grid">
           {gone.map((x) => <CastCard key="gone" x={x} kind="actors" bare sel data-use="0" disabled={busy(x)} onClick={use(x)} />)}

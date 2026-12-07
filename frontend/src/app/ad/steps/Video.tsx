@@ -1,6 +1,7 @@
 // 7 · Video (web/js/app.js: renderVideo): make the final video, its options, the music, download.
 import { api, del, post, putJSON, quiet } from "../../../lib/api";
-import { errText, t } from "../../../lib/i18n";
+import { ErrLine } from "../../../components/ErrLine";
+import { t } from "../../../lib/i18n";
 import { toast } from "../../../lib/toast";
 import type { Project } from "../model";
 import { act, render, setP } from "../store";
@@ -40,7 +41,7 @@ export function Video() {
           <ActBtn k="#build" className="pill dark" id="build" disabled={f.st === "running"} onClick={act("#build", () => post(`/api/projects/${P.id}/final`))}>{f.video ? t("build_again") : t("build")}</ActBtn>
           {f.video ? <a className="pill ghost" href={file(f.video)} download={`${P.name || "ad"}.mp4`}>{t("download")}</a> : null}
           <Badge s={f.st} /></div>
-        {f.err ? <div className="err" role="alert">{errText(f.err as string)}</div> : null}
+        <ErrLine err={f.err} />
         <div className="opt-list" role="group" aria-label={t("opt_title")}>
           {cfg.subtitles ? <OptRow P={P} k="captions" icon={ICON_CC} title={t("opt_captions")} sub={t("opt_captions_sub")} /> : null}
           <OptRow P={P} k="end_card" icon={ICON_END} title={t("opt_end_card")} sub={t("opt_end_card_sub", { brand: P.brand || t("opt_your_brand") })} />

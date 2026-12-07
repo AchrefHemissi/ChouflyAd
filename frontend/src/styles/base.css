@@ -14,7 +14,7 @@
   /* the former step tints are plain surfaces now */
   --sand:var(--paper); --lavender:var(--paper); --peach:var(--paper); --mint:var(--paper); --sky:var(--paper); --rose:var(--paper);
   --sand-2:var(--paper); --lavender-2:var(--paper); --peach-2:var(--paper); --mint-2:var(--paper); --sky-2:var(--paper); --rose-2:var(--paper);
-  --ok:#2F7D3F; --ok-bg:#E4F1E4; --bad:#B4352A; --bad-bg:#FBE8E5; --run:var(--zellige-deep); --run-bg:#E2F5F1;
+  --ok:#2F7D3F; --ok-bg:#E4F1E4; --bad:#B4352A; --bad-bg:#FBE8E5; --warn:#8A5D0F; --warn-bg:#FBF1DC; --run:var(--zellige-deep); --run-bg:#E2F5F1;
   --r-card:16px; --r-box:12px; --r-ctl:8px; --r-btn:10px;
   --font:"Readex Pro",system-ui,"Segoe UI",Tahoma,Arial,sans-serif;
   --shadow:0 1px 2px rgba(18,20,16,.05),0 8px 30px rgba(18,20,16,.06);
@@ -22,12 +22,14 @@
 }
 /* Display settings (Settings > Appearance), set on <html> by display.js before the page draws */
 html[data-theme=dark]{
-  /* Neutral graphite: clear steps from the page to cards, fields and lines, no colour tint, so Zellige is the only colour */
-  --acc-line:var(--zellige); --on-ink:#0F1011;
-  --canvas:#0F1011; --work:#0F1011; --paper:#1C1E20; --field:#27292C;
-  --ink:#F4F5F2; --ink-2:#D2D5D6; --muted:#A9ADB0; --line:#3A3D41; --line-2:#2E3134;
-  --line-strong:#55595E; --dash:#5C6066; --hover:#2A2D30; --ink-hover:#E3E5E6; --glass:39 41 44; --ink-rgb:244 245 242;
-  --ok:#7DCB8B; --ok-bg:#1D3024; --bad:#F2907F; --bad-bg:#3A2321; --run:var(--zellige); --run-bg:#14302C;
+  /* Soft graphite: lifted off near-black so long sessions are easier on the eyes; still no colour tint, so Zellige is the only colour */
+  /* A softer Zellige on dark: the full one vibrates on grey. Lines are light veils, not solid greys */
+  --zellige:#4FC1B1; --acc-line:var(--zellige); --on-ink:#0F1011;
+  --canvas:#1A1C1E; --work:#1A1C1E; --side:#16181A; --paper:#24272A; --field:#2D3034;
+  --ink:#EDEEEF; --ink-2:#D2D5D6; --muted:#A9ADB0; --line:rgb(255 255 255 / .08); --line-2:rgb(255 255 255 / .05);
+  --line-strong:#575C62; --dash:#5F646A; --hover:#2C2F33; --ink-hover:#E3E5E6; --glass:22 24 26; --ink-rgb:237 238 239;
+  --ok:#7DCB8B; --ok-bg:#1D3024; --bad:#F08A7E; --bad-bg:rgb(240 138 126 / .1); --warn:#E5B567; --warn-bg:rgb(229 181 103 / .1);
+  --run:var(--zellige); --run-bg:#14302C;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 30px rgba(0,0,0,.3);
   color-scheme:dark;
 }
@@ -107,7 +109,8 @@ header,main,dialog,.toasts{position:relative;z-index:1}
 .badge.running::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulse 1.2s infinite}
 .badge.done{background:var(--ok-bg);color:var(--ok)}
 .badge.error{background:var(--bad-bg);color:var(--bad)}
-.err{color:var(--bad);font-size:14px;margin-top:8px;white-space:pre-wrap}
+.err{color:var(--bad);background:var(--bad-bg);border-radius:10px;padding:8px 12px;font-size:13.5px;line-height:1.45;margin-top:8px;white-space:pre-wrap}
+.err.notice{color:var(--warn);background:var(--warn-bg)}
 @keyframes pulse{50%{opacity:.3}}
 
 /* ---------------------------------------------------------------- pastel tints */
@@ -126,11 +129,12 @@ header,main,dialog,.toasts{position:relative;z-index:1}
 .dlg p{color:var(--ink-2);margin-top:10px}
 .dlg-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px}
 .toasts{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:20}
-.toast{background:var(--ink);color:var(--on-ink);padding:11px 20px;border-radius:999px;font-size:14px;box-shadow:0 10px 30px rgba(18,20,16,.25);max-width:min(620px,92vw);text-align:center}
-.toast.bad{background:var(--bad);border-radius:16px}
+.toast{display:flex;align-items:center;gap:10px;background:var(--paper);color:var(--ink);border:1px solid var(--line);padding:11px 18px;border-radius:12px;font-size:14px;line-height:1.4;box-shadow:0 12px 32px rgba(0,0,0,.28);max-width:min(560px,92vw)}
+.toast.bad{background:color-mix(in srgb,var(--bad) 9%,var(--paper));border-color:color-mix(in srgb,var(--bad) 28%,transparent)}
+.toast-ic{flex:none;color:var(--bad)}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 html[data-theme=dark] .pill.dark{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
-html[data-theme=dark] .pill.dark:hover{background:#3AD6C0}
+html[data-theme=dark] .pill.dark:hover{background:#5FCDBE;border-color:#5FCDBE}
 html[data-theme=dark] .pill.dark .dot{background:var(--on-acc)}

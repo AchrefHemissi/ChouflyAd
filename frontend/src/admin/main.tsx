@@ -1,8 +1,5 @@
 // /admin: what each user's AI calls cost us, refreshed every few seconds. Ported from web/admin.html +
 // web/js/admin.js (English only, like before). Not logged in -> /login; not an admin -> /app.
-import "../styles/base.css";
-import "../styles/root.css";
-import "../styles/admin.css";
 import { StrictMode, useCallback, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Toasts } from "../components/Toasts";

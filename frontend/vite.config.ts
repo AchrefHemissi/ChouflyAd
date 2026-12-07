@@ -3,7 +3,7 @@
 //   /terms         terms.html    (static HTML)
 //   /privacy       privacy.html  (static HTML)
 //   /login /signup auth.html     (React)
-//   /app           app.html      (React)
+//   /app, /app/... app.html      (React; the path after /app picks the screen)
 //   /admin         admin.html    (React)
 //
 // `npm run dev` serves it on http://localhost:5173. The browser only talks to this address: requests for the
@@ -27,7 +27,7 @@ const PAGES: Record<string, string> = {
 function pageUrls(): Plugin {
   const rewrite = (req: { url?: string }, _res: unknown, next: () => void) => {
     const [path, query] = (req.url || "").split("?");
-    const page = PAGES[path.replace(/\/$/, "")];
+    const page = PAGES[path.replace(/\/$/, "")] ?? (path.startsWith("/app/") ? "/app.html" : undefined);
     if (page) req.url = page + (query ? `?${query}` : "");
     next();
   };

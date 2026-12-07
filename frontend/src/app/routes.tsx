@@ -1,12 +1,12 @@
-// Every screen of /app in one place. The URLs are the ones the old app used (web/js/app.js, route()):
-//   #               home (list of ads)
-//   #settings       settings (appearance, account, usage)
-//   #actors         a library (actors, places, brands); #actors/new makes one; #brands/<id> edits a brand
-//   #<ad>/<n>       ad <ad>, step n (1-7)
-// The app writes them without a slash after "#", as before (app/nav.ts); the router reads #x as #/x.
-import { createHashRouter, useParams } from "react-router";
+// Every screen of /app in one place (the addresses: app/nav.ts):
+//   /app                       home (list of ads)
+//   /app/settings              settings (appearance, account, usage)
+//   /app/actors                a library (actors, places, brands); /app/actors/new makes one; /app/brands/<id> edits a brand
+//   /app/ads/<ad>/<step>       an ad at one of its steps (product, script, voice…)
+import { createBrowserRouter, Navigate, useParams } from "react-router";
 import { AdPage } from "./ad/AdPage";
 import { Layout } from "./Layout";
+import { fromOldHash, href, setNavigate, STEPS } from "./nav";
 import { Home } from "./pages/Home";
 import { Library as LibraryPage, type LibKind } from "./pages/Library";
 import { Settings } from "./pages/Settings";
@@ -18,13 +18,16 @@ function Library({ kind }: { kind: LibKind }) {
   return <LibraryPage kind={kind} sub={sub} />;
 }
 function Ad() {
-  // anything else is read as the old app did: the first part is the ad, the second its step (1-7)
-  const { adId, n, "*": rest } = useParams();
-  const [id, step] = rest !== undefined ? rest.split("/") : [adId, n];
-  return <AdPage id={id!} n={step ? +step - 1 : null} />;
+  const { adId, step } = useParams();
+  const i = STEPS.indexOf(step as (typeof STEPS)[number]);
+  return <AdPage id={adId!} n={i === -1 ? null : i} />;
 }
 
-export const router = createHashRouter([
+// Bookmarks and shared links from before the app used paths still open the same screen.
+const old = fromOldHash(location.hash);
+if (old !== null) history.replaceState(null, "", href(old) + location.search);
+
+export const router = createBrowserRouter([
   {
     path: "/",
     element: <Layout />,
@@ -35,8 +38,10 @@ export const router = createHashRouter([
         { path: kind, element: <Library key={kind} kind={kind} /> },
         { path: `${kind}/:sub`, element: <Library key={kind} kind={kind} /> },
       ]),
-      { path: ":adId/:n?", element: <Ad /> },     // one route, so #<ad> -> #<ad>/<n> keeps the page
-      { path: "*", element: <Ad /> },
+      { path: "ads/:adId/:step?", element: <Ad /> },     // one route, so ads/<ad> -> ads/<ad>/<step> keeps the page
+      { path: "*", element: <Navigate to="/" replace /> },
     ],
   },
-]);
+], { basename: "/app" });
+
+setNavigate(router.navigate);

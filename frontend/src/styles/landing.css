@@ -145,3 +145,10 @@ section h2{font-size:clamp(30px,4vw,46px);margin-bottom:34px}
 .plan.best{border-color:var(--acc);box-shadow:var(--shadow)}
 @media (max-width:900px){.plans{grid-template-columns:1fr 1fr}}
 @media (max-width:520px){.plans{grid-template-columns:1fr}}
+
+/* the last call: a calm card with one Zellige button, not a solid Zellige block */
+.lp-final{background:var(--paper);color:var(--ink);border:1px solid var(--line)}
+.lp-final h2{color:var(--ink)}
+.lp-final p{color:var(--muted)}
+.lp-final .pill{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
+.lp-final .pill:hover{background:#5FCDBE;border-color:#5FCDBE}

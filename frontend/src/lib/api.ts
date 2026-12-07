@@ -15,17 +15,18 @@ export class ApiFailure extends Error implements ApiError {
   }
 }
 
-export async function api<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
+/** silent: the caller shows the problem itself, so no toast. */
+export async function api<T = any>(path: string, opts: RequestInit = {}, silent = false): Promise<T> {
   let r: Response;
   try { r = await fetch(path, opts); } catch (_) {   // offline, server stopped…
-    toast(t("err_offline"), true);
+    if (!silent) toast(t("err_offline"), true);
     throw new ApiFailure({ code: "offline" });
   }
   if (r.status === 401) { location.href = "/login"; throw new ApiFailure({ code: "not_logged_in" }); }
   if (!r.ok) {
     let e: ApiError = { code: r.status >= 500 ? "unexpected" : "request_failed" };
     try { const b = await r.json(); if (b.detail) e = { code: b.detail, params: b.params, ref: b.ref }; } catch (_) { /* not JSON */ }
-    toast(errText(e), true);
+    if (!silent) toast(errText(e), true);
     throw new ApiFailure(e);
   }
   return r.json();

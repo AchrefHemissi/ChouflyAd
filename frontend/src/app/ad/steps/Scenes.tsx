@@ -2,7 +2,8 @@
 // then its clip made from that picture. In the studio the right panel shows the chosen scene's two steps; on a
 // phone the timeline sits above the open scene.
 import { post, quiet } from "../../../lib/api";
-import { errText, t } from "../../../lib/i18n";
+import { ErrLine } from "../../../components/ErrLine";
+import { t } from "../../../lib/i18n";
 import { confirmBox } from "../../confirm";
 import { PRICE, cr } from "../../shared/format";
 import { clipPrice, picOutdated } from "../model";
@@ -72,7 +73,7 @@ export function Scenes() {
           <span><ActBtn k={`[data-clip="${j}"]`} className="link" data-clip={j} disabled={!s.image || s.st_clip === "running" || needVoice}
             title={!s.image ? t("need_image") : needVoice ? t("need_voice") : ""} onClick={makeClip(j)}>{s.clip ? t("redo_clip") : t("make_clip")}<small className="price">{cr(cp(j))}</small></ActBtn><Badge s={s.st_clip} /></span>
         </div>
-        {s.err ? <div className="err" role="alert">{errText(s.err as string)}</div> : null}</article>
+        <ErrLine err={s.err} /></article>
     );
   };
 
@@ -110,7 +111,7 @@ export function Scenes() {
             {s.clip ? <><video src={file(s.clip)} muted playsInline preload="metadata" /><span className="pipe-play">{ICON_PLAY}</span></> : <span>{clipRun ? t("working") + "…" : why2 || t("pipe_none")}</span>}</button>
           <ActBtn k={`[data-clip="${j}"]`} className={`pill ${s.image && !s.clip ? "dark" : "ghost"} sm pipe-btn`} data-clip={j} disabled={!s.image || clipRun || needVoice} onClick={makeClip(j)}>{t(s.clip ? "redo_clip" : "make_clip")}<span className="btn-price">{cr(cp(j))}</span></ActBtn>
         </section>
-        {s.err ? <div className="err" role="alert">{errText(s.err as string)}</div> : null}
+        <ErrLine err={s.err} />
       </div>
     );
   };

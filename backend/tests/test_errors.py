@@ -118,7 +118,7 @@ def test_no_false_no_credit_alarm():
         assert provider_error("fal", text=text).code == "provider_quota", text
 
 
-def test_clients_get_calm_errors_and_admins_the_real_one(client, user, monkeypatch):
+def test_the_app_never_names_our_suppliers_not_even_to_admins(client, user, monkeypatch):
     from app.infrastructure import config
     from app.presentation.routers import system
     from app.services import generators
@@ -133,7 +133,9 @@ def test_clients_get_calm_errors_and_admins_the_real_one(client, user, monkeypat
 
     monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()})
     r = client.get("/api/voices")
-    assert r.json()["detail"] == "provider_quota" and r.json()["params"]["service"] == "ElevenLabs"
+    assert r.json()["detail"] == "try_again" and "ElevenLabs" not in r.text and "credit" not in r.text.lower()
+    alerts = client.get("/api/admin/costs?days=1").json()["alerts"]          # the real problem: on /admin
+    assert any(a["code"] == "provider_quota" and a["service"] == "ElevenLabs" for a in alerts)
 
 
 def test_admins_get_an_alert_for_problems_only_they_can_fix(client, user, monkeypatch):
@@ -143,3 +145,19 @@ def test_admins_get_an_alert_for_problems_only_they_can_fix(client, user, monkey
     monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()})
     alerts = client.get("/api/admin/costs?days=1").json()["alerts"]
     assert any(a["code"] == "provider_quota" and a["service"] == "fal.ai" and a["count"] >= 1 for a in alerts)
+
+
+def test_no_part_of_an_ad_leaks_a_supplier_error(client, user, monkeypatch):
+    from app.infrastructure import config
+
+    pid = new_ad(client)["id"]
+    leaked = provider_error("fal", status=401, text="bad key").as_status()
+    with projects.edit(pid) as p:
+        p.setdefault("place", {"image": "", "options": [], "st": "idle", "err": "", "description": ""})
+        for part in ("actor", "place", "final"):
+            p[part]["st"], p[part]["err"] = "error", leaked
+    for admin in (False, True):
+        monkeypatch.setattr(config, "ADMIN_EMAILS", {user["email"].lower()} if admin else set())
+        r = client.get(f"/api/projects/{pid}")
+        assert all(r.json()[part]["err"] is None for part in ("actor", "place", "final")), admin
+        assert "fal.ai" not in r.text and "provider" not in r.text, admin
