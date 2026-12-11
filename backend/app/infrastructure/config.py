@@ -67,6 +67,25 @@ SESSION_COOKIE = "choufly_session"
 SESSION_MAX_AGE = int(os.getenv("SESSION_MAX_AGE_DAYS", "30")) * 24 * 3600
 # Set to 1 when the app is served over https (public deployment).
 SESSION_HTTPS_ONLY = os.getenv("SESSION_HTTPS_ONLY", "0") == "1"
+# --- Email (infrastructure/mailer.py) ---------------------------------------------------------------
+# Any SMTP server: an email service (Brevo, Resend, Amazon SES…) when live, Mailpit on your own computer
+# (`make mail`: SMTP_HOST=localhost, SMTP_PORT=1025, the emails at http://localhost:8025). No SMTP_HOST: no email
+# is sent (a warning is logged), and "forgot password" can't work.
+SMTP_HOST = os.getenv("SMTP_HOST", "")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
+# How the connection is protected: starttls (port 587), ssl (port 465), none (Mailpit, port 1025).
+SMTP_SECURITY = os.getenv("SMTP_SECURITY", {587: "starttls", 465: "ssl"}.get(SMTP_PORT, "none")).lower()
+# Who the emails come from. no-reply: nobody reads answers. The domain must be set up with the email service
+# (SPF and DKIM records in its DNS), or the emails land in spam.
+MAIL_FROM = os.getenv("MAIL_FROM", "chouflyAd <no-reply@chouflyad.com>")
+# The site's address, for the links in the emails. Always this setting, never the address a request came in on:
+# a request with a forged address would otherwise send the real user a link to someone else's site.
+APP_URL = os.getenv("APP_URL", "http://localhost:5173").rstrip("/")
+# How long a "choose a new password" link works.
+RESET_LINK_MINUTES = int(os.getenv("RESET_LINK_MINUTES", "30"))
+
 # The API's own documentation (/api/docs, /api/openapi.json): a map of every route. On in test mode, off when
 # the app is live (MOCK_MODE=0), so it isn't handed to strangers. API_DOCS=1 or 0 forces it.
 API_DOCS = os.getenv("API_DOCS", os.getenv("MOCK_MODE", "1")) == "1"

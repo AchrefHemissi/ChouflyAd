@@ -13,7 +13,7 @@ COMPOSE := docker compose
 S       ?=
 ARGS    ?=
 
-.PHONY: help install dev backend frontend test test-back test-front typecheck build check clean cli \
+.PHONY: help install dev backend frontend mail test test-back test-front typecheck build check clean cli \
         up down logs ps deploy backup cli-docker
 
 help: ## this list
@@ -37,6 +37,11 @@ backend: ## the backend only (the API, port 8000)
 
 frontend: ## the frontend only (the pages, http://localhost:5173)
 	cd frontend && npm run dev
+
+mail: ## Mailpit: catches the app's emails (needs Docker); read them at http://localhost:8025
+	@docker start chouflyad-mailpit >/dev/null 2>&1 || \
+	  docker run -d --name chouflyad-mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit >/dev/null
+	@echo "Mailpit is running: emails at http://localhost:8025 (in .env: SMTP_HOST=localhost SMTP_PORT=1025)"
 
 test: test-back test-front ## all the tests
 

@@ -1,15 +1,20 @@
 """Accounts: sign-up, log-in, consent, download my data, delete my account (business rules only)."""
 import json
+import logging
 import tempfile
 import time
 import zipfile
 from pathlib import Path
 
-from ..infrastructure import config, security
+import itsdangerous
+
+from ..infrastructure import config, mailer, security
 from ..repositories import media_files
 from ..repositories import users as repo
 from ..repositories.users import EmailTaken  # noqa: F401  (re-exported for callers)
-from . import credits, limits, projects
+from . import background, credits, emails, limits, projects
+
+log = logging.getLogger("choufly.accounts")
 
 CONSENT_COLUMNS = {"terms": "terms_accepted_at", "voice": "voice_consent_at"}
 
@@ -34,6 +39,10 @@ class AdsBusy(Exception):
     pass
 
 
+class BadResetLink(Exception):
+    """The "choose a new password" link was changed, has expired, or was already used."""
+
+
 def normalize_email(email: str) -> str:
     return email.strip().lower()
 
@@ -44,7 +53,8 @@ def public(u: dict | None) -> dict | None:
         return None
     return {"id": u["id"], "email": u["email"], "name": u["name"], "created_at": u["created_at"],
             "terms_accepted": u["terms_accepted_at"] is not None, "voice_consent": u["voice_consent_at"] is not None,
-            "is_admin": u["email"].lower() in config.ADMIN_EMAILS}
+            "is_admin": u["email"].lower() in config.ADMIN_EMAILS,
+            "password_changed_at": u.get("password_changed_at")}    # the login cookie compares it (deps.session_user)
 
 
 # ---------------------------------------------------------------- reading
@@ -96,7 +106,57 @@ def check_password(email: str, password: str) -> bool:
 
 
 def set_password(email: str, password: str) -> bool:
-    return repo.set_password_hash(normalize_email(email), security.hash_password(password))
+    """A new password: the other devices are logged out, and any reset link already sent stops working."""
+    return repo.set_password_hash(normalize_email(email), security.hash_password(password), time.time())
+
+
+# ---------------------------------------------------------------- forgot password
+# The link carries the account, the moment its password last changed and a deadline, signed with SECRET_KEY:
+#   - nobody can make one or change it;
+#   - it works once: using it changes the password, so the moment it carries no longer matches;
+#   - it expires: a deadline ("valid until"), so a clock going back never extends or breaks it (see #14).
+# Nothing is stored for it. The token goes after a "#" in the link: browsers never send that part to the server,
+# so it never lands in nginx's logs; the page reads it and sends it once, with the new password.
+
+def _reset_signer() -> itsdangerous.URLSafeSerializer:
+    return itsdangerous.URLSafeSerializer(config.SECRET_KEY, salt="password-reset")
+
+
+def _password_moment(u: dict) -> float:
+    return u.get("password_changed_at") or 0.0
+
+
+def reset_link(u: dict) -> str:
+    deadline = int(time.time()) + config.RESET_LINK_MINUTES * 60
+    token = _reset_signer().dumps({"u": u["id"], "p": _password_moment(u), "d": deadline})
+    return f"{config.APP_URL}/reset-password#{token}"
+
+
+def ask_password_reset(email: str, lang: str) -> None:
+    """Emails a link only if this email has an account. The caller answers the same either way, and just as
+    fast: the email goes out from a helper thread, so the answer's speed doesn't tell who has an account."""
+    u = repo.get_by_email(normalize_email(email))
+    if not u:
+        log.info("password reset asked for an email with no account: nothing sent")
+        return
+    msg = emails.password_reset(lang, u["name"], reset_link(u), config.RESET_LINK_MINUTES)
+    log.info("password reset link sent user=%s", u["id"])
+    background.start(background.to_thread(mailer.send, u["email"], msg["subject"], msg["text"], msg["html"]))
+
+
+def reset_password(token: str, password: str) -> dict:
+    """Sets the new password if the link is good. Raises BadResetLink. Returns the account, to log in with."""
+    try:
+        data = _reset_signer().loads(token)
+        uid, moment, deadline = int(data["u"]), float(data["p"]), int(data["d"])
+    except (itsdangerous.BadData, KeyError, TypeError, ValueError):
+        raise BadResetLink()
+    u = repo.get(uid)
+    if time.time() > deadline or not u or _password_moment(u) != moment:
+        raise BadResetLink()                       # expired, account gone, or the link was already used
+    repo.set_password_hash(u["email"], security.hash_password(password), time.time())
+    log.info("password reset done user=%s", uid)
+    return public(repo.get(uid))
 
 
 # ---------------------------------------------------------------- consent
@@ -107,7 +167,7 @@ def give_consent(uid: int, kind: str) -> dict:
 # ---------------------------------------------------------------- my data
 def export_zip(uid: int) -> Path:
     """Builds a zip with the account, each ad's progress and all its files. The caller deletes it after sending."""
-    u = repo.get(uid)
+    u = {k: v for k, v in repo.get(uid).items() if k != "password_changed_at"}    # nothing about the password
     tmp = tempfile.NamedTemporaryFile(prefix="choufly-export-", suffix=".zip", dir=config.DATA_DIR, delete=False)
     tmp.close()
     path = Path(tmp.name)

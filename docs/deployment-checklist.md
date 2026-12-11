@@ -35,7 +35,7 @@ Password guessing on SSH is the most common attack on any server. Whoever gets i
       }
   }
 
-  chouflyad.tn {
+  chouflyad.com {
       header Strict-Transport-Security "max-age=31536000; includeSubDomains"
       reverse_proxy 127.0.0.1:8000
   }
@@ -44,7 +44,16 @@ Password guessing on SSH is the most common attack on any server. Whoever gets i
   The timeouts cut off visitors who send their request very slowly (they would hold connections open).
   `Strict-Transport-Security` tells browsers to always use HTTPS for the site.
 
-## 4. fail2ban: turn refusals into firewall bans
+## 4. Emails: "forgot password" needs them
+
+- [ ] An account with an email service that speaks SMTP (Brevo, Resend, Amazon SES, Postmark…).
+- [ ] Add `chouflyad.com` to it, and put the records it gives you in the domain's DNS: **SPF** and **DKIM** (they
+      prove the service may send for the domain), and a **DMARC** record. Without them, the emails land in spam.
+- [ ] In `.env`: `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM=chouflyAd <no-reply@chouflyad.com>`
+      and `APP_URL=https://chouflyad.com` (the links in the emails use it).
+- [ ] Try it: "Forgot password?" on the log-in page with your own address; the email must arrive in the inbox, not spam.
+
+## 5. fail2ban: turn refusals into firewall bans
 
 When an address piles up refusals, fail2ban bans it in the firewall for a while: its next requests never reach
 Caddy, nginx or Python.
@@ -53,7 +62,7 @@ Caddy, nginx or Python.
 - [ ] A jail for the app: addresses with many `429` (rate limited) or `401` on `/api/auth/login` in the logs of the
       `frontend` container (nginx), banned for an hour. Test it on a staging copy before production.
 
-## 5. Updates and disk space
+## 6. Updates and disk space
 
 - [ ] `sudo apt install unattended-upgrades` and `sudo dpkg-reconfigure unattended-upgrades`: security updates install
       themselves.
@@ -61,7 +70,7 @@ Caddy, nginx or Python.
 - [ ] An alert when the disk is getting full (for example at 80%): uploads, videos and the database share it, and
       the whole app stops when it is full.
 
-## 6. Your hosting provider
+## 7. Your hosting provider
 
 - [ ] Check whether it includes protection against large floods (many do, for free: Hetzner, OVH…), and turn it on.
       Nothing on the server itself can stop a flood large enough to fill its connection.

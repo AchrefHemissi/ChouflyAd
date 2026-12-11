@@ -21,3 +21,5 @@
 .legal-foot{color:var(--muted);font-size:13.5px}
 .legal-foot a{color:var(--muted)}
 .auth[data-mode=login] .signup-only{display:none}
+.form-ok{color:var(--ok);background:var(--ok-bg);border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.5}
+.forgot{align-self:flex-end;margin-top:-8px;font-size:13.5px;color:var(--ink-2)}

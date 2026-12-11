@@ -1,13 +1,136 @@
-// /login and /signup: one page, two modes picked by the URL. Ported from web/auth.html + web/js/auth.js.
-// Someone already logged in goes straight to /app (the backend used to redirect them).
+// /login, /signup, /forgot-password and /reset-password: one page, the mode picked by the URL. Ported from
+// web/auth.html + web/js/auth.js. Someone already logged in goes straight to /app (the backend used to redirect
+// them), except on /reset-password: a link from an email works whoever is logged in on this browser.
 import { StrictMode, useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Glow } from "../components/Glow";
 import { LangMenu } from "../components/LangMenu";
-import { errText, t } from "../lib/i18n";
+import { currentLang, errText, t } from "../lib/i18n";
 import { useLang } from "../lib/useLang";
 
-const mode: "login" | "signup" = location.pathname.startsWith("/signup") ? "signup" : "login";
+type Mode = "login" | "signup" | "forgot" | "reset";
+const mode: Mode = location.pathname.startsWith("/signup") ? "signup"
+  : location.pathname.startsWith("/forgot-password") ? "forgot"
+  : location.pathname.startsWith("/reset-password") ? "reset" : "login";
+
+// The reset link carries its token after "#": browsers never send that part to the server (so it never lands in its
+// logs). Read it once, then take it out of the address bar and the history.
+const resetToken = mode === "reset" ? decodeURIComponent(location.hash.slice(1)) : "";
+if (mode === "reset" && location.hash) history.replaceState(null, "", location.pathname);
+
+async function post(path: string, body: unknown): Promise<string | null> {
+  // null when it worked, else an error code to show
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (r.ok) return null;
+    try { return (await r.json()).detail || "generic"; } catch (_) { return "generic"; }
+  } catch (_) {
+    return "offline";   // the request never reached the server
+  }
+}
+
+function Header() {
+  return (
+    <>
+      <Glow follow />
+      <header className="bar">
+        <a href="/" className="logo" aria-label="chouflyAd">
+          <img className="logo-l" src="/img/logo.svg" width="47" height="26" alt="" /><img className="logo-d" src="/img/logo-dark.svg" width="47" height="26" alt="" /><span className="wordmark">choufly<b>Ad</b></span>
+        </a>
+        <span className="spacer" />
+        <LangMenu />
+      </header>
+    </>
+  );
+}
+
+function Foot() {
+  return <p className="legal-foot"><a href="/privacy">{t("privacy_link")}</a> · <a href="/terms">{t("terms_link")}</a></p>;
+}
+
+// /forgot-password: the same answer whatever the email (an email goes out only if it has an account).
+function ForgotPage() {
+  useLang();
+  const [err, setErr] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => { first.current?.focus(); }, []);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErr(null);
+    const email = (e.currentTarget.elements.namedItem("email") as HTMLInputElement).value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return setErr("bad_email");
+    setBusy(true);
+    const code = await post("/api/auth/forgot-password", { email, lang: currentLang() });
+    setBusy(false);
+    if (code) setErr(code); else setSent(true);
+  }
+
+  return (
+    <>
+      <Header />
+      <main className="auth" data-mode="forgot">
+        <form className="auth-card tint-lavender" noValidate onSubmit={submit}>
+          <h1>{t("forgot_title")}</h1>
+          <p className="sub">{t("forgot_sub")}</p>
+          {sent ? <p className="form-ok" role="status">{t("forgot_sent")}</p> : <>
+            <label><span>{t("f_email")}</span><input name="email" type="email" autoComplete="email" required dir="ltr" ref={first} /></label>
+            <p className="form-err" role="alert" hidden={!err}>{err ? errText(err) : ""}</p>
+            <button className="pill dark wide" type="submit" disabled={busy}>{t("forgot_send")}</button>
+          </>}
+          <p className="switch"><a href="/login">{t("back_to_login")}</a></p>
+        </form>
+        <Foot />
+      </main>
+    </>
+  );
+}
+
+// /reset-password#<token>: the new password, twice. Then logged in, and every other device logged out.
+function ResetPage() {
+  useLang();
+  const [err, setErr] = useState<string | null>(resetToken ? null : "reset_link_invalid");
+  const [busy, setBusy] = useState(false);
+  const first = useRef<HTMLInputElement>(null);
+  useEffect(() => { first.current?.focus(); }, []);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setErr(null);
+    const f = e.currentTarget.elements as unknown as Record<string, HTMLInputElement>;
+    if (f.password.value.length < 8) return setErr("weak_password");
+    if (f.password.value !== f.password2.value) return setErr("passwords_differ");
+    setBusy(true);
+    const code = await post("/api/auth/reset-password", { token: resetToken, password: f.password.value });
+    setBusy(false);
+    if (code) setErr(code); else location.href = "/app";
+  }
+
+  const dead = err === "reset_link_invalid";
+  return (
+    <>
+      <Header />
+      <main className="auth" data-mode="reset">
+        <form className="auth-card tint-lavender" noValidate onSubmit={submit}>
+          <h1>{t("reset_title")}</h1>
+          <p className="sub">{t("reset_sub")}</p>
+          {!dead && <>
+            <label><span>{t("f_new_password")}</span><input name="password" type="password" autoComplete="new-password" required minLength={8} dir="ltr" ref={first} /></label>
+            <label><span>{t("f_new_password2")}</span><input name="password2" type="password" autoComplete="new-password" required minLength={8} dir="ltr" /></label>
+          </>}
+          <p className="form-err" role="alert" hidden={!err}>{err ? errText(err) : ""}</p>
+          {dead
+            ? <a className="pill dark wide" href="/forgot-password" style={{ textAlign: "center", textDecoration: "none" }}>{t("forgot_again")}</a>
+            : <button className="pill dark wide" type="submit" disabled={busy}>{t("reset_save")}</button>}
+          <p className="switch"><a href="/login">{t("back_to_login")}</a></p>
+        </form>
+        <Foot />
+      </main>
+    </>
+  );
+}
 
 function AuthPage() {
   useLang();
@@ -45,14 +168,7 @@ function AuthPage() {
 
   return (
     <>
-      <Glow follow />
-      <header className="bar">
-        <a href="/" className="logo" aria-label="chouflyAd">
-          <img className="logo-l" src="/img/logo.svg" width="47" height="26" alt="" /><img className="logo-d" src="/img/logo-dark.svg" width="47" height="26" alt="" /><span className="wordmark">choufly<b>Ad</b></span>
-        </a>
-        <span className="spacer" />
-        <LangMenu />
-      </header>
+      <Header />
 
       <main className="auth" data-mode={mode}>
         <form className="auth-card tint-lavender" id="authForm" noValidate onSubmit={submit}>
@@ -68,6 +184,7 @@ function AuthPage() {
           <label><span>{t("f_password")}</span><input name="password" type="password" required minLength={8} dir="ltr"
             autoComplete={login ? "current-password" : "new-password"} />
             <small className="hint signup-only">{t("f_password_hint")}</small></label>
+          {login && <a className="forgot" href="/forgot-password">{t("forgot_link")}</a>}
 
           <label className="check signup-only"><input type="checkbox" name="accept_terms" />
             <span><span>{t("accept_a")}</span> <a href="/terms" target="_blank">{t("terms_link")}</a>
@@ -77,7 +194,7 @@ function AuthPage() {
           <p className="switch"><span id="switchText">{t(login ? "no_account" : "have_account")}</span>
             {" "}<a id="switchLink" href={login ? "/signup" : "/login"}>{t(login ? "signup" : "login")}</a></p>
         </form>
-        <p className="legal-foot"><a href="/privacy">{t("privacy_link")}</a> · <a href="/terms">{t("terms_link")}</a></p>
+        <Foot />
       </main>
     </>
   );
@@ -86,11 +203,13 @@ function AuthPage() {
 function App() {
   const [checked, setChecked] = useState(false);
   useEffect(() => {
+    if (mode === "reset") { setChecked(true); return; }      // a link from an email works whoever is logged in
     fetch("/api/auth/me")
       .then((r) => { if (r.ok) location.replace("/app"); else setChecked(true); })
       .catch(() => setChecked(true));
   }, []);
-  return checked ? <AuthPage /> : null;
+  if (!checked) return null;
+  return mode === "forgot" ? <ForgotPage /> : mode === "reset" ? <ResetPage /> : <AuthPage />;
 }
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
