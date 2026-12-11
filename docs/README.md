@@ -30,6 +30,7 @@ docs/
   concepts/        technical ideas explained from zero (threads, async, nginx, Docker…)
   security/        security audits: what was checked, what was found, what is still open
   deployment-checklist.md   what to set up on the server itself: SSH, firewall, Caddy, fail2ban, updates
+  email-forwarding.md       receiving email at @chouflyad.com for free, forwarded to your own inbox
   assets/          the brand: logo, colors, font, the README banners
 ```
 

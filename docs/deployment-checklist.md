@@ -52,6 +52,8 @@ Password guessing on SSH is the most common attack on any server. Whoever gets i
 - [ ] In `.env`: `SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM=chouflyAd <no-reply@chouflyad.com>`
       and `APP_URL=https://chouflyad.com` (the links in the emails use it).
 - [ ] Try it: "Forgot password?" on the log-in page with your own address; the email must arrive in the inbox, not spam.
+- [ ] Optional: to **receive** email at an address like `support@chouflyad.com` (no mailbox to buy), forward it to
+      your own inbox for free: [email-forwarding.md](email-forwarding.md).
 
 ## 5. fail2ban: turn refusals into firewall bans
 
