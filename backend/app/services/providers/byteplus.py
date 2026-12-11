@@ -30,7 +30,8 @@ SERVICE = "cv"
 VERSION = "2024-06-06"
 
 # What each model costs at BytePlus (USD), from its price page; .env can correct it: BYTEPLUS_PRICES={"...": 0.12}
-PRICES = {"realman_avatar_picture_omni15_cv": (0.12, "second")}
+# OmniHuman 2.0: $0.07/s reported in December 2026 (fal: $0.105/s); check it on BytePlus's price page.
+PRICES = {"realman_avatar_picture_omni15_cv": (0.12, "second"), "realman_avatar_picture_omni20_cv": (0.07, "second")}
 try:
     PRICES.update({k: (float(v), "second") for k, v in json.loads(os.getenv("BYTEPLUS_PRICES") or "{}").items()})
 except (ValueError, TypeError):
