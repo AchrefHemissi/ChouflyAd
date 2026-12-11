@@ -9,7 +9,7 @@ os.environ.update({
     "MOCK_MODE": "1",
     "SECRET_KEY": "test-secret",
     # Rate limits off: the tests make many accounts and requests from one address. test_limits.py turns them on.
-    **{k: "0" for k in ("RATE_REQUESTS_PER_MIN", "RATE_AUTH_PER_MIN", "RATE_HEAVY_PER_HOUR")},
+    **{k: "0" for k in ("RATE_REQUESTS_PER_MIN", "RATE_AUTH_PER_MIN")},
 })
 
 import pytest  # noqa: E402

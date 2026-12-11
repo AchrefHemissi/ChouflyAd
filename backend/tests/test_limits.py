@@ -131,20 +131,7 @@ def test_deleting_the_account_counts_wrong_passwords_too():
     assert a.get("/api/auth/me").status_code == 200                 # still there
 
 
-# ---------------------------------------------------------------- rule "heavy": per account
-def test_heavy_work_per_account(rule):
-    rule("heavy", 2)
-    a, b = visitor("198.51.100.7"), visitor("198.51.100.7")        # two accounts at the same address
-    signup(a, "heavy-a@example.com")
-    signup(b, "heavy-b@example.com")
-    for _ in range(2):
-        assert a.post("/api/projects", data={"name": "Ad"}).status_code == 201
-    params = refused(a.post("/api/projects", data={"name": "Ad"}))
-    assert params["minutes"] == 60
-    assert a.get("/api/projects").status_code == 200                # light routes still work
-    assert b.post("/api/projects", data={"name": "Ad"}).status_code == 201     # another account isn't slowed
-
-
+# ---------------------------------------------------------------- uploads
 def _upload_routes():
     """Every route of the app that takes a file upload, as "METHOD /path" (read from the app's OpenAPI schema)."""
     import json
@@ -158,15 +145,6 @@ def _upload_routes():
                 if "binary" in fields or "octet-stream" in fields:
                     out.append(f"{method.upper()} {path}")
     return out
-
-
-def test_every_upload_route_is_listed_as_heavy():
-    uploads = _upload_routes()
-    assert len(uploads) >= 8
-    missing = [r for r in uploads if not limits.is_heavy(r.split()[0], re.sub(r"\{[^}]+\}", "7", r.split()[1]))]
-    assert not missing, f"add these to HEAVY_ROUTES in services/limits.py: {missing}"
-    assert limits.is_heavy("POST", "/api/projects/abc/final")       # the video build
-    assert limits.is_heavy("GET", "/api/account/export")            # the zip of everything
 
 
 def test_nginx_allows_big_bodies_on_every_upload_route_and_only_there():

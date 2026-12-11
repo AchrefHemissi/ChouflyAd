@@ -34,7 +34,6 @@ Anything else can be called as fast as anyone wants.
 | Every request (not the media files, not `/healthz`) | 120 a minute | address |
 | Log-in and sign-up | 5 a minute | address |
 | Wrong passwords: log-in, and account deletion | 5 in 15 minutes | address + email (log-in), account (deletion) |
-| Heavy work: uploads, the video build, the data export (`HEAVY_ROUTES`) | 20 an hour | account |
 | Photos in one upload request | 10 | request |
 
 **nginx** (`deploy/nginx/nginx.conf`), before Python: 10 requests a second per address on the API (bursts of 40),
@@ -46,8 +45,15 @@ address, a 1 MB body limit except on the upload routes (200 MB), and short timeo
 **The API's map** (`/api/docs`, `/api/openapi.json`) is off when the app is live (`MOCK_MODE=0`). This also closes the
 note about it in the [2026-12-07 report](../2026-12-07-audit/REPORT.md).
 
-Tests: `backend/tests/test_limits.py`. Two of them keep the lists in step: a new upload route missing from
-`HEAVY_ROUTES` or from nginx's upload routes makes them fail.
+**Considered and left out: a limit on heavy work per account** (uploads, video builds, the data export: 20 an
+hour). Accounts are free, so a new account gets around it, while a real seller re-recording lines and rebuilding
+videos could reach it in the middle of their work. The flood limits, the size limits (15 MB a photo, 30 MB an audio
+file, 10 photos a request, 1 MB on the other routes) and ffmpeg's own limit (one job per processor core, the rest
+wait in line; one build per ad at a time) cover the rest. What remained, the disk slowly filling up, needs other
+tools: a storage cap per account (#26) and an alert when the server's disk gets full (#31).
+
+Tests: `backend/tests/test_limits.py`. One of them keeps nginx in step: a new upload route missing from nginx's
+upload routes makes it fail.
 
 ## Open risks
 
@@ -127,4 +133,4 @@ anything, so the site goes down for real users even though each request is refus
 | Many phones share one address on mobile networks: real users may wait a minute | Rare while there are few users; the numbers can be changed in `.env` |
 | The counts are kept in memory: they reset on restart and count one process only | The backend runs one process (`--workers 1`); they move to Redis if it ever runs on several servers |
 | One account guessed from many addresses is slowed down, not stopped | The upside: an attacker can't lock the real owner out. Turnstile (risk 2) closes it |
-| No cap on the total storage of one account | Belongs with the free-account work (#26) |
+| No cap on the total storage of one account: the disk can slowly fill up | A storage cap per account (#26), and an alert when the disk gets full (#31) |

@@ -16,9 +16,8 @@ def install(app: FastAPI) -> None:
     """Install it before errors.install(app): it then runs inside the request logger, so refusals are logged."""
     @app.middleware("http")
     async def rate_limits(request: Request, call_next):
-        uid = (request.scope.get("session") or {}).get("uid")    # from the signed login cookie: can't be made up
         try:
-            limits.request(client_ip(request), uid, request.method, request.url.path)
+            limits.request(client_ip(request), request.method, request.url.path)
         except AppError as e:
             return error_response(status_for(e.code), e.code, e.params, headers=retry_after(e))
         return await call_next(request)

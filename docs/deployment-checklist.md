@@ -53,11 +53,13 @@ Caddy, nginx or Python.
 - [ ] A jail for the app: addresses with many `429` (rate limited) or `401` on `/api/auth/login` in the logs of the
       `frontend` container (nginx), banned for an hour. Test it on a staging copy before production.
 
-## 5. Updates
+## 5. Updates and disk space
 
 - [ ] `sudo apt install unattended-upgrades` and `sudo dpkg-reconfigure unattended-upgrades`: security updates install
       themselves.
 - [ ] Update the images now and then: `make deploy` rebuilds them on the latest base images.
+- [ ] An alert when the disk is getting full (for example at 80%): uploads, videos and the database share it, and
+      the whole app stops when it is full.
 
 ## 6. Your hosting provider
 
