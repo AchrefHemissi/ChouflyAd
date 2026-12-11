@@ -3,10 +3,10 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
-from starlette.middleware.sessions import SessionMiddleware
 
 from .infrastructure import config, db, logs
 from .presentation import errors, ratelimits
+from .presentation.sessions import SessionMiddleware      # the login cookie carries its deadline (#14)
 from .presentation.routers import account, actors, admin, auth, brands, files, health, library, projects, system
 from .services import costs, credits
 from .services import projects as project_service

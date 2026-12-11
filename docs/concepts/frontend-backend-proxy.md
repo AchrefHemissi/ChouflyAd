@@ -8,7 +8,9 @@
 
 ## Why the browser must see one address
 Logging in sets a **session cookie**: a small signed value the browser sends back with every request so the backend
-knows who you are. A browser sends a cookie only to the address that set it.
+knows who you are. It carries its own deadline ("valid until"), not the time it was made, so a server clock that
+jumps back can't log anyone out (`backend/app/presentation/sessions.py`, #14). A browser sends a cookie only to the
+address that set it.
 
 If the pages came from `app.example.com` and the API from `api.example.com`, the browser would treat them as two
 different sites:
