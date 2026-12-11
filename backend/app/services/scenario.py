@@ -50,9 +50,17 @@ FOR EACH BLOCK (all in English except overlay/cue):
   "points down at his baggy pants and pinches the fabric when he says the price". At most two actions.
   For broll: the camera move and the subject's small motion (slow push-in, slow pan across the fabric, he turns
   slightly to show the cut). Avoid hands handling small objects, readable text, fast spins.
-- pose: the FIRST frame of the block, as a photo description, so the action can start from it: what the person is
-  doing, where the hands are, facing the camera or not, plus the product details visible. Same person, same place,
-  same clothes in every block. For broll: which product detail fills the frame.
+- pose (talking blocks): the FIRST frame of the block, as a photo description, so the action can start from it: what
+  the person is doing, where the hands are, facing the camera or not, plus the product details visible. Same person,
+  same place, same clothes in every block. Leave it "" for broll: use product and details instead.
+- product (broll blocks): which product from the attached photos this block shows, with its photo number, e.g.
+  "photo 2: the black baggy pants".
+- details (broll blocks): 1 to 3 precise, visible details of that product THAT MATCH WHAT THESE WORDS SAY, one for
+  every 5 seconds of the block, each written as what the camera sees up close. The words talk about the material: the
+  fabric, a hand pinching it. About comfort or fit: the waistband, the cut on the body. About a stripe, a pocket, a
+  logo: that exact part. About the price of a set: the whole outfit worn, from the shoulders to the shoes. E.g.
+  "the grey and white piping running down the side of the pants". The camera frames the detail tightly; the face is
+  out of the frame.
 - shot: "medium" (waist up, hands visible), "full" (head to shoes) or "close" (face and shoulders, or a product
   detail). Two talking blocks in a row never have the same shot.
 - camera: one of {", ".join(CAMERAS)}. Vary it across the ad; product shots usually "slow orbit", "slow pan" or
@@ -78,7 +86,10 @@ Return ONLY valid JSON, no markdown:
 {{"sheet": {{"wardrobe": "...", "place": "...", "light": "...", "ambience": "street"}},
  "blocks": [{{"first": 0, "last": 14, "type": "talking", "meaning": "...", "emotion": "...", "action": "...",
   "pose": "...", "shot": "medium", "camera": "static", "setting": "...", "overlay": "", "cue": "",
-  "subtitles": true}}]}}
+  "subtitles": true}},
+  {{"first": 15, "last": 24, "type": "broll", "meaning": "...", "emotion": "...", "action": "slow push-in...", "pose": "",
+  "product": "photo 2: ...", "details": ["..."], "shot": "close", "camera": "slow push-in", "setting": "...",
+  "overlay": "", "cue": "", "subtitles": false}}]}}
 """
 
 
@@ -103,6 +114,23 @@ def words(text: str) -> list[str]:
 
 def numbered(ws: list[str]) -> str:
     return " ".join(f"[{i}]{w}" for i, w in enumerate(ws))
+
+
+def detail_prompt(detail: str, product: str = "") -> str:
+    """A product shot's instruction, written the way that gives a real close-up: one precise detail of one product
+    ("Close-up of the grey and white piping running down the side of the pants (photo 2: the black baggy pants)")."""
+    detail = re.sub(r"^(a\s+)?close-?up( shot)?( of)?\s+", "", (detail or "").strip(), flags=re.I).rstrip(". ")
+    if not detail:
+        return ""
+    product = (product or "").strip().rstrip(". ")
+    photo, _, name = product.partition(":") if ":" in product else ("", "", product)
+    if not product:
+        tail = ""
+    elif name.strip().lower() in detail.lower():       # the detail already names it: only say which photo
+        tail = f" ({photo.strip()})" if photo.strip() else ""
+    else:
+        tail = f" ({product})"
+    return f"Close-up of {detail}{tail}"
 
 
 def _clean(s, n: int) -> str:
@@ -155,12 +183,19 @@ def to_script(ws: list[str], blocks: list[dict], sheet: dict | None = None) -> d
         parts = script_writer._cut_long(text, top)
         cue = _clean(b.get("cue"), 60)
         cue_part = next((k for k, p in enumerate(parts) if cue and cue.lower() in p.lower()), 0)
+        details = [d for d in (_clean(x, 300) for x in (b.get("details") or [] if isinstance(b.get("details"), list)
+                                                          else [b.get("details")])) if d]
+        product = _clean(b.get("product"), 200)
         for k, part in enumerate(parts):
             shot = b.get("shot") if b.get("shot") in SHOTS else ""
             lines.append({"text": script_writer._clean_end(part)})
+            if kind == "broll" and details:        # each part of a product block shows its own detail
+                image = detail_prompt(details[min(k, len(details) - 1)], product)
+            else:
+                image = _clean(b.get("pose"), 2000) if k == 0 else ""
             scenes.append({
                 "type": kind, "line": len(lines) - 1,
-                "image_prompt": _clean(b.get("pose"), 2000) if k == 0 else "",
+                "image_prompt": image,
                 "motion_prompt": _clean(b.get("action"), 1000),
                 "overlay": _clean(b.get("overlay"), 120) if k == cue_part else "",
                 "cue": cue if k == cue_part else "",
@@ -250,6 +285,10 @@ def _mock_blocks(ws: list[str]) -> list[dict]:
         price = re.search(r"\d+", s["overlay"] or "")
         blocks.append({"first": at, "last": at + k - 1, "type": s["type"], "meaning": "", "emotion": "",
                        "action": prompts.ACTING[pos] if s["type"] == "talking" else "", "pose": "",
+                       # a product shot always says which product and which detail (here, a stand-in for the AI's)
+                       "product": "photo 1" if s["type"] == "broll" else "",
+                       "details": [f"the detail of the product these words describe: {line['text']}"]
+                       if s["type"] == "broll" else [],
                        "shot": "", "overlay": s["overlay"], "cue": price.group(0) if price else "",
                        "subtitles": s["type"] == "talking" or not s["overlay"]})
         at += k

@@ -13,9 +13,8 @@ ACTOR = ("Photorealistic young Tunisian man, 25, athletic build, short dark hair
 SCENE = {
     "talking": "The same person wearing the product from the photos, sunny street in Tunis, "
                "natural light, medium shot from the waist up so the hands are visible, looking at the camera",
-    # the product shot stays in the actor's world: same person, same street, same light
-    "broll": "Close-up detail shot of the product from the photos, worn by the same person, "
-             "in the same sunny street in Tunis, same light, shallow depth of field",
+    # used only when a product shot has no instruction of its own (the planner writes one for each: jobs.ensure_direction)
+    "broll": "Close-up of the main detail of the product from the photos, the camera at the product's height",
 }
 
 # How the actor acts in a talking scene (OmniHuman v1.5 follows a short English direction).
@@ -106,6 +105,15 @@ _IN_PLACE = ("The scene happens in the place shown in the last reference image: 
              "and light, seen from the angle this shot needs. ")
 _FOLLOWS = ("This shot comes right after the last reference image, a frame of the video: the same moment, the same "
             "person, clothes, place and light, now framed on the product. ")
+# A product shot is taken close to the product. Told "the same background", the image models paste the whole wide
+# place behind a close-up and the person looks like a giant: say what a real camera this close would see instead.
+_PRODUCT_FRAME = "The product fills most of the frame and the face is out of the frame. "
+_CLOSE_PLACE = ("It happens in the same place and light as the last reference image, but seen the way a real camera "
+                "this close sees it: only a small, nearby part of that place shows behind the product (a bit of wall, "
+                "floor or doorway), at its true scale, softly out of focus. Never the whole place shrunk behind the "
+                "person: the person keeps their real size. ")
+_CLOSE_SCALE = ("The background is only the small part of the place a camera this close would see, at its true scale, "
+                "softly out of focus. ")
 
 
 def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: str = "", follows: bool = False,
@@ -118,6 +126,9 @@ def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: st
     shot = SHOT.get(scene.get("shot") or "")
     if shot:
         what = f"{what.rstrip('. ')}, {shot}"
+    if scene.get("type") == "broll":            # close to the product: the framing and the true scale of the place
+        place = (_FOLLOWS + _CLOSE_SCALE) if follows else _CLOSE_PLACE if (in_place or has_place) else _CLOSE_SCALE
+        return sheet + f"{what}. " + _PRODUCT_FRAME + (_SAME_PERSON if has_actor else "") + place + _SAME_PRODUCT
     return (sheet + f"{what}. " + (_SAME_PERSON if has_actor else "")
             + (_FOLLOWS if follows else _IN_PLACE if in_place else _SAME_PLACE if has_place else "")
             + _SAME_PRODUCT)
