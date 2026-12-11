@@ -4,6 +4,7 @@ import threading
 
 from app.services import background, credits, jobs, projects
 from app.services.errors import AppError
+from tests.waiting import wait_until
 
 
 def test_a_second_identical_job_is_refused_and_not_charged(client, user, monkeypatch):
@@ -24,10 +25,7 @@ def test_a_second_identical_job_is_refused_and_not_charged(client, user, monkeyp
     price = credits.PRICE["image"] * config.ACTOR_IMAGE_OPTIONS        # the faces to choose from
     assert credits.status(user["id"])["held"] == price                  # set aside once, not twice
     gate.set()
-    for _ in range(50):
-        if not jobs.is_running(ad["id"], "actor"):
-            break
-        threading.Event().wait(0.05)
+    wait_until(lambda: not jobs.is_running(ad["id"], "actor"), "the actor job finishing")
     assert credits.status(user["id"])["balance"] == before - price
     assert client.post(f"/api/projects/{ad['id']}/actor", json={"description": "A new face"}).status_code == 202   # free again once done
 

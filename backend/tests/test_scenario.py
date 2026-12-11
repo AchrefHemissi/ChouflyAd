@@ -5,6 +5,7 @@ from app.infrastructure import config
 from app.services import assemble, jobs, media, prompts, scenario
 from app.services.errors import AppError
 from tests.test_projects import new_ad
+from tests.waiting import wait_until
 
 HARES = ("Asma3 hedhy w 9oli chrayek: Hares jebetlek el look el kemel, baggy w compression. "
          "Baggy wa7dou b 49 DT, to7fa fanneya bikamel ma3na el kalima. "
@@ -142,14 +143,11 @@ def credits_waits(v, j):
     return cr.waits_for_clip(v["script"]["scenes"], j)
 
 
-def _wait(client, pid, done, tries=300):
-    import time
-    for _ in range(tries):
+def _wait(client, pid, done):
+    def check():
         v = client.get(f"/api/projects/{pid}").json()
-        if done(v):
-            return v
-        time.sleep(0.1)
-    raise AssertionError("job did not finish")
+        return v if done(v) else None
+    return wait_until(check, "the job finishing")
 
 
 def test_a_planned_ad_recorded_block_by_block_builds(client, user, tmp_path):

@@ -2,6 +2,7 @@
 from app.services import assemble, credits, jobs, projects
 from app.services.errors import AppError
 from tests.test_projects import new_ad
+from tests.waiting import wait_until
 
 SCENES = [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}, {"type": "talking", "line": 2},
           {"type": "talking", "line": 3, "image_prompt": "On a beach"}]
@@ -25,11 +26,9 @@ def test_no_scene_starts_before_the_one_that_sets_the_place(client, user):
     except AppError as e:
         assert e.code == "anchor_first" and e.params == {"n": 1}
     assert client.post(f"/api/projects/{ad['id']}/images/all").status_code == 202
-    for _ in range(100):
-        sc = projects.load(ad["id"])["script"]["scenes"]
-        if all(s["image"] for s in sc):
-            break
-        __import__("time").sleep(0.05)
+    # scene 2 is a product shot after a talking scene: its picture comes later, from the end of scene 1's video
+    wait_until(lambda: all(projects.load(ad["id"])["script"]["scenes"][j]["image"] for j in (0, 2, 3)),
+               "the pictures of scenes 1, 3 and 4")
     sc = projects.load(ad["id"])["script"]["scenes"]
     assert sc[2]["image"] == sc[0]["image"] and sc[1]["image"] != sc[0]["image"] and sc[3]["image"]
 

@@ -4,7 +4,6 @@ import json
 import os
 import stat
 import tempfile
-import threading
 import zipfile
 
 import pytest
@@ -16,14 +15,11 @@ from app.main import app
 from app.services import actors, background, credits, generators, jobs, media, places, projects
 from app.services.errors import AppError
 from tests.test_projects import SCRIPT, new_ad
+from tests.waiting import wait_until
 
 
 def _wait(pid: str, job: str) -> None:
-    for _ in range(100):
-        if not jobs.is_running(pid, job):
-            return
-        threading.Event().wait(0.05)
-    raise AssertionError(f"{job} still running")
+    wait_until(lambda: not jobs.is_running(pid, job), f"{job} finishing")
 
 
 # ---- paid work: taken when the provider delivers; given back only when we could not save it

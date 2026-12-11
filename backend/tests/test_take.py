@@ -1,5 +1,6 @@
 """One take for the whole script: cut at the pauses, joined back with no gap."""
 from app.services.generators import split_points
+from tests.waiting import wait_until
 
 
 def test_cuts_land_in_the_middle_of_the_nearest_pauses():
@@ -36,7 +37,6 @@ def test_join_keeps_the_ad_length(tmp_path):
 
 
 def test_take_upload_fills_every_line(client, user, tmp_path):
-    import time
     from tests.test_projects import new_ad
     ad = new_ad(client)
     client.put(f"/api/projects/{ad['id']}/script", json={"actor_prompt": "", "lines": [{"text": "Asma3 hedhy"}, {"text": "Commandi tawa"}],
@@ -53,11 +53,10 @@ def test_take_upload_fills_every_line(client, user, tmp_path):
     lines = r.json()["script"]["lines"]
     assert r.json()["take_new"] and not any(l["converted"] for l in lines)   # nothing paid before the person confirms
     assert client.post(f"/api/projects/{ad['id']}/take/convert").status_code == 202
-    for _ in range(100):
+    def finished():
         lines = client.get(f"/api/projects/{ad['id']}").json()["script"]["lines"]
-        if all(l["st"] in ("done", "error") for l in lines):
-            break
-        time.sleep(0.1)
+        return lines if all(l["st"] in ("done", "error") for l in lines) else None
+    lines = wait_until(finished, "every line converted")
     assert all(l["st"] == "done" and l["converted"] and l["duration"] > 0.4 for l in lines), lines
 
 

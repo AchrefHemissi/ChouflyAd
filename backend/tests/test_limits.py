@@ -23,11 +23,19 @@ def rule(monkeypatch):
     return set_rule
 
 
-def visitor(ip):
-    """A browser at this address (the address nginx passes on to the backend)."""
-    c = TestClient(app, client=(ip, 50000))
-    c.__enter__()
-    return c
+@pytest.fixture
+def visitor():
+    """visitor(ip): a browser at this address (the address nginx passes on to the backend), closed after the test."""
+    opened = []
+
+    def open_at(ip):
+        c = TestClient(app, client=(ip, 50000))
+        c.__enter__()
+        opened.append(c)
+        return c
+    yield open_at
+    for c in opened:
+        c.__exit__(None, None, None)
 
 
 def signup(c, email):
@@ -71,7 +79,7 @@ def test_the_counter_forgets_keys_nobody_uses(monkeypatch):
 
 
 # ---------------------------------------------------------------- rule "requests": per address
-def test_too_many_requests_from_one_address(rule):
+def test_too_many_requests_from_one_address(rule, visitor):
     rule("requests", 3)
     a, b = visitor("198.51.100.1"), visitor("198.51.100.2")
     for _ in range(5):
@@ -85,7 +93,7 @@ def test_too_many_requests_from_one_address(rule):
 
 
 # ---------------------------------------------------------------- rule "auth": log-in and sign-up, per address
-def test_log_in_and_sign_up_have_a_stricter_limit(rule):
+def test_log_in_and_sign_up_have_a_stricter_limit(rule, visitor):
     rule("auth", 2)
     a = visitor("198.51.100.3")
     assert a.post("/api/auth/login", json={"email": "x@example.com", "password": "wrong-one"}).status_code == 401
@@ -97,7 +105,7 @@ def test_log_in_and_sign_up_have_a_stricter_limit(rule):
 
 
 # ---------------------------------------------------------------- rule "password"
-def test_five_wrong_passwords_then_wait_15_minutes_but_only_at_that_address():
+def test_five_wrong_passwords_then_wait_15_minutes_but_only_at_that_address(visitor):
     owner = visitor("198.51.100.4")
     signup(owner, "victim@example.com")
     owner.post("/api/auth/logout")
@@ -110,7 +118,7 @@ def test_five_wrong_passwords_then_wait_15_minutes_but_only_at_that_address():
     assert owner.post("/api/auth/login", json={**wrong, "password": PASSWORD}).status_code == 200
 
 
-def test_the_right_password_clears_the_wrong_ones():
+def test_the_right_password_clears_the_wrong_ones(visitor):
     a = visitor("198.51.100.5")
     signup(a, "typo@example.com")
     a.post("/api/auth/logout")
@@ -122,7 +130,7 @@ def test_the_right_password_clears_the_wrong_ones():
         assert a.post("/api/auth/login", json={"email": "typo@example.com", "password": "typo-123"}).status_code == 401
 
 
-def test_deleting_the_account_counts_wrong_passwords_too():
+def test_deleting_the_account_counts_wrong_passwords_too(visitor):
     a = visitor("198.51.100.6")
     signup(a, "delete-me@example.com")
     for _ in range(5):

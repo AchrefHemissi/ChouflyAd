@@ -1,17 +1,14 @@
 """The libraries outside any ad: actors and places made once, reused in every ad."""
-import time
-
 from app.infrastructure import config
 from tests.test_projects import new_ad
+from tests.waiting import wait_until
 
 
-def _wait(client, done, tries=200):
-    for _ in range(tries):
+def _wait(client, done):
+    def check():
         v = client.get("/api/library").json()
-        if done(v):
-            return v
-        time.sleep(0.05)
-    raise AssertionError("not done")
+        return v if done(v) else None
+    return wait_until(check, "the library job finishing")
 
 
 def test_an_actor_made_from_the_library_page_is_kept_and_the_workspace_stays_hidden(client, user):
@@ -85,12 +82,10 @@ def test_an_ad_can_have_several_places_one_per_scene(client, user):
 def test_kept_actors_and_places_get_a_name_and_tags_that_can_be_changed(client, user):
     client.post("/api/library/actor", json={"description": "Photorealistic young Tunisian woman, 27, casual, smiling"})
     _wait(client, lambda v: v["actor"]["st"] == "done")
-    for _ in range(100):
+    def named():
         mine = [a for a in client.get("/api/actors").json() if a["mine"]]
-        if mine and mine[0]["name"]:
-            break
-        time.sleep(0.05)
-    a = mine[0]
+        return mine if mine and mine[0]["name"] else None
+    a = wait_until(named, "the new actor getting a name")[0]
     assert a["gender"] == "woman" and a["name"] and "about 27" in a["tags"]
     out = client.patch(f"/api/actors/{a['id']}", json={"name": "Sarra", "tags": ["Sporty", " about 25 "]}).json()
     me = next(x for x in out if x["id"] == a["id"])
@@ -98,11 +93,10 @@ def test_kept_actors_and_places_get_a_name_and_tags_that_can_be_changed(client, 
 
     client.post("/api/library/place", json={"description": "a sunny street in La Marsa"})
     _wait(client, lambda v: v["place"].get("st") == "done")
-    for _ in range(100):
+    def place_named():
         pl = client.get("/api/places").json()
-        if pl and pl[0]["name"]:
-            break
-        time.sleep(0.05)
+        return pl if pl and pl[0]["name"] else None
+    pl = wait_until(place_named, "the new place getting a name")
     assert pl[0]["name"].startswith("Sunny street") and pl[0]["tags"] == ["outdoor"]
     assert client.patch(f"/api/places/{pl[0]['id']}", json={"name": "La Marsa"}).json()[0]["name"] == "La Marsa"
 
@@ -179,10 +173,6 @@ def test_a_scene_picture_keeps_the_actor_and_place_it_was_made_with(client, user
     client.put(f"/api/projects/{ad['id']}/scenes/0/actor-from-library", json={"actor_id": man["id"]})
     client.put(f"/api/projects/{ad['id']}/scenes/0/place-from-library", json={"place_id": street["id"]})
     client.post(f"/api/projects/{ad['id']}/images/all")
-    for _ in range(100):
-        sc = projects.load(ad["id"])["script"]["scenes"]
-        if sc[0]["image"]:
-            break
-        time.sleep(0.05)
+    wait_until(lambda: projects.load(ad["id"])["script"]["scenes"][0]["image"], "scene 1's picture")
     sc = projects.load(ad["id"])["script"]["scenes"]
     assert sc[0]["made_from"] == {"actor": man["id"], "place": street["id"]}     # the timeline compares with these

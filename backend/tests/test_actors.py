@@ -1,17 +1,13 @@
 """The actor library: the default actor is made once, then free for every ad and every account."""
-import time
-
 from app.services import actors, credits, jobs, projects
 from tests.test_projects import new_ad
+from tests.waiting import wait_until
 
 SCRIPT = {"actor_prompt": "", "lines": [{"text": "Asma3"}], "scenes": [{"type": "talking", "line": 0}]}
 
 
 def _wait(pid):
-    for _ in range(100):
-        if projects.load(pid)["actor"]["st"] != "running":
-            return
-        time.sleep(0.05)
+    wait_until(lambda: projects.load(pid)["actor"]["st"] != "running", "the actor job finishing")
 
 
 def test_the_default_actor_is_made_once_then_free(client, user):
