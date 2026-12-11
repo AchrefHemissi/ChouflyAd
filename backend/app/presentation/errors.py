@@ -32,7 +32,7 @@ STATUS = {
     "file_too_large": 413,
     "not_enough_credits": 402,
     "hd_paid_only": 403,
-    "too_many_attempts": 429,
+    "too_many_attempts": 429, "rate_limited": 429,
     "unexpected": 500,
     "missing_key": 503, "ffmpeg_missing": 503,
 }
@@ -45,6 +45,12 @@ def status_for(code: str) -> int:
     if code.startswith("provider_") or code == "voice_not_found":
         return 502
     return 400
+
+
+def retry_after(exc: AppError) -> dict | None:
+    """A refusal that says how long to wait (the rate limits: `wait`, in seconds) tells the browser too."""
+    wait = exc.params.get("wait")
+    return {"Retry-After": str(int(wait))} if isinstance(wait, (int, float)) and wait > 0 else None
 
 
 def error_response(status: int, code: str, params: dict | None = None, ref: str | None = None, headers=None) -> JSONResponse:
@@ -87,7 +93,7 @@ def install(app: FastAPI) -> None:
         log.log(logging.WARNING if status >= 500 else logging.INFO,
                 "request refused code=%s status=%d params=%s ref=%s", exc.code, status, exc.params, ref)
         shown = for_client({"code": exc.code, "params": exc.params, "ref": ref})
-        return error_response(status, shown["code"], shown.get("params"), shown.get("ref"))
+        return error_response(status, shown["code"], shown.get("params"), shown.get("ref"), headers=retry_after(exc))
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, exc: StarletteHTTPException):

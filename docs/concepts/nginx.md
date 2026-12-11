@@ -1,7 +1,7 @@
 # nginx
 
 **nginx** (say "engine-x") is a fast web server. In our project it is the **frontend container**
-(`frontend/Dockerfile`, `frontend/nginx.conf`):
+(`frontend/Dockerfile`, `deploy/nginx/nginx.conf`):
 - it serves the built pages;
 - it passes `/api`, `/files` and `/healthz` on to the backend;
 - it does the login redirects;
@@ -34,7 +34,7 @@ A browser keeps copies of files to load pages faster, and the server tells it fo
   every time". That check is cheap, because the server answers "not changed" when nothing changed.
 
 ## Security headers
-Small instructions sent with every answer (in `frontend/headers.inc`):
+Small instructions sent with every answer (in `deploy/nginx/headers.inc`):
 
 | Header | Meaning |
 |---|---|

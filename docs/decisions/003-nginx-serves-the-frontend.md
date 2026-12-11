@@ -51,3 +51,9 @@ Only the backend knows who is logged in (the session cookie).
 - **Logs:** `docker compose logs -f backend` (the API) and `frontend` (nginx).
 - Explained further in [concepts/nginx.md](../concepts/nginx.md) and
   [concepts/docker-compose.md](../concepts/docker-compose.md).
+
+## Later change (2026-12-11): nginx's settings moved to `deploy/nginx/`
+With the rate limits and the visitor's real address (#25), nginx became the front door of the server, not only the
+server of the pages. Its settings (`nginx.conf`, `proxy.inc`, `headers.inc`) moved from `frontend/` to
+`deploy/nginx/`, next to the other server settings. The image is still built from `frontend/`: docker-compose.yml
+gives the build `deploy/nginx/` as a second folder (`additional_contexts`, named `nginx`).

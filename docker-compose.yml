@@ -5,6 +5,19 @@
 #   1. cp .env.example .env   and fill in SECRET_KEY, POSTGRES_PASSWORD, API keys, MOCK_MODE=0
 #   2. docker compose up -d --build --remove-orphans
 #   3. put a reverse proxy with HTTPS in front of port 8000 (see README, "Deploying")
+#
+# The visitor's real address: Caddy (on the server) reaches nginx through this network's gateway, 10.231.42.1, and
+# nginx has the fixed address 10.231.42.10. nginx believes X-Forwarded-For only from the gateway (Caddy), the
+# backend only from nginx, so nobody can choose the address the rate limits count. If 10.231.42.0/24 is already
+# used on your server, change all of them together: the subnet and gateway, TRUSTED_PROXY, ipv4_address and
+# FORWARDED_ALLOW_IPS.
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.231.42.0/24
+          gateway: 10.231.42.1
+
 services:
   db:
     image: postgres:16-alpine
@@ -36,6 +49,7 @@ services:
       DATABASE_URL: postgresql+psycopg://chouflyad:${POSTGRES_PASSWORD}@db:5432/chouflyad
       DATA_DIR: /data
       MEDIA_DIR: /media
+      FORWARDED_ALLOW_IPS: 10.231.42.10     # nginx: the only one whose X-Forwarded-For is believed
     volumes:
       - media:/media
       - appdata:/data
@@ -46,6 +60,8 @@ services:
   frontend:
     build:
       context: ./frontend
+      additional_contexts:
+        nginx: ./deploy/nginx               # nginx's settings: the front door of the server
     restart: unless-stopped
     logging:
       driver: json-file
@@ -54,6 +70,10 @@ services:
         max-file: "3"
     environment:
       BACKEND_ADDR: backend:8000
+      TRUSTED_PROXY: 10.231.42.1            # the gateway: where Caddy's connections arrive from
+    networks:
+      default:
+        ipv4_address: 10.231.42.10
     ports:
       - "127.0.0.1:8000:8080"   # only reachable through the reverse proxy on the same server
     depends_on:

@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, Request, Response
 
 from ..deps import current_user, session_user
+from ..ratelimits import client_ip
 from ..schemas import LoginIn, SignupIn
 from ...services import accounts
 from ...services.errors import AppError
@@ -28,9 +29,9 @@ def signup(body: SignupIn, request: Request):
 @router.post("/login")
 def login(body: LoginIn, request: Request):
     try:
-        user = accounts.log_in(body.email, body.password, client_key=request.client.host if request.client else "?")
-    except accounts.TooManyAttempts:
-        raise AppError("too_many_attempts")
+        user = accounts.log_in(body.email, body.password, client_key=client_ip(request))
+    except accounts.TooManyAttempts as e:
+        raise AppError("too_many_attempts", **e.params)
     except accounts.BadCredentials:
         raise AppError("bad_credentials")
     return _start_session(request, user)
@@ -47,7 +48,7 @@ def me(user: dict = Depends(current_user)):
     return user
 
 
-# The web server in front (frontend/nginx.conf) asks this before it serves a page, so the pages keep their
+# The web server in front (deploy/nginx/nginx.conf) asks this before it serves a page, so the pages keep their
 # redirects: /app and /admin need a login (401: to /login), /admin needs an admin and /login, /signup are for
 # people not logged in yet (403: to /app). 204: show the page.
 @router.get("/gate/{page}", include_in_schema=False)

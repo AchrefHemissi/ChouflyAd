@@ -31,6 +31,10 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4).status == 200 else 1)"
 
-# One worker: background jobs and login throttling live in this process (see README, "Scaling").
+# One worker: background jobs and the rate limits live in this process (see README, "Scaling").
+# --proxy-headers: the visitor's address comes from X-Forwarded-For, but only when the request comes from
+# FORWARDED_ALLOW_IPS: nginx's fixed address in docker-compose.yml, nobody else (never "*": anyone could choose
+# their address). --limit-concurrency: past 200 requests at once, answer "busy" (503) instead of slowing for all.
+ENV FORWARDED_ALLOW_IPS=127.0.0.1
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", \
-     "--proxy-headers", "--forwarded-allow-ips", "*"]
+     "--proxy-headers", "--limit-concurrency", "200"]

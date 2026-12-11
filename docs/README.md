@@ -29,6 +29,7 @@ docs/
   decisions/       one file per decision: the problem, what we chose, what we rejected
   concepts/        technical ideas explained from zero (threads, async, nginx, Docker…)
   security/        security audits: what was checked, what was found, what is still open
+  deployment-checklist.md   what to set up on the server itself: SSH, firewall, Caddy, fail2ban, updates
   assets/          the brand: logo, colors, font, the README banners
 ```
 

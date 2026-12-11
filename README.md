@@ -476,7 +476,8 @@ Why it is built this way, the decisions we made and the technical ideas behind t
 ```
 backend/     FastAPI: the API, background jobs, video assembly (Python). Paths below are inside this folder.
 frontend/    React + Vite: the pages (TypeScript). In production nginx serves the built files and passes
-             /api, /files and /healthz on to the backend (frontend/Dockerfile, frontend/nginx.conf).
+             /api, /files and /healthz on to the backend (frontend/Dockerfile).
+deploy/      the server's settings: nginx/ (the front door: pages, rate limits, the visitor's real address)
 docs/        decisions, concepts and the roadmap
 .env         settings for both, next to this README
 Makefile     the short commands (make help)
@@ -576,7 +577,7 @@ src/
     ad/                  an ad, step by step: store.ts (state), model.ts (rules), AdPage.tsx, Studio.tsx, steps/
     shared/              pieces used by several screens
 public/              copied as is (images, display.js)
-Dockerfile, nginx.conf, proxy.inc, headers.inc   the production server (nginx)
+Dockerfile           the production image: the built pages + nginx (its settings: deploy/nginx/)
 ```
 
 The code was ported one-to-one from the first frontend (plain HTML/JS, removed after the port); comments like
@@ -613,13 +614,20 @@ make cli-docker ARGS="create-user --email you@example.com"
 This starts three containers: **db** (PostgreSQL), **backend** (the API, with FFmpeg and Arabic fonts inside) and
 **frontend** (nginx: the pages, and the way in to the backend, which is not reachable from outside). Data lives in
 Docker volumes: `pgdata` (database) and `media` (files). The frontend listens on `127.0.0.1:8000` only, so put
-**HTTPS** in front, e.g. with Caddy (`/etc/caddy/Caddyfile`, it gets the certificate automatically):
+**HTTPS** in front, e.g. with Caddy 2.5 or later (`/etc/caddy/Caddyfile`, it gets the certificate automatically):
 
 ```
 chouflyad.tn {
     reverse_proxy 127.0.0.1:8000
 }
 ```
+
+Then go through the [deployment checklist](docs/deployment-checklist.md): SSH keys only, firewall, Caddy timeouts,
+fail2ban, updates.
+
+The containers have fixed addresses on their own network (`10.231.42.0/24`, in `docker-compose.yml`): that is how
+nginx and the backend know which server to believe about the visitor's address, for the rate limits. The first
+`make deploy` after this change needs `docker compose down` before it, so Docker makes the network again.
 
 | Task | With `make` | The same without `make` |
 |---|---|---|

@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from ..deps import current_user, owned_project
 from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
 from ...infrastructure import config
-from ...services import actors, brands, credits, jobs, places, projects, script_writer
+from ...services import actors, brands, credits, jobs, limits, places, projects, script_writer
 from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -32,7 +32,14 @@ async def save_upload(up: UploadFile, dst: Path, max_bytes: int) -> None:
             f.write(chunk)
 
 
+def check_photo_count(photos: list[UploadFile]) -> None:
+    """Before anything is saved: each photo is at most 15 MB, so keep one request reasonable."""
+    if len(photos) > limits.MAX_PHOTOS_PER_UPLOAD:
+        raise AppError("too_many_files", max=limits.MAX_PHOTOS_PER_UPLOAD)
+
+
 async def save_photos(pid: str, photos: list[UploadFile]) -> list[str]:
+    check_photo_count(photos)
     saved = []
     for up in photos:
         ext = Path(up.filename or "").suffix.lower()
@@ -71,6 +78,7 @@ def list_projects(user: dict = Depends(current_user)):
 @router.post("", status_code=201)
 async def create_project(name: str = Form(""), brand: str = Form(""), info: str = Form(""),
                          photos: list[UploadFile] = File(default=[]), user: dict = Depends(current_user)):
+    check_photo_count(photos)                   # before the ad is made, so a refusal leaves nothing behind
     p = projects.new_project(name[:120], brand[:120], info[:5000], owner_id=user["id"])
     projects.add_photos(p["id"], await save_photos(p["id"], photos))
     return projects.view(p["id"])

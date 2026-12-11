@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from starlette.middleware.sessions import SessionMiddleware
 
 from .infrastructure import config, db, logs
-from .presentation import errors
+from .presentation import errors, ratelimits
 from .presentation.routers import account, actors, admin, auth, brands, files, health, library, projects, system
 from .services import costs, credits
 from .services import projects as project_service
@@ -38,8 +38,12 @@ async def lifespan(_: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="chouflyAd", lifespan=lifespan, docs_url="/api/docs", redoc_url=None)
+    docs = config.API_DOCS          # off when live: the docs are a map of every route (config.API_DOCS)
+    app = FastAPI(title="chouflyAd", lifespan=lifespan, redoc_url=None,
+                  docs_url="/api/docs" if docs else None, openapi_url="/api/openapi.json" if docs else None)
 
+    # The rate limits first, so they run inside the request logger installed next (presentation/ratelimits.py).
+    ratelimits.install(app)
     # Request ids, access log and clean error responses (see presentation/errors.py).
     errors.install(app)
 
