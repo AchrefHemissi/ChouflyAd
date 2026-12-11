@@ -39,3 +39,11 @@ def test_a_recording_is_sent_to_elevenlabs_and_its_voice_kept(client, user, tmp_
     assert b'filename="line.wav"' in req.content and config.ELEVENLABS_STS_MODEL.encode() in req.content
     assert rel == "audio/line0_voice.mp3" and (d / rel).is_file() and 1.5 < secs < 2.5
     assert costs.repo.for_ad(pid)[-1]["request_id"] == "el-1"
+
+
+def test_voices_carry_their_gender_and_age_for_the_actor_step():
+    from app.services import generators
+    v = generators._voice({"voice_id": "v1", "name": "Ahmed - deep and warm", "preview_url": "p",
+                           "labels": {"gender": "Male", "age": "young", "accent": "arabic"}})
+    assert v["name"] == "Ahmed" and v["gender"] == "male" and v["age"] == "young"
+    assert generators._voice({"voice_id": "v2", "name": "X"})["gender"] == ""

@@ -1,4 +1,5 @@
 """Builds the final 9:16 ad: every scene clip + its voice + on-screen text, then music."""
+import contextvars
 import math
 import re
 from pathlib import Path
@@ -9,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from PIL import features
 
 from ..infrastructure import config
-from . import brands, media, projects
+from . import brands, credits, media, projects
 from .errors import AppError
 
 HAS_RAQM = features.check("raqm")  # proper Arabic shaping built into Pillow
@@ -18,9 +19,17 @@ HAS_RAQM = features.check("raqm")  # proper Arabic shaping built into Pillow
 BASE_W, BASE_H = 1080, 1920
 
 
+# The size of the ad being built (HD 1080 x 1920, Standard 720 x 1280: config.video_size), set by build().
+_size: contextvars.ContextVar[tuple[int, int] | None] = contextvars.ContextVar("video_size", default=None)
+
+
+def _wh() -> tuple[int, int]:
+    return _size.get() or (config.WIDTH, config.HEIGHT)
+
+
 def _save(img: Image.Image, dst: Path, rgb: bool = False) -> Path:
-    if img.size != (config.WIDTH, config.HEIGHT):
-        img = img.resize((config.WIDTH, config.HEIGHT), Image.LANCZOS)
+    if img.size != _wh():
+        img = img.resize(_wh(), Image.LANCZOS)
     (img.convert("RGB") if rgb else img).save(dst)
     return dst
 
@@ -255,7 +264,7 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | N
     else:
         secs = float(scene.get("duration") or 3)
     secs = _frames(secs)
-    W, H, F = config.WIDTH, config.HEIGHT, config.FPS
+    (W, H), F = _wh(), config.FPS
     out = d / "tmp" / f"seg{j}.mov"     # .mov: holds the uncompressed voice, cut to the sample
 
     clip_len = media.duration(clip)
@@ -317,6 +326,14 @@ def build(pid: str, ambience: Path | None = None) -> str:
     if not media.check_ffmpeg():
         raise AppError("ffmpeg_missing")
     p = projects.load(pid)
+    token = _size.set(config.video_size(credits.quality_of(p)))     # HD 1080p, Standard 720p
+    try:
+        return _build(pid, p, ambience)
+    finally:
+        _size.reset(token)
+
+
+def _build(pid: str, p: dict, ambience: Path | None) -> str:
     d = projects.pdir(pid)
     sc = p["script"]
     missing = [str(j + 1) for j, s in enumerate(sc["scenes"]) if not s.get("clip")]

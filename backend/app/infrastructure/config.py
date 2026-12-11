@@ -115,10 +115,21 @@ ELEVENLABS_STS_MODEL = os.getenv("ELEVENLABS_STS_MODEL", "eleven_multilingual_st
 
 # --- fal.ai models ----------------------------------------------------------
 # Model IDs change often. If fal.ai renames one, change it here (or in .env).
-# Nano Banana Pro: more natural skin and finer product detail than Nano Banana ($0.15 a picture instead of
-# $0.039). 1K is enough for a 720p video (and 2K costs the same, if ever wanted).
-FAL_IMAGE_MODEL = os.getenv("FAL_IMAGE_MODEL", "fal-ai/nano-banana-pro")            # text -> image (actor)
-FAL_EDIT_MODEL = os.getenv("FAL_EDIT_MODEL", "fal-ai/nano-banana-pro/edit")         # actor + product photos -> scene image
+# Nano Banana 3 (Google, December 2026): pictures at 2K for about $0.06 (billed by tokens) instead of Nano Banana
+# Pro at 1K for $0.15, with better consistency of the face and the product across scenes. 2K keeps the detail of a
+# 1080p ad. To go back: FAL_IMAGE_MODEL=fal-ai/nano-banana-pro and FAL_EDIT_MODEL=fal-ai/nano-banana-pro/edit.
+FAL_IMAGE_MODEL = os.getenv("FAL_IMAGE_MODEL", "google/nano-banana-3")              # text -> image (actor, place)
+FAL_EDIT_MODEL = os.getenv("FAL_EDIT_MODEL", "google/nano-banana-3/edit")           # actor + product photos -> scene image
+
+
+def _picture_model(model: str) -> dict:
+    """What the app knows about a picture model: the size to ask for, its price per picture (USD, for test mode and
+    when fal's price can't be read) and its price in credits (≈ price / $0.02, rounded up)."""
+    if "nano-banana-3" in model:
+        return {"extra": {"resolution": "2K"}, "usd": 0.06, "credits": 3}
+    if "nano-banana-pro" in model:
+        return {"extra": {"resolution": "1K"}, "usd": 0.15, "credits": 8}
+    return {"extra": {}, "usd": 0.039, "credits": 2}          # Nano Banana and others: price per picture
 # image + audio (+ acting prompt) -> talking video. OmniHuman v1.5: 1080p, takes lines of any length.
 # v2 ("bytedance/omnihuman/v2"): about a third cheaper, 720p (scaled to 1080p), lines under 4 s padded.
 # The resolution, the shortest line and the fallback price below follow whichever model is set.
@@ -135,9 +146,11 @@ QUALITY = os.getenv("QUALITY", "hd") if os.getenv("QUALITY", "hd") in ("hd", "st
 
 # Which providers run a model, tried in order (providers without keys are skipped; a model with no route
 # runs on fal). JSON in .env: AI_ROUTES={"<model as the app names it>": ["<provider>:<its name there>", ...]}.
-# OmniHuman 1.5 goes to BytePlus first (about 25% cheaper) when its keys are set, else to fal.
+# OmniHuman goes to BytePlus first when its keys are set (the same model, cheaper: 1.5 about 25 %, 2.0 about 33 %),
+# else to fal. BytePlus's names: docs.byteplus.com, "OmniHuman 1.5 / 2.0 video generation" (req_key).
 AI_ROUTES = {
     "fal-ai/bytedance/omnihuman/v1.5": ["byteplus:realman_avatar_picture_omni15_cv", "fal:fal-ai/bytedance/omnihuman/v1.5"],
+    "bytedance/omnihuman/v2": ["byteplus:realman_avatar_picture_omni20_cv", "fal:bytedance/omnihuman/v2"],
 }
 
 # Extra arguments sent to each model (JSON in .env), e.g. FAL_LIPSYNC_EXTRA={"resolution":"1080p"}
@@ -152,19 +165,18 @@ def _json_env(name, default):
         logging.getLogger("choufly.config").warning("%s is not valid JSON, ignoring it", name)
         return default
 
-_PRO_SIZE = {"resolution": "1K"}
 FAL_IMAGE_EXTRA = _json_env("FAL_IMAGE_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg",
-                                                **(_PRO_SIZE if "nano-banana-pro" in FAL_IMAGE_MODEL else {})})
+                                                **_picture_model(FAL_IMAGE_MODEL)["extra"]})
 FAL_EDIT_EXTRA = _json_env("FAL_EDIT_EXTRA", {"aspect_ratio": "9:16", "output_format": "jpeg",
-                                              **(_PRO_SIZE if "nano-banana-pro" in FAL_EDIT_MODEL else {})})
+                                              **_picture_model(FAL_EDIT_MODEL)["extra"]})
 # Pictures to choose from. The choices that matter are made once per ad: the actor's face and the place
 # (every scene picture is then made from them), so each scene gets a single picture by default.
 SCENE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("SCENE_IMAGE_OPTIONS", "1"))))
 ACTOR_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("ACTOR_IMAGE_OPTIONS", "3"))))
 PLACE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("PLACE_IMAGE_OPTIONS", "3"))))
-# Credits per picture: 2 for Nano Banana ($0.039), 8 for Nano Banana Pro ($0.15).
-CREDITS_PER_SCENE_IMAGE = int(os.getenv("CREDITS_PER_SCENE_IMAGE", "8" if "nano-banana-pro" in FAL_EDIT_MODEL else "2"))
-CREDITS_PER_ACTOR_IMAGE = int(os.getenv("CREDITS_PER_ACTOR_IMAGE", "8" if "nano-banana-pro" in FAL_IMAGE_MODEL else "2"))
+# Credits per picture: 3 for Nano Banana 3 at 2K (≈ $0.06), 8 for Nano Banana Pro ($0.15), 2 for Nano Banana.
+CREDITS_PER_SCENE_IMAGE = int(os.getenv("CREDITS_PER_SCENE_IMAGE", str(_picture_model(FAL_EDIT_MODEL)["credits"])))
+CREDITS_PER_ACTOR_IMAGE = int(os.getenv("CREDITS_PER_ACTOR_IMAGE", str(_picture_model(FAL_IMAGE_MODEL)["credits"])))
 # A product shot right after a talking scene starts from that clip's last frame (same moment, light and pose),
 # so its picture is made once that video is ready. CHAIN_PRODUCT_SHOTS=0 makes it from scene 1's picture at once.
 CHAIN_PRODUCT_SHOTS = os.getenv("CHAIN_PRODUCT_SHOTS", "1") == "1"
@@ -209,10 +221,10 @@ JOB_HELPER_THREADS = max(4, int(os.getenv("JOB_HELPER_THREADS", "16")))
 # fal.ai: the live price comes from fal's pricing API. These are only used if that API can't be
 # reached, and in test mode, to show what a step would have cost.
 FAL_FALLBACK_PRICES = {
-    FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", "0.15" if "nano-banana-pro" in FAL_IMAGE_MODEL else "0.039")), "image"),
-    # scene pictures: Nano Banana $0.039; Nano Banana Pro $0.15 (1K or 2K), $0.30 (4K)
-    FAL_EDIT_MODEL: (float(os.getenv("COST_SCENE_IMAGE", "0.15" if "nano-banana-pro" in FAL_EDIT_MODEL
-                                     else os.getenv("COST_IMAGE", "0.039"))), "image"),
+    # pictures: Nano Banana 3 ≈ $0.06 at 2K (billed by tokens: the real cost is read from fal's answer),
+    # Nano Banana Pro $0.15 (1K or 2K), Nano Banana $0.039
+    FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", str(_picture_model(FAL_IMAGE_MODEL)["usd"]))), "image"),
+    FAL_EDIT_MODEL: (float(os.getenv("COST_SCENE_IMAGE", str(_picture_model(FAL_EDIT_MODEL)["usd"]))), "image"),
     FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.105" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0.16")), "second"),
     FAL_VIDEO_MODEL: (float(os.getenv("COST_VIDEO_PER_SEC", "0.07")), "second"),
     FAL_LIPSYNC_MODEL_STANDARD: (0.105 if "omnihuman/v2" in FAL_LIPSYNC_MODEL_STANDARD else 0.16, "second"),
@@ -242,9 +254,19 @@ ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split("
 # How long we wait for one fal result before telling the person to come back (fal keeps working;
 # the next click collects the result without paying again). 1080p talking clips can take minutes.
 FAL_WAIT = int(os.getenv("FAL_WAIT", "1500"))
-# The ad's size: 720 x 1280, the size the talking model makes (OmniHuman v2), so nothing is blown up.
-# VIDEO_SIZE=1080 makes 1080 x 1920 (only worth it with 1080p clips, e.g. OmniHuman v1.5 at 1080p).
-WIDTH, HEIGHT = (1080, 1920) if os.getenv("VIDEO_SIZE", "720") == "1080" else (720, 1280)
+# The ad's size follows its quality: HD 1080 x 1920 (its talking clips are made at 1080p: they used to be shrunk
+# to 720p), Standard 720 x 1280 (the size OmniHuman v2 makes, so nothing is blown up).
+# VIDEO_SIZE=720 or 1080 forces one size for both.
+_FORCED_SIZE = os.getenv("VIDEO_SIZE", "")
+
+
+def video_size(quality: str | None) -> tuple[int, int]:
+    if _FORCED_SIZE in ("720", "1080"):
+        return (1080, 1920) if _FORCED_SIZE == "1080" else (720, 1280)
+    return (1080, 1920) if quality == "hd" else (720, 1280)
+
+
+WIDTH, HEIGHT = video_size("standard")     # test-mode placeholders and anything made outside an ad
 FPS = 30
 # Final video encoding. CRF 17 is visually clean for faces and fabric; "medium" packs it better than "veryfast".
 VIDEO_CRF = os.getenv("VIDEO_CRF", "17")
@@ -278,7 +300,9 @@ VOICE_BLOCK_GAP = float(os.getenv("VOICE_BLOCK_GAP", "0.12"))
 # The end card (logo, offer, call to action), in seconds. It has no voice: the place sound or the music plays
 # under it when the ad has them, else it is silent, so it stays short.
 END_CARD_SECS = float(os.getenv("END_CARD_SECS", "1.0"))
-AMBIENCE_MODEL = os.getenv("AMBIENCE_MODEL", "eleven_text_to_sound_v2")
+# The sound of each kind of place (ElevenLabs sound effects, made once per kind and kept). v3: v2 is removed on
+# 2027-03-01. v3 can't loop by itself, so the app makes the loop seamless (the end fades into the start).
+AMBIENCE_MODEL = os.getenv("AMBIENCE_MODEL", "eleven_text_to_sound_v3")
 FONT_PATH = os.getenv("FONT_PATH", "")
 FONT_CANDIDATES = [
     FONT_PATH,

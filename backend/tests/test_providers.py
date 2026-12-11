@@ -129,3 +129,17 @@ def test_omnihuman_15_goes_to_byteplus_first_when_its_keys_are_set(monkeypatch):
     monkeypatch.setenv("BYTEPLUS_ACCESS_KEY", "AK")
     monkeypatch.setenv("BYTEPLUS_SECRET_KEY", "SK")
     assert [r.provider.name for r in providers.routes("fal-ai/bytedance/omnihuman/v1.5")] == ["byteplus", "fal"]
+
+
+def test_omnihuman_v2_goes_to_byteplus_when_its_keys_are_set_else_to_fal(monkeypatch):
+    """The same model, about a third cheaper at BytePlus; without BytePlus keys nothing changes."""
+    from app.services.providers import byteplus
+    monkeypatch.delenv("BYTEPLUS_ACCESS_KEY", raising=False)
+    monkeypatch.delenv("BYTEPLUS_SECRET_KEY", raising=False)
+    assert [(r.provider.name, r.model) for r in providers.routes("bytedance/omnihuman/v2")] == \
+        [("fal", "bytedance/omnihuman/v2")]
+    monkeypatch.setenv("BYTEPLUS_ACCESS_KEY", "ak")
+    monkeypatch.setenv("BYTEPLUS_SECRET_KEY", "sk")
+    assert [(r.provider.name, r.model) for r in providers.routes("bytedance/omnihuman/v2")][0] == \
+        ("byteplus", "realman_avatar_picture_omni20_cv")
+    assert byteplus.PRICES["realman_avatar_picture_omni20_cv"] == (0.07, "second")

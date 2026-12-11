@@ -100,7 +100,8 @@ def test_text_ai_cost_falls_back_to_the_token_price(client, user, live):
 def test_test_mode_records_but_charges_nothing(client, user, admin):
     ad = new_ad(client)
     row = costs.fal_call(ad["id"], "actor image", config.FAL_IMAGE_MODEL, None, images=1)
-    assert row["status"] == "test" and row["cost_usd"] == pytest.approx(0.15)          # Nano Banana Pro
+    picture = config.FAL_FALLBACK_PRICES[config.FAL_IMAGE_MODEL][0]                   # Nano Banana 3 at 2K: ≈ $0.06
+    assert row["status"] == "test" and row["cost_usd"] == pytest.approx(picture)
     assert client.get(f"/api/projects/{ad['id']}").json()["total_usd"] == 0
 
 
@@ -164,7 +165,7 @@ def test_only_admins_see_the_cost_page(client, user, monkeypatch):
     r = client.get("/api/admin/costs?days=1")
     assert r.status_code == 200
     me = next(u for u in r.json()["users"] if u["user_id"] == user["id"])
-    assert me["calls"] == 1 and me["test_usd"] == pytest.approx(0.15)
+    assert me["calls"] == 1 and me["test_usd"] == pytest.approx(config.FAL_FALLBACK_PRICES[config.FAL_IMAGE_MODEL][0])
     assert client.get("/api/auth/gate/admin").status_code == 204
     assert client.get("/api/auth/me").json()["is_admin"] is True
 
@@ -175,3 +176,21 @@ def test_clients_never_see_our_costs(client, user, live, monkeypatch):
     costs.fal_call(ad["id"], "actor image", config.FAL_IMAGE_MODEL, "r-1", images=1)
     view = client.get(f"/api/projects/{ad['id']}").json()
     assert "costs" not in view and "total_usd" not in view and "total_tnd" not in view
+
+
+def test_a_model_billed_by_tokens_records_the_cost_fal_reported(client, user, monkeypatch):
+    """Nano Banana 3 is billed by tokens: fal's price list says "$1 per unit", which can't be multiplied by images.
+    The cost fal puts in its answer is recorded instead."""
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(costs, "fal_price", lambda e: (1.0, "unit", "fal-api"))
+    ad = new_ad(client)
+    row = costs.fal_call(ad["id"], "scene 1 image", "google/nano-banana-3/edit", "r-9", images=2, billed=0.1214)
+    assert row["cost_usd"] == pytest.approx(0.1214) and row["detail"]["price_source"] == "fal-answer"
+    assert generators._billed({"images": [], "usage": {"cost": 0.0413468}}) == pytest.approx(0.0413468)
+    assert generators._billed({"images": []}) is None                       # older models: the price list, as before
+
+
+def test_pictures_are_made_at_2k_with_nano_banana_3():
+    assert config.FAL_EDIT_MODEL == "google/nano-banana-3/edit" and config.FAL_EDIT_EXTRA["resolution"] == "2K"
+    assert config.FAL_EDIT_EXTRA["aspect_ratio"] == "9:16" and config.CREDITS_PER_SCENE_IMAGE == 3
+    assert config._picture_model("fal-ai/nano-banana-pro/edit") == {"extra": {"resolution": "1K"}, "usd": 0.15, "credits": 8}

@@ -192,6 +192,12 @@ def _collected(pid: str, slot: str) -> None:
     _set_pending(pid, slot, None)
 
 
+def _billed(result: dict) -> float | None:
+    """The cost fal put in its answer, if any (models billed by tokens, such as Nano Banana 3: "usage": {"cost"})."""
+    cost = (result.get("usage") or {}).get("cost") if isinstance(result, dict) else None
+    return float(cost) if isinstance(cost, (int, float)) else None
+
+
 def _images(result: dict) -> list[dict]:
     imgs = result.get("images") or ([result["image"]] if result.get("image") else [])
     if not imgs:
@@ -229,7 +235,9 @@ def _voice(v: dict) -> dict:
     about = " · ".join(x for x in (lab.get("gender"), lab.get("age"), lab.get("accent"),
                                    lab.get("description") or lab.get("descriptive")) if x)
     name = (v.get("name") or "").split(" - ")[0].strip() or v.get("voice_id", "")
-    return {"voice_id": v["voice_id"], "name": name, "about": about, "preview": v.get("preview_url") or ""}
+    return {"voice_id": v["voice_id"], "name": name, "about": about, "preview": v.get("preview_url") or "",
+            # for the Actor step: actors that fit the voice come first, and a warning when they don't
+            "gender": (lab.get("gender") or "").lower(), "age": (lab.get("age") or "").lower()}
 
 
 async def _elevenlabs_sts(wav: Path, voice_id: str) -> httpx.Response:
@@ -422,17 +430,20 @@ async def ambience(pid: str, kind: str) -> Path | None:
         else:
             if not config.ELEVENLABS_API_KEY:
                 return None
+            loops = config.AMBIENCE_MODEL.endswith("_v2")     # only v2 makes a seamless loop by itself
             async with background.limit("elevenlabs"):
                 r = await background.http().post(
                     "https://api.elevenlabs.io/v1/sound-generation",
                     headers={"xi-api-key": config.ELEVENLABS_API_KEY},
-                    json={"text": prompts.AMBIENCE[kind], "duration_seconds": AMBIENCE_SECS, "loop": True,
-                          "prompt_influence": 0.5, "model_id": config.AMBIENCE_MODEL}, timeout=120)
+                    json={"text": prompts.AMBIENCE[kind], "duration_seconds": AMBIENCE_SECS, "prompt_influence": 0.5,
+                          "model_id": config.AMBIENCE_MODEL, **({"loop": True} if loops else {})}, timeout=120)
             if r.status_code >= 400:
                 raise provider_error("elevenlabs", status=r.status_code, text=r.text[:500])
 
             def keep() -> None:
                 tmp.write_bytes(r.content)
+                if not loops:                                  # v3: the app makes the loop seamless
+                    media.make_loop(tmp, tmp)
                 used = r.headers.get("character-cost")
                 costs.elevenlabs_call(pid, f"ambience {kind}", AMBIENCE_SECS,
                                       credits=float(used) if used and used.replace(".", "").isdigit() else None)
@@ -467,7 +478,8 @@ async def make_actor(pid: str) -> list[str]:
         return [str(o.relative_to(d)) for o in outs]
     res, rid = await _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, "num_images": want, **config.FAL_IMAGE_EXTRA}, pid, "actor")
     imgs = _images(res)
-    await _t(_cost_once, pid, "actor", "actor image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))  # billed even if a download fails
+    await _t(_cost_once, pid, "actor", "actor image", config.FAL_IMAGE_MODEL, rid, images=len(imgs),
+             billed=_billed(res))  # billed even if a download fails
     got = []
     for img, out in zip(imgs, outs):
         await _download(img["url"], out)
@@ -493,7 +505,7 @@ async def make_place(pid: str) -> list[str]:
         return [str(o.relative_to(d)) for o in outs]
     res, rid = await _fal(config.FAL_IMAGE_MODEL, {"prompt": prompt, "num_images": want, **config.FAL_IMAGE_EXTRA}, pid, "place")
     imgs = _images(res)
-    await _t(_cost_once, pid, "place", "place image", config.FAL_IMAGE_MODEL, rid, images=len(imgs))
+    await _t(_cost_once, pid, "place", "place image", config.FAL_IMAGE_MODEL, rid, images=len(imgs), billed=_billed(res))
     got = []
     for img, out in zip(imgs, outs):
         await _download(img["url"], out)
@@ -531,7 +543,7 @@ async def make_actor_from_photo(pid: str, photo_rel: str) -> str:
     res, rid = await _fal(config.FAL_EDIT_MODEL, {"prompt": prompts.actor_from_photo(), "image_urls": [await _fal_url(pid, photo_rel)],
                                             "num_images": 1, **config.FAL_EDIT_EXTRA}, pid, "actor")
     imgs = _images(res)
-    await _t(_cost_once, pid, "actor", "actor image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
+    await _t(_cost_once, pid, "actor", "actor image", config.FAL_EDIT_MODEL, rid, images=len(imgs), billed=_billed(res))
     await _download(imgs[0]["url"], out)
     await _t(_collected, pid, "actor")
     return str(out.relative_to(d))
@@ -581,7 +593,8 @@ async def make_scene_image(pid: str, j: int) -> list[str]:
     res, rid = await _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, "num_images": want,
                                             **config.FAL_EDIT_EXTRA}, pid, slot)
     imgs = _images(res)
-    await _t(_cost_once, pid, slot, f"scene {j + 1} image", config.FAL_EDIT_MODEL, rid, images=len(imgs))
+    await _t(_cost_once, pid, slot, f"scene {j + 1} image", config.FAL_EDIT_MODEL, rid, images=len(imgs),
+             billed=_billed(res))
     got = []
     for img, out in zip(imgs, outs):
         await _download(img["url"], out)

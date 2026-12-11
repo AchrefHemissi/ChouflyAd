@@ -119,6 +119,25 @@ def silences(path: Path, threshold: str = "-35dB", min_len: float = 0.18) -> lis
     return out
 
 
+def make_loop(src: Path, dst: Path, fade: float = 2.0, fmt: str = "mp3") -> Path:
+    """A sound that loops without a seam: its last `fade` seconds fade out while its first ones fade in, after its
+    middle. The result is `fade` seconds shorter and ends exactly where it starts, so it can be played again and
+    again. (Built from atrim, afade, amix and concat: acrossfade gives nothing when both inputs come from one sound.)"""
+    total = duration(src)
+    fade = min(fade, total / 3)
+    end_mid = total - fade
+    tmp = dst.with_name(dst.stem + "_loop" + dst.suffix)
+    run(["ffmpeg", "-y", "-i", str(src), "-filter_complex",
+         f"[0:a]asplit=3[a][b][c];"
+         f"[a]atrim=start={fade:.3f}:end={end_mid:.3f},asetpts=PTS-STARTPTS[mid];"
+         f"[b]atrim=start={end_mid:.3f},asetpts=PTS-STARTPTS,afade=t=out:d={fade:.3f}[tail];"
+         f"[c]atrim=end={fade:.3f},asetpts=PTS-STARTPTS,afade=t=in:d={fade:.3f}[head];"
+         f"[tail][head]amix=inputs=2:normalize=0:duration=longest[xf];"
+         f"[mid][xf]concat=n=2:v=0:a=1[out]", "-map", "[out]", "-f", fmt, str(tmp)])
+    tmp.replace(dst)
+    return dst
+
+
 def pause_cuts(pauses: list[tuple[float, float]], longer_than: float, keep: float) -> list[tuple[float, float]]:
     """The parts to remove from a recording so no pause lasts more than `keep` seconds: the middle of every pause
     longer than `longer_than`, leaving keep/2 of it on each side (a short, natural breath)."""

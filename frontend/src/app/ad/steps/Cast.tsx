@@ -9,6 +9,7 @@ import { libCreateFromAd } from "../../pages/Library";
 import { refreshSide } from "../../session";
 import { loadActors } from "../../shared/actors";
 import { CastCard, castImg, castName, chips, type CastItem } from "../../shared/cast";
+import { fitFirst, loadVoices, mismatch, voiceGender, type VoiceT } from "../../shared/voices";
 import { adPlaces, placeIndex, type AdPlace, type Project } from "../model";
 import { act, render, setP, studioCur, useAd } from "../store";
 import { AdBar, useView } from "../ui";
@@ -21,10 +22,20 @@ export function Actor() {
   const [list, setList] = useState<CastItem[] | null>(null);
   const [, redraw] = useState(0);
   useEffect(() => { let on = true; loadActors().then((l) => { if (on) setList(l); }); return () => { on = false; }; }, []);
+  // the ad's voice: actors that fit it come first, and a warning when the chosen one doesn't
+  const [voice, setVoice] = useState<VoiceT | null>(null);
+  useEffect(() => {
+    let on = true;
+    if (P.voice_id) loadVoices().then((v) => { if (on) setVoice(v.find((x) => x.voice_id === P.voice_id) || null); }).catch(() => {});
+    return () => { on = false; };
+  }, [P.voice_id]);
   const waiting = useAd((s) => s.waiting);
   if (!list) return null;
   const a = P.actor;
   const cur = list.find((x) => x.id === a.from_actor);
+  const vg = voiceGender(voice);
+  const wrongVoice = voice && mismatch(cur?.gender, vg)
+    ? <p className="err notice" id="voiceMismatch" role="status">{t("cast_voice_mismatch", { voice: voice.name })}</p> : null;
 
   if (studio) {
     // the scene: who plays it, picked from the person's actors (free). A scene with no pick of its own has the
@@ -67,10 +78,11 @@ export function Actor() {
   return (
     <>
       <ErrLine err={a.err} />
+      {wrongVoice}
       <section className="cast-sec" id="gallery"><div className="cast-head"><h3>{t("cast_who")}</h3>{ch.el}<button className="pill ghost sm" id="newItem" onClick={() => libCreateFromAd("actors", P.id, step)}>+ {t("libp_new_actor")}</button></div>
         <div className="cast-grid">
           {gone.map((x) => <CastCard key="gone" x={x} kind="actors" bare sel data-use="0" disabled={busy(x)} onClick={use(x)} />)}
-          {list.filter(ch.keep).map((x) => <CastCard key={x.id} x={x} kind="actors" bare sel={x.id === a.from_actor} data-use={x.id} disabled={busy(x)} aria-busy={busy(x) || undefined} onClick={use(x)} />)}
+          {fitFirst(list.filter(ch.keep), vg).map((x) => <CastCard key={x.id} x={x} kind="actors" bare sel={x.id === a.from_actor} data-use={x.id} disabled={busy(x)} aria-busy={busy(x) || undefined} onClick={use(x)} />)}
         </div>{!list.length && !gone.length ? <div className="empty">{t("pick_empty_actor")}</div> : null}</section>
     </>
   );

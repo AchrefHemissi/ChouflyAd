@@ -14,23 +14,21 @@ import { REC, paid, refresh, setP, studioCur, useAd } from "../store";
 import { ActBtn, AdBar, Badge, ICON_MIC, ICON_REDO, ICON_UPLOAD, hasBadge, useView } from "../ui";
 import { AudioPlayer } from "../../shared/AudioPlayer";
 import { SkelLines } from "../../shared/Skeleton";
+import { loadVoices, peekVoices, type VoiceT } from "../../shared/voices";
 
-type VoiceT = { voice_id: string; name: string; about?: string; preview?: string };
 type Key = number | "take";
-let VOICES: VoiceT[] | null = null;            // window.VOICES in the old app
-const loadVoices = async () => VOICES || (VOICES = await api<VoiceT[]>("/api/voices", {}, true));
 
 export function Voice() {
   const { P, studio } = useView();
   const [, setVoicesTick] = useState(0);
   const [tips, setTips] = useState(false);
   const L = P.script!.lines;
-  useEffect(() => { if (studio && !VOICES) loadVoices().then(() => setVoicesTick((n) => n + 1)).catch(() => {}); }, [studio]);
+  useEffect(() => { if (studio && !peekVoices()) loadVoices().then(() => setVoicesTick((n) => n + 1)).catch(() => {}); }, [studio]);
 
   if (studio) {
     // this scene only; the voice, one take and the tips are for the whole ad
     const curLine = P.script!.scenes[studioCur(P.script!.scenes.length)].line;
-    const vname = (VOICES || []).find((v) => v.voice_id === P.voice_id);
+    const vname = (peekVoices() || []).find((v) => v.voice_id === P.voice_id);
     return (
       <>
         <AdBar><button className="pill ghost sm" id="oneTake" onClick={() => openSheet(t("take_title"), <TakeCard />)}>{t("or_one_take")}</button></AdBar>
@@ -198,7 +196,7 @@ function Chooser() {
 }
 function VoiceGrid() {
   const { P } = useView();
-  const [voices, setVoices] = useState<VoiceT[] | null>(VOICES);
+  const [voices, setVoices] = useState<VoiceT[] | null>(peekVoices());
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
   const [playing, setPlaying] = useState<string | null>(null);
