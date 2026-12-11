@@ -26,6 +26,7 @@
 docs/
   README.md        this page
   roadmap.md       what is planned next, in which order, and why
+  video-pipeline.md  how ads are made today, what's wrong, and the plan: sellers first, big brands later
   decisions/       one file per decision: the problem, what we chose, what we rejected
   concepts/        technical ideas explained from zero (threads, async, nginx, Docker…)
   security/        security audits: what was checked, what was found, what is still open
