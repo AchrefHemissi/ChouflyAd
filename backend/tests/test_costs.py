@@ -100,7 +100,7 @@ def test_text_ai_cost_falls_back_to_the_token_price(client, user, live):
 def test_test_mode_records_but_charges_nothing(client, user, admin):
     ad = new_ad(client)
     row = costs.fal_call(ad["id"], "actor image", config.FAL_IMAGE_MODEL, None, images=1)
-    picture = config.FAL_FALLBACK_PRICES[config.FAL_IMAGE_MODEL][0]                   # Nano Banana 3 at 2K: ≈ $0.06
+    picture = config.FAL_FALLBACK_PRICES[config.FAL_IMAGE_MODEL][0]                   # Nano Banana 3 at 2K: ≈ $0.08
     assert row["status"] == "test" and row["cost_usd"] == pytest.approx(picture)
     assert client.get(f"/api/projects/{ad['id']}").json()["total_usd"] == 0
 
@@ -192,5 +192,5 @@ def test_a_model_billed_by_tokens_records_the_cost_fal_reported(client, user, mo
 
 def test_pictures_are_made_at_2k_with_nano_banana_3():
     assert config.FAL_EDIT_MODEL == "google/nano-banana-3/edit" and config.FAL_EDIT_EXTRA["resolution"] == "2K"
-    assert config.FAL_EDIT_EXTRA["aspect_ratio"] == "9:16" and config.CREDITS_PER_SCENE_IMAGE == 3
+    assert config.FAL_EDIT_EXTRA["aspect_ratio"] == "9:16" and config.CREDITS_PER_SCENE_IMAGE == 4
     assert config._picture_model("fal-ai/nano-banana-pro/edit") == {"extra": {"resolution": "1K"}, "usd": 0.15, "credits": 8}

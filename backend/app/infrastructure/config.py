@@ -115,7 +115,8 @@ ELEVENLABS_STS_MODEL = os.getenv("ELEVENLABS_STS_MODEL", "eleven_multilingual_st
 
 # --- fal.ai models ----------------------------------------------------------
 # Model IDs change often. If fal.ai renames one, change it here (or in .env).
-# Nano Banana 3 (Google, December 2026): pictures at 2K for about $0.06 (billed by tokens) instead of Nano Banana
+# Nano Banana 3 (Google, December 2026): pictures at 2K for about $0.08 (billed by tokens; $0.074-0.086 measured on
+# real scenes with 5 reference pictures, 2026-12-11) instead of Nano Banana
 # Pro at 1K for $0.15, with better consistency of the face and the product across scenes. 2K keeps the detail of a
 # 1080p ad. To go back: FAL_IMAGE_MODEL=fal-ai/nano-banana-pro and FAL_EDIT_MODEL=fal-ai/nano-banana-pro/edit.
 FAL_IMAGE_MODEL = os.getenv("FAL_IMAGE_MODEL", "google/nano-banana-3")              # text -> image (actor, place)
@@ -126,7 +127,7 @@ def _picture_model(model: str) -> dict:
     """What the app knows about a picture model: the size to ask for, its price per picture (USD, for test mode and
     when fal's price can't be read) and its price in credits (≈ price / $0.02, rounded up)."""
     if "nano-banana-3" in model:
-        return {"extra": {"resolution": "2K"}, "usd": 0.06, "credits": 3}
+        return {"extra": {"resolution": "2K"}, "usd": 0.08, "credits": 4}
     if "nano-banana-pro" in model:
         return {"extra": {"resolution": "1K"}, "usd": 0.15, "credits": 8}
     return {"extra": {}, "usd": 0.039, "credits": 2}          # Nano Banana and others: price per picture
@@ -174,7 +175,7 @@ FAL_EDIT_EXTRA = _json_env("FAL_EDIT_EXTRA", {"aspect_ratio": "9:16", "output_fo
 SCENE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("SCENE_IMAGE_OPTIONS", "1"))))
 ACTOR_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("ACTOR_IMAGE_OPTIONS", "3"))))
 PLACE_IMAGE_OPTIONS = max(1, min(4, int(os.getenv("PLACE_IMAGE_OPTIONS", "3"))))
-# Credits per picture: 3 for Nano Banana 3 at 2K (≈ $0.06), 8 for Nano Banana Pro ($0.15), 2 for Nano Banana.
+# Credits per picture: 4 for Nano Banana 3 at 2K (≈ $0.08), 8 for Nano Banana Pro ($0.15), 2 for Nano Banana.
 CREDITS_PER_SCENE_IMAGE = int(os.getenv("CREDITS_PER_SCENE_IMAGE", str(_picture_model(FAL_EDIT_MODEL)["credits"])))
 CREDITS_PER_ACTOR_IMAGE = int(os.getenv("CREDITS_PER_ACTOR_IMAGE", str(_picture_model(FAL_IMAGE_MODEL)["credits"])))
 # A product shot right after a talking scene starts from that clip's last frame (same moment, light and pose),
@@ -221,7 +222,7 @@ JOB_HELPER_THREADS = max(4, int(os.getenv("JOB_HELPER_THREADS", "16")))
 # fal.ai: the live price comes from fal's pricing API. These are only used if that API can't be
 # reached, and in test mode, to show what a step would have cost.
 FAL_FALLBACK_PRICES = {
-    # pictures: Nano Banana 3 ≈ $0.06 at 2K (billed by tokens: the real cost is read from fal's answer),
+    # pictures: Nano Banana 3 ≈ $0.08 at 2K (billed by tokens: the real cost is read from fal's answer),
     # Nano Banana Pro $0.15 (1K or 2K), Nano Banana $0.039
     FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", str(_picture_model(FAL_IMAGE_MODEL)["usd"]))), "image"),
     FAL_EDIT_MODEL: (float(os.getenv("COST_SCENE_IMAGE", str(_picture_model(FAL_EDIT_MODEL)["usd"]))), "image"),

@@ -187,7 +187,7 @@ default for new ads is `QUALITY` in `.env`. Change any model in `.env` if fal.ai
 
 | Step | HD | Standard | Approx. price |
 |---|---|---|---|
-| Actor and scene pictures | `google/nano-banana-3` at 2K (scenes: `…/edit`) | the same | ~$0.06 / image (billed by tokens) |
+| Actor and scene pictures | `google/nano-banana-3` at 2K (scenes: `…/edit`) | the same | ~$0.08 / image (billed by tokens) |
 | Talking clip (lip sync + acting) | `fal-ai/bytedance/omnihuman/v1.5` (1080p, any line length) | `bytedance/omnihuman/v2` | ~$0.16 / s (HD), ~$0.105 / s (Standard); on BytePlus when its keys are set: ~$0.12 and ~$0.07 |
 | Product shot | `fal-ai/kling-video/v2.5-turbo/pro/image-to-video` | `…/v2.5-turbo/standard/image-to-video` | ~$0.07 / s (HD), ~$0.042 / s (Standard); 5 s or 10 s |
 | Voice | ElevenLabs speech-to-speech | the same | ~$0.12 / min, from your plan's credits |
