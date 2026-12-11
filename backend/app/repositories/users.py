@@ -14,7 +14,8 @@ def _to_dict(u: User | None) -> dict | None:
     if u is None:
         return None
     return {"id": u.id, "email": u.email, "name": u.name, "created_at": u.created_at,
-            "terms_accepted_at": u.terms_accepted_at, "voice_consent_at": u.voice_consent_at}
+            "terms_accepted_at": u.terms_accepted_at, "voice_consent_at": u.voice_consent_at,
+            "password_changed_at": u.password_changed_at}
 
 
 def insert(email: str, name: str, password_hash: str, created_at: float, terms_accepted_at: float | None) -> dict:
@@ -45,12 +46,13 @@ def get_password_hash(email: str) -> tuple[dict | None, str | None]:
         return (_to_dict(u), u.password_hash) if u else (None, None)
 
 
-def set_password_hash(email: str, password_hash: str) -> bool:
+def set_password_hash(email: str, password_hash: str, changed_at: float) -> bool:
     with db.session() as s:
         u = s.scalar(select(User).where(User.email == email))
         if u is None:
             return False
         u.password_hash = password_hash
+        u.password_changed_at = changed_at
         return True
 
 

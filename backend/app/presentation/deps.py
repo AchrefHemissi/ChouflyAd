@@ -7,10 +7,12 @@ from ..services.errors import AppError
 
 def session_user(request: Request) -> dict | None:
     """The account the login cookie names, or None. The cookie also carries when that account was made: a deleted
-    account's number can be given again to a new one (SQLite), and its old cookie must not open the new account."""
+    account's number can be given again to a new one (SQLite), and its old cookie must not open the new account.
+    And when its password last changed: a new password logs out every other device."""
     uid = request.session.get("uid")
     user = accounts.get(uid) if uid else None
-    if user and request.session.get("since") != user["created_at"]:
+    if user and (request.session.get("since") != user["created_at"]
+                 or request.session.get("pw") != user["password_changed_at"]):
         return None
     return user
 

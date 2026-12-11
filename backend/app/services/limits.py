@@ -24,7 +24,7 @@ from .errors import AppError
 
 log = logging.getLogger("choufly.limits")
 
-MINUTE = 60
+MINUTE, HOUR = 60, 3600
 
 
 @dataclass(frozen=True)
@@ -46,15 +46,19 @@ RULES = {
     "requests": Rule(_n("RATE_REQUESTS_PER_MIN", 120), MINUTE, "address",
                      "every request, except the media files (/files/) and /healthz"),
     "auth":     Rule(_n("RATE_AUTH_PER_MIN", 5), MINUTE, "address",
-                     "POST /api/auth/login and POST /api/auth/signup"),
+                     "log-in, sign-up, forgot password, choosing a new password: AUTH_ROUTES below"),
     "password": Rule(_n("RATE_WRONG_PASSWORDS", 5), 15 * MINUTE, "address + email on log-in; account on deletion",
                      "wrong passwords"),
+    "reset_email": Rule(_n("RATE_RESET_PER_EMAIL", 3), HOUR, "email",
+                        "\"forgot password\" links asked for one email (nobody can flood someone's inbox)"),
+    "reset_ip":    Rule(_n("RATE_RESET_PER_IP", 5), HOUR, "address", "\"forgot password\" links asked from one address"),
 }
 
 # Photos in one upload request (each one is at most 15 MB).
 MAX_PHOTOS_PER_UPLOAD = _n("MAX_PHOTOS_PER_UPLOAD", 10)
 
-AUTH_ROUTES = {("POST", "/api/auth/login"), ("POST", "/api/auth/signup")}
+AUTH_ROUTES = {("POST", "/api/auth/login"), ("POST", "/api/auth/signup"),
+               ("POST", "/api/auth/forgot-password"), ("POST", "/api/auth/reset-password")}
 # ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 
@@ -75,6 +79,19 @@ def request(ip: str, method: str, path: str) -> None:
     wait = max((counter.wait(key, rule.limit, rule.window) for rule, key in checks), default=0)
     if wait:
         log.info("rate limited ip=%s method=%s path=%s wait=%ds", ip, method, path, wait)
+        raise AppError("rate_limited", **_wait_params(wait))
+    for rule, key in checks:
+        counter.add(key, rule.window)
+
+
+def password_reset_asked(ip: str, email: str) -> None:
+    """Before sending a "forgot password" link. Counted for every email, with or without an account, so the
+    answer never tells which ones have one."""
+    checks = [(RULES["reset_email"], f"reset-email:{email}"), (RULES["reset_ip"], f"reset-ip:{ip}")]
+    checks = [(rule, key) for rule, key in checks if rule.limit > 0]
+    wait = max((counter.wait(key, rule.limit, rule.window) for rule, key in checks), default=0)
+    if wait:
+        log.info("rate limited what=password reset ip=%s wait=%ds", ip, wait)       # no email in the logs
         raise AppError("rate_limited", **_wait_params(wait))
     for rule, key in checks:
         counter.add(key, rule.window)

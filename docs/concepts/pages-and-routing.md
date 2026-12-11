@@ -1,7 +1,7 @@
 # Pages and routing: who decides what you see
 
 ## Two levels of "address"
-A URL like `https://chouflyad.tn/app/ads/abc123/voice` is handled in two places:
+A URL like `https://chouflyad.com/app/ads/abc123/voice` is handled in two places:
 
 | Part | Example | Handled by |
 |---|---|---|

@@ -1,10 +1,10 @@
-"""Sign up, log in, log out, who am I."""
+"""Sign up, log in, log out, forgot password, who am I."""
 from fastapi import APIRouter, Depends, Request, Response
 
 from ..deps import current_user, session_user
 from ..ratelimits import client_ip
-from ..schemas import LoginIn, SignupIn
-from ...services import accounts
+from ..schemas import ForgotPasswordIn, LoginIn, ResetPasswordIn, SignupIn
+from ...services import accounts, limits
 from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -14,6 +14,7 @@ def _start_session(request: Request, user: dict) -> dict:
     request.session.clear()          # new session after login (no session fixation)
     request.session["uid"] = user["id"]
     request.session["since"] = user["created_at"]   # ties the cookie to this account (see deps.session_user)
+    request.session["pw"] = user["password_changed_at"]    # and to its password: a new one logs this cookie out
     return user
 
 
@@ -34,6 +35,24 @@ def login(body: LoginIn, request: Request):
         raise AppError("too_many_attempts", **e.params)
     except accounts.BadCredentials:
         raise AppError("bad_credentials")
+    return _start_session(request, user)
+
+
+@router.post("/forgot-password", status_code=202)
+def forgot_password(body: ForgotPasswordIn, request: Request):
+    """Always the same answer, whether the email has an account or not (an email goes out only if it has one)."""
+    limits.password_reset_asked(client_ip(request), body.email)
+    accounts.ask_password_reset(body.email, body.lang)
+    return {"ok": True}
+
+
+@router.post("/reset-password")
+def reset_password(body: ResetPasswordIn, request: Request):
+    """A new password from the emailed link: this browser is logged in, every other device is logged out."""
+    try:
+        user = accounts.reset_password(body.token, body.password)
+    except accounts.BadResetLink:
+        raise AppError("reset_link_invalid")
     return _start_session(request, user)
 
 

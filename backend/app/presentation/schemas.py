@@ -51,6 +51,31 @@ class LoginIn(BaseModel):
         return v.strip().lower()
 
 
+class ForgotPasswordIn(BaseModel):
+    email: str = Field(..., max_length=254)
+    lang: Literal["fr", "en", "ar"] = "fr"          # the email is written in the language the page was in
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        v = v.strip().lower()
+        if not EMAIL_RE.match(v):
+            raise ValueError("bad_email")
+        return v
+
+
+class ResetPasswordIn(BaseModel):
+    token: str = Field(..., min_length=1, max_length=1000)
+    password: str = Field(..., max_length=200)
+
+    @field_validator("password")
+    @classmethod
+    def _password(cls, v: str) -> str:
+        if len(v) < 8:
+            raise ValueError("weak_password")
+        return v
+
+
 class ConsentIn(BaseModel):
     kind: Literal["terms", "voice"]
 

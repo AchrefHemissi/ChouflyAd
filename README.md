@@ -96,6 +96,7 @@ server; port 8000 alone answers the API only.
 | Command | What it does |
 |---|---|
 | `make dev` | both servers in one terminal |
+| `make mail` | Mailpit, which catches the app's emails (such as "forgot password"): read them at http://localhost:8025 |
 | `make check` | all the tests + the frontend build: run it before a pull request |
 | `make cli ARGS="list-users"` | the admin commands |
 | `make deploy` | on the server: `git pull`, rebuild, restart |
@@ -617,7 +618,7 @@ Docker volumes: `pgdata` (database) and `media` (files). The frontend listens on
 **HTTPS** in front, e.g. with Caddy 2.5 or later (`/etc/caddy/Caddyfile`, it gets the certificate automatically):
 
 ```
-chouflyad.tn {
+chouflyad.com {
     reverse_proxy 127.0.0.1:8000
 }
 ```
@@ -654,8 +655,8 @@ part is already ready for that (PostgreSQL, row locking on updates). The order: 
 
 ### Not built yet
 
-Payment for credit packs (Konnect / Flouci), phone check for the free trial, email verification and password reset by
-email, usage limits per account, a library of consenting Tunisian voice actors, and the final (lawyer-reviewed)
+Payment for credit packs (Konnect / Flouci), phone check for the free trial, email verification at sign-up, usage
+limits per account, a library of consenting Tunisian voice actors, and the final (lawyer-reviewed)
 version of the legal pages.
 
 ---

@@ -2,7 +2,7 @@
 //   /              index.html    the public homepage (static HTML)
 //   /terms         terms.html    (static HTML)
 //   /privacy       privacy.html  (static HTML)
-//   /login /signup auth.html     (React)
+//   /login /signup /forgot-password /reset-password   auth.html (React)
 //   /app, /app/... app.html      (React; the path after /app picks the screen)
 //   /admin         admin.html    (React)
 //
@@ -22,6 +22,8 @@ const PAGES: Record<string, string> = {
   "/privacy": "/privacy.html",
   "/login": "/auth.html",
   "/signup": "/auth.html",
+  "/forgot-password": "/auth.html",
+  "/reset-password": "/auth.html",
   "/app": "/app.html",
   "/admin": "/admin.html",
 };

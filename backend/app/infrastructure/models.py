@@ -39,6 +39,9 @@ class User(Base):
     # Consent timestamps (None = not given yet)
     terms_accepted_at: Mapped[float | None] = mapped_column(Float, nullable=True)
     voice_consent_at: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # When the password was last changed (None: never). The login cookie remembers it, so changing the password
+    # logs out the other devices; a reset link carries it, so the link works only once.
+    password_changed_at: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class Project(Base):
