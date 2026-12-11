@@ -256,8 +256,9 @@ async def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
     def prepare() -> Path:
         wav = media.to_wav(d / line["recording"], d / "tmp" / f"line{i}.wav")
         # no dead air: the silence before the first word and after the last one makes the ad drag
-        # (and every second of it is paid again in the talking clip)
-        media.trim_silence(wav, wav)
+        # (and every second of it is paid again in the talking clip), and so do long pauses between words
+        media.trim_silence(wav, wav, keep=config.VOICE_EDGE_AIR)
+        media.shorten_pauses(wav, wav, config.VOICE_MAX_PAUSE, config.VOICE_PAUSE_KEEP)
         return wav
     wav = await _t(prepare)
 
@@ -281,7 +282,7 @@ async def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
         await _t(keep)
 
     def finish() -> float:
-        media.trim_silence(out, out)          # the converted voice can come back with a little silence too
+        media.trim_silence(out, out, keep=config.VOICE_EDGE_AIR)   # the converted voice can come back with a little silence too
         secs = media.duration(out)
         if config.MOCK_MODE:
             costs.elevenlabs_call(pid, f"voice line {i + 1}", media.duration(wav))
@@ -337,7 +338,9 @@ async def convert_take(pid: str, voice_id: str) -> list[tuple[str, str, float]]:
 
     def prepare() -> Path:
         wav = media.to_wav(d / p["take"], d / "tmp" / "take.wav")
-        media.trim_silence(wav, wav)
+        media.trim_silence(wav, wav, keep=config.VOICE_EDGE_AIR)
+        # long pauses shortened too; the cuts between lines still find them (silences() sees pauses from 0.18 s)
+        media.shorten_pauses(wav, wav, config.VOICE_MAX_PAUSE, config.VOICE_PAUSE_KEEP)
         return wav
     wav = await _t(prepare)
     voice = d / "audio" / "take_voice.mp3"
@@ -363,7 +366,7 @@ async def convert_take(pid: str, voice_id: str) -> list[tuple[str, str, float]]:
         await _t(keep)
 
     def cut() -> list[tuple[str, str, float]]:
-        media.trim_silence(voice, voice)
+        media.trim_silence(voice, voice, keep=config.VOICE_EDGE_AIR)
         texts = [l["text"] for l in lines]
         voice_parts = _split(voice, texts, d / "audio", "line{i}_voice.mp3")
         # your own recording is cut the same way, so any single line can later be re-recorded or reconverted alone

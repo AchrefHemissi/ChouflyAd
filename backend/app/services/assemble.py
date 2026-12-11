@@ -142,7 +142,7 @@ def caption_png(text: str, dst: Path, y_frac: float = 0.70) -> Path:
 
 
 # ---------------------------------------------------------------- end card
-END_CARD_SECS = 1.6
+# how long it lasts: config.END_CARD_SECS
 
 
 def end_card_png(still: Path, brand: str, cta: str, dst: Path, offer: str = "", logo: Path | None = None) -> Path:
@@ -192,7 +192,7 @@ def end_card_png(still: Path, brand: str, cta: str, dst: Path, offer: str = "", 
 
 # Blocks recorded one by one: each is brought to the same loudness, starts and ends with a tiny fade
 # (no click) and is followed by a short natural breath, so the joins sound like one recording.
-BLOCK_GAP = 0.2
+# the breath between two lines: config.VOICE_BLOCK_GAP
 VOICE_LUFS = -16.0
 
 
@@ -251,7 +251,7 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | N
         # a piece of a one-take recording already holds its share of the pause: no extra air,
         # so the pieces join exactly as they were said
         from_take = "_rec_take" in (line.get("recording") or "")
-        secs = line["duration"] + (0.0 if from_take else BLOCK_GAP)
+        secs = line["duration"] + (0.0 if from_take else config.VOICE_BLOCK_GAP)
     else:
         secs = float(scene.get("duration") or 3)
     secs = _frames(secs)
@@ -301,7 +301,7 @@ def _end_segment(d: Path, last_seg: Path, brand: str, cta: str, offer: str = "",
     media.run(["ffmpeg", "-y", "-sseof", "-0.05", "-i", str(last_seg), "-frames:v", "1", str(still)])
     card = end_card_png(still, brand, cta, d / "tmp" / "end_card.png", offer, logo)
     out = d / "tmp" / "seg_end.mov"
-    secs = _frames(END_CARD_SECS)
+    secs = _frames(config.END_CARD_SECS)
     media.run(["ffmpeg", "-y", "-loop", "1", "-i", str(card), "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
                "-vf", f"fps={config.FPS},format=yuv420p", "-t", f"{secs:.3f}", *config.X264_WORK, "-r", str(config.FPS),
                "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "2", str(out)])

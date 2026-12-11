@@ -119,6 +119,31 @@ def silences(path: Path, threshold: str = "-35dB", min_len: float = 0.18) -> lis
     return out
 
 
+def pause_cuts(pauses: list[tuple[float, float]], longer_than: float, keep: float) -> list[tuple[float, float]]:
+    """The parts to remove from a recording so no pause lasts more than `keep` seconds: the middle of every pause
+    longer than `longer_than`, leaving keep/2 of it on each side (a short, natural breath)."""
+    if longer_than <= 0:
+        return []
+    keep = max(0.0, min(keep, longer_than))
+    return [(round(a + keep / 2, 3), round(b - keep / 2, 3)) for a, b in pauses if b - a > longer_than]
+
+
+def shorten_pauses(src: Path, dst: Path, longer_than: float, keep: float, threshold: str = "-35dB") -> Path:
+    """The same recording with its long pauses (hesitations, breaths) shortened to `keep` seconds. The words are
+    untouched. Pauses are found like the cuts of a one-take recording (silencedetect), and removed with aselect:
+    both work the same in every ffmpeg version."""
+    cuts = pause_cuts(silences(src, threshold, min_len=max(0.18, longer_than)), longer_than, keep)
+    if not cuts:
+        if src != dst:
+            run(["ffmpeg", "-y", "-i", str(src), str(dst)])
+        return dst
+    drop = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in cuts)
+    tmp = dst.with_name(dst.stem + "_tight" + dst.suffix)
+    run(["ffmpeg", "-y", "-i", str(src), "-af", f"aselect='not({drop})',asetpts=N/SR/TB", str(tmp)])
+    tmp.replace(dst)
+    return dst
+
+
 def cut(src: Path, dst: Path, start: float, end: float) -> Path:
     """A piece of a recording, re-encoded so it starts exactly at `start`."""
     run(["ffmpeg", "-y", "-i", str(src), "-ss", f"{start:.3f}", "-to", f"{end:.3f}",
