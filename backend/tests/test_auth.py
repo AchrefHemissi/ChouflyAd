@@ -42,14 +42,14 @@ def test_password_is_not_stored_in_plain_text(user):
 
 
 def test_the_backend_serves_the_api_only(client, user):
-    # the pages come from the frontend server (frontend/nginx.conf)
+    # the pages come from the frontend server (deploy/nginx/nginx.conf)
     assert [client.get(p, follow_redirects=False).status_code for p in ("/", "/login", "/app", "/static/js/app.js")] == [404] * 4
     assert client.get("/api/projects").status_code == 200
     assert TestClient(app).get("/api/projects").status_code == 401
 
 
 def test_page_gate_answers_like_the_pages(client, user, monkeypatch):
-    # what frontend/nginx.conf asks before serving /app, /admin, /login and /signup
+    # what deploy/nginx/nginx.conf asks before serving /app, /admin, /login and /signup
     anon = TestClient(app)
     assert [anon.get(f"/api/auth/gate/{p}").status_code for p in ("app", "admin", "login")] == [401, 401, 204]
     assert [client.get(f"/api/auth/gate/{p}").status_code for p in ("app", "admin", "login")] == [204, 403, 403]

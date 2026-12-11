@@ -114,7 +114,9 @@ export const I18N: Record<string, Record<string, string>> = {
     no_account: "Pas encore de compte ?", have_account: "Déjà un compte ?", back_home: "Retour à l'accueil",
     err_bad_email: "Cette adresse e-mail n'est pas valide.", err_weak_password: "Le mot de passe doit contenir au moins 8 caractères.",
     err_email_taken: "Un compte existe déjà avec cet e-mail. Connectez-vous.", err_bad_credentials: "E-mail ou mot de passe incorrect.",
-    err_too_many_attempts: "Trop d'essais. Réessayez dans 10 minutes.", err_generic: "Une erreur est survenue. Réessayez.",
+    err_too_many_attempts: "Trop d'essais. Réessayez dans {minutes} min.",
+    err_rate_limited: "Vous allez un peu vite. Réessayez dans {minutes} min.", err_too_many_files: "{max} photos au maximum à la fois.",
+    err_generic: "Une erreur est survenue. Réessayez.",
     // --- consent, account, legal
     privacy_link: "Politique de confidentialité", terms_link: "Conditions d'utilisation",
     accept_a: "J'accepte les", accept_and: "et la",
@@ -325,7 +327,9 @@ export const I18N: Record<string, Record<string, string>> = {
     no_account: "No account yet?", have_account: "Already have an account?", back_home: "Back to home",
     err_bad_email: "This email address isn't valid.", err_weak_password: "The password needs at least 8 characters.",
     err_email_taken: "An account already exists with this email. Log in instead.", err_bad_credentials: "Wrong email or password.",
-    err_too_many_attempts: "Too many tries. Try again in 10 minutes.", err_generic: "Something went wrong. Try again.",
+    err_too_many_attempts: "Too many tries. Try again in {minutes} min.",
+    err_rate_limited: "You're going a little fast. Try again in {minutes} min.", err_too_many_files: "At most {max} photos at a time.",
+    err_generic: "Something went wrong. Try again.",
     // --- consent, account, legal
     privacy_link: "Privacy policy", terms_link: "Terms of use",
     accept_a: "I accept the", accept_and: "and the",
@@ -535,7 +539,9 @@ export const I18N: Record<string, Record<string, string>> = {
     no_account: "ليس لديك حساب؟", have_account: "لديك حساب؟", back_home: "العودة إلى الصفحة الرئيسية",
     err_bad_email: "هذا البريد الإلكتروني غير صالح.", err_weak_password: "يجب أن تحتوي كلمة المرور على 8 أحرف على الأقل.",
     err_email_taken: "يوجد حساب بهذا البريد. سجّل الدخول.", err_bad_credentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
-    err_too_many_attempts: "محاولات كثيرة. أعد المحاولة بعد 10 دقائق.", err_generic: "حدث خطأ. أعد المحاولة.",
+    err_too_many_attempts: "محاولات كثيرة. أعد المحاولة بعد {minutes} دقيقة.",
+    err_rate_limited: "أنت تتقدّم بسرعة كبيرة. أعد المحاولة بعد {minutes} دقيقة.", err_too_many_files: "{max} صور كحدّ أقصى في كل مرة.",
+    err_generic: "حدث خطأ. أعد المحاولة.",
     // --- consent, account, legal
     privacy_link: "سياسة الخصوصية", terms_link: "شروط الاستعمال",
     accept_a: "أوافق على", accept_and: "و",

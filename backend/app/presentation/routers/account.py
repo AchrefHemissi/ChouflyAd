@@ -31,6 +31,8 @@ def delete_account(body: DeleteAccountIn, request: Request, user: dict = Depends
     """Deletes the account, every ad and every file. Needs the password, can't be undone."""
     try:
         accounts.delete_account(user["id"], body.password)
+    except accounts.TooManyAttempts as e:
+        raise AppError("too_many_attempts", **e.params)
     except accounts.BadPassword:
         raise AppError("bad_password")
     except accounts.AdsBusy:

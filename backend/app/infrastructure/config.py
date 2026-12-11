@@ -67,8 +67,9 @@ SESSION_COOKIE = "choufly_session"
 SESSION_MAX_AGE = int(os.getenv("SESSION_MAX_AGE_DAYS", "30")) * 24 * 3600
 # Set to 1 when the app is served over https (public deployment).
 SESSION_HTTPS_ONLY = os.getenv("SESSION_HTTPS_ONLY", "0") == "1"
-LOGIN_MAX_ATTEMPTS = 5          # per IP + email ...
-LOGIN_WINDOW_SECONDS = 600      # ... within 10 minutes
+# The API's own documentation (/api/docs, /api/openapi.json): a map of every route. On in test mode, off when
+# the app is live (MOCK_MODE=0), so it isn't handed to strangers. API_DOCS=1 or 0 forces it.
+API_DOCS = os.getenv("API_DOCS", os.getenv("MOCK_MODE", "1")) == "1"
 
 # MOCK_MODE=1 -> no paid API is called. Everything is faked locally so you can
 # test the whole flow for free.

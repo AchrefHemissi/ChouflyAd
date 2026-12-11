@@ -8,7 +8,7 @@
 //
 // `npm run dev` serves it on http://localhost:5173. The browser only talks to this address: requests for the
 // API and the media files are passed on to the backend (BACKEND_URL, default http://127.0.0.1:8000), so the
-// login cookie works as on one server. In production nginx does the same (frontend/nginx.conf).
+// login cookie works as on one server. In production nginx does the same (deploy/nginx/nginx.conf).
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";

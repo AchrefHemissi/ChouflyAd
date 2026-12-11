@@ -8,12 +8,22 @@ os.environ.update({
     "PROJECTS_DIR": os.path.join(_tmp, "projects"),
     "MOCK_MODE": "1",
     "SECRET_KEY": "test-secret",
+    # Rate limits off: the tests make many accounts and requests from one address. test_limits.py turns them on.
+    **{k: "0" for k in ("RATE_REQUESTS_PER_MIN", "RATE_AUTH_PER_MIN")},
 })
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Each test starts with no hits counted."""
+    from app.infrastructure.ratelimit import counter
+    counter.reset()
+    yield
 
 
 @pytest.fixture

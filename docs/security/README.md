@@ -7,6 +7,7 @@ Security audits of chouflyAd: what was checked, what was found, and what is stil
 | Date | Code checked | How | Result |
 |---|---|---|---|
 | [2026-12-07](2026-12-07-audit/REPORT.md) | `main` @ `5d42263` | Cloudflare [security-audit skill](https://github.com/cloudflare/security-audit-skill), quick profile (partial pass) | 8 confirmed (1 high, 3 medium, 4 low), 3 to check against production |
+| [2026-12-11](2026-12-11-rate-limits/REPORT.md) | `main` @ `8a6bdcc` | Manual review of rate limits and the request path (#25) | Faked address: fixed in #25. Still open before launch: large attacks from many addresses (Cloudflare) |
 
 ## Files of an audit
 
@@ -35,4 +36,11 @@ All 8 confirmed findings are fixed in the `fix/security-audit` branch, with regr
 | Low | `voice_id` is put unencoded in the ElevenLabs URL | Fixed: `[A-Za-z0-9_-]{1,64}` only, and URL-encoded |
 | Low | On SQLite, one account can overwrite another's actor or place picture | Fixed: only the very library item the ad made (same owner and creation time) |
 
-Still open, to check against production: Caddy's `X-Forwarded-For` handling (login throttle), that every `ADMIN_EMAILS` address already has an account, and the disk size (free final-video rebuilds).
+Still open, to check against production: ~~Caddy's `X-Forwarded-For` handling (login throttle)~~ (no longer depends on Caddy: fixed in #25, see 2026-12-11), that every `ADMIN_EMAILS` address already has an account, and the disk size (free final-video rebuilds).
+
+## Open risks (2026-12-11)
+
+| Severity | Risk | Status |
+|---|---|---|
+| High once public | A visitor can fake their address in `X-Forwarded-For` and get around every per-address limit | Fixed in #25: nginx and the backend take the address from the connection and believe only the server in front; checked with nginx and uvicorn |
+| High once public | Attacks from thousands of addresses get past per-address limits and can fill the server's connection | Open: the [deployment checklist](../deployment-checklist.md) for now (firewall, fail2ban, the hosting provider's flood protection); Cloudflare and Turnstile later |

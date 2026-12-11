@@ -9,7 +9,7 @@ from ..infrastructure import config, security
 from ..repositories import media_files
 from ..repositories import users as repo
 from ..repositories.users import EmailTaken  # noqa: F401  (re-exported for callers)
-from . import credits, projects
+from . import credits, limits, projects
 
 CONSENT_COLUMNS = {"terms": "terms_accepted_at", "voice": "voice_consent_at"}
 
@@ -19,7 +19,11 @@ class BadCredentials(Exception):
 
 
 class TooManyAttempts(Exception):
-    pass
+    """Too many wrong passwords: `params` says how long to wait ({"wait": seconds, "minutes"})."""
+
+    def __init__(self, params: dict):
+        super().__init__("too_many_attempts")
+        self.params = params
 
 
 class BadPassword(Exception):
@@ -71,18 +75,18 @@ def create_with_hash(email: str, name: str, password_hash: str) -> dict:
 
 
 def log_in(email: str, password: str, client_key: str) -> dict:
-    """Checks the password, with throttling per client. Raises TooManyAttempts or BadCredentials."""
+    """Checks the password, counting the wrong ones (services/limits.py). Raises TooManyAttempts or BadCredentials."""
     email = normalize_email(email)
-    key = f"{client_key}|{email}"
-    if security.login_throttle.blocked(key):
-        raise TooManyAttempts()
+    tries = limits.login_tries(email, client_key)
+    if wait := tries.blocked():
+        raise TooManyAttempts(wait)
     user, pw_hash = repo.get_password_hash(email)
     if not user:
         security.burn_time(password)   # same timing for unknown emails
     if not user or not security.verify_password(password, pw_hash):
-        security.login_throttle.fail(key)
+        tries.wrong()
         raise BadCredentials()
-    security.login_throttle.reset(key)
+    tries.right()
     return public(user)
 
 
@@ -124,10 +128,15 @@ def export_zip(uid: int) -> Path:
 
 
 def delete_account(uid: int, password: str) -> None:
-    """Deletes the account, every ad and every file. Raises BadPassword or AdsBusy."""
+    """Deletes the account, every ad and every file. Raises TooManyAttempts, BadPassword or AdsBusy."""
+    tries = limits.delete_account_tries(uid)
+    if wait := tries.blocked():
+        raise TooManyAttempts(wait)
     u = repo.get(uid)
     if not u or not check_password(u["email"], password):
+        tries.wrong()
         raise BadPassword()
+    tries.right()
     ids = projects.ids_for(uid)
     if any(projects.is_busy(projects.load(pid)) for pid in ids):
         raise AdsBusy()
