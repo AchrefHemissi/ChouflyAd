@@ -265,6 +265,19 @@ MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.12"))
 # The sound of the place (street, shop, café…) under the voice, so it sounds filmed there. Made once per kind
 # of place with ElevenLabs sound effects, then kept in MEDIA_DIR/ambience for every ad.
 AMBIENCE_VOLUME = float(os.getenv("AMBIENCE_VOLUME", "0.18"))
+# Long pauses inside a recording (hesitations, breaths) are shortened before the voice is converted: they were dead
+# air in the ad, the actor stopped talking, and every second was paid twice (ElevenLabs, then the talking clip).
+# Pauses longer than VOICE_MAX_PAUSE seconds become VOICE_PAUSE_KEEP seconds. VOICE_MAX_PAUSE=0 turns it off.
+VOICE_MAX_PAUSE = float(os.getenv("VOICE_MAX_PAUSE", "0.4"))
+VOICE_PAUSE_KEEP = float(os.getenv("VOICE_PAUSE_KEEP", "0.25"))
+# The air kept before the first word and after the last one of each recording, and the breath added between two
+# lines recorded apart. A join between two lines is air + breath + air (0.06 + 0.12 + 0.06 = about 0.24 s; it was
+# 0.44 s, and a 55 s ad had 17 silent gaps). The first line starts the ad after only VOICE_EDGE_AIR.
+VOICE_EDGE_AIR = float(os.getenv("VOICE_EDGE_AIR", "0.06"))
+VOICE_BLOCK_GAP = float(os.getenv("VOICE_BLOCK_GAP", "0.12"))
+# The end card (logo, offer, call to action), in seconds. It has no voice: the place sound or the music plays
+# under it when the ad has them, else it is silent, so it stays short.
+END_CARD_SECS = float(os.getenv("END_CARD_SECS", "1.0"))
 AMBIENCE_MODEL = os.getenv("AMBIENCE_MODEL", "eleven_text_to_sound_v2")
 FONT_PATH = os.getenv("FONT_PATH", "")
 FONT_CANDIDATES = [
