@@ -71,7 +71,6 @@ function Reel({ a, onDelete, onChange }: { a: AdSummary; onDelete: () => void; o
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(true);
   const [time, setTime] = useState("");
-  // the file the seller has may be older than the ad: say so
 
   useEffect(() => {
     const v = vid.current, o = watch();
