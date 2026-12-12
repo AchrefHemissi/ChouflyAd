@@ -511,7 +511,7 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .vw-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .vw-nav{margin-top:auto;display:flex;align-items:center;gap:10px}
 .vw-stage{order:1;background:#0B0C0A;position:relative;min-height:0;min-width:0}
-.vw-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}   /* the whole picture, as it is */
+.vw-stage>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}   /* the whole picture, as it is */
 .vw-node{position:absolute;inset:0;display:grid;place-items:center}
 @media (max-width:760px){.viewer{grid-template-columns:1fr;grid-template-rows:1fr auto;height:94vh}.vw-side{border:0;padding:18px}.vw-nav{margin-top:0}}
 
@@ -656,8 +656,8 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
   background:rgba(255,255,255,.88);color:#0F1011;pointer-events:none;transition:opacity .2s,transform .2s}
 .reel.playing .reel-play{opacity:0;transform:scale(.9)}
 .reel:hover .reel-play{opacity:1;transform:none}
-.vw-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
-.vw-stage img[hidden],.vw-stage video[hidden]{display:none}
+.vw-stage>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.vw-stage>img[hidden],.vw-stage>video[hidden]{display:none}
 /* My ads and the libraries: the title and the tiles sit in the middle of the screen, the same space above and
    below; a longer list simply starts at the top and scrolls */
 @media (min-width:901px){
