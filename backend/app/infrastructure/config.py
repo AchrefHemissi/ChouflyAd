@@ -111,8 +111,11 @@ LLM_MODEL = os.getenv("LLM_MODEL", "anthropic/claude-sonnet-5")
 # The cheap model that puts a scene's fields into English for the picture and video models (#49): one short call
 # per picture or video, about $0.001.
 PROMPT_LLM_MODEL = os.getenv("PROMPT_LLM_MODEL", "anthropic/claude-haiku-5.5")
-# the assistant's chat (#54) is free: this many messages a day per account (its AI costs about $0.01-0.03 each)
+# the assistant's chat (#54) is free: this many messages a day per account (its AI costs about $0.001-0.002 each)
 ASSISTANT_DAILY = int(os.getenv("ASSISTANT_DAILY", "50"))
+# the chat's model. Haiku 5.5 was compared with Sonnet 5 on the same messages: as good at making the scenes (it
+# follows the rules more reliably, Derja about the same), faster and about 20 times cheaper.
+ASSISTANT_MODEL = os.getenv("ASSISTANT_MODEL", "anthropic/claude-haiku-5.5")
 # how long the chat's AI thinks before it answers: low (the default), medium, high, or off. Measured on Sonnet 5:
 # its own default thinks about 15 s before the first word; low answers in about 4 s, with scenes as good.
 ASSISTANT_REASONING = os.getenv("ASSISTANT_REASONING", "low")

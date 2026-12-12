@@ -230,8 +230,9 @@ def _think(p: dict, messages: list[dict], lang: str, on_reply=None) -> dict:
             seen["reply"] = r
             on_reply(r)
     answer, usage, rid = llm.chat(SYSTEM, text, photos, max_tokens=4000, schema=ANSWER,
-                                  on_text=on_text if on_reply else None, reasoning=config.ASSISTANT_REASONING)
-    costs.llm_call(p["id"], "assistant", usage, rid)
+                                  model=config.ASSISTANT_MODEL, on_text=on_text if on_reply else None,
+                                  reasoning=config.ASSISTANT_REASONING)
+    costs.llm_call(p["id"], "assistant", usage, rid, model=config.ASSISTANT_MODEL)
     m = re.search(r"\{.*\}", answer, re.S)
     try:
         got = json.loads(m.group(0)) if m else {}

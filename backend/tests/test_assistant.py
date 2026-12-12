@@ -102,7 +102,7 @@ def test_the_ai_answer_is_read_and_checked(client, user, monkeypatch):
     seen = {}
 
     def fake(system, text, images=None, max_tokens=4000, model=None, schema=None, on_text=None, reasoning=None):
-        seen["text"], seen["schema"], seen["reasoning"] = text, schema, reasoning
+        seen["text"], seen["schema"], seen["reasoning"], seen["model"] = text, schema, reasoning, model
         return json.dumps({"reply": "Scene 1 is now in a cafe.", "chips": ["Nice", "Change again"],
                            "changes": [{"op": "set_scenario", "scene": 1, "text": "In a cafe, he smiles"}],
                            "offer": {"action": "clip", "scene": 7}}), {"prompt_tokens": 10, "completion_tokens": 5}, "r"
@@ -120,6 +120,7 @@ def test_the_ai_answer_is_read_and_checked(client, user, monkeypatch):
     assert any(u["step"] == "assistant" for u in usage.for_ad(pid))
     assert seen["schema"] is assistant.ANSWER                                   # the answer fills a strict form
     assert seen["reasoning"] == config.ASSISTANT_REASONING == "low"                 # a short think: the first word in ~4 s
+    assert seen["model"] == config.ASSISTANT_MODEL == "anthropic/claude-haiku-5.5"   # the chat's own model
 
 
 def _strict(node, path="answer"):
