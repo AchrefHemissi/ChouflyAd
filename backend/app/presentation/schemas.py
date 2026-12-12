@@ -103,6 +103,7 @@ class LineIn(BaseModel):
 
 
 class SceneIn(BaseModel):
+    id: str | None = Field(None, max_length=12)      # the scene's id (decision 009): it keeps what was made for it
     type: Literal["talking", "broll"]
     line: int | None = None
     image_prompt: str = Field("", max_length=2000)

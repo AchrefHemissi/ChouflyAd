@@ -12,6 +12,7 @@ export type Line = {
 };
 export type Cast = { image?: string; from_actor?: number | null };
 export type Scene = {
+  id?: string;                            // the scene's id (decision 009): what was made follows it when it moves
   type: "talking" | "broll"; line: number | null;
   image_prompt: string; motion_prompt: string; overlay: string; duration: number;
   meaning?: string; emotion?: string; shot?: string; cue?: string; camera?: string; setting?: string;

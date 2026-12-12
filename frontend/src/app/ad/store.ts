@@ -138,7 +138,7 @@ export async function saveScript() {
   const sh = draft.sheet || {};
   const clean = { actor_prompt: draft.actor_prompt, sheet: { wardrobe: sh.wardrobe || "", place: sh.place || "", light: sh.light || "", ambience: sh.ambience || "" },
     lines: draft.lines.map((l) => ({ text: l.text })),
-    scenes: draft.scenes.map((s) => ({ type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration,
+    scenes: draft.scenes.map((s) => ({ id: s.id, type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration,
       meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "", camera: s.camera || "", setting: s.setting || "", subtitles: s.subtitles !== false,
       place: Number.isInteger(s.place) && (s.place as number) > 0 ? s.place : null })) };
   try {

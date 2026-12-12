@@ -1,7 +1,7 @@
 # 009: Store the ad as a timeline (scenes with their own layers, and what was made)
 
 - **Date:** 2026-12-12
-- **Status:** Proposed
+- **Status:** Accepted (built in #48)
 - **Ticket:** #47 (part of #44, the AI video editor)
 
 ## The problem
@@ -367,6 +367,30 @@ What converting it by hand showed:
   so they belong in code with their tests. Sellers' own layers are an idea for later.
 - **Converting all ads at once (a migration):** upgrading on read touches nothing until an ad is opened, and an ad
   that fails to upgrade fails alone.
+
+## As built (#48)
+Ads are stored in this shape since #48 (`backend/app/services/timeline.py`). A few things differ from the plan
+above, or were left for later:
+
+- **Today's screens read a classic view.** `timeline.classic()` turns the timeline back into the old shape
+  (`script.lines` and `script.scenes`), each scene with its `id`; `timeline.from_classic()` writes a changed classic
+  view back, keeping what only the timeline holds (other labels, sound effects, the story…). `projects.load()` and
+  `projects.edit()` go through it, so the screens and most of the code didn't change. They move to the timeline
+  itself with the editor (#50, #51).
+- **Jobs, files and fal requests use the scene id:** `images/s4_0.jpg`, `clips/s4_1.mp4`, `audio/s4_voice.mp3`,
+  `pending["s4:video"]`. A job finds its scene by id when it finishes, so a scene that moved meanwhile still gets
+  its own picture. Older files keep their names.
+- **`secs` is the scene's own length.** The voice's length is in `made.voice.secs`; a scene with a voice lasts as
+  long as its voice. (Both values stay, so nothing is lost either way.)
+- **Kept until the screens change:** the actor's typed description (`cast.actors[0].description`, used to make a
+  new face), the place being made (`cast.new_place`, its options and status), `settings.ambience` (the place sound
+  on or off) and `settings.place_skip`. `made.picture.made_from` stays until the fingerprint replaces it (#49).
+- **Also in the record:** `last_id` (so a deleted scene's id is never used again), `plan.written` (a script exists,
+  even an empty one) and a scene's `more` (what the classic code adds to a scene, e.g. where the face is).
+- **Splitting a scene** gives both halves the same voice and video files, the second one with `from` (where it
+  starts in the file) and its own `secs`.
+- **Left for #49:** the planner still writes its choices in English, because today's prompts are built from them;
+  it switches to the seller's language, and writes the ad's story, when the prompt is written from the layers.
 
 ## What it means
 - **#48** writes the upgrade (`shape` 1 → 2) as a pure function with tests on real ads, keeps the old `script` as
