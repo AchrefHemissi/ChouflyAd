@@ -96,6 +96,7 @@ class ProjectUpdate(BaseModel):
     brand_id: int | None = Field(None, ge=0)      # one of the account's brands (0: none)
     place_skip: bool | None = None                # went on without choosing a place
     quality: Literal["hd", "standard"] | None = None   # the clips: HD 1080p or Standard 720p
+    story: str | None = Field(None, max_length=2000)   # the ad's story (#50): a few sentences, the AI's or the seller's
 
 
 class LineIn(BaseModel):

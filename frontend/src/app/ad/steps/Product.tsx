@@ -17,7 +17,7 @@ type Brand = { id: number; name: string; description: string; has_logo: boolean;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function Product() {
-  const { P, step, cfg, file } = useView();
+  const { P, card, cfg, file } = useView();
   const [over, setOver] = useState(false);
   const q = quality(P, cfg);
 
@@ -54,7 +54,7 @@ export function Product() {
       </div>
       <div className="fields">
         <div className="brand-box"><span className="field-label">{t("brand")}</span>
-          <Brands P={P} onNew={() => libCreateFromAd("brands", P.id, step)} /></div>
+          <Brands P={P} onNew={() => libCreateFromAd("brands", P.id, card)} /></div>
         <label>{t("info")}<textarea id="info" rows={4} dir="auto" placeholder={t("info_ph")} defaultValue={P.info} onInput={saveInfo} /></label>
         <div className="quality-box"><span className="field-label">{t("q_title")}</span>
           <div className="choices quality" role="radiogroup" aria-label={t("q_title")}>{["standard", "hd"].map((v) => {

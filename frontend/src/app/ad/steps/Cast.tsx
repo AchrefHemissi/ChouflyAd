@@ -18,7 +18,7 @@ const json = (body: unknown) => ({ method: "POST", headers: { "Content-Type": "a
 
 // ---- the actor
 export function Actor() {
-  const { P, step, studio, file } = useView();
+  const { P, card, studio, file } = useView();
   const [list, setList] = useState<CastItem[] | null>(null);
   const [, redraw] = useState(0);
   useEffect(() => { let on = true; loadActors().then((l) => { if (on) setList(l); }); return () => { on = false; }; }, []);
@@ -59,7 +59,7 @@ export function Actor() {
             {a.image && !cur && !(sc.cast && sc.cast.from_actor) ? <button className="place-opt on" role="radio" aria-checked="true" disabled><img src={file(a.image)} alt="" /></button> : null}
             {list.map((x) => <button key={x.id} className={`place-opt ${x.id === here ? "on" : ""}`} role="radio" aria-checked={x.id === here} data-la={x.id} aria-label={castName(x, "actors")} title={castName(x, "actors")} onClick={pick(x)}>
               <img src={castImg(x, "actors")} alt="" loading="lazy" /></button>)}
-            <button className="place-opt add-opt" id="newActor" aria-label={t("libp_new_actor")} title={t("libp_new_actor")} onClick={() => libCreateFromAd("actors", P.id, step)}><span>+</span></button></div>
+            <button className="place-opt add-opt" id="newActor" aria-label={t("libp_new_actor")} title={t("libp_new_actor")} onClick={() => libCreateFromAd("actors", P.id, card)}><span>+</span></button></div>
           <ErrLine err={a.err} /></section>
       </>
     );
@@ -79,7 +79,7 @@ export function Actor() {
     <>
       <ErrLine err={a.err} />
       {wrongVoice}
-      <section className="cast-sec" id="gallery"><div className="cast-head"><h3>{t("cast_who")}</h3>{ch.el}<button className="pill ghost sm" id="newItem" onClick={() => libCreateFromAd("actors", P.id, step)}>+ {t("libp_new_actor")}</button></div>
+      <section className="cast-sec" id="gallery"><div className="cast-head"><h3>{t("cast_who")}</h3>{ch.el}<button className="pill ghost sm" id="newItem" onClick={() => libCreateFromAd("actors", P.id, card)}>+ {t("libp_new_actor")}</button></div>
         <div className="cast-grid">
           {gone.map((x) => <CastCard key="gone" x={x} kind="actors" bare sel data-use="0" disabled={busy(x)} onClick={use(x)} />)}
           {fitFirst(list.filter(ch.keep), vg).map((x) => <CastCard key={x.id} x={x} kind="actors" bare sel={x.id === a.from_actor} data-use={x.id} disabled={busy(x)} aria-busy={busy(x) || undefined} onClick={use(x)} />)}
@@ -90,7 +90,7 @@ export function Actor() {
 
 // ---- the places (one per scene; the ad's places follow by themselves)
 export function Place() {
-  const { P, step, studio, file } = useView();
+  const { P, card, studio, file } = useView();
   const rev = useAd((s) => s.rev);
   const [list, setList] = useState<CastItem[] | null>(null);
   const [, redraw] = useState(0);
@@ -126,7 +126,7 @@ export function Place() {
         <section className="cast-sec"><h3>{t("pl_this_scene", { n: j + 1 })}</h3>
           <div className="place-pick" role="radiogroup" aria-label={t("pl_this_scene", { n: j + 1 })}>{list.map((x) => <button key={x.id} className={`place-opt ${x.id === here ? "on" : ""}`} role="radio" aria-checked={x.id === here} data-lp={x.id} aria-label={castName(x, "places")} title={castName(x, "places")} onClick={pick(x)}>
             <img src={castImg(x, "places")} alt="" loading="lazy" /></button>)}
-            <button className="place-opt add-opt" id="newPlace" aria-label={t("libp_new_place")} title={t("libp_new_place")} onClick={() => libCreateFromAd("places", P.id, step)}><span>+</span></button></div></section>
+            <button className="place-opt add-opt" id="newPlace" aria-label={t("libp_new_place")} title={t("libp_new_place")} onClick={() => libCreateFromAd("places", P.id, card)}><span>+</span></button></div></section>
       </>
     );
   }
@@ -148,7 +148,7 @@ export function Place() {
   });
   return (
     <>
-      <section className="cast-sec" id="gallery"><div className="cast-head"><h3>{t("pl_choose")}</h3>{ch.el}<button className="pill ghost sm" id="newItem" onClick={() => libCreateFromAd("places", P.id, step)}>+ {t("libp_new_place")}</button></div>
+      <section className="cast-sec" id="gallery"><div className="cast-head"><h3>{t("pl_choose")}</h3>{ch.el}<button className="pill ghost sm" id="newItem" onClick={() => libCreateFromAd("places", P.id, card)}>+ {t("libp_new_place")}</button></div>
         <div className="cast-grid">
           {gone.map(([x, k]) => <CastCard key={"gone" + k} x={{ id: 0, src: file(x.image) }} kind="places" bare sel data-rm-place={k} onClick={removePlace(k)} />)}
           {list.filter(ch.keep).map((x) => {
