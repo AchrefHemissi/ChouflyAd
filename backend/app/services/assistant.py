@@ -123,7 +123,7 @@ prices in DT.
 
 CHANGES (applied at once; the seller can undo them):
 {"op": "set_kind_of_ad", "value": "try_on"}
-{"op": "set_length", "value": 30}
+{"op": "set_length", "value": "30"}
 {"op": "set_scenes", "scenes": [{"kind": "talking", "words": "...", "scenario": "...", "note": ""}, ...]}
 {"op": "set_words", "scene": 2, "text": "..."}
 {"op": "set_scenario", "scene": 2, "text": "..."}
@@ -132,8 +132,36 @@ CHANGES (applied at once; the seller can undo them):
 {"op": "add_scene", "after": 0, "kind": "talking", "words": "...", "scenario": "...", "note": ""}   (after 0 = first)
 {"op": "delete_scene", "scene": 3}
 
-Return ONLY valid JSON, no markdown:
+Return ONLY valid JSON, no markdown (in a change, a field it doesn't use is null):
 {"reply": "...", "chips": ["..."], "changes": [...], "offer": null}"""
+
+
+# The form the AI's answer must fill (structured output): the model can't return broken JSON, an unknown change or
+# a length of 45. Flat changes (every field there, unused ones null) work with every model that fills forms.
+# apply() still checks every value: the form is the first net, not the only one.
+OPS = ["set_kind_of_ad", "set_length", "set_scenes", "set_words", "set_scenario", "set_note", "set_kind",
+       "add_scene", "delete_scene"]
+_TEXT, _INT = {"type": ["string", "null"]}, {"type": ["integer", "null"]}
+_KIND = {"type": ["string", "null"], "enum": ["talking", "broll", None]}
+
+
+def _obj(props: dict) -> dict:
+    return {"type": "object", "additionalProperties": False, "required": list(props), "properties": props}
+
+
+ANSWER = _obj({
+    "reply": {"type": "string"},
+    "chips": {"type": "array", "items": {"type": "string"}},
+    "changes": {"type": "array", "items": _obj({
+        "op": {"type": "string", "enum": OPS},
+        "scene": _INT, "after": _INT, "value": _TEXT, "text": _TEXT,
+        "kind": _KIND, "words": _TEXT, "scenario": _TEXT, "note": _TEXT,
+        "scenes": {"anyOf": [{"type": "null"}, {"type": "array", "items": _obj({
+            "kind": {"type": "string", "enum": ["talking", "broll"]},
+            "words": {"type": "string"}, "scenario": {"type": "string"}, "note": {"type": "string"}})}]},
+    })},
+    "offer": {"anyOf": [{"type": "null"}, _obj({"action": {"type": "string", "enum": list(OFFERS)}, "scene": _INT})]},
+})
 
 
 def _think(p: dict, messages: list[dict], lang: str) -> dict:
@@ -145,7 +173,7 @@ def _think(p: dict, messages: list[dict], lang: str) -> dict:
     text = (f"STATE OF THE AD:\n{json.dumps(_state(p), ensure_ascii=False)}\n\nTHE CHAT SO FAR:\n{talk}\n\n"
             f"Write your reply in {LANGUAGES.get(lang, LANGUAGES['fr'])} (the scenes' words stay in Derja).")
     photos = [projects.pdir(p["id"]) / ph for ph in (p.get("photos") or [])[:3]]
-    answer, usage, rid = llm.chat(SYSTEM, text, photos, max_tokens=4000)
+    answer, usage, rid = llm.chat(SYSTEM, text, photos, max_tokens=4000, schema=ANSWER)
     costs.llm_call(p["id"], "assistant", usage, rid)
     m = re.search(r"\{.*\}", answer, re.S)
     try:
@@ -243,9 +271,10 @@ def apply(p: dict, changes: list) -> tuple[dict | None, dict, list[str]]:
             details["format"] = c["value"]
             done.append(f"kind:{c['value']}")
             continue
-        if op == "set_length" and c.get("value") in LENGTHS:
-            details["length"] = c["value"]
-            done.append(f"length:{c['value']}")
+        length = int(c["value"]) if str(c.get("value") or "").strip().isdigit() else None   # "30" or 30
+        if op == "set_length" and length in LENGTHS:
+            details["length"] = length
+            done.append(f"length:{length}")
             continue
         if op == "set_scenes" and isinstance(c.get("scenes"), list) \
                 and not any(x["s"].get("image") or x["s"].get("clip") for x in cards):   # nothing paid is lost

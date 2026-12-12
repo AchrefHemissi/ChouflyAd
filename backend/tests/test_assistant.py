@@ -101,8 +101,8 @@ def test_the_ai_answer_is_read_and_checked(client, user, monkeypatch):
     monkeypatch.setattr(config, "MOCK_MODE", False)
     seen = {}
 
-    def fake(system, text, images=None, max_tokens=4000, model=None):
-        seen["text"] = text
+    def fake(system, text, images=None, max_tokens=4000, model=None, schema=None):
+        seen["text"], seen["schema"] = text, schema
         return json.dumps({"reply": "Scene 1 is now in a cafe.", "chips": ["Nice", "Change again"],
                            "changes": [{"op": "set_scenario", "scene": 1, "text": "In a cafe, he smiles"}],
                            "offer": {"action": "clip", "scene": 7}}), {"prompt_tokens": 10, "completion_tokens": 5}, "r"
@@ -118,6 +118,31 @@ def test_the_ai_answer_is_read_and_checked(client, user, monkeypatch):
     assert state["length_seconds"] is None
     assert "image_prompt" not in seen["text"]
     assert any(u["step"] == "assistant" for u in usage.for_ad(pid))
+    assert seen["schema"] is assistant.ANSWER                                   # the answer fills a strict form
+
+
+def _strict(node, path="answer"):
+    """What strict structured output asks of a form: every object closed, every property required."""
+    if isinstance(node, dict):
+        if node.get("type") == "object":
+            assert node["additionalProperties"] is False and set(node["required"]) == set(node["properties"]), path
+        for k, v in node.items():
+            _strict(v, f"{path}.{k}")
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            _strict(v, f"{path}[{i}]")
+
+
+def test_the_form_is_strict_and_matches_what_apply_reads():
+    _strict(assistant.ANSWER)
+    item = assistant.ANSWER["properties"]["changes"]["items"]
+    assert item["properties"]["op"]["enum"] == assistant.OPS
+    # a change as the form gives it (every field there, unused ones null) is applied like a short one
+    flat = {k: None for k in item["properties"]}
+    p = {"script": {**SCRIPT, "scenes": [dict(s) for s in SCRIPT["scenes"]]}}
+    new, details, done = assistant.apply(p, [{**flat, "op": "set_length", "value": "30"},
+                                             {**flat, "op": "set_note", "scene": 2, "text": "logo visible"}])
+    assert details == {"length": 30} and done == ["length:30", "note:2"] and new["scenes"][1]["note"] == "logo visible"
 
 
 def test_changes_that_would_break_the_ad_are_not_applied(client, user, monkeypatch):
