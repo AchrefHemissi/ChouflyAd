@@ -21,6 +21,15 @@ def test_no_scene_starts_before_the_one_that_sets_the_place(client, user):
     client.put(f"/api/projects/{ad['id']}/script", json={"actor_prompt": "", "lines": [{"text": f"l{i}"} for i in range(4)],
                                                        "scenes": SCENES})
     try:
+        jobs.scene_image(ad["id"], 0)
+        raise AssertionError("should wait for the actor")
+    except AppError as e:
+        assert e.code == "actor_first"            # #50: a picture shows the actor: chosen first
+    r = client.post(f"/api/projects/{ad['id']}/images/all")
+    assert r.status_code == 400 and r.json()["detail"] == "actor_first"
+    client.post(f"/api/projects/{ad['id']}/actor")
+    wait_until(lambda: projects.load(ad["id"])["actor"]["image"], "the actor")
+    try:
         jobs.scene_image(ad["id"], 1)
         raise AssertionError("should wait for scene 1")
     except AppError as e:

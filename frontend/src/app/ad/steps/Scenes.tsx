@@ -7,7 +7,7 @@ import { confirmBox } from "../../confirm";
 import { PRICE, cr } from "../../shared/format";
 import { clipPrice, picOutdated } from "../model";
 import { AdBar, ActBtn, Badge, CHECK_SM, useView } from "../ui";
-import { paid, refresh, studioCur, useAd } from "../store";
+import { needCast, paid, refresh, studioCur, useAd } from "../store";
 
 export function Scenes() {
   const { P, cfg, file } = useView();
@@ -30,7 +30,10 @@ export function Scenes() {
   const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? cp(j) : waits(j) ? imgPrice(j) + cp(j) : 0), 0);
   const cur = studioCur(S.length);
 
-  const makeImg = (j: number) => paid(`[data-img="${j}"]`, () => post(`/api/projects/${P.id}/scenes/${j}/image`));
+  // #50: no picture before the product and the actor are chosen (the click opens the card that is missing)
+  const makeImg = (j: number) => { const go = paid(`[data-img="${j}"]`, () => post(`/api/projects/${P.id}/scenes/${j}/image`)); return () => { if (needCast([j])) go(); }; };
+  const toMake = S.map((s, j) => (!s.image && s.st_image !== "running" && !waits(j) ? j : -1)).filter((j) => j >= 0);
+  const makeAll = () => { const go = paid("#allImg", () => post(`/api/projects/${P.id}/images/all`)); return () => { if (needCast(toMake)) go(); }; };
   const makeClip = (j: number) => paid(`[data-clip="${j}"]`, () => post(`/api/projects/${P.id}/scenes/${j}/clip`));
   const pick = (j: number, k: number, on: boolean) => quiet(async () => {
     if (on) return;
@@ -90,7 +93,7 @@ export function Scenes() {
   const phases = missingImg || missingClip ? (
     <div className="phases">
       {missingImg ? <div className={`phase ${phase === 1 ? "now" : ""}`}><span className="pn">1</span><span className="pt">{t("phase_images")}</span>
-        <ActBtn k="#allImg" className={`pill ${phase === 1 ? "dark" : "ghost"} sm`} id="allImg" onClick={paid("#allImg", () => post(`/api/projects/${P.id}/images/all`))}>{t("make_n_images", { n: missingImg })}<span className="btn-price">{cr(imgCost)}</span></ActBtn></div> : null}
+        <ActBtn k="#allImg" className={`pill ${phase === 1 ? "dark" : "ghost"} sm`} id="allImg" onClick={makeAll()}>{t("make_n_images", { n: missingImg })}<span className="btn-price">{cr(imgCost)}</span></ActBtn></div> : null}
       {missingClip ? <div className={`phase ${phase === 2 ? "now" : ""}`}><span className="pn">2</span><span className="pt">{t("phase_clips")}</span>
         <ActBtn k="#allClip" className={`pill ${phase === 2 ? "dark" : "ghost"} sm`} id="allClip" onClick={paid("#allClip", () => post(`/api/projects/${P.id}/clips/all`))}>{t("make_n_clips", { n: missingClip })}<span className="btn-price">{cr(clipCost)}</span></ActBtn></div> : null}
     </div>

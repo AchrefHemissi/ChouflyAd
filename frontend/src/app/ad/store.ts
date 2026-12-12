@@ -125,6 +125,16 @@ export function needProduct() {
   leaveTo("product");
   return false;
 }
+/** A scene's picture shows the product and the actor: when one is missing, say so and open its card. */
+export function needCast(js: number[]) {
+  if (!needProduct()) return false;
+  const P = get().P!, S = studioScenes().scenes;
+  const j = js.find((k) => S[k] && !((S[k].cast && S[k].cast!.image) || (P.actor && P.actor.image)));
+  if (j === undefined) return true;
+  toast(t("need_actor_first"));
+  openLayer("actor", j);
+  return false;
+}
 /** A layer of scene j was clicked: that scene, that layer's card. */
 export function openLayer(card: CardKey, j: number) {
   const S = studioScenes().scenes;
