@@ -79,7 +79,9 @@ function Editor() {
     <AdBarSlot.Provider value={tools}>
       <BarMid>
         <div className="ad-title"><button className="pill ghost sm" id="backHome" onClick={goHome}>{t("my_ads")}</button>
-          <AdName P={P} /></div>
+          <AdName P={P} />
+          <button className={`ad-open ${card === "ad" ? "now" : ""}`} id="openAdCard" aria-pressed={card === "ad"} title={t("open_ad_card")} onClick={() => leaveTo("ad")}>
+            {P.photos[0] ? <img src={fileOf(P.id, P.photos[0])} alt="" /> : ICON_TAG}<span>{t("path_ad")}</span></button></div>
         <div className="bar-right"><ExportButton /></div>
       </BarMid>
       <div className={`editor ${chat ? "chat-open" : "chat-shut"} ${narrow ? "phone" : ""} ${sheet ? "sheet-up" : ""}`}>
@@ -113,8 +115,7 @@ function Path({ card }: { card: CardKey }) {
   const sceneCard = card !== "ad" && card !== "music" && S.length > 0;
   return (
     <nav className="path" aria-label={t("path")}>
-      <button className={`path-ad ${card === "ad" ? "now" : ""}`} aria-current={card === "ad" ? "page" : undefined} title={t("open_ad_card")} onClick={() => leaveTo("ad")}>
-        {P.photos[0] ? <img src={fileOf(P.id, P.photos[0])} alt="" /> : ICON_TAG}<span>{t("path_ad")}</span></button>
+      <button className={`path-ad ${card === "ad" ? "now" : ""}`} aria-current={card === "ad" ? "page" : undefined} title={t("open_ad_card")} onClick={() => leaveTo("ad")}>{t("path_ad")}</button>
       {sceneCard ? <><span className="path-sep" aria-hidden="true">›</span><span className="path-scene">{t("scene_n", { n: j + 1 })}</span></> : null}
       {card !== "ad" ? <><span className="path-sep" aria-hidden="true">›</span><b aria-current="page">{t("tk_" + card)}</b></> : null}
       {sceneCard ? <span className="path-arrows">

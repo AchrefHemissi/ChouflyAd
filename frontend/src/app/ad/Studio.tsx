@@ -160,7 +160,6 @@ export function Timeline() {
           if (e.key === "ArrowLeft") { e.preventDefault(); studioGo(cur + (rtl ? 1 : -1), true); }
         }}>
         <div className="tk-grid" style={{ gridTemplateColumns: cols, gridTemplateRows: rows }}>
-          <button className={`tk-adbtn ${card === "ad" ? "on" : ""}`} style={at(1, 1)} aria-pressed={card === "ad"} title={t("open_ad_card")} onClick={() => leaveTo("ad")}>{ICON_TAG}<span>{t("path_ad")}</span></button>
           <div className="tk-col" style={{ gridRow: "2 / -1", gridColumn: col(cur) }} />
           {S.map((_, j) => sceneDone(j) ? <div key={"d" + j} className="tk-done" style={{ gridRow: "2 / -1", gridColumn: col(j) }} /> : null)}
           {S.map((_, j) => <span key={"t" + j} className="tk-t" style={at(1, col(j))}><span>{clock(starts[j])}{sceneDone(j) ? <i className="tk-done-mark" title={t("scene_all_done")} aria-label={t("scene_all_done")}>{CHECK_SM}</i> : null}</span>{j === S.length - 1 ? <em>{clock(total)}</em> : null}</span>)}
