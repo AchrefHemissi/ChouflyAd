@@ -8,6 +8,7 @@ export type Err = string | { code: string; params?: Record<string, unknown>; ref
 export type Line = {
   text: string; recording?: string; converted?: string; duration: number; rec_secs?: number;
   st?: St; err?: Err;
+  gain?: { of: string; db: number };      // the dB the final video adds to this voice (measured for the preview)
 };
 export type Cast = { image?: string; from_actor?: number | null };
 export type Scene = {
@@ -17,10 +18,16 @@ export type Scene = {
   subtitles?: boolean; place?: number | null; cast?: Cast;
   image?: string; clip?: string; options?: string[]; st_image?: St; st_clip?: St; err?: Err;
   made_from?: { actor?: number | null; place?: number | string | null };
+  face?: { of: string; band: [number, number] | null };   // where the face is in `of` (the clip, else the picture)
 };
 export type Sheet = { wardrobe?: string; place?: string; light?: string; ambience?: string };
 export type Script = { actor_prompt: string; sheet?: Sheet; lines: Line[]; scenes: Scene[] };
 export type AdPlace = { image: string; description?: string; from_place?: number | null; name?: string };
+// what the live preview plays besides the ad (backend services/preview.info)
+export type PreviewInfo = {
+  ambience: string; ambience_volume: number; music: string; music_volume: number;
+  brand: string; logo: string; watermark: boolean;
+};
 export type Project = {
   id: string; name: string; brand: string; brand_id?: number; info: string; created: number;
   photos: string[]; voice_id: string; format?: string; quality?: string; hd_ok?: boolean;
@@ -32,6 +39,7 @@ export type Project = {
   music: string; final: { video: string; st: St; err: Err; fresh?: boolean };
   captions?: boolean; end_card?: boolean; ambience?: boolean;
   busy: boolean;
+  preview?: PreviewInfo;
 };
 
 export const STEP_KEYS = ["product", "script", "voice", "actor", "place", "scenes", "video"] as const;

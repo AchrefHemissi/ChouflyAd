@@ -305,8 +305,11 @@ END_CARD_SECS = float(os.getenv("END_CARD_SECS", "1.0"))
 # 2027-03-01. v3 can't loop by itself, so the app makes the loop seamless (the end fades into the start).
 AMBIENCE_MODEL = os.getenv("AMBIENCE_MODEL", "eleven_text_to_sound_v3")
 FONT_PATH = os.getenv("FONT_PATH", "")
+# The ad's font, kept with the app so the live preview and the final video use the same file (assets/fonts).
+AD_FONT = ROOT / "assets" / "fonts" / "DejaVuSans-Bold.ttf"
 FONT_CANDIDATES = [
     FONT_PATH,
+    str(AD_FONT),
     "C:/Windows/Fonts/arialbd.ttf",
     "C:/Windows/Fonts/tahomabd.ttf",
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",

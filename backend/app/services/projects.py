@@ -84,6 +84,8 @@ def view(pid: str) -> dict:
     fin = out["final"] = dict(out.get("final") or {})
     # the built MP4 still matches the ad (nothing changed since): Download gives it without building again
     fin["fresh"] = bool(fin.get("video")) and fin.pop("of", None) == final_inputs(p)
+    from . import preview                          # here: preview reads the ads too
+    out["preview"] = preview.info(p)               # what the live preview plays besides the ad (decision 010)
     return _for_viewer(out)
 
 

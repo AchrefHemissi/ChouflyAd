@@ -2,7 +2,7 @@
 // assemble.caption_chunks / cue_time return for the same lines.
 import { describe, expect, it } from "vitest";
 import type { Project } from "../model";
-import { captionChunks, cueTime, fromAd, totalFrames } from "./fromAd";
+import { captionChunks, cueTime, fromAd, places, totalFrames } from "./fromAd";
 
 const LINE = "W ki tekhou zouz, compression au choix m3a el baggy Hares te7sebhomlek b 79 DT. Enzel taw 3adi commande: 7adhernalkom stock mo7taram, ama el kemeya ma7douda";
 const near = (got: [string, number, number][], want: [string, number, number][]) => {
@@ -35,4 +35,34 @@ describe("the live preview's timing", () => {
     expect(ad.end).toMatchObject({ brand: "Hares", offer: "49 DT", cta: "Commandi tawa", frames: 30 });
     expect(totalFrames(ad)).toBe(94);
   });
+
+  it("keeps the label and subtitles off the face like the backend", () => {
+    // assemble.places() for the same faces
+    expect(places(null, true)).toEqual([0.35, 0.7]);
+    expect(places(null, false)).toEqual([0.1, 0.7]);
+    expect(places([0.08, 0.32], true)).toEqual([0.35, 0.7]);
+    expect(places([0.3, 0.6], true)).toEqual([0.1, 0.7]);
+    expect(places([0.05, 0.9], true)).toEqual([0.1, 0.78]);
+    expect(places([0.55, 0.8], false)).toEqual([0.1, 0.78]);
+  });
+
+  it("plays the voices with the server's loudness, and the sounds under them at its volumes", () => {
+    const P = {
+      id: "x", brand: "Hares", photos: [], end_card: true,
+      preview: { ambience: "/api/preview/ambience/street", ambience_volume: 0.18, music: "", music_volume: 0.12, brand: "Hares shop", logo: "/l.png", watermark: true },
+      script: { actor_prompt: "", lines: [
+        { text: "a", converted: "a.mp3", duration: 1, gain: { of: "a.mp3", db: 6 } },
+        { text: "b", converted: "b.mp3", duration: 1, gain: { of: "old.mp3", db: 9 } },     // measured on an older file: ignored
+      ], scenes: [{ type: "talking", line: 0, image: "i.jpg", overlay: "", face: { of: "i.jpg", band: [0.3, 0.6] } },
+                  { type: "talking", line: 1, image: "j.jpg", overlay: "" }] },
+    } as unknown as Project;
+    const ad = fromAd(P, (r) => `/files/x/${r}`, false);
+    expect(ad.scenes[0].volume).toBeCloseTo(1);                    // the loudest boost plays at full volume…
+    expect(ad.scenes[1].volume).toBeCloseTo(Math.pow(10, -6 / 20)); // …and the others keep their distance to it
+    expect(ad.scenes[0].labelY).toBe(0.1);                          // the face band is used
+    expect(ad.beds).toEqual([{ src: "/api/preview/ambience/street", volume: expect.closeTo(0.18 * Math.pow(10, -6 / 20)), fadeIn: 12 }]);
+    expect(ad.end).toMatchObject({ brand: "Hares shop", logo: "/l.png" });
+    expect(ad.watermark).toBe(true);
+  });
 });
+
