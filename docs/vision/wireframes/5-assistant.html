@@ -58,7 +58,7 @@ body { width: 1600px; height: 1024px; }
 <div class="card tlwrap"><div id="bar"></div><div id="tl"></div>
   <div class="muted" style="font-size:13px;margin-top:8px">Dashed: what the assistant proposes. Nothing changes until you press Apply, and Undo takes it back.</div></div>
 <script>
-document.getElementById("h").outerHTML = header();
+document.getElementById("h").outerHTML = header(undefined, "");
 document.getElementById("bar").innerHTML = layerBar("Place");
 timeline(document.getElementById("tl"), {
   scenes: [{label: "talking", secs: 4, tint: "blue", actor: true}, {label: "talking", secs: 3, tint: "pink", actor: true},

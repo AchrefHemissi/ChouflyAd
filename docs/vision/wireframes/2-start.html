@@ -44,6 +44,6 @@ body { width: 1600px; height: 920px; }
   <div class="emptyrow"><span class="lab muted">Speech</span><div class="drop" style="height:40px;flex-direction:row;border-color:var(--line);color:var(--muted)">+ Type or record what the video says</div></div>
 </div>
 <script>
-document.getElementById("h").outerHTML = header().replace("Baggy · ad 1", "New ad");
+document.getElementById("h").outerHTML = header(undefined, "").replace("Baggy · ad 1", "New ad");
 document.getElementById("bar").innerHTML = layerBar("").replace("Add to the selected scene:", "Add a scene first, then its layers:").replace('class="lbar"', 'class="lbar" style="opacity:.55"');
 </script></body></html>

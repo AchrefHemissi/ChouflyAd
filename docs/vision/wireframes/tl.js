@@ -68,7 +68,7 @@ function timeline(el, cfg) {
   }
 }
 function layerBar(sel) {
-  const L = ["Speech", "Actor", "Place", "Product", "Props", "Text", "Sound", "Music", "Transition"];
+  const L = ["Speech", "Actor", "Action", "Place", "Product", "Props", "Text", "Sound", "Music", "Transition"];
   return `<div class="lbar"><span class="muted" style="font-size:13px;margin-right:4px">Add to the selected scene:</span>` +
     L.map((l) => `<span class="lchip${l === sel ? " on" : ""}">+ ${l}</span>`).join("") + `</div>`;
 }
@@ -78,8 +78,8 @@ function actorCard(name, tint, skin) {
     <div class="bd" style="width:84px;height:60px;top:58px"></div></div>
     <div style="text-align:center;font-size:14px;margin-top:6px">${name}</div></div>`;
 }
-function header(extra) {
+function header(extra, left) {
   return `<div class="top"><div class="logo"><i></i><i></i><b style="margin-left:4px">choufly<span>Ad</span></b></div>
-    <div class="muted" style="font-size:16px">Baggy · ad 1</div><div class="spacer"></div>${extra || ""}
+    <div class="muted" style="font-size:16px">Baggy · ad 1</div>${left === undefined ? '<div class="pill" style="background:#FBF3DC;border-color:#E9C46A;color:#8A6A10">2 things left before export: words for scene 2 · your brand for the end card</div>' : left}<div class="spacer"></div>${extra || ""}
     <div class="pill">152 credits</div><div class="pill t">Draft / Final</div><div class="btn">Export</div></div>`;
 }

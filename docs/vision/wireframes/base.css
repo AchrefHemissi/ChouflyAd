@@ -85,3 +85,7 @@ h2 { font-size: 18px; font-weight: 600; }
 .tile { border: 1px solid var(--line); border-radius: 12px; padding: 6px; background: #fff; }
 .tile.on { background: color-mix(in srgb, var(--teal) 10%, #fff); border-color: color-mix(in srgb, var(--teal) 55%, transparent); }
 .tile.add { border-style: dashed; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 26px; min-height: 120px; }
+
+.crumb { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.crumb b { color: var(--deep); font-weight: 600; }
+.clip.actc { background: #F1E9F7; color: #5B3F73; }

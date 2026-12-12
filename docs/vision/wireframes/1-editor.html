@@ -1,6 +1,6 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="tl.js"></script>
 <style>
-body { width: 1600px; height: 1040px; }
+body { width: 1600px; height: 1076px; }
 .main { display: grid; grid-template-columns: 360px 1fr 380px; gap: 16px; padding: 16px; height: 590px; }
 .tlwrap { margin: 0 16px 16px; padding: 14px 20px 18px; }
 .me { align-self: flex-end; background: var(--ink); color: #fff; border-radius: 14px 14px 4px 14px; padding: 9px 13px; font-size: 14px; max-width: 85%; }
@@ -11,7 +11,7 @@ body { width: 1600px; height: 1040px; }
 <div id="h"></div>
 <div class="main">
   <div class="card" style="padding:18px 20px;display:flex;flex-direction:column">
-    <div class="muted" style="font-size:12px;letter-spacing:.5px;text-transform:uppercase;margin-bottom:6px">Inspector · Actor layer</div>
+    <div class="crumb">Ad &nbsp;›&nbsp; Scene 3 &nbsp;›&nbsp; <b>Actor</b></div>
     <div class="insp-h">Actor</div>
     <div class="insp-p">Who plays this scene. Picked from your actors: free.</div>
     <div class="sec" style="margin-top:12px">
@@ -60,6 +60,7 @@ timeline(document.getElementById("tl"), {
     {label: "Props", items: [{plus: 0}, {from: 1, to: 2, cls: "propc", text: "a water bottle"}, {plus: 3}, {plus: 4}]},
     {label: "Actor", items: [{from: 0, to: 4, cls: "actorc sel", text: "Amine"}]},
     {label: "Place", items: [{from: 0, to: 2, cls: "placec", text: "Courtyard, La Marsa"}, {from: 3, to: 4, cls: "placec", text: "Shop window"}]},
+    {label: "Action", items: [{from: 0, to: 0, cls: "actc", text: "leans in, opens his hand"}, {from: 1, to: 1, cls: "actc", text: "a hand pinches the cotton"}, {from: 2, to: 2, cls: "actc", text: "holds up the bottle"}, {from: 3, to: 4, cls: "actc", text: "points at the camera, smiles"}]},
     {label: "Video", video: true},
     {label: "Speech", items: [{wave: [0, 0]}, {plus: 1}, {wave: [2, 4]}]},
     {label: "Sound", items: [{from: 0, to: 2, cls: "sound", text: "courtyard ambience"}, {at: 3, off: 0.0, w: 0.35, cls: "sound", text: "whoosh"}]},
