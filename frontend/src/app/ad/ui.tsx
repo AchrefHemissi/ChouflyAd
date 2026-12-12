@@ -22,7 +22,17 @@ export const ICON_NOTE = ico('<path d="M9 18V5.5l10-2V16"/><circle cx="6.5" cy="
 export const ICON_UPLOAD = ico('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4.5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V15"/>');
 export const ICON_REDO = ico('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>');
 export const ICON_ACTION = ico('<circle cx="13" cy="4.5" r="1.8"/><path d="M9 21l2.5-6 3 2.5V21M7 11.5l3-3.5 4 1.5 2.5 3M11.5 15l1-6"/>');
-export const ICON_SPARK = ico('<path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z"/><path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>', 16);
+/** Copilot's mark: the "looking" eye of the chouflyAd logo, in Zellige green. While it thinks, the pupil looks
+ * around. */
+export function CopilotMark({ size = 18, thinking = false }: { size?: number; thinking?: boolean }) {
+  return (
+    <svg className={`copilot-mark ${thinking ? "thinking" : ""}`} viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <circle cx="12" cy="12" r="11" fill="var(--acc)" />
+      <circle className="copilot-pupil" cx="15.2" cy="9.4" r="4.4" fill="var(--on-acc)" />
+    </svg>
+  );
+}
+export const ICON_COPILOT = <CopilotMark size={16} />;
 export const ICON_DOWNLOAD = ico('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V15"/>', 16);
 export const ICON_PLUS = ico('<path d="M12 5v14M5 12h14"/>', 18);
 export const ICON_PLAY = <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></svg>;

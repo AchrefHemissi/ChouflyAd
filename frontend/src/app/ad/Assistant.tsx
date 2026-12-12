@@ -10,7 +10,7 @@ import { currentLang, t } from "../../lib/i18n";
 import { PRICE, cr } from "../shared/format";
 import { clipPrice, clone, hasProduct, type Project } from "./model";
 import { leaveTo, needProduct, paid, render, saveScript, setOpen, setP, useAd } from "./store";
-import { ActBtn, ICON_SPARK, useView } from "./ui";
+import { ActBtn, CopilotMark, useView } from "./ui";
 
 type Offer = { action: "pictures" | "clips" } | { action: "picture" | "clip"; scene: number };
 type Msg = { role: "user" | "ai"; text: string; chips?: string[]; offer?: Offer | null; done?: string[]; undone?: boolean; refused?: string; scene?: number | null };
@@ -87,7 +87,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
 
   if (folded) return (
     <aside className="chat folded" aria-label={t("ai_title")}>
-      <button className="chat-fab" id="chatOpen" aria-label={t("ai_open")} title={t("ai_open")} aria-expanded={false} onClick={onToggle}>{ICON_SPARK}</button>
+      <button className="chat-fab" id="chatOpen" aria-label={t("ai_open")} title={t("ai_open")} aria-expanded={false} onClick={onToggle}><CopilotMark size={26} /></button>
     </aside>
   );
   const msgs = chat ? chat.messages : [];
@@ -106,7 +106,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   );
   const hero = (
     <div className="chat-hero">
-      <span className="chat-hero-mark">{ICON_SPARK}</span>
+      <span className="chat-hero-mark"><CopilotMark size={52} /></span>
       <h2>{t(product ? "as_hero" : "as_hero_photos")}</h2>
       <p>{t(product ? "as_hero_sub" : "as_hello_photos")}</p>
       {product ? composer : <button className={buttonVariants({ size: "sm" })} onClick={() => leaveTo("product")}>{t("add_product_photos")}</button>}
@@ -114,19 +114,19 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   );
   const box = (
     <aside className={`chat ${phone ? "chat-phone" : ""} ${center ? "chat-center" : ""} ${center && fresh ? "chat-fresh" : ""}`} aria-label={t("ai_title")}>
-      {center ? null : <div className="chat-head">{ICON_SPARK}<b>{t("ai_title")}</b>
+      {center ? null : <div className="chat-head"><CopilotMark size={22} /><b>{t("ai_title")}</b>
         <button className="icon-btn chat-fold" id="chatFold" aria-label={t(phone ? "close" : "ai_fold")} title={t(phone ? "close" : "ai_fold")} aria-expanded onClick={onToggle}>{phone ? "✕" : "›"}</button></div>}
       {center && fresh ? hero : <>
         <div className="chat-body" role="log" aria-live="polite" ref={body}>
           <div className="chat-thread">
-            {fresh ? <div className="chat-msg ai"><span className="chat-av">{ICON_SPARK}</span><div className="chat-ai">
+            {fresh ? <div className="chat-msg ai"><span className="chat-av"><CopilotMark size={26} /></span><div className="chat-ai">
               <p className="chat-text">{t(product ? "as_hello" : "as_hello_photos")}</p>
               {product ? null : <button className={buttonVariants({ size: "sm" })} onClick={() => leaveTo("product")}>{t("add_product_photos")}</button>}
             </div></div> : null}
             {msgs.map((m, i) => m.role === "user" ? (
               <div key={i} className="chat-msg user"><p className="chat-bubble" dir="auto">{m.text}</p></div>
             ) : (
-              <div key={i} className="chat-msg ai"><span className="chat-av">{ICON_SPARK}</span><div className="chat-ai">
+              <div key={i} className="chat-msg ai"><span className="chat-av"><CopilotMark size={26} /></span><div className="chat-ai">
                 <p className="chat-text" dir="auto">{m.text}</p>
                 {m.done && m.done.length ? <div className={`chat-changes ${m.undone ? "undone" : ""}`}>
                   {m.done.map((d) => <button key={d} type="button" className="chat-change" disabled={m.undone || d.startsWith("delete")} onClick={() => openDone(d)}>
@@ -140,7 +140,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
                 {m.chips && m.chips.length && i === msgs.length - 1 ? <div className="chat-chips">{m.chips.map((c) => <button key={c} type="button" className="chip" onClick={() => send(c)}>{c}</button>)}</div> : null}
               </div></div>
             ))}
-            {busy ? <div className="chat-msg ai"><span className="chat-av">{ICON_SPARK}</span><p className="chat-typing" aria-label={t("working")}><span /><span /><span /></p></div> : null}
+            {busy ? <div className="chat-msg ai"><span className="chat-av"><CopilotMark size={26} thinking /></span><p className="chat-thinking" role="status">{t("as_thinking")}</p></div> : null}
           </div>
         </div>
         <div className="chat-foot">{composer}</div>

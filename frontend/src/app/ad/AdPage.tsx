@@ -22,7 +22,7 @@ import { Scenes } from "./steps/Scenes";
 import { Script } from "./steps/Script";
 import { ExportButton, Music } from "./steps/Video";
 import { Voice } from "./steps/Voice";
-import { AdBarSlot, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_GEAR, ICON_TEXT, ICON_USER, useView } from "./ui";
+import { AdBarSlot, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_COPILOT, ICON_TAG, ICON_GEAR, ICON_TEXT, ICON_USER, useView } from "./ui";
 
 // The whole ad playing live (Remotion, decision 010), loaded with the editor only.
 const LivePreview = lazy(() => import("./preview/LivePreview"));
@@ -190,7 +190,7 @@ function PhoneTools({ onAsk }: { onAsk: () => void }) {
         <button key={k} className={`pt-btn ${card === k ? "on" : ""}`} data-card={k} disabled={k !== "product" && k !== "settings" && (!hasProduct(P) || (k !== "text" && !S.length))}
           aria-pressed={card === k} onClick={() => leaveTo(k)}>{ico}<span>{t(label)}</span></button>
       ))}
-      <button className="pt-btn" id="phoneAsk" onClick={onAsk}>{ICON_SPARK}<span>{t("pt_ask")}</span></button>
+      <button className="pt-btn" id="phoneAsk" onClick={onAsk}>{ICON_COPILOT}<span>{t("pt_ask")}</span></button>
     </nav>
   );
 }

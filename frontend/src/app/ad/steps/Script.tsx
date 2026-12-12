@@ -13,7 +13,7 @@ import { openSheet } from "../dialogs";
 import { CAMERAS, SCENE_SECS, blankScene, cardsOf, fromCards, secsOf, type Card, type Scene, type Script as ScriptT } from "../model";
 import { openChat, render, setOpen, useAd } from "../store";
 import { focusSayLater, takeFocusSay } from "../Studio";
-import { AdBar, ICON_SPARK, useView } from "../ui";
+import { AdBar, ICON_COPILOT, useView } from "../ui";
 import { buttonVariants } from "../../../components/ui/button";
 
 const EMPTY: ScriptT = { actor_prompt: "", lines: [], scenes: [] };
@@ -105,7 +105,7 @@ export function Script() {
           <section className="cast-sec">
             <p className="muted">{t("no_scenes_yet")}</p>
             <div className="row add-row">
-              <button className={buttonVariants({ size: "sm" })} id="tellAi" onClick={openChat}>{ICON_SPARK}<span>{t("tl_write_ai")}</span></button>
+              <button className={buttonVariants({ size: "sm" })} id="tellAi" onClick={openChat}>{ICON_COPILOT}<span>{t("tl_write_ai")}</span></button>
               <button className="pill ghost sm" data-add="talking" onClick={() => add("talking")}>+ {t("add_talking")}</button>
               <button className="pill ghost sm" data-add="broll" onClick={() => add("broll")}>+ {t("add_broll")}</button></div>
           </section>

@@ -9,7 +9,7 @@ import { adPath, go } from "../nav";
 import { loadActors, peekActors } from "../shared/actors";
 import { adPlaces, blankScene, hasProduct, cardsOf, fromCards, picOutdated, placeIndex, sceneSecs, type CardKey, type Scene } from "./model";
 import { leaveTo, mustSave, needProduct, openChat, openLayer, render, saveScript, setOpen, studioCur, studioGo, studioScenes, useAd } from "./store";
-import { CHECK_SM, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_NOTE, ICON_PIN, ICON_PLAY, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
+import { CHECK_SM, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_NOTE, ICON_PIN, ICON_PLAY, ICON_PLUS, ICON_COPILOT, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
 import { usePeaks } from "../shared/waves";
 
 // ---- the shape of a voice (read from the audio, shared with the voice players)
@@ -162,7 +162,7 @@ export function Timeline() {
         <button className={buttonVariants({ size: "sm" })} id="addProduct" onClick={() => leaveTo("product")}>{ICON_PLUS}<span>{t("add_product_photos")}</span></button></> : <>
         <button className={buttonVariants({ size: "sm" })} data-ins="0" onClick={(e) => { e.stopPropagation(); setMenuAt(menuAt === 0 ? null : 0); }}>{ICON_PLUS}<span>{t("add_scene")}</span></button>
         <span className="muted small">{t("tl_empty_or")}</span>
-        <button className={buttonVariants({ size: "sm", variant: "outline" })} id="writeAi" onClick={openChat}>{ICON_SPARK}<span>{t("tl_write_ai")}</span></button></>}
+        <button className={buttonVariants({ size: "sm", variant: "outline" })} id="writeAi" onClick={openChat}>{ICON_COPILOT}<span>{t("tl_write_ai")}</span></button></>}
       </div>
       {menu}
     </>
