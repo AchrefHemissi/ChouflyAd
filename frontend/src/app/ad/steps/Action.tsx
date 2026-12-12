@@ -1,5 +1,6 @@
-// The Action card (#50): what happens in the chosen scene, in the person's words, and a mood. The AI fills
-// both when it plans (and the starting pose, no longer shown). Saved with the scenes like the Text card's
+// The Scenario card (#50; the "action" layer): what we see and what happens in the chosen scene, and a mood.
+// The AI fills them when it plans (phase 1); the person changes them if they like. Then the AI turns them into
+// the picture's and the video's prompts (phase 2, prompts.english). Saved with the scenes like the Text card's
 // changes. Warns when there is more action than the scene's seconds can show.
 import { t } from "../../../lib/i18n";
 import { sceneSecs, type Scene } from "../model";

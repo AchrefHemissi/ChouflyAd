@@ -1,13 +1,14 @@
-// The Video card: the chosen scene's picture (its first frame), then its clip made from that picture; the
-// person may describe each (empty: the AI decides). The tool bar makes every missing picture, then every clip.
+// The Video card: the chosen scene's picture (its first frame), then its clip made from that picture. Both are
+// made from the scene's layers (its scenario above all), turned into prompts by the AI. The tool bar makes
+// every missing picture, then every missing clip.
 import { post, quiet } from "../../../lib/api";
 import { ErrLine } from "../../../components/ErrLine";
 import { t } from "../../../lib/i18n";
 import { confirmBox } from "../../confirm";
 import { PRICE, cr } from "../../shared/format";
-import { clipPrice, clone, picOutdated } from "../model";
+import { clipPrice, picOutdated } from "../model";
 import { AdBar, ActBtn, Badge, CHECK_SM, useView } from "../ui";
-import { needProduct, paid, refresh, saveScript, studioCur, useAd } from "../store";
+import { needProduct, paid, refresh, studioCur, useAd } from "../store";
 
 export function Scenes() {
   const { P, cfg, file } = useView();
@@ -30,31 +31,10 @@ export function Scenes() {
   const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? cp(j) : waits(j) ? imgPrice(j) + cp(j) : 0), 0);
   const cur = studioCur(S.length);
 
-  // #50: the person's own description of the picture and of the video, saved with the scenes (empty: the AI
-  // decides). Saved when the box is left, and before a picture or a clip is made from it.
-  const describe = async (j: number, f: "image_prompt" | "motion_prompt", v: string) => {
-    const d = clone(useAd.getState().draft || P.script!);
-    if (!d.scenes[j] || (d.scenes[j][f] || "").trim() === v) return true;
-    d.scenes[j] = { ...d.scenes[j], [f]: v };
-    useAd.setState({ draft: d });
-    return saveScript();
-  };
-  const typed = (id: string) => { const el = document.getElementById(id) as HTMLTextAreaElement | null; return el ? el.value.trim() : null; };
-  const thenMake = (j: number, f: "image_prompt" | "motion_prompt", box: string, go: () => void) => quiet(async () => {
-    const v = typed(box);
-    if (v !== null && !(await describe(j, f, v))) return;
-    go();
-  });
   // no picture before a product photo (the click opens the Product card)
-  const makeImg = (j: number) => { const go = paid(`[data-img="${j}"]`, () => post(`/api/projects/${P.id}/scenes/${j}/image`)); return () => { if (needProduct()) thenMake(j, "image_prompt", `descPic${j}`, go)(); }; };
+  const makeImg = (j: number) => { const go = paid(`[data-img="${j}"]`, () => post(`/api/projects/${P.id}/scenes/${j}/image`)); return () => { if (needProduct()) go(); }; };
   const makeAll = () => { const go = paid("#allImg", () => post(`/api/projects/${P.id}/images/all`)); return () => { if (needProduct()) go(); }; };
-  const makeClip = (j: number) => { const go = paid(`[data-clip="${j}"]`, () => post(`/api/projects/${P.id}/scenes/${j}/clip`)); return thenMake(j, "motion_prompt", `descClip${j}`, go); };
-  const descBox = (j: number, f: "image_prompt" | "motion_prompt", id: string, label: string, ph: string) => {
-    const v = S[j][f] || "";
-    return <label className="pipe-desc">{t(label)}
-      <textarea id={id} key={`${id}-${v}`} rows={2} dir="auto" defaultValue={v} placeholder={t(ph)}
-        onBlur={(e) => { const x = e.currentTarget.value.trim(); quiet(() => describe(j, f, x))(); }} /></label>;
-  };
+  const makeClip = (j: number) => paid(`[data-clip="${j}"]`, () => post(`/api/projects/${P.id}/scenes/${j}/clip`));
   const pick = (j: number, k: number, on: boolean) => quiet(async () => {
     if (on) return;
     const s = P.script!.scenes[j];
@@ -90,7 +70,6 @@ export function Scenes() {
           <div className="pipe-thumb" data-view="img">
             {s.image ? <img src={file(s.image)} alt={t("pipe_pic")} /> : <span>{imgRun ? t("working") + "…" : waits(j) ? t("waits_clip", { n: j }) : t("pipe_none")}</span>}</div>
           {pickRow(j, imgRun || clipRun)}
-          {descBox(j, "image_prompt", `descPic${j}`, "desc_pic", s.type === "talking" ? "desc_pic_ph" : "desc_pic_ph_broll")}
           {shares(j) && s.image ? <p className="muted small">{t("same_as_anchor", { n: A + 1 })}</p>
             : waits(j) ? null : <>
               <ActBtn k={`[data-img="${j}"]`} className={`pill ${s.image ? "ghost" : "dark"} sm pipe-btn`} data-img={j} disabled={imgRun || anchorFirst} onClick={makeImg(j)}>{imgLabel}{imgPrice(j) ? <span className="btn-price">{cr(imgPrice(j))}</span> : null}</ActBtn>
@@ -103,7 +82,6 @@ export function Scenes() {
           <p className="pipe-sub">{t(s.type === "talking" ? "pipe_clip_sub" : "pipe_clip_sub_broll")}</p>
           <div className="pipe-thumb" data-view="clip">
             {s.clip ? <video src={file(s.clip)} controls playsInline preload="metadata" aria-label={t("pipe_clip")} /> : <span>{clipRun ? t("working") + "…" : why2 || t("pipe_none")}</span>}</div>
-          {descBox(j, "motion_prompt", `descClip${j}`, "desc_clip", s.type === "talking" ? "desc_clip_ph" : "desc_clip_ph_broll")}
           <ActBtn k={`[data-clip="${j}"]`} className={`pill ${s.image && !s.clip ? "dark" : "ghost"} sm pipe-btn`} data-clip={j} disabled={!s.image || clipRun || needVoice} onClick={makeClip(j)}>{t(s.clip ? "redo_clip" : "make_clip")}<span className="btn-price">{cr(cp(j))}</span></ActBtn>
         </section>
         <ErrLine err={s.err} />

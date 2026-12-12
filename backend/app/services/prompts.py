@@ -271,14 +271,16 @@ Return ONLY the same JSON object (the same keys), every value in clear English:
   contradict it, then make it concrete and visual: the framing, what we see, what the hands, the person or the
   product do, at a natural pace for about 4 seconds ("action": one or two movements at most). No text on screen,
   no logos or other brands, no fast camera tricks. At most 60 words each.
+- "action" is the scene's scenario: the picture is its first moment. So "pose" (a "talking" scene) or "detail"
+  (a "broll" scene) must fit it; when that field is missing, add it, written from the scenario.
 Also add "light": the light that fits the "place" (e.g. "warm afternoon sun", "soft shop lighting"), in 2-5 words."""
 _cache: dict[str, dict] = {}
 
 
 async def english(pid: str, inputs: dict) -> dict:
-    """Step 2: the free-text slots in English, written by a cheap text AI (about $0.001 a call), which always
-    improves what the seller wrote for the picture and the video (#50); the same inputs give the same answer
-    from memory. In test mode, or if the AI fails, the fields go as typed: a picture is never
+    """Step 2, the AI's second phase (#50): the scene's fields in English, written by a cheap text AI (about
+    $0.001 a call), which always improves them into directions for the picture and the video, the picture taken
+    from the scenario ("action") when it has none of its own; the same inputs give the same answer from memory. In test mode, or if the AI fails, the fields go as typed: a picture is never
     refused because of the translation."""
     from ..infrastructure import config
     from . import background, costs, llm
@@ -295,7 +297,9 @@ async def english(pid: str, inputs: dict) -> dict:
             await background.to_thread(costs.llm_call, pid, "prompt", usage, rid, config.PROMPT_LLM_MODEL)
             m = _re.search(r"\{.*\}", answer, _re.S)
             got = _json.loads(m.group(0)) if m else {}
-            _cache[key] = {k: str(v) for k, v in got.items() if isinstance(v, (str, int, float)) and (k in todo or k == "light")}
+            first = "pose" if ask["kind"] == "talking" else "detail"     # the picture, written from the scenario
+            _cache[key] = {k: str(v) for k, v in got.items()
+                           if isinstance(v, (str, int, float)) and (k in todo or k in ("light", first))}
             if len(_cache) > 1000:
                 _cache.pop(next(iter(_cache)))
         except Exception:  # noqa: BLE001
