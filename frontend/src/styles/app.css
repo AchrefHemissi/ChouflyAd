@@ -627,7 +627,8 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .reel:hover{box-shadow:0 0 0 1px var(--ink-2),0 16px 40px rgba(18,20,16,.2);transform:translateY(-2px)}
 .reel:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .reel-media{position:absolute;inset:0;display:grid;place-items:center}
-.reel-media video,.reel-media img{width:100%;height:100%;object-fit:cover;display:block}
+.reel-live{position:absolute;inset:0}
+.reel-media>video,.reel-media>img{width:100%;height:100%;object-fit:cover;display:block}
 .reel-none{color:#A9ADB0;font-size:14px}
 /* the name sits on a dark fade at the bottom, always readable over any picture */
 .reel::after{content:"";position:absolute;inset:auto 0 0 0;height:42%;background:linear-gradient(to top,rgba(8,9,7,.86),rgba(8,9,7,.5) 45%,rgba(8,9,7,0));pointer-events:none}

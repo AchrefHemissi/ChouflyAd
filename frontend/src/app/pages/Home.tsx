@@ -1,6 +1,7 @@
 // Home: the person's ads as reels (web/js/app.js: renderHome). A ready ad (every voice and clip made) opens
 // big in its live preview, so it is always the ad as it is now (decision 010); when its last downloaded MP4
-// still matches, the tile plays that by itself with the sound off (the speaker button turns it on). Download
+// still matches, the tile plays that by itself with the sound off (the speaker button turns it on); otherwise the
+// tile plays the live preview, sound off, over its picture. Download
 // gives the latest version, put together first if needed. An unfinished ad opens its next step.
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, fileOf, quiet } from "../../lib/api";
@@ -62,6 +63,22 @@ const watch = () => io ??= "IntersectionObserver" in window
   ? new IntersectionObserver((es) => es.forEach((e) => { const v = e.target as HTMLVideoElement; if (e.isIntersecting && !calm()) v.play().catch(() => {}); else v.pause(); }), { threshold: 0.6 })
   : null;
 
+/** A ready ad without an up-to-date MP4: its live preview in the card, sound off, playing while on screen.
+ *  Loaded the first time the card shows; the picture stays under it until the preview is ready. */
+function LiveTile({ pid, onPlaying }: { pid: string; onPlaying: (on: boolean) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const b = box.current;
+    if (!b || !("IntersectionObserver" in window)) return;
+    const o = new IntersectionObserver(([e]) => { const v = e.isIntersecting && !calm(); if (v) setSeen(true); setOn(v); onPlaying(v); }, { threshold: 0.6 });
+    o.observe(b);
+    return () => o.disconnect();
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={box} className="reel-live">{seen ? <Suspense fallback={null}><LiveAd pid={pid} tile playing={on} /></Suspense> : null}</div>;
+}
+
 function Reel({ a, onDelete, onChange }: { a: AdSummary; onDelete: () => void; onChange: () => void }) {
   const n = a.done.filter(Boolean).length;
   const next = a.done.findIndex((d) => !d);
@@ -97,7 +114,8 @@ function Reel({ a, onDelete, onChange }: { a: AdSummary; onDelete: () => void; o
         ? <video ref={vid} src={`${fileOf(a.id, mp4)}#t=0.1`} muted={muted} loop playsInline preload="metadata"
             onLoadedMetadata={(e) => { const s = Math.round(e.currentTarget.duration || 0); if (s) setTime(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`); }}
             onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-        : a.thumb ? <img src={fileOf(a.id, a.thumb)} alt="" loading="lazy" /> : <span className="reel-none">{t("no_preview")}</span>}</div>
+        : a.thumb ? <img src={fileOf(a.id, a.thumb)} alt="" loading="lazy" /> : <span className="reel-none">{t("no_preview")}</span>}
+        {ready && !mp4 ? <LiveTile pid={a.id} onPlaying={setPlaying} /> : null}</div>
       {ready ? <span className="reel-chip reel-time" hidden={!time}>{time}</span> : <span className="reel-chip">{t("step_of", { n: next + 1 })}</span>}
       {ready ? <span className="reel-play" aria-hidden="true"><Play /></span> : null}
       {mp4 ? <>
