@@ -5,7 +5,7 @@
 // /app/ads/<ad>/<card> opens a card: ad, text, action, voice, actor, place, video, music.
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { buttonVariants } from "../../components/ui/button";
-import { putJSON, quiet, store } from "../../lib/api";
+import { fileOf, putJSON, quiet, store } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 import { useLang } from "../../lib/useLang";
@@ -113,7 +113,8 @@ function Path({ card }: { card: CardKey }) {
   const sceneCard = card !== "ad" && card !== "music" && S.length > 0;
   return (
     <nav className="path" aria-label={t("path")}>
-      <button className={`path-ad ${card === "ad" ? "now" : ""}`} aria-current={card === "ad" ? "page" : undefined} onClick={() => leaveTo("ad")}>{t("path_ad")}</button>
+      <button className={`path-ad ${card === "ad" ? "now" : ""}`} aria-current={card === "ad" ? "page" : undefined} title={t("open_ad_card")} onClick={() => leaveTo("ad")}>
+        {P.photos[0] ? <img src={fileOf(P.id, P.photos[0])} alt="" /> : ICON_TAG}<span>{t("path_ad")}</span></button>
       {sceneCard ? <><span className="path-sep" aria-hidden="true">›</span><span className="path-scene">{t("scene_n", { n: j + 1 })}</span></> : null}
       {card !== "ad" ? <><span className="path-sep" aria-hidden="true">›</span><b aria-current="page">{t("tk_" + card)}</b></> : null}
       {sceneCard ? <span className="path-arrows">
