@@ -14,7 +14,6 @@ import { CARD_TEXT, DRAFT_CARDS, hasProduct, isCard, type CardKey, type Project 
 import { closeAd, goHome, leaveTo, mustSave, openAd, render, saveScript, setP, stopRecorder, studioCur, studioGo, studioScenes, useAd } from "./store";
 import { Timeline, scriptInsert } from "./Studio";
 import { Action } from "./steps/Action";
-import { Overlay } from "./steps/Overlay";
 import { Product } from "./steps/Product";
 import { Settings } from "./steps/Settings";
 import { Actor, Place } from "./steps/Cast";
@@ -22,7 +21,7 @@ import { Scenes } from "./steps/Scenes";
 import { Script, newScript } from "./steps/Script";
 import { ExportButton, Music, PreviewOptions } from "./steps/Video";
 import { Voice } from "./steps/Voice";
-import { AdBarSlot, ICON_ACTION, ICON_SCREEN, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_GEAR, ICON_TEXT, ICON_USER, useView } from "./ui";
+import { AdBarSlot, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_GEAR, ICON_TEXT, ICON_USER, useView } from "./ui";
 
 // The whole ad playing live (Remotion, decision 010), loaded with the editor only.
 const LivePreview = lazy(() => import("./preview/LivePreview"));
@@ -48,10 +47,10 @@ export function AdPage({ id, card }: { id: string; card: string | null }) {
 }
 
 const BODY: Record<CardKey, () => React.ReactNode> = {
-  product: Product, settings: Settings, text: Script, overlay: Overlay, action: Action, voice: Voice, actor: Actor, place: Place, video: Scenes, music: Music,
+  product: Product, settings: Settings, text: Script, action: Action, voice: Voice, actor: Actor, place: Place, video: Scenes, music: Music,
 };
 // the cards about one scene wait for the ad to have one
-const SCENE_CARDS: CardKey[] = ["overlay", "action", "voice", "actor", "place", "video"];
+const SCENE_CARDS: CardKey[] = ["action", "voice", "actor", "place", "video"];
 
 /** The chat folds to an icon on a small laptop, so the preview keeps its room; the person's choice is kept. */
 const chatWanted = () => { const v = store.get("chat_open"); return v === null ? innerWidth >= 1360 : v === "1"; };
@@ -189,7 +188,7 @@ function Assistant({ folded, onToggle }: { folded: boolean; onToggle: () => void
 function PhoneTools() {
   const { P, draft, card } = useView();
   const S = studioScenes({ P, draft, card }).scenes;
-  const items: [CardKey, React.ReactNode, string][] = [["text", ICON_TEXT, "tk_text"], ["overlay", ICON_SCREEN, "tk_overlay"], ["action", ICON_ACTION, "tk_action"], ["actor", ICON_USER, "tk_actor"],
+  const items: [CardKey, React.ReactNode, string][] = [["text", ICON_TEXT, "tk_text"], ["action", ICON_ACTION, "tk_action"], ["actor", ICON_USER, "tk_actor"],
     ["place", ICON_PIN, "tk_place"], ["voice", ICON_MIC, "tk_voice"], ["video", ICON_FILM, "tk_video"], ["product", ICON_TAG, "tk_product"], ["settings", ICON_GEAR, "tk_settings"]];
   return (
     <nav className="phone-tools" aria-label={t("tools")}>

@@ -8,7 +8,7 @@ import { adPath, go } from "../nav";
 import { loadActors, peekActors } from "../shared/actors";
 import { adPlaces, blankScene, hasProduct, cardsOf, fromCards, picOutdated, placeIndex, sceneSecs, type CardKey, type Scene } from "./model";
 import { leaveTo, mustSave, needProduct, openLayer, render, saveScript, setOpen, studioCur, studioGo, studioScenes, useAd } from "./store";
-import { CHECK_SM, ICON_ACTION, ICON_SCREEN, ICON_FILM, ICON_MIC, ICON_NOTE, ICON_PIN, ICON_PLAY, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
+import { CHECK_SM, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_NOTE, ICON_PIN, ICON_PLAY, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
 import { usePeaks } from "../shared/waves";
 
 // ---- the shape of a voice (read from the audio, shared with the voice players)
@@ -56,7 +56,7 @@ function scriptMove(from: number, to: number) {
 }
 
 type Run = { k: string; j: number; n: number };
-const STEP_OF: Record<string, CardKey> = { text: "text", overlay: "overlay", video: "video", action: "action", actor: "actor", place: "place", voice: "voice", music: "music" };
+const STEP_OF: Record<string, CardKey> = { text: "text", video: "video", action: "action", actor: "actor", place: "place", voice: "voice", music: "music" };
 
 /** The timeline as an editor's tracks: one column per scene, as wide as its seconds, and a track per layer.
  *  A block opens its layer's card for that scene; a + between scenes adds one; a scene can be dragged. */
@@ -87,7 +87,7 @@ export function Timeline() {
   const clock = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
   const col = (j: number) => 3 + 2 * j;                       // the grid column of scene j (a + column before each)
   const cols = `84px ${S.map((_, j) => `18px minmax(72px,${secs(j)}fr)`).join(" ")} 56px`;
-  const TRACKS: [string, ReactNode, number][] = [["text", ICON_TEXT, 2], ["overlay", ICON_SCREEN, 3], ["video", ICON_FILM, 4], ["action", ICON_ACTION, 5], ["actor", ICON_USER, 6], ["place", ICON_PIN, 7], ["voice", ICON_MIC, 8], ...(cfg.music ? [["music", ICON_NOTE, 9] as [string, ReactNode, number]] : [])];
+  const TRACKS: [string, ReactNode, number][] = [["text", ICON_TEXT, 2], ["video", ICON_FILM, 3], ["action", ICON_ACTION, 4], ["actor", ICON_USER, 5], ["place", ICON_PIN, 6], ["voice", ICON_MIC, 7], ...(cfg.music ? [["music", ICON_NOTE, 8] as [string, ReactNode, number]] : [])];
   const lit = (k: string) => k === card;
   const at = (r: number, c: number, span?: number): CSSProperties => ({ gridRow: r, gridColumn: span ? `${c} / span ${span}` : c });
   // runs: neighbouring scenes with the same actor (or place) show as one block
@@ -152,7 +152,7 @@ export function Timeline() {
     </>
   );
 
-  const rows = `20px 26px 24px 46px 24px 28px 28px 28px${cfg.music ? " 20px" : ""}`;
+  const rows = `20px 26px 46px 24px 28px 28px 28px${cfg.music ? " 20px" : ""}`;
   return (
     <>
       <div className="tl tk editing" id="tl" role="listbox" aria-label={t("scenes_timeline")} tabIndex={0}
@@ -165,10 +165,9 @@ export function Timeline() {
           <div className="tk-col" style={{ gridRow: "2 / -1", gridColumn: col(cur) }} />
           {S.map((_, j) => sceneDone(j) ? <div key={"d" + j} className="tk-done" style={{ gridRow: "2 / -1", gridColumn: col(j) }} /> : null)}
           {S.map((_, j) => <span key={"t" + j} className="tk-t" style={at(1, col(j))}><span>{clock(starts[j])}{sceneDone(j) ? <i className="tk-done-mark" title={t("scene_all_done")} aria-label={t("scene_all_done")}>{CHECK_SM}</i> : null}</span>{j === S.length - 1 ? <em>{clock(total)}</em> : null}</span>)}
-          {TRACKS.map(([k, ico, r]) => <button key={"h" + k} className={`tk-h ${lit(k) ? "on" : ""}`} style={at(r, 1)} data-tk={k} title={t("tk_" + k)} onClick={() => open(k, cur)}>{ico}<span>{t(k === "overlay" ? "tk_overlay_short" : "tk_" + k)}</span></button>)}
+          {TRACKS.map(([k, ico, r]) => <button key={"h" + k} className={`tk-h ${lit(k) ? "on" : ""}`} style={at(r, 1)} data-tk={k} title={t("tk_" + k)} onClick={() => open(k, cur)}>{ico}<span>{t("tk_" + k)}</span></button>)}
           {S.map((_, j) => { const l = lineOf(j), w = l ? l.text : "";
             return blk("text", j, w ? "" : "empty", at(2, col(j)), <span dir="auto">{w.slice(0, 80)}</span>, `${t("tk_text")} ${j + 1}`); })}
-          {S.map((x, j) => blk("overlay", j, x.overlay ? "" : "empty", at(3, col(j)), x.overlay ? <b dir="auto">{x.overlay}</b> : <span>+</span>, `${t("tk_overlay")} ${j + 1}`))}
           {S.map((x, j) => {
             const run = x.st_image === "running" || x.st_clip === "running", bad = x.st_image === "error" || x.st_clip === "error" || !!x.err;
             const pic = x.image ? file(x.image) : "", old = picOutdated(P, x);
@@ -176,7 +175,7 @@ export function Timeline() {
             return (
               <button key={"v" + j} className={`tl-seg tk-b tk-video ${lit("video") ? "lit" : ""} ${j === cur ? "sel" : ""} ${pic ? "has-pic" : "todo"} ${old ? "old" : ""} ${bad ? "error" : ""} ${drag && drag.from === j ? "dragging" : ""} ${dropCls}`}
                 title={old ? t("pic_outdated") : undefined}
-                style={{ ...at(4, col(j)), ["--d" as string]: secs(j), ...(pic ? { backgroundImage: `url('${pic}')` } : {}) }}
+                style={{ ...at(3, col(j)), ["--d" as string]: secs(j), ...(pic ? { backgroundImage: `url('${pic}')` } : {}) }}
                 data-seg={j} draggable role="option" aria-selected={j === cur}
                 aria-label={`${t("scene")} ${j + 1}, ${x.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s`}
                 onClick={() => open("video", j)}
@@ -199,18 +198,18 @@ export function Timeline() {
               onClick={(e) => { e.stopPropagation(); setMenuAt(menuAt === k ? null : k); }}><span>+</span></button>
           ))}
           {S.map((x, j) => { const what = x.motion_prompt || (x.type === "talking" ? x.image_prompt : "") || "";
-            return blk("action", j, what ? "" : "empty", at(5, col(j)), <span dir="auto">{what ? what.slice(0, 60) : t("tk_action_auto")}</span>, `${t("tk_action")} ${j + 1}`); })}
-          {runs((j) => faceOf(j) || "none").map((r) => blk("actor", r.j, r.k === "none" ? "empty" : "", at(6, col(r.j), span(r)),
+            return blk("action", j, what ? "" : "empty", at(4, col(j)), <span dir="auto">{what ? what.slice(0, 60) : t("tk_action_auto")}</span>, `${t("tk_action")} ${j + 1}`); })}
+          {runs((j) => faceOf(j) || "none").map((r) => blk("actor", r.j, r.k === "none" ? "empty" : "", at(5, col(r.j), span(r)),
             r.k === "none" ? <span>{t("st_no_actor")}</span> : <><img src={r.k} alt="" />{actorName(r.j) ? <span>{actorName(r.j)}</span> : null}</>, `${t("tk_actor")} ${r.j + 1}`))}
-          {runs((j) => { const p = placeOf(j); return p ? p.image : "none"; }).map((r) => blk("place", r.j, r.k === "none" ? "empty" : "", at(7, col(r.j), span(r)),
+          {runs((j) => { const p = placeOf(j); return p ? p.image : "none"; }).map((r) => blk("place", r.j, r.k === "none" ? "empty" : "", at(6, col(r.j), span(r)),
             r.k === "none" ? <span>{t("st_no_place")}</span> : <img src={file(r.k)} alt="" />, `${t("tk_place")} ${r.j + 1}`))}
           {S.map((_, j) => { const l = lineOf(j);
-            if (!l) return blk("voice", j, "silent", at(8, col(j)), <span>{t("tk_silent")}</span>, `${t("tk_voice")} ${j + 1}`);
-            if (l.st === "running") return blk("voice", j, "", at(8, col(j)), <span className="tl-run" />, `${t("tk_voice")} ${j + 1}`);
-            if (!l.converted) return blk("voice", j, "empty", at(8, col(j)), <span>{t(l.recording ? "tk_convert" : "tk_record")}</span>, `${t("tk_voice")} ${j + 1}`);
-            return blk("voice", j, "done", at(8, col(j)), <Wave url={file(l.converted)} />, `${t("tk_voice")} ${j + 1}, ${(l.duration || 0).toFixed(1)} s`);
+            if (!l) return blk("voice", j, "silent", at(7, col(j)), <span>{t("tk_silent")}</span>, `${t("tk_voice")} ${j + 1}`);
+            if (l.st === "running") return blk("voice", j, "", at(7, col(j)), <span className="tl-run" />, `${t("tk_voice")} ${j + 1}`);
+            if (!l.converted) return blk("voice", j, "empty", at(7, col(j)), <span>{t(l.recording ? "tk_convert" : "tk_record")}</span>, `${t("tk_voice")} ${j + 1}`);
+            return blk("voice", j, "done", at(7, col(j)), <Wave url={file(l.converted)} />, `${t("tk_voice")} ${j + 1}, ${(l.duration || 0).toFixed(1)} s`);
           })}
-          {cfg.music ? blk("music", cur, "", { gridRow: 9, gridColumn: "2 / -1" }, <span>{t("tk_music_bar")}</span>, t("tk_music"), "bar") : null}
+          {cfg.music ? blk("music", cur, "", { gridRow: 8, gridColumn: "2 / -1" }, <span>{t("tk_music_bar")}</span>, t("tk_music"), "bar") : null}
         </div>
       </div>
       {menu}

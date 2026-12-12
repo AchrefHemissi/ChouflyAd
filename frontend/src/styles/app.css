@@ -1191,6 +1191,4 @@ html[data-motion=off] .sk{animation:none}
 .insp .choices.quality{grid-template-columns:repeat(2,minmax(0,1fr))}
 .plan-form textarea{margin:0;font-size:15.5px;line-height:1.6;resize:vertical}
 .plan-form .plan-go{align-self:stretch;justify-content:center}
-.tk-overlay b{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
-.tk-overlay.empty{justify-content:center}
 .tk-h span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
