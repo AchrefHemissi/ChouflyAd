@@ -1,15 +1,21 @@
 """Everything about one user's ads: create, edit, generate, delete."""
+import contextvars
+import json
+import logging
+import queue
+import threading
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from ..deps import current_user, owned_project
 from ..schemas import AskIn, ActorIn, PlaceIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
 from ...infrastructure import config
 from ...services import actors, assistant, brands, credits, jobs, limits, places, projects, script_writer
-from ...services.errors import AppError
+from ...services.errors import AppError, for_client
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -173,6 +179,35 @@ def assistant_ask(body: AskIn, p: dict = Depends(owned_project), user: dict = De
     """The seller's message -> the AI's answer; its changes are applied at once (free, a daily limit)."""
     return _chat(p["id"], assistant.ask(p["id"], user["id"], body.message, body.lang,
                                         *_assistant_savers(p["id"])))
+
+
+@router.post("/{pid}/assistant/stream")
+def assistant_stream(body: AskIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
+    """The same, with the reply sent while the AI writes it: one JSON line per piece ({"t": "text", "text": the
+    reply so far}), then {"t": "done", ...the chat} or {"t": "error", "detail": code, "params": {}}."""
+    assistant.check(p["id"], user["id"])               # the day's limit, a busy ad: a plain error, before the stream
+    pid, out = p["id"], queue.Queue()
+
+    def work():
+        try:
+            data = assistant.ask(pid, user["id"], body.message, body.lang, *_assistant_savers(pid),
+                                 on_reply=lambda text: out.put({"t": "text", "text": text}))
+            out.put({"t": "done", **_chat(pid, data)})
+        except AppError as e:
+            shown = for_client({"code": e.code, "params": e.params})
+            out.put({"t": "error", "detail": shown["code"], "params": shown.get("params") or {}})
+        except Exception:  # noqa: BLE001  (logged with the request's id, shown as "try again")
+            logging.getLogger("choufly.assistant").exception("assistant stream failed pid=%s", pid)
+            out.put({"t": "error", "detail": "try_again", "params": {}})
+    threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True).start()
+
+    def lines():
+        while True:
+            ev = out.get()
+            yield json.dumps(ev, ensure_ascii=False) + "\n"
+            if ev["t"] != "text":
+                return
+    return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"X-Accel-Buffering": "no"})
 
 
 @router.post("/{pid}/assistant/undo")

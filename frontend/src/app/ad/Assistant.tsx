@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { buttonVariants } from "../../components/ui/button";
-import { api, post, postJSON, quiet } from "../../lib/api";
+import { api, fileOf, post, postStream, quiet } from "../../lib/api";
 import { currentLang, t } from "../../lib/i18n";
 import { PRICE, cr } from "../shared/format";
 import { clipPrice, clone, hasProduct, type Project } from "./model";
@@ -28,12 +28,16 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   const { P, cfg } = useView();
   const [chat, setChat] = useState<Chat | null>(null);
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState("");                 // the reply while the AI writes it
+  const [hearing, setHearing] = useState(false);        // the mic is on
+  const ear = useRef<SpeechRec | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const S = (P.script && P.script.scenes) || [];
 
   useEffect(() => { setChat(null); quiet(async () => setChat(await api<Chat>(`/api/projects/${P.id}/assistant`)))(); }, [P.id]);
-  useLayoutEffect(() => { body.current?.scrollTo({ top: body.current.scrollHeight }); }, [chat, busy, folded]);
+  useLayoutEffect(() => { body.current?.scrollTo({ top: body.current.scrollHeight }); }, [chat, busy, folded, live]);
+  useEffect(() => () => ear.current?.abort(), []);
 
   const land = (c: Chat) => { setChat({ messages: c.messages, can_undo: c.can_undo }); if (c.project) landProject(c.project); };
   /** The scenes a reply changed glow on the timeline. */
@@ -56,11 +60,49 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
     if (s.dirty && !(await saveScript())) return;              // the AI works on the ad as the seller left it
     setChat((c) => ({ messages: [...(c?.messages || []), { role: "user", text }], can_undo: !!c?.can_undo }));
     if (input.current) { input.current.value = ""; input.current.style.height = "auto"; }
+    ear.current?.stop();
     setBusy(true);
-    try { const c = await postJSON<Chat>(`/api/projects/${P.id}/assistant`, { message: text, lang: currentLang() }); land(c); glow(c); }
+    setLive("");
+    try {
+      const c = await postStream<Chat>(`/api/projects/${P.id}/assistant/stream`, { message: text, lang: currentLang() },
+        (line) => { if (line.t === "text") setLive(line.text); });
+      land(c); glow(c);
+    }
     catch (e) { setChat(await api<Chat>(`/api/projects/${P.id}/assistant`, {}, true).catch(() => chat)); throw e; }
-    finally { setBusy(false); }
+    finally { setBusy(false); setLive(""); }
   })();
+  // 🎤: the seller talks, the words land in the box (they check them, then send)
+  const listen = () => {
+    if (ear.current) { ear.current.stop(); return; }
+    const Rec = speechRec();
+    const el = input.current;
+    if (!Rec || !el) return;
+    const rec = new Rec();
+    const before = el.value ? el.value.replace(/\s*$/, " ") : "";
+    rec.lang = SPEECH_LANG[currentLang()] || "fr-FR";
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.onresult = (e) => {
+      let said = "";
+      for (let k = 0; k < e.results.length; k++) said += e.results[k][0].transcript;
+      el.value = before + said.trim();
+      grow(el);
+    };
+    rec.onend = () => { ear.current = null; setHearing(false); el.focus(); };
+    rec.onerror = () => { ear.current = null; setHearing(false); };
+    ear.current = rec;
+    setHearing(true);
+    rec.start();
+  };
+  // a scene, picked in the strip: the message is about it ("Scene 2: ...")
+  const aboutScene = (j: number) => {
+    const el = input.current;
+    if (!el) return;
+    el.value = t("as_about_tag", { n: j + 1 }) + el.value.replace(/^[^:\n]{1,20}\d+\s*:\s*/, "");
+    grow(el);
+    el.focus();
+    flashScenes([j]);
+  };
   const undo = quiet(async () => land(await post<Chat>(`/api/projects/${P.id}/assistant/undo`)));
 
   // what an offer costs, in the same numbers as the cards
@@ -115,6 +157,8 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
       <textarea ref={input} rows={1} dir="auto" aria-label={t("ai_ph")} placeholder={t(fresh && center ? "as_ph_first" : "ai_ph")} maxLength={2000} disabled={busy}
         onInput={(e) => grow(e.currentTarget)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
+      {speechRec() ? <button type="button" className={`chat-mic ${hearing ? "on" : ""}`} id="chatMic" aria-pressed={hearing} disabled={busy}
+        aria-label={t(hearing ? "as_mic_stop" : "as_mic")} title={t(hearing ? "as_mic_stop" : "as_mic")} onClick={listen}>{ICON_MIC}</button> : null}
       <button className="chat-send" aria-label={t("ai_send")} title={t("ai_send")} disabled={busy}>{ICON_SEND}</button>
     </form>
   );
@@ -154,10 +198,17 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
                 {m.chips && m.chips.length && i === msgs.length - 1 ? <div className="chat-chips">{m.chips.map((c) => <button key={c} type="button" className="chip" onClick={() => send(c)}>{c}</button>)}</div> : null}
               </div></div>
             ))}
-            {busy ? <div className="chat-msg ai"><span className="chat-av"><CopilotMark size={26} thinking /></span><p className="chat-thinking" role="status">{t("as_thinking")}</p></div> : null}
+            {busy ? <div className="chat-msg ai"><span className="chat-av"><CopilotMark size={26} thinking /></span>
+              {live ? <div className="chat-ai"><p className="chat-text chat-live" dir="auto">{live}</p></div>
+                : <p className="chat-thinking" role="status">{t("as_thinking")}</p>}</div> : null}
           </div>
         </div>
-        <div className="chat-foot">{composer}</div>
+        <div className="chat-foot">
+          {S.length > 1 ? <div className="chat-scenes" role="group" aria-label={t("as_about_scene")}>
+            {S.map((sc, j) => <button key={j} type="button" className="chat-scene" title={t("scene_n", { n: j + 1 })} onClick={() => aboutScene(j)}>
+              {sc.image ? <img src={fileOf(P.id, sc.image)} alt="" /> : null}<span>{j + 1}</span></button>)}
+          </div> : null}
+          {composer}</div>
       </>}
     </aside>
   );
@@ -166,3 +217,13 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
 
 const ICON_CLIP = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20.5 11.5l-8.3 8.3a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" /></svg>;
 const ICON_SEND = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" /></svg>;
+const ICON_MIC = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" /></svg>;
+
+// The browser's speech-to-text (Chrome, Edge, Safari; none in Firefox: no mic button there).
+type SpeechRec = { lang: string; interimResults: boolean; continuous: boolean; start(): void; stop(): void; abort(): void;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+const speechRec = (): (new () => SpeechRec) | undefined => {
+  const w = window as unknown as Record<string, (new () => SpeechRec) | undefined>;
+  return w.SpeechRecognition || w.webkitSpeechRecognition;
+};
+const SPEECH_LANG: Record<string, string> = { fr: "fr-FR", en: "en-US", ar: "ar-TN" };

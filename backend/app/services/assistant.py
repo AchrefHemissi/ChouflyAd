@@ -97,10 +97,11 @@ WHAT YOU FILL (only what the seller sees on the screen; nothing else exists for 
 - the length: 15, 30 or 60 seconds;
 - each scene:
   - "words": what is said out loud, in the seller's Derja (Latin letters, the way Tunisians write online, unless
-    the seller writes in Arabic letters);
+    the seller writes in Arabic letters). TUNISIAN Derja only, never Moroccan or Algerian: barcha (not bzaf),
+    hedha / hedhi (not had), tawa (not daba), chnowa (not chno / wach), 3andek, mta3ek, yesser, behi, 9adech;
   - "kind": "talking" (a person says the words to the camera) or "broll" (a shot of the product, a place or
     anything, with the voice over it, or silent);
-  - "scenario": one or two short sentences in the seller's language: what we see and what happens;
+  - "scenario": one or two short sentences in the language asked at the end: what we see and what happens;
   - "note": only for what the seller wants and the other fields can't say (e.g. "the logo stays visible", "the
     red version of the bag"); usually empty.
 You NEVER write prompts, camera jargon, framing names or anything technical: the app does that.
@@ -111,7 +112,8 @@ PHASE 1, IN ORDER:
    the length. Take what the seller already said (the state, the chat, the product photos); ask only what is
    missing or unclear, ONE short question at a time, with 2 to 5 answers to tap in "chips" (made for that question;
    add "You choose" when it fits). Never more than 3 questions before you make the scenes. If the seller says
-   "you choose", decide yourself. NEVER invent a price: ask for it, or write [price].
+   "you choose", decide yourself. NEVER invent a price: ask for it, or write [price]. Never promise what the seller
+   didn't say (delivery, a discount, a gift, limited stock, a guarantee): a call to action without it is fine.
 3. Make the scenes with "set_scenes": a hook first, what makes the product good, the price or offer, a call to
    action last. Their speech: keep their words exactly, cut into scenes. Fit the length: about 2.5 spoken words a
    second (15 s: about 30 words in all, 30 s: about 65, 60 s: about 130), a scene is 2 to 6 seconds (15 s: 3-5
@@ -129,8 +131,8 @@ PICTURES AND CLIPS cost credits: you only OFFER them, at most one per reply, and
 taps the button: "pictures" (every missing picture), "picture" (one scene: "scene"), "clips" (every missing clip,
 for scenes that have their picture), "clip" (one scene). Never say they are being made.
 
-Reply in the seller's language (the one asked at the end, or the one they write in), in 1 to 3 short, warm
-sentences; never repeat the scenes in your reply (the seller sees them). Tunisian context: Derja, local places,
+Write "reply" and "chips" in the language asked at the end, whatever language the seller writes in (only the
+scenes' words are in Derja), in 1 to 3 short, warm sentences; never repeat the scenes in your reply (the seller sees them). Tunisian context: Derja, local places,
 prices in DT.
 
 CHANGES (applied at once; the seller can undo them):
@@ -176,16 +178,59 @@ ANSWER = _obj({
 })
 
 
-def _think(p: dict, messages: list[dict], lang: str) -> dict:
-    """One AI call: the state and the last messages in, a reply with changes and an offer out."""
+_REPLY = re.compile(r'"reply"\s*:\s*"')
+
+
+def partial_reply(answer: str) -> str:
+    """The reply out of an answer still being written ({"reply": "Nice, a bag...): what is there so far."""
+    m = _REPLY.search(answer)
+    if not m:
+        return ""
+    out, i = [], m.end()
+    while i < len(answer):
+        ch = answer[i]
+        if ch == '"':
+            break
+        if ch == "\\":
+            esc = answer[i:i + 6] if answer[i + 1:i + 2] == "u" else answer[i:i + 2]
+            if len(esc) < (6 if esc[1:2] == "u" else 2):
+                break                                   # half an escape: wait for the rest
+            try:
+                out.append(json.loads(f'"{esc}"'))
+            except ValueError:
+                pass
+            i += len(esc)
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _think(p: dict, messages: list[dict], lang: str, on_reply=None) -> dict:
+    """One AI call: the state and the last messages in, a reply with changes and an offer out. `on_reply` is
+    called with the reply so far while the AI writes it (the chat shows it as it comes)."""
     if config.MOCK_MODE:
-        return _mock(p, messages[-1]["text"])
+        got = _mock(p, messages[-1]["text"])
+        if on_reply:
+            words = got["reply"].split(" ")
+            for k in range(1, len(words) + 1):
+                on_reply(" ".join(words[:k]))
+        return got
     talk = "\n".join(f"{'SELLER' if m['role'] == 'user' else 'YOU'}: {m.get('text', '')}"
                      for m in messages[-HISTORY:])
     text = (f"STATE OF THE AD:\n{json.dumps(_state(p), ensure_ascii=False)}\n\nTHE CHAT SO FAR:\n{talk}\n\n"
-            f"Write your reply in {LANGUAGES.get(lang, LANGUAGES['fr'])} (the scenes' words stay in Derja).")
+            f"Write \"reply\", \"chips\" and the scenes' \"scenario\" and \"note\" in {LANGUAGES.get(lang, LANGUAGES['fr'])}, "
+            "even if the seller writes in another language (the scenes' words stay in Derja).")
     photos = [projects.pdir(p["id"]) / ph for ph in (p.get("photos") or [])[:3]]
-    answer, usage, rid = llm.chat(SYSTEM, text, photos, max_tokens=4000, schema=ANSWER)
+    seen = {"reply": ""}
+
+    def on_text(answer: str) -> None:
+        r = partial_reply(answer)
+        if r != seen["reply"]:
+            seen["reply"] = r
+            on_reply(r)
+    answer, usage, rid = llm.chat(SYSTEM, text, photos, max_tokens=4000, schema=ANSWER,
+                                  on_text=on_text if on_reply else None, reasoning=config.ASSISTANT_REASONING)
     costs.llm_call(p["id"], "assistant", usage, rid)
     m = re.search(r"\{.*\}", answer, re.S)
     try:
@@ -350,16 +395,22 @@ def _offer(o, n_scenes: int) -> dict | None:
 
 
 # ---------------------------------------------------------------- the two things the seller does
-def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_details) -> dict:
-    """The seller's message -> the AI's answer, its changes applied at once (one step of Undo)."""
+def check(pid: str, owner_id: int) -> dict:
+    """Refused before the AI is asked: the day's messages are used up, or the ad is being made."""
     if used_today(owner_id) >= config.ASSISTANT_DAILY:
         raise AppError("assistant_limit", n=config.ASSISTANT_DAILY)
     p = projects.load(pid)
     if projects.is_busy(p):
         raise AppError("ad_busy")
+    return p
+
+
+def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_details, on_reply=None) -> dict:
+    """The seller's message -> the AI's answer, its changes applied at once (one step of Undo)."""
+    p = check(pid, owner_id)
     data = load(pid)
     data["messages"].append({"role": "user", "text": message.strip()[:2000], "at": time.time()})
-    got = _think(p, data["messages"], lang)
+    got = _think(p, data["messages"], lang, on_reply)
     new, details, done = apply(p, got.get("changes"))
     before = {"script": p.get("script"), "format": p.get("format") or "auto", "length": p.get("length")} if done else None
     refused = ""
@@ -375,8 +426,9 @@ def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_deta
     n = len((new or projects.load(pid).get("script") or {}).get("scenes") or [])
     chips = [_clean(c, 60) for c in (got.get("chips") or []) if str(c).strip()][:5]
     offer = _offer(got.get("offer"), n)
-    if not offer and any(d.startswith("scenes:") for d in done):     # phase 1 ends with the pictures' button
-        offer = {"action": "pictures"}
+    scenes = (new or p.get("script") or {}).get("scenes") or []
+    if not offer and done and scenes and not any(s.get("image") for s in scenes):   # until there are pictures,
+        offer = {"action": "pictures"}                                              # a change ends with their button
     data["messages"].append({"role": "ai", "text": str(got.get("reply") or "").strip()[:3000], "chips": chips,
                              "offer": offer, "done": done, "refused": refused, "at": time.time()})
     data["undo"] = before if done else data.get("undo")

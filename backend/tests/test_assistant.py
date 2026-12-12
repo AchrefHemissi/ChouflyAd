@@ -101,8 +101,8 @@ def test_the_ai_answer_is_read_and_checked(client, user, monkeypatch):
     monkeypatch.setattr(config, "MOCK_MODE", False)
     seen = {}
 
-    def fake(system, text, images=None, max_tokens=4000, model=None, schema=None):
-        seen["text"], seen["schema"] = text, schema
+    def fake(system, text, images=None, max_tokens=4000, model=None, schema=None, on_text=None, reasoning=None):
+        seen["text"], seen["schema"], seen["reasoning"] = text, schema, reasoning
         return json.dumps({"reply": "Scene 1 is now in a cafe.", "chips": ["Nice", "Change again"],
                            "changes": [{"op": "set_scenario", "scene": 1, "text": "In a cafe, he smiles"}],
                            "offer": {"action": "clip", "scene": 7}}), {"prompt_tokens": 10, "completion_tokens": 5}, "r"
@@ -110,7 +110,7 @@ def test_the_ai_answer_is_read_and_checked(client, user, monkeypatch):
     r = ask(client, pid, "put scene 1 in a cafe").json()
     m = r["messages"][-1]
     assert m["text"] == "Scene 1 is now in a cafe." and m["chips"] == ["Nice", "Change again"]
-    assert m["offer"] is None                                                   # no scene 7: no offer
+    assert m["offer"] == {"action": "pictures"}         # no scene 7: no clip; no picture yet, so their button
     assert r["project"]["script"]["scenes"][0]["motion_prompt"] == "In a cafe, he smiles"
     state = json.loads(seen["text"].split("STATE OF THE AD:\n")[1].split("\n\nTHE CHAT")[0])
     assert state["scenes"][1] == {"n": 2, "kind": "broll", "words": "Baggy b 49 DT", "scenario": "close-up of the fabric",
@@ -119,6 +119,7 @@ def test_the_ai_answer_is_read_and_checked(client, user, monkeypatch):
     assert "image_prompt" not in seen["text"]
     assert any(u["step"] == "assistant" for u in usage.for_ad(pid))
     assert seen["schema"] is assistant.ANSWER                                   # the answer fills a strict form
+    assert seen["reasoning"] == config.ASSISTANT_REASONING == "low"                 # a short think: the first word in ~4 s
 
 
 def _strict(node, path="answer"):
@@ -182,3 +183,37 @@ def test_new_scenes_add_up_to_the_length_and_end_with_the_pictures_button(client
     assert 13 <= sum(secs) <= 15 and all(2 <= s <= 6 for s in secs)
     assert secs[0] >= len(words.split()) / 2.5                                   # time to say its words
     assert r["messages"][-1]["offer"] == {"action": "pictures"}
+
+
+def test_the_reply_streams_while_the_ai_writes_it(client, user):
+    pid = new_ad(client)["id"]
+    with client.stream("POST", f"/api/projects/{pid}/assistant/stream", json={"message": "hello", "lang": "en"}) as r:
+        events = [json.loads(line) for line in r.iter_lines() if line]
+    texts = [e["text"] for e in events if e["t"] == "text"]
+    assert len(texts) > 2 and texts[-1] == "How long should your ad be?"            # word by word
+    assert events[-1]["t"] == "done" and events[-1]["messages"][-1]["text"] == texts[-1]
+    assert events[-1]["project"]["id"] == pid
+
+
+def test_the_reply_is_read_out_of_an_answer_still_being_written():
+    f = assistant.partial_reply
+    assert f('{"re') == "" and f('{"reply": "Nice, a b') == "Nice, a b"
+    assert f('{"reply":"caf\\u00e9 \\"ok\\"", "chips"') == 'café "ok"' and f('{"reply":"x\\u00') == "x"
+
+
+def test_the_stream_reads_the_pieces_of_the_answer(monkeypatch):
+    import httpx
+    from app.services import background
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
+    events = ['data: {"id": "g1", "choices": [{"delta": {"content": "{\\"reply\\": \\"Hi"}}]}', ": OPENROUTER PROCESSING",
+              'data: {"id": "g1", "choices": [{"delta": {"content": " there\\"}"}}], "usage": {"cost": 0.01}}', "data: [DONE]"]
+    sent = []
+    monkeypatch.setattr(background, "http", lambda: httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda req: sent.append(json.loads(req.content)) or httpx.Response(200, text="\n\n".join(events)))))
+    seen = []
+    answer, use, rid = llm.chat("s", "t", on_text=seen.append)
+    assert answer == '{"reply": "Hi there"}' and use == {"cost": 0.01} and rid == "g1"
+    assert seen == ['{"reply": "Hi', answer] and sent[0]["stream"] is True
+    llm.chat("s", "t", reasoning="low")
+    llm.chat("s", "t", reasoning="off")
+    assert sent[1]["reasoning"] == {"effort": "low"} and sent[2]["reasoning"] == {"enabled": False}
