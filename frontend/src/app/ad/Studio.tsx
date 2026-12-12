@@ -83,6 +83,7 @@ export function Timeline() {
   const [, actorsLoaded] = useState(0);
   const [menuAt, setMenuAt] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ from: number; over?: number; after?: boolean } | null>(null);
+  const [delHover, setDelHover] = useState(false);   // the delete button is pointed at: the whole scene shows what goes
   const menuRef = useRef<HTMLDivElement>(null);
 
   const { scenes: S, lines: L } = studioScenes({ P, draft, card });
@@ -178,9 +179,12 @@ export function Timeline() {
           if ((e.key === "Delete" || e.key === "Backspace") && (e.target as HTMLElement).closest(".tk-video")) { e.preventDefault(); scriptRemove(cur); }
         }}>
         <div className="tk-grid" style={{ gridTemplateColumns: cols, gridTemplateRows: rows }}>
-          <div className="tk-col" style={{ gridRow: "2 / -1", gridColumn: col(cur) }} />
+          <div className={`tk-col ${delHover ? "danger" : ""}`} style={{ gridRow: "2 / -1", gridColumn: col(cur) }} />
           {S.map((_, j) => sceneDone(j) ? <div key={"d" + j} className="tk-done" style={{ gridRow: "2 / -1", gridColumn: col(j) }} /> : null)}
-          {S.map((_, j) => <span key={"t" + j} className="tk-t" style={at(1, col(j))}><span>{clock(starts[j])}{sceneDone(j) ? <i className="tk-done-mark" title={t("scene_all_done")} aria-label={t("scene_all_done")}>{CHECK_SM}</i> : null}</span>{j === S.length - 1 ? <em>{clock(total)}</em> : null}</span>)}
+          {S.map((_, j) => <span key={"t" + j} className="tk-t" style={at(1, col(j))}><span>{clock(starts[j])}{sceneDone(j) ? <i className="tk-done-mark" title={t("scene_all_done")} aria-label={t("scene_all_done")}>{CHECK_SM}</i> : null}</span>
+            {j === cur ? <button className="tk-del" data-del={j} aria-label={`${t("delete_scene")} ${j + 1}`} onMouseEnter={() => setDelHover(true)} onMouseLeave={() => setDelHover(false)} onFocus={() => setDelHover(true)} onBlur={() => setDelHover(false)}
+              onClick={(e) => { e.stopPropagation(); setDelHover(false); scriptRemove(j); }}><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7" /></svg><span>{t("delete_scene")}</span></button> : null}
+            {j === S.length - 1 ? <em>{clock(total)}</em> : null}</span>)}
           {TRACKS.map(([k, ico, r]) => <button key={"h" + k} className={`tk-h ${lit(k) ? "on" : ""}`} style={at(r, 1)} data-tk={k} title={t("tk_" + k)} onClick={() => open(k, cur)}>{ico}<span>{t("tk_" + k)}</span></button>)}
           {S.map((_, j) => { const l = lineOf(j), w = l ? l.text : "";
             return blk("text", j, w ? "" : "empty", at(2, col(j)), <span dir="auto">{w.slice(0, 80)}</span>, `${t("tk_text")} ${j + 1}`); })}
@@ -208,8 +212,6 @@ export function Timeline() {
                 {run ? <span className="tl-run" aria-label={t("working")} /> : old ? <span className="tk-old" aria-label={t("pic_outdated")}>!</span> : x.clip ? <span className="tk-clip">{ICON_PLAY}</span> : null}</button>
             );
           })}
-          <button className="tk-del" style={at(3, col(cur))} data-del={cur} title={`${t("delete_scene")} ${cur + 1}`} aria-label={`${t("delete_scene")} ${cur + 1}`}
-            onClick={(e) => { e.stopPropagation(); scriptRemove(cur); }}><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7" /></svg></button>
           {[...S.map((_, j) => j), S.length].map((k) => (
             <button key={"i" + k} className={`tl-ins ${k === S.length ? "end" : ""} ${menuAt === k ? "open" : ""}`} style={{ gridRow: "2 / -1", gridColumn: 2 + 2 * k }} data-ins={k}
               aria-label={t("add_scene_here", { n: k + 1 })} title={t("add_scene_here", { n: k + 1 })}
