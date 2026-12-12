@@ -127,6 +127,22 @@ export async function leaveTo(card: CardKey) {
   go(adPath(s.P.id, card));
 }
 /** No product photo yet: say so and open the Product card. Returns true when the ad has one. */
+/** "Add product photos": the file picker opens right away, and the photos are added to the ad (wherever the button
+ * is: the timeline, the chat). Resolves once they are added. */
+export function pickProductPhotos(): Promise<void> {
+  return new Promise((done) => {
+    const P = get().P; if (!P) return done();
+    const el = document.createElement("input");
+    el.type = "file"; el.accept = "image/*"; el.multiple = true;
+    el.onchange = quiet(async () => {
+      if (!el.files || !el.files.length) return done();
+      const fd = new FormData(); [...el.files].forEach((f) => fd.append("photos", f));
+      try { setP(await api<Project>(`/api/projects/${P.id}/photos`, { method: "POST", body: fd })); render(); toast(t("photos_added")); }
+      finally { done(); }
+    });
+    el.click();
+  });
+}
 /** Opens the assistant's chat, ready to type (the chat is where the scenes are made). */
 export const openChat = () => window.dispatchEvent(new Event("ad:chat"));
 

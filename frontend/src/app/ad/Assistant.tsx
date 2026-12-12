@@ -9,8 +9,7 @@ import { api, post, postJSON, quiet } from "../../lib/api";
 import { currentLang, t } from "../../lib/i18n";
 import { PRICE, cr } from "../shared/format";
 import { clipPrice, clone, hasProduct, type Project } from "./model";
-import { flashScenes, leaveTo, needProduct, paid, render, saveScript, setOpen, setP, useAd } from "./store";
-import { toast } from "../../lib/toast";
+import { flashScenes, leaveTo, pickProductPhotos, needProduct, paid, render, saveScript, setOpen, setP, useAd } from "./store";
 import { ActBtn, CopilotMark, useView } from "./ui";
 
 type Offer = { action: "pictures" | "clips" } | { action: "picture" | "clip"; scene: number };
@@ -49,15 +48,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
     if (js.size) flashScenes([...js]);
   };
   // 📎: product photos added from the chat, without leaving it
-  const files = useRef<HTMLInputElement>(null);
-  const addPhotos = quiet(async (list: FileList | null) => {
-    if (!list || !list.length) return;
-    const fd = new FormData(); [...list].forEach((f) => fd.append("photos", f));
-    setP(await api<Project>(`/api/projects/${P.id}/photos`, { method: "POST", body: fd })); render(); toast(t("photos_added"));
-    if (files.current) files.current.value = "";
-    input.current?.focus();
-  });
-  const pick = () => files.current?.click();
+  const pick = () => { pickProductPhotos().then(() => input.current?.focus()); };
   const send = (text: string) => quiet(async () => {
     text = text.trim();
     if (!text || busy) return;
@@ -120,7 +111,6 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   const submit = () => { const el = input.current; if (!el) return; send(el.value); };
   const composer = (
     <form className="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => addPhotos(e.currentTarget.files)} />
       <button type="button" className="chat-attach" id="chatAttach" aria-label={t("add_product_photos")} title={t("add_product_photos")} onClick={pick}>{ICON_CLIP}</button>
       <textarea ref={input} rows={1} dir="auto" aria-label={t("ai_ph")} placeholder={t(fresh && center ? "as_ph_first" : "ai_ph")} maxLength={2000} disabled={busy}
         onInput={(e) => grow(e.currentTarget)}
@@ -134,7 +124,6 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
       <h2>{t(product ? "as_hero" : "as_hero_photos")}</h2>
       <p>{t(product ? "as_hero_sub" : "as_hello_photos")}</p>
       {product ? composer : <button className={buttonVariants({ size: "sm" })} id="heroPhotos" onClick={pick}>{t("add_product_photos")}</button>}
-      {product ? null : <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => addPhotos(e.currentTarget.files)} />}
     </div>
   );
   const box = (
