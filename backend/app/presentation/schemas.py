@@ -169,6 +169,13 @@ class PlanIn(BaseModel):
     lang: Literal["fr", "en", "ar"] = "fr"        # the seller's language: the plan's directions are written in it
 
 
+class AskIn(BaseModel):
+    """A message to the assistant (#54): about the selected scene when there is one."""
+    message: str = Field(..., min_length=1, max_length=2000)
+    scene: int | None = Field(None, ge=1, le=40)
+    lang: Literal["fr", "en", "ar"] = "fr"
+
+
 class ScriptIn(BaseModel):
     actor_prompt: str = Field("", max_length=2000)
     story: str | None = Field(None, max_length=600)       # the ad's story (from the plan); None keeps it

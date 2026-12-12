@@ -12,6 +12,7 @@ import { useLang } from "../../lib/useLang";
 import { BarMid, useMainClass } from "../slots";
 import { CARD_TEXT, DRAFT_CARDS, hasProduct, isCard, type CardKey, type Project } from "./model";
 import { closeAd, goHome, leaveTo, mustSave, openAd, render, saveScript, setP, stopRecorder, studioCur, studioGo, studioScenes, useAd } from "./store";
+import { Assistant } from "./Assistant";
 import { Timeline, scriptInsert } from "./Studio";
 import { Action } from "./steps/Action";
 import { Product } from "./steps/Product";
@@ -64,6 +65,7 @@ function Editor() {
   const dirty = useAd((s) => s.dirty);
   useMainClass("ad editor-on");
   const [chat, setChat] = useState(chatWanted);
+  const [ask, setAsk] = useState(false);             // the phone: the chat over the editor
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const toggleChat = () => { const v = !chat; store.set("chat_open", v ? "1" : "0"); setChat(v); };
 
@@ -105,9 +107,9 @@ function Editor() {
         </aside>
         {narrow && sheet ? <div className="sheet-scrim" onClick={() => useAd.setState({ sheet: false })} /> : null}
         <section className="preview" id="stage" aria-label={t("preview")}><Preview /></section>
-        {narrow ? null : <Assistant folded={!chat} onToggle={toggleChat} />}
+        {narrow ? (ask ? <Assistant folded={false} phone onToggle={() => setAsk(false)} /> : null) : <Assistant folded={!chat} onToggle={toggleChat} />}
         <div className="tlbar" id="tlbar"><div id="tlwrap"><Timeline /></div></div>
-        {narrow ? <PhoneTools /> : null}
+        {narrow ? <PhoneTools onAsk={() => setAsk(true)} /> : null}
       </div>
     </AdBarSlot.Provider>
   );
@@ -158,33 +160,8 @@ function Preview() {
   );
 }
 
-// The assistant's place (#54 and #55 bring what it says): a chat with bubbles, proposals and Undo. Folded, it
-// is an icon at the side.
-// On a phone, "Ask" in the tool bar (coming with #54).
-function Assistant({ folded, onToggle }: { folded: boolean; onToggle: () => void }) {
-  if (folded) return (
-    <aside className="chat folded" aria-label={t("ai_title")}>
-      <button className="chat-fab" id="chatOpen" aria-label={t("ai_open")} title={t("ai_open")} aria-expanded={false} onClick={onToggle}>{ICON_SPARK}</button>
-    </aside>
-  );
-  return (
-    <aside className="chat" aria-label={t("ai_title")}>
-      <div className="chat-head">{ICON_SPARK}<b>{t("ai_title")}</b><span className="chat-soon">{t("soon")}</span>
-        <button className="icon-btn chat-fold" id="chatFold" aria-label={t("ai_fold")} title={t("ai_fold")} aria-expanded onClick={onToggle}>›</button></div>
-      <div className="chat-body" role="log" aria-live="polite">
-        <p className="chat-bubble ai">{t("ai_hello")}</p>
-        <p className="chat-hint muted small">{t("ai_soon")}</p>
-      </div>
-      <form className="chat-input" onSubmit={(e) => e.preventDefault()}>
-        <input disabled aria-label={t("ai_ph")} placeholder={t("ai_ph")} />
-        <button className={buttonVariants({ size: "sm" })} disabled>{t("ai_send")}</button>
-      </form>
-    </aside>
-  );
-}
-
 // The phone's tool bar: a new scene, then the chosen scene's layers, then the whole ad.
-function PhoneTools() {
+function PhoneTools({ onAsk }: { onAsk: () => void }) {
   const { P, draft, card } = useView();
   const S = studioScenes({ P, draft, card }).scenes;
   const items: [CardKey, React.ReactNode, string][] = [["text", ICON_TEXT, "tk_text"], ["action", ICON_ACTION, "tk_action"], ["actor", ICON_USER, "tk_actor"],
@@ -196,7 +173,7 @@ function PhoneTools() {
         <button key={k} className={`pt-btn ${card === k ? "on" : ""}`} data-card={k} disabled={k !== "product" && k !== "settings" && (!hasProduct(P) || (k !== "text" && !S.length))}
           aria-pressed={card === k} onClick={() => leaveTo(k)}>{ico}<span>{t(label)}</span></button>
       ))}
-      <button className="pt-btn" disabled title={t("soon")}>{ICON_SPARK}<span>{t("pt_ask")}</span></button>
+      <button className="pt-btn" id="phoneAsk" onClick={onAsk}>{ICON_SPARK}<span>{t("pt_ask")}</span></button>
     </nav>
   );
 }

@@ -760,11 +760,28 @@ main.ad.editor-on{max-width:none;padding:0 14px 12px}
 .chat-fab:hover{border-color:var(--acc-line)}
 .chat-head{display:flex;align-items:center;gap:8px;padding:12px 12px 12px 16px;border-bottom:1px solid var(--line-2);color:var(--acc-line)}
 .chat-head b{color:var(--ink);font-size:15px;font-weight:500}
-.chat-soon{font-size:11.5px;border-radius:999px;padding:1px 8px;background:var(--run-bg);color:var(--run)}
 .chat-fold{margin-inline-start:auto;font-size:20px;line-height:1}
 .chat-body{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
 .chat-bubble{margin:0;padding:10px 13px;border-radius:14px;font-size:14px;line-height:1.5;max-width:92%}
 .chat-bubble.ai{background:var(--field);color:var(--ink);border-start-start-radius:4px}
+.chat-msg{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.chat-msg.user{align-items:flex-end}
+.chat-bubble{white-space:pre-wrap}
+.chat-bubble.user{background:var(--acc-line);color:#fff;border-start-end-radius:4px}
+.chat-chips{display:flex;flex-wrap:wrap;gap:6px}
+.chat-done{margin:0;padding:0;list-style:none;font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.chat-done li::before{content:"✓ ";color:var(--ok,#2e7d32)}
+.chat-done.undone{text-decoration:line-through;opacity:.6}
+.chat-offer{align-self:flex-start}
+.chat-about{font-size:11.5px;color:var(--muted)}
+.chat-ctx{align-self:flex-start;margin:0 12px 6px;display:inline-flex;align-items:center;gap:6px;font-size:12px;border-radius:999px;padding:2px 4px 2px 10px;background:var(--field);color:var(--ink);border:1px solid var(--line-2)}
+.chat-ctx button{border:0;background:none;cursor:pointer;color:var(--muted);font-size:13px;padding:0 4px}
+.chat-ctx.off{padding:2px 10px;cursor:pointer;color:var(--muted)}
+.chat-typing{display:inline-flex;gap:4px;padding:12px 14px}
+.chat-typing span{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:chatdot 1s infinite ease-in-out}
+.chat-typing span:nth-child(2){animation-delay:.15s}.chat-typing span:nth-child(3){animation-delay:.3s}
+@keyframes chatdot{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.chat.chat-phone{position:fixed;inset:0;z-index:60;border-radius:0;border:0}
 .chat-input{display:flex;gap:8px;align-items:center;padding:10px 12px;border-top:1px solid var(--line-2)}
 .chat-input input:not([type=file]){margin:0;padding:8px 12px;font-size:14px;min-width:0}
 .editor .insp{grid-area:insp}

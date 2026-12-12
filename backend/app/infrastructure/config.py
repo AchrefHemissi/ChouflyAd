@@ -111,6 +111,8 @@ LLM_MODEL = os.getenv("LLM_MODEL", "anthropic/claude-sonnet-5")
 # The cheap model that puts a scene's fields into English for the picture and video models (#49): one short call
 # per picture or video, about $0.001.
 PROMPT_LLM_MODEL = os.getenv("PROMPT_LLM_MODEL", "anthropic/claude-haiku-5.5")
+# the assistant's chat (#54) is free: this many messages a day per account (its AI costs about $0.01-0.03 each)
+ASSISTANT_DAILY = int(os.getenv("ASSISTANT_DAILY", "50"))
 
 # --- Voice (ElevenLabs speech-to-speech) ----------------------------------
 ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "")

@@ -6,9 +6,9 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from ..deps import current_user, owned_project
-from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
+from ..schemas import AskIn, ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
 from ...infrastructure import config
-from ...services import actors, brands, credits, jobs, limits, places, projects, script_writer
+from ...services import actors, assistant, brands, credits, jobs, limits, places, projects, script_writer
 from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -151,6 +151,41 @@ def save_script(body: ScriptIn, p: dict = Depends(owned_project)):
     script_writer.validate(script)   # raises AppError("line_empty", n=2) and so on
     projects.set_script(p["id"], script, refuse_busy=True)
     return projects.view(p["id"])
+
+
+# ---------------------------------------------------------------- the assistant (#54)
+def _assistant_savers(pid: str):
+    """How the assistant's changes are saved: the same checks as the person's own edits."""
+    def save_script(script: dict) -> None:
+        script = ScriptIn(**script).model_dump()
+        if script["scenes"]:
+            script_writer.validate(script)
+        projects.set_script(pid, script, refuse_busy=True)
+
+    def save_format(fmt: str) -> None:
+        projects.update_details(pid, {"format": fmt})
+    return save_script, save_format
+
+
+def _chat(pid: str, data: dict) -> dict:
+    return {"messages": data["messages"], "can_undo": bool(data.get("undo")), "project": projects.view(pid)}
+
+
+@router.get("/{pid}/assistant")
+def assistant_chat(p: dict = Depends(owned_project)):
+    return _chat(p["id"], assistant.load(p["id"]))
+
+
+@router.post("/{pid}/assistant")
+def assistant_ask(body: AskIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
+    """The seller's message -> the AI's answer; its changes are applied at once (free, a daily limit)."""
+    return _chat(p["id"], assistant.ask(p["id"], user["id"], body.message, body.scene, body.lang,
+                                        *_assistant_savers(p["id"])))
+
+
+@router.post("/{pid}/assistant/undo")
+def assistant_undo(p: dict = Depends(owned_project)):
+    return _chat(p["id"], assistant.undo(p["id"], *_assistant_savers(p["id"])))
 
 
 # ---------------------------------------------------------------- voice
