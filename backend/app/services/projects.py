@@ -81,7 +81,30 @@ def view(pid: str) -> dict:
     out["total_usd"] = round(sum(c["usd"] for c in out["costs"]), 4)
     out["total_tnd"] = costs.to_tnd(out["total_usd"])
     out["credits"] = credits.for_ad(pid)           # what the person sees: credits, not our cost
+    fin = out["final"] = dict(out.get("final") or {})
+    # the built MP4 still matches the ad (nothing changed since): Download gives it without building again
+    fin["fresh"] = bool(fin.get("video")) and fin.pop("of", None) == final_inputs(p)
     return _for_viewer(out)
+
+
+def final_inputs(p: dict) -> str:
+    """A short fingerprint of everything the final video is put together from (assemble.build): each scene's
+    clip, voice and on-screen text, and the ad's options. The built MP4 is up to date while it matches, so
+    Download gives the same file without building it again."""
+    import hashlib
+    import json
+    sc = p.get("script") or {}
+    lines = sc.get("lines", [])
+    scenes = []
+    for s in sc.get("scenes", []):
+        line = lines[s["line"]] if s.get("line") is not None and s["line"] < len(lines) else {}
+        scenes.append([s.get("clip"), s.get("overlay"), s.get("cue"), s.get("subtitles"), s.get("duration"),
+                       line.get("text"), line.get("converted"), line.get("duration"), line.get("recording")])
+    sheet = sc.get("sheet") or {}
+    what = [scenes, p.get("captions", True), p.get("end_card", True), p.get("ambience", True), sheet.get("ambience"),
+            p.get("music"), p.get("brand"), p.get("brand_id"), p.get("watermark"), credits.quality_of(p),
+            config.SUBTITLES, config.MUSIC, config.END_CARD_SECS, config.END_CARD_CTA]
+    return hashlib.sha1(json.dumps(what, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
 def _for_viewer(out: dict) -> dict:

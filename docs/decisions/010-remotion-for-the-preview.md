@@ -15,8 +15,8 @@ The question (#20): should we use [Remotion](https://www.remotion.dev) for the p
 not at all?
 
 ## What we tried
-A live preview built with Remotion's Player, tried on the local Hares ad (9 scenes). It is behind a "Live
-preview (test)" switch in the Video step (`frontend/src/app/ad/preview/`):
+A live preview built with Remotion's Player, tried on the local Hares ad (9 scenes). It is what the Video step
+shows now (`frontend/src/app/ad/preview/`):
 - `fromAd.ts` turns today's ad into what the preview plays, **with the same rules as `assemble.py`**: each scene
   lasts its voice plus the 0.12 s breath, the price label appears on its word (`cue_time`), subtitles are cut and
   timed the same way (`caption_chunks`), a clip shorter than its scene holds its last frame, and the end card
@@ -77,4 +77,6 @@ What it showed:
   tries it on phones.
 - **#48 / #49:** once the ad is stored as a timeline, `fromAd.ts` reads decision 009's shape instead of today's.
 - **To do in the backend:** one shared font file, and the face band saved with each picture and clip.
-- **The switch in the Video step is a test.** It goes away when the editor (#50) replaces the studio.
+- **The Video step already works this way:** it always shows the live preview, and Download builds the MP4 only
+  when the last one no longer matches the ad (`final.fresh`, from a fingerprint of what the video is made from,
+  `projects.final_inputs`). The editor (#50) moves this into its top bar.

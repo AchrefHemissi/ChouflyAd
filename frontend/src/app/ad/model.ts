@@ -29,7 +29,7 @@ export type Project = {
   place?: { image: string; description?: string; from_place?: number | null };
   places?: AdPlace[];
   take?: string; take_new?: boolean; take_secs?: number;
-  music: string; final: { video: string; st: St; err: Err };
+  music: string; final: { video: string; st: St; err: Err; fresh?: boolean };
   captions?: boolean; end_card?: boolean; ambience?: boolean;
   busy: boolean;
 };
