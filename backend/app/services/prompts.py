@@ -48,6 +48,8 @@ _MOTION_STYLE = (", photorealistic, smooth motion, keep the clothes exactly as i
 SHOT = {"medium": "medium shot from the waist up, hands visible",
         "full": "full body shot from head to shoes",
         "close": "close-up shot"}
+# camera moves the video models know well (Higgsfield's guides describe the shot the same way); phase 2 picks one
+CAMERAS = ("static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking")
 _SAME_PLACE = ("Keep exactly the same place, background, light and time of day as the last reference image, "
                "and the person wears exactly the same clothes as in that image, so this shot belongs to the same "
                "video. ")
@@ -262,7 +264,7 @@ ENGLISH_ASK = """You prepare the inputs of AI image and video models that only r
 short vertical (9:16) video ad. You get a JSON object of what a seller typed for the scene, in any language
 (Tunisian Derja in Arabic or Latin letters, French, Arabic, English). "kind" is context only: "talking" (a person
 speaks to the camera) or "broll" (a shot of the product, a place or anything else); do not return it.
-Return ONLY the same JSON object (the same keys), every value in clear English:
+Return ONLY the same JSON object (the same keys, plus the ones you are told to add below), every value in clear English:
 - "who", "wearing", "place", "said", "story", "mood": translate faithfully and briefly, keep every concrete detail
   (colours, cuts, numbers, places), add nothing. "said" is what the person says out loud: its meaning in one short
   sentence.
@@ -273,6 +275,10 @@ Return ONLY the same JSON object (the same keys), every value in clear English:
   no logos or other brands, no fast camera tricks. At most 60 words each.
 - "action" is the scene's scenario: the picture is its first moment. So "pose" (a "talking" scene) or "detail"
   (a "broll" scene) must fit it; when that field is missing, add it, written from the scenario.
+- The seller only fills the scenario: work out the rest from it and from "said", and add each one that is missing:
+  "mood" (the tone in 1-3 words), "spot" (where in the place, a few words, if the scenario says it), "framing" (one
+  of "medium" = waist up, "full" = head to shoes, "close" = face and shoulders or a product detail) and "camera"
+  (one of "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking").
 Also add "light": the light that fits the "place" (e.g. "warm afternoon sun", "soft shop lighting"), in 2-5 words."""
 _cache: dict[str, dict] = {}
 
@@ -298,14 +304,21 @@ async def english(pid: str, inputs: dict) -> dict:
             m = _re.search(r"\{.*\}", answer, _re.S)
             got = _json.loads(m.group(0)) if m else {}
             first = "pose" if ask["kind"] == "talking" else "detail"     # the picture, written from the scenario
-            _cache[key] = {k: str(v) for k, v in got.items()
-                           if isinstance(v, (str, int, float)) and (k in todo or k in ("light", first))}
+            worked_out = {"light", first, "mood", "spot", "framing", "camera"}   # phase 2: from the scenario
+            keep = {k: str(v).strip() for k, v in got.items()
+                    if isinstance(v, (str, int, float)) and (k in todo or (k in worked_out and not inputs.get(k)))}
+            if keep.get("framing") and keep["framing"] not in SHOT:
+                keep.pop("framing")
+            if keep.get("camera") and keep["camera"] not in CAMERAS:
+                keep.pop("camera")
+            _cache[key] = keep
             if len(_cache) > 1000:
                 _cache.pop(next(iter(_cache)))
         except Exception:  # noqa: BLE001
             _log.warning("prompt inputs not put into English ad=%s: sent as typed", pid, exc_info=True)
             return out
-    return {**out, **{k: v for k, v in _cache[key].items() if v.strip()}}
+    # a value worked out by the AI never replaces one given by hand (the cache is shared by both)
+    return {**out, **{k: v for k, v in _cache[key].items() if v.strip() and (k in todo or not inputs.get(k))}}
 
 
 def _classic_of(en: dict) -> dict:

@@ -8,9 +8,10 @@ import { studioCur, useAd } from "../store";
 
 /** One action per about 2.5 seconds: a clip can't show more. */
 export const SECS_PER_ACTION = 2.5;
-/** The actions in a text: its parts between commas, full stops and "then". */
+/** The movements in a scenario: its parts between "then" and full stops. Commas no longer count: a scenario
+ * also says where we are and how it feels ("By the window, smiling, he turns"). */
 export const actionsIn = (text: string) =>
-  text.split(/[,،;.\n]|\s(?:then|puis|ensuite|ثم|وبعد|و بعد)\s/i).map((x) => x.trim()).filter(Boolean).length;
+  text.split(/[.\n]|\s(?:then|puis|ensuite|ثم|وبعد|و بعد|w ba3d|ba3d)\s/i).map((x) => x.trim()).filter(Boolean).length;
 
 export function Action() {
   const draft = useAd((s) => s.draft);

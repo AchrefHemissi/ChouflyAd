@@ -137,6 +137,16 @@ def test_the_ai_writes_the_english_and_a_failure_sends_the_fields_as_typed(monke
     monkeypatch.setattr(llm, "achat", from_scenario)
     en = background.run(prompts.english(pid, {"kind": "talking", "action": "tdhak w tdour", "chips": []}))
     assert en["pose"] == "standing, smiling at the camera"            # the picture, written from the scenario
+
+    async def worked_out(system, text, images=None, max_tokens=4000, model=None):
+        return ('{"action": "slow pan along the fabric", "detail": "the cotton fabric", "mood": "calm", '
+                '"framing": "close", "camera": "zoom like crazy"}'), {"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.0}, "r3"
+    monkeypatch.setattr(llm, "achat", worked_out)
+    en = background.run(prompts.english(pid, {"kind": "broll", "action": "el qmach", "framing": "", "camera": "", "chips": []}))
+    assert en["mood"] == "calm" and en["framing"] == "close" and en["detail"] == "the cotton fabric"   # phase 2 works them out
+    assert en["camera"] == ""                                          # not a move the models know: dropped
+    en = background.run(prompts.english(pid, {"kind": "broll", "action": "el qmach", "framing": "full", "camera": "", "chips": []}))
+    assert en["framing"] == "full"                                     # one given by hand is kept
     background.run(prompts.english(pid, inputs))
     assert len(asked) == 1                                                          # the same inputs: from memory
     assert any(r["step"] == "prompt" for r in usage.for_ad(pid))
