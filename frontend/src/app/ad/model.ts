@@ -47,13 +47,13 @@ export type Project = {
 
 // The editor's cards (#50): the layer clicked on the timeline chooses the card in the Inspector. "product" is the
 // whole ad's product (photos, what is sold and its price, the brand, the quality); the others are one scene's layer.
-export const CARDS = ["product", "text", "action", "voice", "actor", "place", "video", "music"] as const;
+export const CARDS = ["product", "text", "overlay", "action", "voice", "actor", "place", "video", "music"] as const;
 export type CardKey = (typeof CARDS)[number];
 export const isCard = (k: unknown): k is CardKey => CARDS.includes(k as CardKey);
 // the cards that edit the scenes as a draft (saved when leaving them)
-export const DRAFT_CARDS: CardKey[] = ["text", "action"];
+export const DRAFT_CARDS: CardKey[] = ["text", "overlay", "action"];
 // the words of the old steps' cards (title_*, intro_*), still used for these cards
-export const CARD_TEXT: Record<CardKey, string> = { product: "product", text: "script", action: "action", voice: "voice", actor: "actor", place: "place", video: "scenes", music: "music" };
+export const CARD_TEXT: Record<CardKey, string> = { product: "product", text: "script", overlay: "overlay", action: "action", voice: "voice", actor: "actor", place: "place", video: "scenes", music: "music" };
 
 export const adPlaces = (P: Project): AdPlace[] =>
   P.places || (P.place && P.place.image ? [{ image: P.place.image, description: P.place.description || "", from_place: P.place.from_place }] : []);

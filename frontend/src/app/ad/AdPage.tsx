@@ -14,13 +14,14 @@ import { CARD_TEXT, DRAFT_CARDS, isCard, type CardKey, type Project } from "./mo
 import { closeAd, goHome, leaveTo, mustSave, openAd, render, saveScript, setP, stopRecorder, studioCur, studioGo, studioScenes, useAd } from "./store";
 import { Timeline, scriptInsert } from "./Studio";
 import { Action } from "./steps/Action";
+import { Overlay } from "./steps/Overlay";
 import { Product } from "./steps/Product";
 import { Actor, Place } from "./steps/Cast";
 import { Scenes } from "./steps/Scenes";
 import { Script, newScript } from "./steps/Script";
 import { ExportButton, Music, PreviewOptions } from "./steps/Video";
 import { Voice } from "./steps/Voice";
-import { AdBarSlot, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
+import { AdBarSlot, ICON_ACTION, ICON_SCREEN, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
 
 // The whole ad playing live (Remotion, decision 010), loaded with the editor only.
 const LivePreview = lazy(() => import("./preview/LivePreview"));
@@ -46,10 +47,10 @@ export function AdPage({ id, card }: { id: string; card: string | null }) {
 }
 
 const BODY: Record<CardKey, () => React.ReactNode> = {
-  product: Product, text: Script, action: Action, voice: Voice, actor: Actor, place: Place, video: Scenes, music: Music,
+  product: Product, text: Script, overlay: Overlay, action: Action, voice: Voice, actor: Actor, place: Place, video: Scenes, music: Music,
 };
 // the cards about one scene wait for the ad to have one
-const SCENE_CARDS: CardKey[] = ["action", "voice", "actor", "place", "video"];
+const SCENE_CARDS: CardKey[] = ["overlay", "action", "voice", "actor", "place", "video"];
 
 /** The chat folds to an icon on a small laptop, so the preview keeps its room; the person's choice is kept. */
 const chatWanted = () => { const v = store.get("chat_open"); return v === null ? innerWidth >= 1360 : v === "1"; };
@@ -72,7 +73,7 @@ function Editor() {
   const first = useRef(true);
   useLayoutEffect(() => { if (first.current) { first.current = false; return; } render(); }, [lang]);
 
-  const scenes = ((asked === "text" || asked === "action") && draft ? draft : P.script)?.scenes || [];
+  const scenes = (DRAFT_CARDS.includes(asked) && draft ? draft : P.script)?.scenes || [];
   const card: CardKey = SCENE_CARDS.includes(asked) && !scenes.length ? "product" : asked;
   const Body = BODY[card];
   const words = CARD_TEXT[card];
@@ -186,7 +187,7 @@ function Assistant({ folded, onToggle }: { folded: boolean; onToggle: () => void
 function PhoneTools() {
   const { P, draft, card } = useView();
   const S = studioScenes({ P, draft, card }).scenes;
-  const items: [CardKey, React.ReactNode, string][] = [["text", ICON_TEXT, "tk_text"], ["action", ICON_ACTION, "tk_action"], ["actor", ICON_USER, "tk_actor"],
+  const items: [CardKey, React.ReactNode, string][] = [["text", ICON_TEXT, "tk_text"], ["overlay", ICON_SCREEN, "tk_overlay"], ["action", ICON_ACTION, "tk_action"], ["actor", ICON_USER, "tk_actor"],
     ["place", ICON_PIN, "tk_place"], ["voice", ICON_MIC, "tk_voice"], ["video", ICON_FILM, "tk_video"], ["product", ICON_TAG, "tk_product"]];
   return (
     <nav className="phone-tools" aria-label={t("tools")}>

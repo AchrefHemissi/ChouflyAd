@@ -20,6 +20,7 @@ export const ICON_PIN = ico('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 
 export const ICON_NOTE = ico('<path d="M9 18V5.5l10-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>');
 export const ICON_UPLOAD = ico('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M4.5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V15"/>');
 export const ICON_REDO = ico('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>');
+export const ICON_SCREEN = ico('<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 15.5h9M9.5 12h5"/>');
 export const ICON_ACTION = ico('<circle cx="13" cy="4.5" r="1.8"/><path d="M9 21l2.5-6 3 2.5V21M7 11.5l3-3.5 4 1.5 2.5 3M11.5 15l1-6"/>');
 export const ICON_SPARK = ico('<path d="M12 3.5l1.8 5.2 5.2 1.8-5.2 1.8L12 17.5l-1.8-5.2L5 10.5l5.2-1.8z"/><path d="M18.5 16.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>', 16);
 export const ICON_DOWNLOAD = ico('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M4.5 15v3.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V15"/>', 16);
