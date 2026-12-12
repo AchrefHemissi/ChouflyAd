@@ -8,7 +8,7 @@ import { confirmBox } from "../confirm";
 import { adPath, go } from "../nav";
 import { loadActors, peekActors } from "../shared/actors";
 import { adPlaces, blankScene, hasProduct, cardsOf, fromCards, picOutdated, placeIndex, sceneSecs, type CardKey, type Scene } from "./model";
-import { leaveTo, mustSave, needProduct, openLayer, render, saveScript, setOpen, studioCur, studioGo, studioScenes, useAd } from "./store";
+import { leaveTo, mustSave, needProduct, openChat, openLayer, render, saveScript, setOpen, studioCur, studioGo, studioScenes, useAd } from "./store";
 import { CHECK_SM, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_NOTE, ICON_PIN, ICON_PLAY, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
 import { usePeaks } from "../shared/waves";
 
@@ -154,7 +154,7 @@ export function Timeline() {
       <button role="menuitem" data-new="broll" onClick={() => { const k = menuAt!; setMenuAt(null); scriptInsert(k, "broll"); }}>{ICON_TAG}<span><b>{t("blk_broll")}</b><small>{t("add_broll_sub")}</small></span></button></div>
   );
 
-  // an empty ad: an empty timeline, "+ Add a scene", or the AI writes them from a text (the Text card)
+  // an empty ad: an empty timeline, "+ Add a scene", or the assistant makes them (the chat)
   if (!S.length) return (
     <>
       <div className="tl-start" id="tl">{!hasProduct(P) ? <>
@@ -162,7 +162,7 @@ export function Timeline() {
         <button className={buttonVariants({ size: "sm" })} id="addProduct" onClick={() => leaveTo("product")}>{ICON_PLUS}<span>{t("add_product_photos")}</span></button></> : <>
         <button className={buttonVariants({ size: "sm" })} data-ins="0" onClick={(e) => { e.stopPropagation(); setMenuAt(menuAt === 0 ? null : 0); }}>{ICON_PLUS}<span>{t("add_scene")}</span></button>
         <span className="muted small">{t("tl_empty_or")}</span>
-        <button className={buttonVariants({ size: "sm", variant: "outline" })} id="writeAi" onClick={() => leaveTo("text")}>{ICON_SPARK}<span>{t("tl_write_ai")}</span></button></>}
+        <button className={buttonVariants({ size: "sm", variant: "outline" })} id="writeAi" onClick={openChat}>{ICON_SPARK}<span>{t("tl_write_ai")}</span></button></>}
       </div>
       {menu}
     </>

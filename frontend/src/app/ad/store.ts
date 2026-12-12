@@ -118,6 +118,9 @@ export async function leaveTo(card: CardKey) {
   go(adPath(s.P.id, card));
 }
 /** No product photo yet: say so and open the Product card. Returns true when the ad has one. */
+/** Opens the assistant's chat, ready to type (the chat is where the scenes are made). */
+export const openChat = () => window.dispatchEvent(new Event("ad:chat"));
+
 export function needProduct() {
   const P = get().P;
   if (P && P.photos.length) return true;

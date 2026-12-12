@@ -19,7 +19,7 @@ import { Product } from "./steps/Product";
 import { Settings } from "./steps/Settings";
 import { Actor, Place } from "./steps/Cast";
 import { Scenes } from "./steps/Scenes";
-import { Script, newScript } from "./steps/Script";
+import { Script } from "./steps/Script";
 import { ExportButton, Music } from "./steps/Video";
 import { Voice } from "./steps/Voice";
 import { AdBarSlot, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_GEAR, ICON_TEXT, ICON_USER, useView } from "./ui";
@@ -68,6 +68,15 @@ function Editor() {
   const [ask, setAsk] = useState(false);             // the phone: the chat over the editor
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const toggleChat = () => { const v = !chat; store.set("chat_open", v ? "1" : "0"); setChat(v); };
+  // "tell the assistant" (an empty ad): the chat opens, ready to type
+  useEffect(() => {
+    const go = () => {
+      if (narrow) setAsk(true); else { store.set("chat_open", "1"); setChat(true); }
+      setTimeout(() => (document.querySelector(".chat-input input") as HTMLInputElement | null)?.focus(), 60);
+    };
+    window.addEventListener("ad:chat", go);
+    return () => window.removeEventListener("ad:chat", go);
+  }, [narrow]);
 
   // a new ad (another one opened) starts at the top
   useEffect(() => { stopRecorder(); window.scrollTo({ top: 0 }); }, [P.id]);
@@ -89,7 +98,7 @@ function Editor() {
           <button className={`ad-open ${card === "product" ? "now" : ""}`} id="openAdCard" aria-pressed={card === "product"} title={t("open_ad_card")} onClick={() => leaveTo("product")}>
             {P.photos[0] ? <img src={fileOf(P.id, P.photos[0])} alt="" /> : ICON_TAG}<span>{t("tk_product")}</span></button>
           <button className={`ad-open ${card === "settings" ? "now" : ""}`} id="openSettings" aria-pressed={card === "settings"} onClick={() => leaveTo("settings")}>{ICON_GEAR}<span>{t("tk_settings")}</span></button>
-          {P.script && P.script.scenes.length ? <button className="pill ghost sm" id="newScript" onClick={quiet(newScript)}>{t("new_script")}</button> : null}</div></div>
+</div></div>
         <div className="bar-right"><ExportButton /></div>
       </BarMid>
       <div className={`editor ${chat ? "chat-open" : "chat-shut"} ${narrow ? "phone" : ""} ${sheet ? "sheet-up" : ""} ${shut ? "insp-shut" : ""}`}>

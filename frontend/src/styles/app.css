@@ -384,7 +384,6 @@ main.settings{max-width:860px}
 
 /* ---------------------------------------------------------------- script step: the scene cards */
 .paste.first textarea{width:100%;margin:0 0 12px;font-size:16px;line-height:1.6;resize:vertical}
-.new-script{display:flex;justify-content:flex-end;margin:-6px 0 12px}
 .scene-list{display:flex;flex-direction:column;gap:14px}
 .scene-card{background:rgb(var(--glass) / .75);border-radius:var(--r-box);padding:14px 16px;border-inline-start:4px solid var(--ink)}
 .scene-card.broll{border-inline-start-color:var(--line-strong)}
@@ -863,7 +862,6 @@ main.ad.editor-on{max-width:none;padding:0 14px 12px}
 .insp .scene.open .media{grid-template-columns:repeat(2,minmax(0,1fr))}
 .insp .phases{grid-template-columns:1fr}
 .insp .scene-card{border:0;padding:0;background:none}
-.insp .new-script{justify-content:flex-start}
 .insp .prompt{margin:0}
 .insp details.rec-tips summary{cursor:pointer;font-weight:500}
 .insp .formats{flex-wrap:wrap}
@@ -1200,5 +1198,4 @@ html[data-motion=off] .sk{animation:none}
 .insp .brand-logo{width:100%;height:auto;aspect-ratio:1}
 .insp .choices.quality{grid-template-columns:repeat(2,minmax(0,1fr))}
 .plan-form textarea{margin:0;font-size:15.5px;line-height:1.6;resize:vertical}
-.plan-form .plan-go{align-self:stretch;justify-content:center}
 .tk-h span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

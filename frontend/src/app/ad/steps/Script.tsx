@@ -1,5 +1,5 @@
-// 2 · Script = the scenes (web/js/app.js: renderScript). The person pastes their text, the AI plans it into
-// scenes (said to the camera, or a product shot with the voice over it) with the words of each. The person
+// 2 · Script = the scenes (web/js/app.js: renderScript). The assistant's chat makes them (said to the camera, or
+// a product shot with the voice over it) with the words of each, or the person adds them by hand. The person
 // then shapes the flow: words, type, order, add (a scene is deleted on the timeline). How each scene is directed stays hidden
 // from customers; admins see it to tune it.
 //
@@ -7,18 +7,14 @@
 // typing changes the draft (and the studio and the footer follow), the card itself is drawn again only after
 // a change of type or order, a new or deleted scene.
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
-import { api } from "../../../lib/api";
-import { currentLang, t } from "../../../lib/i18n";
-import { toast } from "../../../lib/toast";
-import { confirmBox } from "../../confirm";
-import { adPath, go } from "../../nav";
-import { PRICE, cr } from "../../shared/format";
-import { FieldErr, useNeed } from "../../shared/forms";
+import { t } from "../../../lib/i18n";
+import { useNeed } from "../../shared/forms";
 import { openSheet } from "../dialogs";
-import { CAMERAS, SCENE_SECS, blankScene, cardsOf, fromCards, secsOf, type Card, type Line, type Scene, type Script as ScriptT, type Sheet } from "../model";
-import { needProduct, paid, render, setOpen, useAd } from "../store";
+import { CAMERAS, SCENE_SECS, blankScene, cardsOf, fromCards, secsOf, type Card, type Scene, type Script as ScriptT } from "../model";
+import { openChat, render, setOpen, useAd } from "../store";
 import { focusSayLater, takeFocusSay } from "../Studio";
-import { ActBtn, AdBar, useView } from "../ui";
+import { AdBar, ICON_SPARK, useView } from "../ui";
+import { buttonVariants } from "../../../components/ui/button";
 
 const EMPTY: ScriptT = { actor_prompt: "", lines: [], scenes: [] };
 const draftNow = () => useAd.getState().draft || EMPTY;
@@ -30,21 +26,8 @@ function commit(cards: Card[], again = true) {
   if (again) render();          // drawn again; otherwise only the studio and the footer follow
 }
 const pick = (j: number) => setOpen(Math.max(0, j));
-let focusPaste = false;
-
-/** "New script", in the top bar: after a yes, the Text card opens on an empty script (pasting a text). */
-export async function newScript() {
-  if (!needProduct()) return;
-  if (!(await confirmBox(t("new_script_q"), t("new_script_text"), t("new_script_ok")))) return;
-  const { P, card } = useAd.getState();
-  if (!P) return;
-  useAd.setState({ draft: { actor_prompt: draftNow().actor_prompt || "", lines: [], scenes: [] }, dirty: true, shut: false, card: "text" });
-  if (card !== "text") go(adPath(P.id, "text"));
-  focusPaste = true; render();
-}
-
 export function Script() {
-  const { P, studio, me } = useView();
+  const { studio, me } = useView();
   const rev = useAd((s) => s.rev);
   const open = useAd((s) => s.open);
   // the step is drawn again after rev goes up, and when the screen turns into the studio or back
@@ -64,7 +47,6 @@ export function Script() {
   useLayoutEffect(() => {
     const j = takeFocusSay();
     if (j !== null) (document.querySelector(`[data-say='${j}']`) as HTMLElement | null)?.focus();
-    if (focusPaste) { focusPaste = false; document.getElementById("pasteText")?.focus(); }
   }, [rev, studio]);
 
   // the live cards: what the handlers change
@@ -72,17 +54,6 @@ export function Script() {
   const setText = (j: number, v: string) => { const c = live(); c[j].text = v; commit(c, false); };
   const setField = (j: number, f: keyof Scene, v: unknown) => { const c = live(); (c[j].s as Record<string, unknown>)[f] = v; commit(c, false); };
 
-  const plan = paid("#planText", async () => {
-    if (!needProduct()) return;
-    const paste = document.getElementById("pasteText") as HTMLTextAreaElement | null;
-    if (!paste || !paste.value.trim()) { need.set("pasteText", t("need_script_text")); return; }
-    toast(t("plan_wait"));
-    const sc = await api<{ lines: Line[]; scenes: Scene[]; seconds: number; sheet?: Sheet; story?: string }>(`/api/projects/${P.id}/script/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value, lang: currentLang() }) });
-    // the plan's directions are in the seller's language; its sheet and story are saved with the scenes
-    useAd.setState({ draft: { actor_prompt: draftNow().actor_prompt || "", sheet: sc.sheet, story: sc.story, lines: sc.lines, scenes: sc.scenes }, dirty: true });
-    pick(0); render();
-    toast(t("plan_done", { n: sc.scenes.length, s: Math.round(sc.seconds) }));
-  });
   const setType = (j: number, v: Scene["type"]) => {
     const c = live(); if (c[j].s.type === v) return;
     c[j].s.type = v; c[j].s.image_prompt = ""; c[j].s.motion_prompt = ""; c[j].s.shot = "";   // a new kind of shot: our defaults
@@ -119,14 +90,12 @@ export function Script() {
       </div>
     );
   };
-  const newBtn = <button className="pill ghost sm" id="newScript" onClick={newScript}>{t("new_script")}</button>;
 
   return (
     <Fragment key={`${rev}-${studio}`}>
       {has && studio && admin ? <AdBar>{admin ? <button className="pill ghost sm" id="sheetBtn" onClick={() => openSheet(t("sheet_title"), <div className="sheet-form"><SheetFields /></div>, false)}>{t("sheet_title")}</button> : null}</AdBar> : null}
       {has && studio ? <div className="scene-list">{card(cards[cur], cur)}</div>
         : has ? <>
-          <div className="new-script">{newBtn}</div>
           <div className="scene-list">{cards.map(card)}</div>
           <div className="row add-row"><button className="pill ghost sm" data-add="talking" onClick={() => add("talking")}>+ {t("add_talking")}</button>
             <button className="pill ghost sm" data-add="broll" onClick={() => add("broll")}>+ {t("add_broll")}</button></div>
@@ -134,10 +103,11 @@ export function Script() {
         </>
         : <div className="plan-form">
           <section className="cast-sec">
-            <div className="cast-head"><h3>{t("plan_text")}</h3></div>
-            <textarea id="pasteText" rows={9} dir="auto" placeholder={t("paste_ph")} className={need.msg("pasteText") ? "bad" : undefined} onInput={() => need.clear("pasteText")} />
-            <FieldErr msg={need.msg("pasteText")} />
-            <ActBtn k="#planText" className="pill dark plan-go" id="planText" onClick={plan}>{t("plan_ai", { n: cr(PRICE().plan || 2) })}</ActBtn>
+            <p className="muted">{t("no_scenes_yet")}</p>
+            <div className="row add-row">
+              <button className={buttonVariants({ size: "sm" })} id="tellAi" onClick={openChat}>{ICON_SPARK}<span>{t("tl_write_ai")}</span></button>
+              <button className="pill ghost sm" data-add="talking" onClick={() => add("talking")}>+ {t("add_talking")}</button>
+              <button className="pill ghost sm" data-add="broll" onClick={() => add("broll")}>+ {t("add_broll")}</button></div>
           </section>
         </div>}
     </Fragment>
