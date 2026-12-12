@@ -4,9 +4,10 @@ A block is a piece of the text that is recorded and generated in one go:
 - "talking": the actor says it to the camera (one lip-sync clip), up to about 12 seconds;
 - "broll":   a product shot with the voice over it, no lip-sync, up to 10 seconds.
 
-For each block the AI writes, in English (the video models don't read Derja): what it means, the
-tone, one action that fits the words, the starting pose (the video continues the pose it starts
-from), the framing, and an on-screen label with the word it appears on.
+For each block the AI writes, in the seller's language so they can read and change it (#49): the tone, one action
+that fits the words, the starting pose (the video continues the pose it starts from), the framing, and an
+on-screen label with the word it appears on; and the ad's story. The English for the models is written from these
+when a picture or video is made (prompts.english).
 
 The words always stay the person's own: the AI only says where each block starts and ends
 (word numbers), so it can't rewrite or drop anything.
@@ -27,8 +28,9 @@ SHOTS = ("medium", "full", "close")
 CAMERAS = ("static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking")
 
 SYSTEM = f"""You plan short vertical video ads for Tunisian brands. The seller wrote the voice text in Tunisian
-Derja (Arabic script, Latin letters/Arabizi, or mixed with French). You split it into BLOCKS and direct each one
-for AI video models that only understand English.
+Derja (Arabic script, Latin letters/Arabizi, or mixed with French). You split it into BLOCKS and direct each one.
+The seller reads and edits your directions: write them in the language asked at the end of the message, short and
+concrete (they are put into English for the video models later).
 
 The text comes as numbered words: [0]word [1]word ... Every word belongs to exactly one block, in order,
 with no gap and no overlap. A block is given by the number of its first and last word.
@@ -43,8 +45,7 @@ BLOCK TYPES
   product, the voice plays over it, nobody talks on screen. 3 to {BROLL_MAX:.0f} seconds.
 Change the type only where the picture should really change. Usually 3 to 6 blocks for a 30-second ad.
 
-FOR EACH BLOCK (all in English except overlay/cue):
-- meaning: a faithful English translation of the block's words.
+FOR EACH BLOCK (in the seller's language, except overlay/cue):
 - emotion: the tone in 1-3 words (excited, proud, surprised, convincing, urgent...).
 - action: ONE clear physical action that fits the meaning and the moment it happens, e.g.
   "points down at his baggy pants and pinches the fabric when he says the price". At most two actions.
@@ -74,20 +75,20 @@ FOR EACH BLOCK (all in English except overlay/cue):
   turn them off on a block that already shows a label, and on product shots where the picture should speak.
 - cue: the exact word from the block where the overlay should appear (e.g. the price number), else "".
 
-ALSO, ONE SHEET FOR THE WHOLE AD (English), pasted unchanged into every image and video prompt so nothing drifts:
+ALSO, ONE SHEET FOR THE WHOLE AD (in the seller's language), the same in every scene so nothing drifts:
 - wardrobe: exactly what the person wears in every scene, from the product photos: each item, colour, cut, details
   (e.g. "black compression t-shirt with grey piping, loose black baggy pants, white sneakers").
 - place: ONE location for the whole ad that fits the product and Tunisia (e.g. "a sunny street in La Marsa with
   white walls and blue doors").
-- light: the light, the same everywhere (e.g. "warm late-afternoon sun from the left").
 - ambience: the sound of that place, one of: street, market, shop, cafe, gym, home, beach, none.
+AND THE AD'S STORY (in the seller's language): one or two sentences on who is in it, what they show and the offer.
 
 Return ONLY valid JSON, no markdown:
-{{"sheet": {{"wardrobe": "...", "place": "...", "light": "...", "ambience": "street"}},
- "blocks": [{{"first": 0, "last": 14, "type": "talking", "meaning": "...", "emotion": "...", "action": "...",
+{{"story": "...", "sheet": {{"wardrobe": "...", "place": "...", "ambience": "street"}},
+ "blocks": [{{"first": 0, "last": 14, "type": "talking", "emotion": "...", "action": "...",
   "pose": "...", "shot": "medium", "camera": "static", "setting": "...", "overlay": "", "cue": "",
   "subtitles": true}},
-  {{"first": 15, "last": 24, "type": "broll", "meaning": "...", "emotion": "...", "action": "slow push-in...", "pose": "",
+  {{"first": 15, "last": 24, "type": "broll", "emotion": "...", "action": "slow push-in...", "pose": "",
   "product": "photo 2: ...", "details": ["..."], "shot": "close", "camera": "slow push-in", "setting": "...",
   "overlay": "", "cue": "", "subtitles": false}}]}}
 """
@@ -117,8 +118,9 @@ def numbered(ws: list[str]) -> str:
 
 
 def detail_prompt(detail: str, product: str = "") -> str:
-    """A product shot's instruction, written the way that gives a real close-up: one precise detail of one product
-    ("Close-up of the grey and white piping running down the side of the pants (photo 2: the black baggy pants)")."""
+    """A product shot's detail, as the Product card shows it: one precise detail of one product ("the grey and white
+    piping running down the side of the pants (photo 2: the black baggy pants)"). The prompt builder frames it as a
+    close-up."""
     detail = re.sub(r"^(a\s+)?close-?up( shot)?( of)?\s+", "", (detail or "").strip(), flags=re.I).rstrip(". ")
     if not detail:
         return ""
@@ -130,7 +132,7 @@ def detail_prompt(detail: str, product: str = "") -> str:
         tail = f" ({photo.strip()})" if photo.strip() else ""
     else:
         tail = f" ({product})"
-    return f"Close-up of {detail}{tail}"
+    return f"{detail}{tail}"
 
 
 def _clean(s, n: int) -> str:
@@ -148,7 +150,7 @@ def clean_sheet(sheet) -> dict:
     return out
 
 
-def to_script(ws: list[str], blocks: list[dict], sheet: dict | None = None) -> dict:
+def to_script(ws: list[str], blocks: list[dict], sheet: dict | None = None, story: str = "") -> dict:
     """The AI's blocks (word numbers) -> the app's script: one line and one scene per block.
     Gaps and overlaps are closed, every word is kept, a block too long for its clip is cut."""
     n = len(ws)
@@ -213,7 +215,7 @@ def to_script(ws: list[str], blocks: list[dict], sheet: dict | None = None) -> d
     _few_labels(scenes)
     secs = sum(script_writer.seconds(l["text"]) for l in lines)
     return {"actor_prompt": "", "sheet": clean_sheet(sheet), "lines": lines, "scenes": scenes,
-            "seconds": round(secs, 1)}
+            "seconds": round(secs, 1), "story": _clean(story, 600)}
 
 
 def _join(a: str, b: str, sep: str) -> str:
@@ -295,7 +297,11 @@ def _mock_blocks(ws: list[str]) -> list[dict]:
     return blocks
 
 
-def plan(text: str, brand: str = "", info: str = "", photos=None, pid: str = "", fmt: str = "auto") -> dict:
+LANGUAGES = {"fr": "French", "en": "English", "ar": "Arabic (the Tunisian way of saying it, simply)"}
+
+
+def plan(text: str, brand: str = "", info: str = "", photos=None, pid: str = "", fmt: str = "auto",
+         lang: str = "fr") -> dict:
     ws = words(text)
     if not ws:
         raise AppError("script_empty")
@@ -304,7 +310,8 @@ def plan(text: str, brand: str = "", info: str = "", photos=None, pid: str = "",
         return to_script(ws, _mock_blocks(ws))
     guide = f"Ad format to follow: {FORMATS[fmt]}\n\n" if fmt in FORMATS else ""
     text_in = (guide + f"Brand: {brand}\nWhat the seller says about the products (context only, may be empty):\n{info}\n\n"
-               f"The attached images are the products.\n\nThe ad's voice text, numbered:\n{numbered(ws)}")
+               f"The attached images are the products.\n\nThe ad's voice text, numbered:\n{numbered(ws)}\n\n"
+               f"Write the directions, the sheet and the story in {LANGUAGES.get(lang, LANGUAGES['fr'])}.")
     answer, usage, rid = llm.chat(SYSTEM, text_in, list(photos or [])[:3])
     costs.llm_call(pid, "plan", usage, rid)
     m = re.search(r"\{.*\}", answer, re.S)
@@ -315,4 +322,4 @@ def plan(text: str, brand: str = "", info: str = "", photos=None, pid: str = "",
         got, blocks = {}, None
     if not blocks:
         raise provider_error("openrouter", text=f"unusable plan: {answer[:300]}")
-    return to_script(ws, blocks, got.get("sheet"))
+    return to_script(ws, blocks, got.get("sheet"), str(got.get("story") or ""))

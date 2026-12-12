@@ -176,7 +176,7 @@ def script(pid):
 
 
 # ---- scenario (the person's text planned into blocks): quick, so it runs in the request itself
-def plan(pid: str, text: str) -> dict:
+def plan(pid: str, text: str, lang: str = "fr") -> dict:
     """Once at a time per ad (a second click waits for the first), paid only if it works."""
     with _lock:
         if _clashes(pid, "plan"):
@@ -188,7 +188,7 @@ def plan(pid: str, text: str) -> dict:
             p = projects.load(pid)
             kit = brands.for_ad(p)
             brand = f"{kit['name']}. About the brand: {kit['description']}" if kit and kit["description"] else p.get("brand", "")
-            out = scenario.plan(text, brand, p.get("info", ""), _photos(pid), pid, p.get("format", "auto"))
+            out = scenario.plan(text, brand, p.get("info", ""), _photos(pid), pid, p.get("format", "auto"), lang)
         except Exception:
             credits.release(held)
             raise
@@ -386,7 +386,7 @@ def actor_from_photo(pid: str, user_id: int, src_rel: str, improve: bool) -> Non
     p = projects.load(pid)
     consent = {"at": time.time(), "user": user_id}
     log.info("actor from a real person's photo ad=%s user=%s improve=%s (consent confirmed)", pid, user_id, improve)
-    label = "Real person from a photo (consent confirmed)"
+    label = actors.PHOTO_LABEL
 
     def done(rel):
         try:
@@ -435,7 +435,8 @@ def _follow_anchor(scenes: list[dict], j: int) -> None:
     rel = scenes[j]["image"]
     for k, sc in enumerate(scenes):
         if credits.shares_anchor(scenes, k) and sc.get("image") and sc["image"] != rel:
-            sc.update(image=rel, clip="", st_clip="idle", err=status("image_changed"), made_from=scenes[j].get("made_from"))
+            sc.update(image=rel, clip="", st_clip="idle", err=status("image_changed"), made_from=scenes[j].get("made_from"),
+                      picture_hash=None)              # it follows the anchor: the anchor's own status covers it
 
 
 def pick_image(pid: str, j: int, k: int) -> None:
@@ -463,6 +464,7 @@ def scene_image(pid, j, then=None):
     if j != a and not script["scenes"][a].get("image"):
         raise AppError("anchor_first", n=a + 1)        # refused before anything is set aside
     price = credits.image_price(script, j)
+    fp = prompts.fingerprint(projects.load_timeline(pid), sid, "picture")     # what it is made from, at the start
 
     def st(s, e):
         with projects.edit(pid) as p:
@@ -473,7 +475,7 @@ def scene_image(pid, j, then=None):
         with projects.edit(pid) as p:
             scenes, k = p["script"]["scenes"], projects.at(p, sid)
             scenes[k].update(image=rels[0], options=rels if len(rels) > 1 else [], st_image="done", err="",
-                             clip="", st_clip="idle", made_from=made_from(p, k))
+                             clip="", st_clip="idle", made_from=made_from(p, k), picture_hash=fp, video_hash=None)
             _follow_anchor(scenes, k)
         if then:
             try:
@@ -494,6 +496,7 @@ def scene_clip(pid, j, and_next_clip: bool = False):
     (from this clip's last frame), and its video too when all the videos were asked for."""
     q = projects.load(pid)
     sid = projects.sid_at(q, j)
+    fp = prompts.fingerprint(projects.load_timeline(pid), sid, "video", credits.quality_of(q))
 
     def st(s, e):
         with projects.edit(pid) as p:
@@ -502,7 +505,7 @@ def scene_clip(pid, j, and_next_clip: bool = False):
 
     def save(rel):
         with projects.edit(pid) as p:
-            projects.scene_of(p, sid).update(clip=rel, st_clip="done", err="")
+            projects.scene_of(p, sid).update(clip=rel, st_clip="done", err="", video_hash=fp)
         try:
             _after_clip(pid, sid, and_next_clip)   # the clip is saved: a failure here must not undo (or refund) it
         except Exception:  # noqa: BLE001

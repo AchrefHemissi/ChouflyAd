@@ -7,9 +7,9 @@ from app.services import prompts, scenario
 
 def test_an_instruction_names_one_detail_of_one_product():
     assert scenario.detail_prompt("a close-up of the grey piping down the side", "photo 2: the black baggy pants") == \
-        "Close-up of the grey piping down the side (photo 2: the black baggy pants)"
+        "the grey piping down the side (photo 2: the black baggy pants)"
     assert scenario.detail_prompt("the soft cotton of the black t-shirt", "photo 1: the black t-shirt") == \
-        "Close-up of the soft cotton of the black t-shirt (photo 1)"          # the name isn't repeated
+        "the soft cotton of the black t-shirt (photo 1)"          # the name isn't repeated
     assert scenario.detail_prompt("", "photo 1") == ""
 
 
@@ -24,7 +24,7 @@ def test_each_part_of_a_long_product_block_shows_its_own_detail():
                              {"first": end, "last": end + 1, "type": "talking"}])
     shots = [s for s in sc["scenes"] if s["type"] == "broll"]
     assert len(shots) >= 2, "the block should be long enough to be cut in parts"
-    assert all(s["image_prompt"].startswith("Close-up of ") for s in shots)        # no part is left without one
+    assert all(s["image_prompt"].strip() for s in shots)                         # no part is left without one
     assert shots[0]["image_prompt"] != shots[1]["image_prompt"]                    # never the same picture twice
 
 

@@ -19,7 +19,9 @@ _OUTDOOR = re.compile(r"\b(street|road|beach|park|terrace|medina|market|garden|o
 
 ACTOR_ASK = """You name actors for a video-ad app. Look at the actor's picture and its description.
 Return ONLY JSON: {"name": "a common Tunisian first name that fits", "gender": "man" or "woman",
-"tags": ["about 30", "casual", "smiling"]} with 2 or 3 tags, each 1-3 plain words (age, style, look)."""
+"tags": ["about 30", "casual", "smiling"], "look": "..."} with 2 or 3 tags, each 1-3 plain words (age, style, look),
+and "look": one short English sentence describing the person for an image model (gender, age, build, skin, hair,
+beard), not the clothes, e.g. "Tunisian man, about 30, slim, light beard, short curly dark hair"."""
 PLACE_ASK = """You name filming places for a video-ad app. Look at the picture and its description.
 Return ONLY JSON: {"name": "a short name of 2-4 words", "tags": ["outdoor", "street", "sunny"]}
 with 2 or 3 tags: first "outdoor" or "indoor", then the kind of place and the mood."""
@@ -71,8 +73,9 @@ async def name_actor(pid: str, actor_id: int, picture) -> None:
         except Exception:  # noqa: BLE001
             log.warning("actor not named by the AI actor=%s", actor_id, exc_info=True)
     gender = got.get("gender") if got.get("gender") in ("man", "woman") else ""
+    look = re.sub(r"\s+", " ", str(got.get("look") or "")).strip()[:300]      # the prompts' "Character" line (#49)
     await background.to_thread(actor_repo.update, actor_id, name=str(got.get("name") or "")[:80],
-                               tags=clean_tags(got.get("tags")), gender=gender)
+                               tags=clean_tags(got.get("tags")), gender=gender, description=look)
 
 
 async def name_place(pid: str, place_id: int, picture) -> None:

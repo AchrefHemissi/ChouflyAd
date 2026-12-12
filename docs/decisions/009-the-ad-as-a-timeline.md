@@ -389,8 +389,13 @@ above, or were left for later:
   even an empty one) and a scene's `more` (what the classic code adds to a scene, e.g. where the face is).
 - **Splitting a scene** gives both halves the same voice and video files, the second one with `from` (where it
   starts in the file) and its own `secs`.
-- **Left for #49:** the planner still writes its choices in English, because today's prompts are built from them;
-  it switches to the seller's language, and writes the ad's story, when the prompt is written from the layers.
+- **Prompts from the layers (#49):** `services/prompts.py` gathers one scene's layers, a cheap text AI
+  (`PROMPT_LLM_MODEL`) writes the English of each free-text slot, and code adds our rules for each model (picture,
+  lip-sync acting, product-shot motion). The prompt and the references used go to the usage log (`detail`), never
+  into the ad. The planner writes its choices, the sheet and the ad's story in the seller's language; the light
+  is picked from the place. Each picture and video saves a fingerprint (`made.*.hash`); `view()` marks a scene
+  whose layers no longer match, with the credits to redo it. `usage_id` isn't saved yet: the usage row is found
+  by the provider's request id.
 
 ## What it means
 - **#48** writes the upgrade (`shape` 1 → 2) as a pure function with tests on real ads, keeps the old `script` as

@@ -136,7 +136,7 @@ export async function saveScript() {
   const { P, draft } = get();
   if (!P || !draft) return false;
   const sh = draft.sheet || {};
-  const clean = { actor_prompt: draft.actor_prompt, sheet: { wardrobe: sh.wardrobe || "", place: sh.place || "", light: sh.light || "", ambience: sh.ambience || "" },
+  const clean = { actor_prompt: draft.actor_prompt, story: draft.story, sheet: { wardrobe: sh.wardrobe || "", place: sh.place || "", light: sh.light || "", ambience: sh.ambience || "" },
     lines: draft.lines.map((l) => ({ text: l.text })),
     scenes: draft.scenes.map((s) => ({ id: s.id, type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration,
       meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "", camera: s.camera || "", setting: s.setting || "", subtitles: s.subtitles !== false,

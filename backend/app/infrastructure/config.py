@@ -108,6 +108,9 @@ if FAL_KEY:
 # Any model OpenRouter lists, e.g. anthropic/claude-sonnet-5, google/gemini-2.5-pro, openai/gpt-5.
 # It must read images (the product photos are sent with the text).
 LLM_MODEL = os.getenv("LLM_MODEL", "anthropic/claude-sonnet-5")
+# The cheap model that puts a scene's fields into English for the picture and video models (#49): one short call
+# per picture or video, about $0.001.
+PROMPT_LLM_MODEL = os.getenv("PROMPT_LLM_MODEL", "anthropic/claude-haiku-5.5")
 
 # --- Voice (ElevenLabs speech-to-speech) ----------------------------------
 ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "")

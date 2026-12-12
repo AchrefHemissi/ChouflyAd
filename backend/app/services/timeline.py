@@ -37,7 +37,7 @@ _SETTINGS = ("voice_id", "quality", "captions", "end_card", "ambience", "place_s
 # The fields of a classic scene and line that map to the timeline; others pass through on the scene.
 _C_SCENE = {"id", "type", "line", "image_prompt", "motion_prompt", "overlay", "cue", "duration", "emotion", "shot",
             "camera", "setting", "place", "subtitles", "cast", "image", "clip", "options", "st_image", "st_clip",
-            "err", "made_from", "meaning"}
+            "err", "made_from", "meaning", "picture_hash", "video_hash"}
 _C_LINE = {"text", "recording", "converted", "duration", "st", "err"}
 
 
@@ -134,6 +134,9 @@ def classic(t: dict) -> dict:
         }
         if pic.get("made_from") is not None:
             cs["made_from"] = pic["made_from"]
+        for part, d in (("picture", pic), ("video", vid)):      # what it was made from (prompts.fingerprint)
+            if d.get("hash"):
+                cs[f"{part}_hash"] = d["hash"]
         cs.update(s.get("more") or {})                          # face… (what the classic code adds to a scene)
         cscenes.append(cs)
 
@@ -321,14 +324,18 @@ def _scene_from_classic(s, cs, lines, sheet, bsheet, c, before, b_cs, actors, ol
             L.pop("music", None)
 
     # What was made: the picture and the video
-    pic = {k: v for k, v in (made.get("picture") or {}).items() if k not in ("file", "options", "st", "err", "made_from")}
+    pic = {k: v for k, v in (made.get("picture") or {}).items() if k not in ("file", "options", "st", "err", "made_from", "hash")}
     pic.update(file=cs.get("image", "") or "", options=cs.get("options") or [], st=cs.get("st_image", "idle") or "idle")
-    vid = {k: v for k, v in (made.get("video") or {}).items() if k not in ("file", "st", "err")}
+    vid = {k: v for k, v in (made.get("video") or {}).items() if k not in ("file", "st", "err", "hash")}
     vid.update(file=cs.get("clip", "") or "", st=cs.get("st_clip", "idle") or "idle")
     err = cs.get("err", "") or ""
     pic["err"], vid["err"] = (err, "") if pic["st"] == "error" or (pic["st"] == "running" and vid["st"] != "error") else ("", err)
     if cs.get("made_from") is not None:
         pic["made_from"] = cs["made_from"]
+    if cs.get("picture_hash"):
+        pic["hash"] = cs["picture_hash"]
+    if cs.get("video_hash"):
+        vid["hash"] = cs["video_hash"]
     made["picture"], made["video"] = pic, vid
     return s
 

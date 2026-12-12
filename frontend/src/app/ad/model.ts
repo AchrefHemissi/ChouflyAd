@@ -20,9 +20,10 @@ export type Scene = {
   image?: string; clip?: string; options?: string[]; st_image?: St; st_clip?: St; err?: Err;
   made_from?: { actor?: number | null; place?: number | string | null };
   face?: { of: string; band: [number, number] | null };   // where the face is in `of` (the clip, else the picture)
+  outdated?: { picture: boolean; video: boolean; credits: number } | null;   // made before the scene changed (#49)
 };
 export type Sheet = { wardrobe?: string; place?: string; light?: string; ambience?: string };
-export type Script = { actor_prompt: string; sheet?: Sheet; lines: Line[]; scenes: Scene[] };
+export type Script = { actor_prompt: string; sheet?: Sheet; lines: Line[]; scenes: Scene[]; story?: string };
 export type AdPlace = { image: string; description?: string; from_place?: number | null; name?: string };
 // what the live preview plays besides the ad (backend services/preview.info)
 export type PreviewInfo = {
@@ -114,8 +115,10 @@ export function sceneSecs(S: Scene[], L: Line[], j: number) {
 }
 export const placeIndex = (sc: Scene, n: number) => (Number.isInteger(sc.place) && (sc.place as number) < n ? (sc.place as number) : 0);
 
-// A scene's picture made before its actor or place changed (pictures made before this was kept never are).
+// A scene's picture made before the scene changed: the server compares what it was made from with the scene's
+// layers (outdated, #49); older pictures still use the actor and place they were made with.
 export function picOutdated(P: Project, sc: Scene) {
+  if (sc && sc.image && sc.outdated?.picture) return true;
   const m = sc && sc.image && sc.made_from;
   if (!m) return false;
   const pls = adPlaces(P), here = pls[placeIndex(sc, pls.length)];

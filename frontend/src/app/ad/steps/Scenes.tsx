@@ -106,6 +106,7 @@ export function Scenes() {
         <div className="pipe-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v15M6 13l6 6 6-6" /></svg>{t("pipe_then")}</div>
         <section className={`pipe-step ${st2}`}>
           <div className="pipe-head">{s.st_clip === "error" ? fail : <span className="pn">{s.clip ? CHECK_SM : "2"}</span>}<b>{t("pipe_clip")}</b>{s.st_clip === "error" ? null : <Badge s={s.st_clip} />}</div>
+          {s.outdated?.video && !picOutdated(P, s) ? <p className="pipe-old">{t("clip_outdated")}</p> : null}
           <p className="pipe-sub">{t(s.type === "talking" ? "pipe_clip_sub" : "pipe_clip_sub_broll")}</p>
           <button className={`pipe-thumb ${stageView === "clip" ? "on" : ""}`} data-view="clip" disabled={!s.clip} aria-label={t("view_clip")} onClick={() => setView("clip")}>
             {s.clip ? <><video src={file(s.clip)} muted playsInline preload="metadata" /><span className="pipe-play">{ICON_PLAY}</span></> : <span>{clipRun ? t("working") + "…" : why2 || t("pipe_none")}</span>}</button>

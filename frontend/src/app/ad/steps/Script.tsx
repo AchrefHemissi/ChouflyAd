@@ -8,13 +8,13 @@
 // a change of type, order, a split, a merge, a new or deleted scene.
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import { api, putJSON, quiet } from "../../../lib/api";
-import { t } from "../../../lib/i18n";
+import { currentLang, t } from "../../../lib/i18n";
 import { toast } from "../../../lib/toast";
 import { confirmBox } from "../../confirm";
 import { PRICE, cr } from "../../shared/format";
 import { FieldErr, useNeed } from "../../shared/forms";
 import { openSheet } from "../dialogs";
-import { CAMERAS, SCENE_SECS, blankScene, cardsOf, fromCards, secsOf, type Card, type Line, type Project, type Scene, type Script as ScriptT } from "../model";
+import { CAMERAS, SCENE_SECS, blankScene, cardsOf, fromCards, secsOf, type Card, type Line, type Project, type Scene, type Script as ScriptT, type Sheet } from "../model";
 import { paid, render, setOpen, setP, useAd } from "../store";
 import { focusSayLater, takeFocusSay } from "../Studio";
 import { ActBtn, AdBar, useView } from "../ui";
@@ -76,8 +76,9 @@ export function Script() {
     const paste = document.getElementById("pasteText") as HTMLTextAreaElement | null;
     if (!paste || !paste.value.trim()) { need.set("pasteText", t("need_script_text")); return; }
     toast(t("plan_wait"));
-    const sc = await api<{ lines: Line[]; scenes: Scene[]; seconds: number }>(`/api/projects/${P.id}/script/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value }) });
-    useAd.setState({ draft: { actor_prompt: draftNow().actor_prompt || "", lines: sc.lines, scenes: sc.scenes }, dirty: true });
+    const sc = await api<{ lines: Line[]; scenes: Scene[]; seconds: number; sheet?: Sheet; story?: string }>(`/api/projects/${P.id}/script/plan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: paste.value, lang: currentLang() }) });
+    // the plan's directions are in the seller's language; its sheet and story are saved with the scenes
+    useAd.setState({ draft: { actor_prompt: draftNow().actor_prompt || "", sheet: sc.sheet, story: sc.story, lines: sc.lines, scenes: sc.scenes }, dirty: true });
     pick(0); render();
     toast(t("plan_done", { n: sc.scenes.length, s: Math.round(sc.seconds) }));
   });
@@ -187,8 +188,8 @@ function SheetFields() {
   const setSheet = (k: string, v: string) => { const cur = draftNow(); useAd.setState({ draft: { ...cur, sheet: { ...(cur.sheet || {}), [k]: v } }, dirty: true }); };
   return (
     <Fragment key={rev}>
-      <label>{t("actor_desc")}<textarea data-k="actor_prompt" rows={2} dir="ltr" placeholder={t("prompt_auto")} defaultValue={d.actor_prompt} onInput={(e) => setPrompt(e.currentTarget.value)} /></label>
-      {(["wardrobe", "place", "light"] as const).map((k) => <label key={k}>{t("sheet_" + k)}<textarea data-sheet={k} rows={1} dir="ltr" placeholder={t("prompt_auto")} defaultValue={sh[k] || ""} onInput={(e) => setSheet(k, e.currentTarget.value)} /></label>)}
+      <label>{t("actor_desc")}<textarea data-k="actor_prompt" rows={2} dir="auto" placeholder={t("prompt_auto")} defaultValue={d.actor_prompt} onInput={(e) => setPrompt(e.currentTarget.value)} /></label>
+      {(["wardrobe", "place"] as const).map((k) => <label key={k}>{t("sheet_" + k)}<textarea data-sheet={k} rows={1} dir="auto" placeholder={t("prompt_auto")} defaultValue={sh[k] || ""} onInput={(e) => setSheet(k, e.currentTarget.value)} /></label>)}
       <label>{t("sheet_ambience")}<select data-sheet="ambience" defaultValue={sh.ambience || ""} onChange={(e) => setSheet("ambience", e.currentTarget.value)}>{AMBIENCES.map((v) => <option key={v} value={v}>{v || t("shot_auto")}</option>)}</select></label>
     </Fragment>
   );
