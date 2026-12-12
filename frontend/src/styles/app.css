@@ -782,8 +782,11 @@ main.ad.editor-on{max-width:none;padding:0 14px 12px}
 .copilot-mark{flex:none;display:block}
 .copilot-mark .copilot-pupil{transition:transform .3s}
 .copilot-mark.thinking .copilot-pupil{animation:copilot-look 1.8s ease-in-out infinite}
-@keyframes copilot-look{0%,100%{transform:translate(0,0)}25%{transform:translate(-6px,1px)}50%{transform:translate(-3px,5px)}75%{transform:translate(0,4px)}}
-[data-motion=off] .copilot-mark.thinking .copilot-pupil{animation:none}
+@keyframes copilot-look{0%,100%{transform:translate(0,0)}25%{transform:translate(-5px,1px)}50%{transform:translate(-3px,4px)}75%{transform:translate(0,3px)}}
+.copilot-mark .copilot-spark{transform-origin:20px 4.8px;transform-box:view-box}
+.copilot-mark.thinking .copilot-spark{animation:copilot-twinkle 1.2s ease-in-out infinite}
+@keyframes copilot-twinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.55);opacity:.6}}
+[data-motion=off] .copilot-mark.thinking .copilot-pupil,[data-motion=off] .copilot-mark.thinking .copilot-spark{animation:none}
 .chat-fab{color:inherit}
 .chat.chat-phone{position:fixed;inset:0;z-index:60;border-radius:0;border:0}
 .chat-foot{padding:4px 12px 12px}
