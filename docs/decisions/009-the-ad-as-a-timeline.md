@@ -32,10 +32,10 @@ becomes a timeline: **scenes** with ids, **clips** on tracks, and what was **mad
   "ad": {
     "photos": ["uploads/product_1.jpeg"],
     "brand": "Hares", "brand_id": 1,
-    "info": {"text": "Pack Hares: baggy 49 DT…", "en": "…"},
-    "offer": {"text": "", "en": ""},
+    "info": "Pack Hares: baggy 49 DT…",
+    "offer": "",
     "format": "try_on",
-    "story": {"text": "", "en": ""}
+    "story": ""
   },
   "cast": {
     "actors": [{"id": "a1", "from_actor": 1, "image": "images/actor_16.jpg", "options": [], "st": "done", "err": ""}],
@@ -47,11 +47,11 @@ becomes a timeline: **scenes** with ids, **clips** on tracks, and what was **mad
     {"id": "s1", "kind": "talking", "secs": 4.94, "shot": {"framing": "medium", "camera": "static"}, "subtitles": true}
   ],
   "clips": [
-    {"id": "c1", "track": "actor",   "scenes": ["s1", "s2"], "actor": "a1", "wearing": {"text": "", "en": ""}},
-    {"id": "c2", "track": "place",   "scenes": ["s1", "s2"], "place": "p1", "spot": {"text": "", "en": ""}, "light": ""},
-    {"id": "c3", "track": "product", "scenes": ["s3"], "photos": [0], "detail": {"text": "", "en": "the side piping"}},
-    {"id": "c4", "track": "action",  "scenes": ["s3"], "chips": ["shows_fabric"], "text": {"text": "", "en": ""},
-                                     "mood": "proud", "pose": {"text": "", "en": ""}},
+    {"id": "c1", "track": "actor",   "scenes": ["s1", "s2"], "actor": "a1", "wearing": ""},
+    {"id": "c2", "track": "place",   "scenes": ["s1", "s2"], "place": "p1", "spot": ""},
+    {"id": "c3", "track": "product", "scenes": ["s3"], "photos": [0], "detail": "the side piping"},
+    {"id": "c4", "track": "action",  "scenes": ["s3"], "chips": ["shows_fabric"], "text": "",
+                                     "mood": "proud", "pose": ""},
     {"id": "c5", "track": "speech",  "scene": "s1", "text": "Asma3 hedhy…", "recording": ""},
     {"id": "c6", "track": "text",    "scene": "s4", "at": 0, "text": "Baggy 49 DT", "on_word": ""},
     {"id": "c7", "track": "sound",   "from": "s1", "to": "s9", "ambience": "gym"},
@@ -92,9 +92,11 @@ becomes a timeline: **scenes** with ids, **clips** on tracks, and what was **mad
 - **No clip means "the AI decides"** (or "nothing", for tracks like music). That is what "simple by default"
   means in the data.
 
-**Free text has two versions:** `{"text": "seller's words", "en": "English"}`. `en` is written once when `text`
-changes (a cheap model, #49), and only `en` reaches the models. Chips are stored as codes (`shows_fabric`), never
-as words, so the seller's language doesn't matter.
+**Only what the cards show is stored.** Each field is one a seller can see and change in a layer's card, kept as
+they typed it, in their language. The AI fills the same fields when asked (by chat or "Make the ad for me"), in
+the seller's language so they can read it. Nothing hidden sits next to them: no English copy, no AI notes, no
+prompt. When a picture or video is made, the final English prompt is written from these fields (#49). Chips are
+stored as codes (`shows_fabric`), so the seller's language doesn't matter for them.
 
 **The Ad card** is `ad`: the photos, the brand, the product info, the price or offer, the format and the story.
 Everything that is about the whole ad and not one scene.
@@ -111,12 +113,12 @@ Everything that is about the whole ad and not one scene.
   cost. The prompt itself is **never** stored in the ad: it is built from the clips each time (#49).
 
 **Transitions (later, #52):** `transitions` stays an empty list for now. A transition will be
-`{"between": ["s2", "s3"], "kind": "continues", "carries": {"text": "", "en": ""}}`. Until then, today's built-in
+`{"between": ["s2", "s3"], "kind": "continues", "carries": ""}`. Until then, today's built-in
 links keep working: the shared take of talking scenes (`shares_anchor`) and the product shot that continues from
 the scene before (`follows_talking`).
 
-**Layer definitions are in code,** not in the ad: which track kind, what a clip holds, its card, and its English
-sentence for each model. An ad only holds the clips. Undo is kept in the browser.
+**Layer definitions are in code,** not in the ad: which track kind, what a clip holds, its card, and how
+it is passed to the prompt writer for each model. An ad only holds the clips. Undo is kept in the browser.
 
 **`shape` is the shape's number.** Today's ads have none and count as shape 1. The table's `version` column and
 the `_version` key are the row's save counter (for safe saves), a different thing: hence the name.
@@ -131,8 +133,7 @@ the `_version` key are the row's save counter (for safe saves), a different thin
 | **Changes a clip** | — | Only the scenes under it get a new fingerprint, so only they are out of date, with the price to redo. |
 
 ### What the browser gets (#41)
-The same record, minus: `fal_urls`, `pending`, `_version` (as today), every `hash` and `usage_id`, and every `en`
-(the browser shows the seller's words and the chips). `costs` only for admins, as today. There are no prompts
+The same record, minus: `fal_urls`, `pending`, `_version` (as today), and every `hash` and `usage_id`. `costs` only for admins, as today. There are no prompts
 left to hide: they are never stored.
 
 ### From today's fields to the new shape
@@ -145,7 +146,7 @@ Old ads are upgraded when they are read (#48). The upgrade is a pure function, t
 |---|---|---|
 | `id`, `owner_id`, `name`, `name_auto`, `created` | same | |
 | `photos`, `brand`, `brand_id` | `ad.photos`, `ad.brand`, `ad.brand_id` | |
-| `info` | `ad.info.text` | `en` written on the first change |
+| `info` | `ad.info` | |
 | `format` | `ad.format` | `auto` stays allowed |
 | — | `ad.offer`, `ad.story` | new; empty in old ads |
 | `voice_id`, `quality`, `captions`, `end_card` | `settings.*` | |
@@ -154,8 +155,9 @@ Old ads are upgraded when they are read (#48). The upgrade is a pure function, t
 | `places[k]` | `cast.places[k]` (ids `p1`, `p2`…) | |
 | `place` (the single place, older ads) | `cast.places[0]` when `places` is empty | then dropped |
 | `script.actor_prompt` | dropped | the actor's description comes from the library (#49) |
-| `script.sheet.wardrobe` | `wearing.en` on the Actor clip(s) | |
-| `script.sheet.place`, `.light` | `spot.en`, `light` on the Place clip(s) | |
+| `script.sheet.wardrobe` | `wearing` on the Actor clip(s) | |
+| `script.sheet.place` | `spot` on the Place clip(s) | |
+| `script.sheet.light` | dropped | not a field sellers see; the prompt writer picks the light from the place |
 | `script.sheet.ambience`, `ambience` | a Sound clip on every scene | none when empty |
 | `music` | a Music clip on every scene | none when empty |
 | `script_st`, `script_err` | `plan.st`, `plan.err` | the planner's status |
@@ -175,12 +177,12 @@ Old ads are upgraded when they are read (#48). The upgrade is a pure function, t
 | `line.converted`, `line.st`, `line.err` | `made[s].voice` | |
 | `scene.cast` | the Actor clip's `actor` (a new `cast.actors` entry when it isn't there yet) | none: the ad's actor |
 | `scene.place` | the Place clip's `place` | `None` means the first place, as today |
-| `scene.setting` | `spot.en` on the Place clip | |
-| `scene.image_prompt` in a talking scene | `pose.en` on the Action clip | today it holds the planner's pose |
-| `scene.image_prompt` in a product shot | `detail.en` on the Product clip | today it holds the planner's detail |
-| `scene.motion_prompt` | `text.en` on the Action clip | |
+| `scene.setting` | `spot` on the Place clip | |
+| `scene.image_prompt` in a talking scene | `pose` on the Action clip | today it holds the planner's pose |
+| `scene.image_prompt` in a product shot | `detail` on the Product clip | today it holds the planner's detail |
+| `scene.motion_prompt` | `text` on the Action clip | |
 | `scene.emotion` | `mood` on the Action clip | |
-| `scene.meaning` | `intent` on the Action clip | the planner's note on the moment; used by the acting prompt; hidden from the browser |
+| `scene.meaning` | dropped | the planner's note on the moment, not a field sellers see; the prompt writer reads the speech |
 | `scene.overlay`, `scene.cue` | a Text clip on the scene: `text`, `on_word` | none when empty |
 | `scene.image`, `scene.options`, `scene.st_image` | `made[s].picture` | |
 | `scene.clip`, `scene.st_clip` | `made[s].video` | |
@@ -203,8 +205,8 @@ end card on. Its new shape (speech cut short here):
   "ad": {
     "photos": ["uploads/product_7ae61ddb.jpeg", "uploads/product_6a47dfaa.jpeg", "uploads/product_a1bd7205.jpeg"],
     "brand": "Hares", "brand_id": 1,
-    "info": {"text": "Pack Hares: baggy 49 DT, compression 39 / 43 DT", "en": ""},
-    "offer": {"text": "", "en": ""}, "format": "auto", "story": {"text": "", "en": ""}
+    "info": "Pack Hares: baggy 49 DT, compression 39 / 43 DT",
+    "offer": "", "format": "auto", "story": ""
   },
   "cast": {
     "actors": [{"id": "a1", "from_actor": 1, "image": "images/actor_16.jpg", "options": [], "st": "done", "err": ""}],
@@ -226,13 +228,13 @@ end card on. Its new shape (speech cut short here):
     {"id": "s9", "kind": "talking", "secs": 9.80, "shot": {"framing": "", "camera": ""}, "subtitles": true}
   ],
   "clips": [
-    {"id": "c1",  "track": "actor",   "scenes": ["s1","s2","s3","s4","s5","s6","s7","s8","s9"], "actor": "a1", "wearing": {"text": "", "en": ""}},
-    {"id": "c2",  "track": "place",   "scenes": ["s1","s2"], "place": "p2", "spot": {"text": "", "en": ""}, "light": ""},
-    {"id": "c3",  "track": "place",   "scenes": ["s3","s4","s5","s6","s7","s8","s9"], "place": "p1", "spot": {"text": "", "en": ""}, "light": ""},
-    {"id": "c4",  "track": "product", "scenes": ["s3"], "photos": [], "detail": {"text": "", "en": "Close-up of the grey and white piping on the side of the baggy, worn by the same person, same place"}},
-    {"id": "c5",  "track": "product", "scenes": ["s4"], "photos": [], "detail": {"text": "", "en": ""}},
-    {"id": "c6",  "track": "product", "scenes": ["s6"], "photos": [], "detail": {"text": "", "en": "Close-up of the compression shirt fabric and sleeve, worn by the same person, same place"}},
-    {"id": "c7",  "track": "product", "scenes": ["s8"], "photos": [], "detail": {"text": "", "en": "The three products from the photos laid out together on a bench, same place, same light"}},
+    {"id": "c1",  "track": "actor",   "scenes": ["s1","s2","s3","s4","s5","s6","s7","s8","s9"], "actor": "a1", "wearing": ""},
+    {"id": "c2",  "track": "place",   "scenes": ["s1","s2"], "place": "p2", "spot": ""},
+    {"id": "c3",  "track": "place",   "scenes": ["s3","s4","s5","s6","s7","s8","s9"], "place": "p1", "spot": ""},
+    {"id": "c4",  "track": "product", "scenes": ["s3"], "photos": [], "detail": "Close-up of the grey and white piping on the side of the baggy, worn by the same person, same place"},
+    {"id": "c5",  "track": "product", "scenes": ["s4"], "photos": [], "detail": ""},
+    {"id": "c6",  "track": "product", "scenes": ["s6"], "photos": [], "detail": "Close-up of the compression shirt fabric and sleeve, worn by the same person, same place"},
+    {"id": "c7",  "track": "product", "scenes": ["s8"], "photos": [], "detail": "The three products from the photos laid out together on a bench, same place, same light"},
     {"id": "c8",  "track": "speech",  "scene": "s1", "text": "Asma3 hedhy w 9oli chrayek Hares jebetlek el look el kemel, baggy w compression.", "recording": "audio/line0_rec.webm"},
     {"id": "c9",  "track": "speech",  "scene": "s2", "text": "Touche el ebde3 mta3 Hares…", "recording": ""},
     {"id": "c10", "track": "speech",  "scene": "s3", "text": "Siwa fel billet de contour…", "recording": ""},
@@ -293,7 +295,7 @@ What converting it by hand showed:
 - **#48** writes the upgrade (`shape` 1 → 2) as a pure function with tests on real ads, keeps the old `script` as
   `v1`, and makes the jobs and files use scene ids. The old screens keep working from a view built from the
   timeline until the editor replaces them.
-- **#49** builds the prompts from the clips, writes the `en` versions, and saves the fingerprint and the
+- **#49** writes the final prompt from the clips at generation time, and saves the fingerprint and the
   `usage_id` with each part.
 - **#50, #51** show and edit this shape. The move, delete and split rules above are what #51 tests.
 - **The usage log** needs a place for the full prompt and the reference pictures of each call (#49).

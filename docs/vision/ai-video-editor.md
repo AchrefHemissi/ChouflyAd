@@ -125,10 +125,10 @@ The same editor, the way CapCut works on a phone: the preview on top, the timeli
 ### 7. How the pictures and videos are made
 ![How the pictures and videos are made](img/7-how-made.png)
 
-**The prompt builder** (`backend/app/services/prompts.py`, which already does half of this) turns **one scene's layers** into its **picture prompt** and **video prompt**, at the moment they're made. Plain code, no AI: the same layers always give the same prompt.
+**The prompt builder** (`backend/app/services/prompts.py`, which already does half of this) turns **one scene's layers** into its **picture prompt** and **video prompt**, at the moment they're made. Code does the frame (the slots, our rules, the references, each model's limits); a small AI call writes the English of each slot from the seller's fields.
 
-1. **Each input is tidied once, when it's entered.** Chips are stored as codes (`close`, `slow push-in`), each with a tested English sentence. Free text keeps the seller's words **and** an English version, written once by a small AI call and redone only when the text changes. Pictures get a role (face, product, place, prop). Safety (#24) checks free text and pictures before they can reach a model.
-2. **Gather the layers covering the scene.**
+1. **Each input is tidied once, when it's entered.** Chips are stored as codes (`close`, `slow push-in`), each with a tested English sentence. Free text is stored as the seller typed it, in their language: **only the fields the cards show are stored**, no English copy. Pictures get a role (face, product, place, prop). Safety (#24) checks free text and pictures before they can reach a model.
+2. **Gather the layers covering the scene,** and write each slot's English from them with a cheap AI model (chips arrive as their tested English sentence, free text as typed). About $0.001 a call, next to $0.04 for a picture.
 3. **Settle conflicts by fixed rules:** the scene's own layers, then the ad's story, then our defaults. A conflict is shown in the card, never decided silently.
 4. **Fill fixed slots for each model:**
    - **Picture (Nano Banana 3):** who, wearing, where, light (the "sheet", built from the scene's Actor and Place layers) · what we see (product and detail, the starting pose) · framing · our quality rules (same person, exact product, true scale). References: the scene actor's face, the product photos, the place photo.
@@ -136,9 +136,9 @@ The same editor, the way CapCut works on a phone: the preview on top, the timeli
    - **Product video (Kling):** the camera move and what moves, plus things to avoid.
 5. **Respect each model's limits** (prompt length, number of references): each layer's sentence stays short; the lowest-priority parts go first. The real limits are to measure.
 
-**Languages:** sellers see and type in their language; **the models always get English**, because Kling and OmniHuman barely understand Derja and our quality rules are tested in English. Under a free text, the card can show "Understood as: he pinches the cotton and smiles" in the seller's language.
+**Languages:** sellers see and type in their language; **the models always get English**, because Kling and OmniHuman barely understand Derja and our quality rules are tested in English. The English is written only when a picture or video is made.
 
-**Never stored, never stale:** the prompt and references actually used are saved with each picture and video, in the usage log (one row per model call). When a layer changes, the scene's prompt is built again; **a different prompt means "out of date"**, shown with the price. Nothing is remade by itself.
+**Never stored, never stale:** the prompt and references actually used are saved with each picture and video, in the usage log (one row per model call). Each picture and video keeps a short fingerprint of the layers that made it; **when the layers no longer match, the scene is "out of date"**, shown with the price. Nothing is remade by itself.
 
 **An example, scene 3 (a product shot):** Actor Amine · Place Courtyard, La Marsa · Product T-shirt, photo 1, "the cotton, a hand pinching it" · Shot close-up, slow push-in. The picture prompt reads: *"Character: young Tunisian man, 25. Wearing: black t-shirt… Place: a courtyard in La Marsa. Light: warm late-afternoon sun. Close-up of the cotton of the T-shirt, a hand pinching it, close-up shot. The product fills most of the frame… The person must be exactly the same person as in the first reference image… Any clothing or product shown must match the product reference images exactly…"*, sent with Amine's face, product photos 1–3 and the courtyard photo.
 
@@ -161,14 +161,14 @@ Still one record per ad (decision 008), in the `state` JSON. The full shape is i
   {"id": "c6", "track": "music",   "ref": "upbeat",               "from": "s1", "to": "s3"}
 ],
 "shape": 2,
-"ad": {"photos": ["…"], "info": "…", "brand_id": 3, "format": "try_on", "story": {"text": "…", "en": "…"}},
+"ad": {"photos": ["…"], "info": "…", "brand_id": 3, "format": "try_on", "story": "…"},
 "made": {"s3": {"picture": {"file": "…", "prompt_hash": "…", "usage_id": 1234}, "video": {"…": "…"}}}
 ```
 
 - **Scenes have ids,** not positions, so moving a scene keeps its clips and transitions.
 - **A "make the picture" clip lists the scenes it covers.** If one of them moves away, the clip splits in two.
 - **An "added at the end" clip belongs to a scene plus an offset in seconds,** so it moves with its scene.
-- **Free text keeps both versions:** the seller's words and the English for the models.
+- **Only the fields sellers see are stored,** as they typed them, in their language. The AI fills the same fields when asked. The English prompt is written when a picture or video is made.
 - **The full prompt used goes to the usage log** we already have (one row per model call, with its cost and request id), not into the ad. The ad keeps only a short fingerprint of it, enough to know when a scene is out of date. The ad stays small however many times scenes are redone.
 - **A shape number** (`shape`, since `version` already counts the row's saves): old ads are upgraded when read, no big migration.
 - **Layer definitions live in code,** since we write and test them. Undo is kept in the browser during the session.
@@ -277,7 +277,7 @@ Each step ships on its own. The data comes before the editor, because in an edit
 | **New prompts worse than today's** hand-tuned ones (#43) | compare old and new prompts on the same ads before switching |
 | **The phone:** a multi-track editor on a small screen | design the phone layout early |
 | **More freedom, more redos, more credits spent** | the price before every redo, nothing remade by itself, cheap drafts |
-| **AI calls add up** (translations, assistant edits) | a cheap model for small tasks, translate only on change, measure the cost per ad |
+| **AI calls add up** (the prompt writer, assistant edits) | a cheap model for small tasks, measure the cost per ad |
 | **Scenes look less connected** while transitions wait | keep today's built-in links until transitions arrive |
 | **Free text and sellers' pictures reach the models** | safety (#24) first |
 | **Derja voice input not good enough** | text first; voice after #56 |
