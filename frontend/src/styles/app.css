@@ -1170,3 +1170,4 @@ html[data-motion=off] .sk{animation:none}
 .sk-line{height:44px}
 .tk-b.tk-actor,.tk-b.tk-place,.tk-b.tk-music{z-index:3}   /* a block over several scenes stays clickable over the + between them */
 #barMid .ad-title .ad-name{field-sizing:content;min-width:120px}   /* as wide as the name, up to its max-width */
+.link.danger{color:var(--bad)}

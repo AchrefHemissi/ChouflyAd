@@ -87,7 +87,6 @@ export function Script() {
     c[j].s.type = v; c[j].s.image_prompt = ""; c[j].s.motion_prompt = ""; c[j].s.shot = "";   // a new kind of shot: our defaults
     commit(c);
   };
-  const move = (j: number, dlt: number) => { const c = live(), k = j + dlt; [c[j], c[k]] = [c[k], c[j]]; pick(k); commit(c); };
   const remove = (j: number) => { const c = live(); c.splice(j, 1); pick(Math.min(j, c.length - 1)); commit(c); };
   const add = (type: Scene["type"]) => { const c = live(); c.push({ s: blankScene(type), text: "" }); pick(c.length - 1); focusSayLater(c.length - 1); commit(c); };
   // split where the cursor is (or at the sentence nearest the middle), merge with the next scene
@@ -128,10 +127,7 @@ export function Script() {
           <div className="seg" role="radiogroup" aria-label={t("scene_type")}>
             <button role="radio" aria-checked={c.s.type === "talking"} data-type={j} data-v="talking" onClick={() => setType(j, "talking")}>{t("blk_talking")}</button>
             <button role="radio" aria-checked={c.s.type === "broll"} data-type={j} data-v="broll" onClick={() => setType(j, "broll")}>{t("blk_broll")}</button></div>
-          <span className="spacer" />
-          <button className="icon-btn" data-mv={j} data-d="-1" disabled={j === 0} title={t("move_up")} aria-label={t("move_up")} onClick={() => move(j, -1)}>↑</button>
-          <button className="icon-btn" data-mv={j} data-d="1" disabled={j === cards.length - 1} title={t("move_down")} aria-label={t("move_down")} onClick={() => move(j, 1)}>↓</button>
-          <button className="icon-btn" data-del={j} title={t("delete_scene")} aria-label={`${t("delete_scene")} ${j + 1}`} onClick={() => remove(j)}>✕</button></div>
+</div>
         <label className="sr-only" htmlFor={`say${j}`}>{t("sc_words")}</label>
         <textarea id={`say${j}`} className="derja" data-say={j} rows={2} dir="auto" placeholder={t(c.s.type === "talking" ? "sc_words_ph" : "sc_voiceover_ph")} defaultValue={c.text}
           onInput={(e) => setText(j, e.currentTarget.value)} onKeyUp={keepCur} onClick={keepCur} onSelect={keepCur} />
@@ -142,7 +138,8 @@ export function Script() {
           {silent ? <label className="sc-label">{t("seconds")}<input data-dur={j} type="number" step="0.5" min="1" max="10" defaultValue={(now[j] || c).s.duration ?? 3} onInput={(e) => setField(j, "duration", +e.currentTarget.value || 3)} /></label> : null}
           <span className="spacer" />
           <button className="link" data-split={j} disabled={text.trim().split(/\s+/).length < 4} onClick={() => split(j)}>{t("sc_split")}</button>
-          {j < cards.length - 1 && !joinable(j) ? <button className="link" data-merge={j} onClick={() => merge(j)}>{t("sc_merge")}</button> : null}</div>
+          {j < cards.length - 1 && !joinable(j) ? <button className="link" data-merge={j} onClick={() => merge(j)}>{t("sc_merge")}</button> : null}
+          <button className="link danger" data-del={j} aria-label={`${t("delete_scene")} ${j + 1}`} onClick={() => remove(j)}>{t("delete_scene")}</button></div>
         {admin ? <details className="direction"><summary>{t("sc_direction")}</summary>
           <label>{t("blk_meaning")}<textarea data-f="meaning" data-c={j} rows={1} dir="ltr" defaultValue={c.s.meaning || ""} onInput={(e) => setField(j, "meaning", e.currentTarget.value)} /></label>
           <label>{t(c.s.type === "broll" ? "how_moves" : "how_acts")}<textarea data-f="motion_prompt" data-c={j} rows={2} dir="ltr" placeholder={t("prompt_auto")} defaultValue={c.s.motion_prompt} onInput={(e) => setField(j, "motion_prompt", e.currentTarget.value)} /></label>
