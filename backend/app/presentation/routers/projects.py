@@ -1,15 +1,21 @@
 """Everything about one user's ads: create, edit, generate, delete."""
+import contextvars
+import json
+import logging
+import queue
+import threading
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi.responses import StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from ..deps import current_user, owned_project
-from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
+from ..schemas import AskIn, ActorIn, PlaceIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
 from ...infrastructure import config
-from ...services import actors, brands, credits, jobs, limits, places, projects, script_writer
-from ...services.errors import AppError
+from ...services import actors, assistant, brands, credits, jobs, limits, places, projects, script_writer
+from ...services.errors import AppError, for_client
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -137,20 +143,76 @@ def split_script(body: TextIn, p: dict = Depends(owned_project)):
     return script_writer.split_text(body.text, body.size)
 
 
-@router.post("/{pid}/script/plan")
-def plan_script(body: PlanIn, p: dict = Depends(owned_project)):
-    """The person's text -> AI scenario (blocks, actions, framing), for the person to check before saving."""
-    if not p.get("photos"):
-        raise AppError("product_first")              # #50: the scenes come after the product (and it is paid)
-    return jobs.plan(p["id"], body.text, body.lang)
-
-
 @router.put("/{pid}/script")
 def save_script(body: ScriptIn, p: dict = Depends(owned_project)):
     script = body.model_dump()
     script_writer.validate(script)   # raises AppError("line_empty", n=2) and so on
     projects.set_script(p["id"], script, refuse_busy=True)
     return projects.view(p["id"])
+
+
+# ---------------------------------------------------------------- the assistant (#54)
+def _assistant_savers(pid: str):
+    """How the assistant's changes are saved: the same checks as the person's own edits."""
+    def save_script(script: dict) -> None:
+        script = ScriptIn(**script).model_dump()
+        if script["scenes"]:
+            script_writer.validate(script)
+        projects.set_script(pid, script, refuse_busy=True)
+
+    def save_details(fields: dict) -> None:
+        projects.update_details(pid, fields)
+    return save_script, save_details
+
+
+def _chat(pid: str, data: dict) -> dict:
+    return {"messages": data["messages"], "can_undo": bool(data.get("undo")), "project": projects.view(pid)}
+
+
+@router.get("/{pid}/assistant")
+def assistant_chat(p: dict = Depends(owned_project)):
+    return _chat(p["id"], assistant.load(p["id"]))
+
+
+@router.post("/{pid}/assistant")
+def assistant_ask(body: AskIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
+    """The seller's message -> the AI's answer; its changes are applied at once (free, a daily limit)."""
+    return _chat(p["id"], assistant.ask(p["id"], user["id"], body.message, body.lang,
+                                        *_assistant_savers(p["id"])))
+
+
+@router.post("/{pid}/assistant/stream")
+def assistant_stream(body: AskIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
+    """The same, with the reply sent while the AI writes it: one JSON line per piece ({"t": "text", "text": the
+    reply so far}), then {"t": "done", ...the chat} or {"t": "error", "detail": code, "params": {}}."""
+    assistant.check(p["id"], user["id"])               # the day's limit, a busy ad: a plain error, before the stream
+    pid, out = p["id"], queue.Queue()
+
+    def work():
+        try:
+            data = assistant.ask(pid, user["id"], body.message, body.lang, *_assistant_savers(pid),
+                                 on_reply=lambda text: out.put({"t": "text", "text": text}))
+            out.put({"t": "done", **_chat(pid, data)})
+        except AppError as e:
+            shown = for_client({"code": e.code, "params": e.params})
+            out.put({"t": "error", "detail": shown["code"], "params": shown.get("params") or {}})
+        except Exception:  # noqa: BLE001  (logged with the request's id, shown as "try again")
+            logging.getLogger("choufly.assistant").exception("assistant stream failed pid=%s", pid)
+            out.put({"t": "error", "detail": "try_again", "params": {}})
+    threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True).start()
+
+    def lines():
+        while True:
+            ev = out.get()
+            yield json.dumps(ev, ensure_ascii=False) + "\n"
+            if ev["t"] != "text":
+                return
+    return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"X-Accel-Buffering": "no"})
+
+
+@router.post("/{pid}/assistant/undo")
+def assistant_undo(p: dict = Depends(owned_project)):
+    return _chat(p["id"], assistant.undo(p["id"], *_assistant_savers(p["id"])))
 
 
 # ---------------------------------------------------------------- voice

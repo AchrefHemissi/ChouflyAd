@@ -154,8 +154,10 @@ def test_the_ai_writes_the_english_and_a_failure_sends_the_fields_as_typed(monke
     async def down(*a, **k):
         raise RuntimeError("no network")
     monkeypatch.setattr(llm, "achat", down)
-    prompts._cache.clear()
-    assert background.run(prompts.english(pid, inputs))["pose"] == "les mains sur les hanches"
+    prompts._cache.clear()                                                          # a restart
+    assert background.run(prompts.english(pid, inputs))["pose"] == "hands on hips"   # kept with the ad: not paid again
+    changed = {**inputs, "pose": "les bras croisés"}                                 # a field of the prompt changed
+    assert background.run(prompts.english(pid, changed))["pose"] == "les bras croisés"   # asked again (here: fails, as typed)
 
 
 # ---------------------------------------------------------------- in the app

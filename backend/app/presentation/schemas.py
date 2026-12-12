@@ -96,6 +96,7 @@ class ProjectUpdate(BaseModel):
     brand_id: int | None = Field(None, ge=0)      # one of the account's brands (0: none)
     place_skip: bool | None = None                # went on without choosing a place
     quality: Literal["hd", "standard"] | None = None   # the clips: HD 1080p or Standard 720p
+    length: Literal[15, 30, 60] | None = None           # how long the ad should be, in seconds (the chat plans for it)
     story: str | None = Field(None, max_length=2000)   # the ad's story (#50): a few sentences, the AI's or the seller's
 
 
@@ -121,6 +122,7 @@ class SceneIn(BaseModel):
     setting: str = Field("", max_length=200)      # where in the place the scene happens
     subtitles: bool = True                        # the scenario turns them off where the screen should stay clean
     place: int | None = Field(None, ge=0)         # which of the ad's places (None: the first one)
+    note: str = Field("", max_length=500)         # what the forms don't say (from the chat); the prompts follow it
 
 
 class ActorIn(BaseModel):
@@ -164,9 +166,10 @@ class SheetIn(BaseModel):
     ambience: str = Field("", max_length=20)         # street, shop, cafe… ("" = street, "none" = no sound)
 
 
-class PlanIn(BaseModel):
-    text: str = Field(..., min_length=1, max_length=6000)
-    lang: Literal["fr", "en", "ar"] = "fr"        # the seller's language: the plan's directions are written in it
+class AskIn(BaseModel):
+    """A message to the assistant (#54): it can be about any scene, or the whole ad."""
+    message: str = Field(..., min_length=1, max_length=2000)
+    lang: Literal["fr", "en", "ar"] = "fr"
 
 
 class ScriptIn(BaseModel):

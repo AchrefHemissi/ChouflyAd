@@ -254,12 +254,12 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
         "who": who, "wearing": actor.get("wearing", ""), "place": (pl.get("description") or "").strip(),
         "spot": place.get("spot", ""), "pose": act.get("pose", ""), "action": act.get("text", ""),
         "chips": [c for c in act.get("chips") or [] if c in CHIPS], "mood": act.get("mood", ""),
-        "detail": prod.get("detail", ""), "photos": prod.get("photos") or [],
+        "detail": prod.get("detail", ""), "photos": prod.get("photos") or [], "note": act.get("note", ""),
         "said": (L.get("speech") or {}).get("text", ""), "story": ((t.get("ad") or {}).get("story") or "").strip(),
     }
 
 
-_FREE = ("who", "wearing", "place", "spot", "pose", "detail", "action", "mood", "said", "story")
+_FREE = ("who", "wearing", "place", "spot", "pose", "detail", "action", "mood", "said", "story", "note")
 ENGLISH_ASK = """You prepare the inputs of AI image and video models that only read English, for one scene of a
 short vertical (9:16) video ad. You get a JSON object of what a seller typed for the scene, in any language
 (Tunisian Derja in Arabic or Latin letters, French, Arabic, English). "kind" is context only: "talking" (a person
@@ -273,6 +273,8 @@ Return ONLY the same JSON object (the same keys, plus the ones you are told to a
   contradict it, then make it concrete and visual: the framing, what we see, what the hands, the person or the
   product do, at a natural pace for about 4 seconds ("action": one or two movements at most). No text on screen,
   no logos or other brands, no fast camera tricks. At most 60 words each.
+- "note" is what the seller asked for this scene beyond the other fields: follow it in every field it touches
+  (it wins over your own ideas, never over a fact the seller typed elsewhere); return it translated.
 - "action" is the scene's scenario: the picture is its first moment. So "pose" (a "talking" scene) or "detail"
   (a "broll" scene) must fit it; when that field is missing, add it, written from the scenario.
 - The seller only fills the scenario: work out the rest from it and from "said", and add each one that is missing:
@@ -281,6 +283,35 @@ Return ONLY the same JSON object (the same keys, plus the ones you are told to a
   (one of "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking").
 Also add "light": the light that fits the "place" (e.g. "warm afternoon sun", "soft shop lighting"), in 2-5 words."""
 _cache: dict[str, dict] = {}
+_KEPT = 300          # prompt answers kept per ad (the newest)
+
+
+def _saved_file(pid: str):
+    from . import projects
+    return projects.pdir(pid) / "prompts.json"
+
+
+def _saved(pid: str) -> dict:
+    """The prompt AI's answers kept with the ad: a new picture or clip from the same fields reuses them, even after
+    a restart. The AI runs again only when a field that goes into the prompt has changed."""
+    try:
+        f = _saved_file(pid)
+        data = _json.loads(f.read_text()) if f.is_file() else {}
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _keep(pid: str, key: str, answer: dict) -> None:
+    try:
+        data = _saved(pid)
+        data.pop(key, None)
+        data[key] = answer
+        while len(data) > _KEPT:
+            data.pop(next(iter(data)))
+        _saved_file(pid).write_text(_json.dumps(data, ensure_ascii=False))
+    except OSError:
+        _log.warning("prompt answer not kept ad=%s", pid, exc_info=True)
 
 
 async def english(pid: str, inputs: dict) -> dict:
@@ -296,6 +327,10 @@ async def english(pid: str, inputs: dict) -> dict:
         return out
     ask = {"kind": inputs.get("kind") or "broll", **todo}         # the kind of scene shapes the improved direction
     key = _hashlib.sha1(_json.dumps(ask, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    if key not in _cache:                       # written before for these same fields (kept with the ad): not paid again
+        saved = (await background.to_thread(_saved, pid)).get(key)
+        if isinstance(saved, dict):
+            _cache[key] = saved
     if key not in _cache:
         try:
             answer, usage, rid = await llm.achat(ENGLISH_ASK, _json.dumps(ask, ensure_ascii=False), max_tokens=900,
@@ -314,6 +349,7 @@ async def english(pid: str, inputs: dict) -> dict:
             _cache[key] = keep
             if len(_cache) > 1000:
                 _cache.pop(next(iter(_cache)))
+            await background.to_thread(_keep, pid, key, keep)
         except Exception:  # noqa: BLE001
             _log.warning("prompt inputs not put into English ad=%s: sent as typed", pid, exc_info=True)
             return out

@@ -175,30 +175,6 @@ def script(pid):
     _start(pid, "script", st, work, lambda: credits.hold(pid, "script", credits.PRICE["script"]))
 
 
-# ---- scenario (the person's text planned into blocks): quick, so it runs in the request itself
-def plan(pid: str, text: str, lang: str = "fr") -> dict:
-    """Once at a time per ad (a second click waits for the first), paid only if it works."""
-    with _lock:
-        if _clashes(pid, "plan"):
-            raise AppError("already_running")
-        _running.add((pid, "plan"))
-    try:
-        held = credits.hold(pid, "plan", credits.PRICE["plan"])
-        try:
-            p = projects.load(pid)
-            kit = brands.for_ad(p)
-            brand = f"{kit['name']}. About the brand: {kit['description']}" if kit and kit["description"] else p.get("brand", "")
-            out = scenario.plan(text, brand, p.get("info", ""), _photos(pid), pid, p.get("format", "auto"), lang)
-        except Exception:
-            credits.release(held)
-            raise
-        credits.capture(held)
-        return out
-    finally:
-        with _lock:
-            _running.discard((pid, "plan"))
-
-
 # ---- voice
 def voice(pid, i):
     """Line i's voice. Found by its scene's id while it is made, so a scene that moves meanwhile keeps it."""

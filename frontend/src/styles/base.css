@@ -37,12 +37,21 @@ html[data-theme=dark]{
 .logo-d{display:none}
 html[data-theme=dark] .logo-l{display:none}
 html[data-theme=dark] .logo-d{display:inline-block}
-html[data-size=l]{zoom:1.12}
-html[data-size=xl]{zoom:1.25}
+/* --z is the page's zoom: a height in vh is divided by it, or the zoomed page would be taller than the window */
+:root{--z:1}
+html[data-size=l]{zoom:1.12;--z:1.12}
+html[data-size=xl]{zoom:1.25;--z:1.25}
+/* big screens (a 24-27" monitor): everything a step larger by default, like the browser at 110%; Large and Larger
+   grow from there. Laptops and phones keep their size. */
+@media (min-width:1800px){
+  html:not([data-size]){zoom:1.1;--z:1.1}
+  html[data-size=l]{zoom:1.23;--z:1.23}
+  html[data-size=xl]{zoom:1.375;--z:1.375}
+}
 html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation:none!important;transition:none!important}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font:400 15.5px/1.55 var(--font);background:var(--canvas);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased}
+body{font:400 15.5px/1.55 var(--font);background:var(--canvas);color:var(--ink);min-height:calc(100vh / var(--z));-webkit-font-smoothing:antialiased}
 [dir=rtl] body{font-size:16.5px}
 h1,h2{margin:0;font-weight:500;letter-spacing:-.025em;line-height:1.12}
 h3{margin:0;font-weight:500;letter-spacing:-.01em;line-height:1.25}

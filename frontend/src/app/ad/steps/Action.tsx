@@ -37,6 +37,10 @@ export function Action() {
             onChange={(e) => { const v = e.currentTarget.value; change((x) => { x.motion_prompt = v; }); }} /></label>
         {n > most ? <p className="warn small" role="status">{t("act_too_much", { n, s: secs, m: most })}</p>
           : <p className="muted small">{t("act_fits", { s: secs, m: most })}</p>}
+        <label>{t("act_note")}
+          <textarea data-act="note" rows={2} dir="auto" maxLength={500} placeholder={t("act_note_ph")} value={s.note || ""}
+            onChange={(e) => { const v = e.currentTarget.value; change((x) => { x.note = v; }); }} /></label>
+        <p className="muted small">{t("act_note_sub")}</p>
       </section>
     </div>
   );

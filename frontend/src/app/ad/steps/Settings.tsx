@@ -1,4 +1,5 @@
-// The Video settings card (#50): the kind of ad (the AI plans the scenes for it) and the video quality.
+// The Video settings card (#50): the kind of ad and the length (the AI plans the scenes for them), and the
+// video quality.
 import { putJSON, quiet } from "../../../lib/api";
 import { t } from "../../../lib/i18n";
 import { toast } from "../../../lib/toast";
@@ -7,6 +8,7 @@ import { render, setP } from "../store";
 import { useView } from "../ui";
 
 const FORMATS = ["auto", "try_on", "review", "unboxing", "offer"];
+const LENGTHS = [15, 30, 60];
 
 export function Settings() {
   const { P, cfg } = useView();
@@ -16,6 +18,10 @@ export function Settings() {
   const setFormat = (f: string) => quiet(async () => {
     if (f === fmt) return;
     setP(await putJSON<Project>(`/api/projects/${P.id}`, { format: f })); render();
+  });
+  const setLength = (n: number) => quiet(async () => {
+    if (n === P.length) return;
+    setP(await putJSON<Project>(`/api/projects/${P.id}`, { length: n })); render();
   });
   const pickQuality = (v: string, locked: boolean) => quiet(async () => {
     if (q === v || locked) return;
@@ -29,6 +35,12 @@ export function Settings() {
         <div className="chips" role="radiogroup" aria-label={t("plan_kind")}>
           {FORMATS.map((f) => <button key={f} role="radio" className={`chip ${f === fmt ? "on" : ""}`} aria-checked={f === fmt} data-fmt={f} title={t("fmt_" + f + "_sub")} onClick={setFormat(f)}>{t("fmt_" + f)}</button>)}</div>
         <p className="muted small">{t("fmt_" + fmt + "_sub")}</p>
+      </section>
+      <section className="cast-sec">
+        <div className="cast-head"><h3>{t("len_title")}</h3></div>
+        <div className="chips" role="radiogroup" aria-label={t("len_title")}>
+          {LENGTHS.map((n) => <button key={n} role="radio" className={`chip ${n === P.length ? "on" : ""}`} aria-checked={n === P.length} data-len={n} onClick={setLength(n)}>{t("len_s", { n })}</button>)}</div>
+        <p className="muted small">{t("len_note")}</p>
       </section>
       <section className="cast-sec">
         <div className="cast-head"><h3>{t("q_title")}</h3></div>

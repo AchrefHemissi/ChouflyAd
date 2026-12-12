@@ -8,8 +8,8 @@ import { confirmBox } from "../confirm";
 import { adPath, go } from "../nav";
 import { loadActors, peekActors } from "../shared/actors";
 import { adPlaces, blankScene, hasProduct, cardsOf, fromCards, picOutdated, placeIndex, sceneSecs, type CardKey, type Scene } from "./model";
-import { leaveTo, mustSave, needProduct, openLayer, render, saveScript, setOpen, studioCur, studioGo, studioScenes, useAd } from "./store";
-import { CHECK_SM, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_NOTE, ICON_PIN, ICON_PLAY, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
+import { mustSave, needProduct, openChat, openLayer, pickProductPhotos, render, saveScript, setOpen, studioCur, studioGo, studioScenes, useAd } from "./store";
+import { CHECK_SM, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_NOTE, ICON_PIN, ICON_PLAY, ICON_PLUS, ICON_COPILOT, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
 import { usePeaks } from "../shared/waves";
 
 // ---- the shape of a voice (read from the audio, shared with the voice players)
@@ -75,7 +75,7 @@ const STEP_OF: Record<string, CardKey> = { text: "text", video: "video", action:
 
 /** The timeline as an editor's tracks: one column per scene, as wide as its seconds, and a track per layer.
  *  A block opens its layer's card for that scene; a + between scenes adds one; a scene can be dragged. */
-export function Timeline() {
+export function Timeline({ center = false }: { center?: boolean }) {
   useLang();
   const { P, card, cfg, file } = useView();
   const draft = useAd((s) => s.draft);
@@ -83,6 +83,7 @@ export function Timeline() {
   const [, actorsLoaded] = useState(0);
   const [menuAt, setMenuAt] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ from: number; over?: number; after?: boolean } | null>(null);
+  const flash = useAd((s) => s.flash);
   const [delHover, setDelHover] = useState(false);   // the delete button is pointed at: the whole scene shows what goes
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -154,15 +155,15 @@ export function Timeline() {
       <button role="menuitem" data-new="broll" onClick={() => { const k = menuAt!; setMenuAt(null); scriptInsert(k, "broll"); }}>{ICON_TAG}<span><b>{t("blk_broll")}</b><small>{t("add_broll_sub")}</small></span></button></div>
   );
 
-  // an empty ad: an empty timeline, "+ Add a scene", or the AI writes them from a text (the Text card)
+  // an empty ad: an empty timeline, "+ Add a scene", or the assistant makes them (the chat)
   if (!S.length) return (
     <>
       <div className="tl-start" id="tl">{!hasProduct(P) ? <>
         <span className="muted small">{t("need_product_first")}</span>
-        <button className={buttonVariants({ size: "sm" })} id="addProduct" onClick={() => leaveTo("product")}>{ICON_PLUS}<span>{t("add_product_photos")}</span></button></> : <>
+        {center ? null : <button className={buttonVariants({ size: "sm" })} id="addProduct" onClick={() => { pickProductPhotos(); }}>{ICON_PLUS}<span>{t("add_product_photos")}</span></button>}</> : <>
         <button className={buttonVariants({ size: "sm" })} data-ins="0" onClick={(e) => { e.stopPropagation(); setMenuAt(menuAt === 0 ? null : 0); }}>{ICON_PLUS}<span>{t("add_scene")}</span></button>
-        <span className="muted small">{t("tl_empty_or")}</span>
-        <button className={buttonVariants({ size: "sm", variant: "outline" })} id="writeAi" onClick={() => leaveTo("text")}>{ICON_SPARK}<span>{t("tl_write_ai")}</span></button></>}
+        {center ? null : <><span className="muted small">{t("tl_empty_or")}</span>
+        <button className={buttonVariants({ size: "sm", variant: "outline" })} id="writeAi" onClick={openChat}>{ICON_COPILOT}<span>{t("tl_write_ai")}</span></button></>}</>}
       </div>
       {menu}
     </>
@@ -180,6 +181,7 @@ export function Timeline() {
         }}>
         <div className="tk-grid" style={{ gridTemplateColumns: cols, gridTemplateRows: rows }}>
           <div className={`tk-col ${delHover ? "danger" : ""}`} style={{ gridRow: "2 / -1", gridColumn: col(cur) }} />
+          {flash.filter((j) => j < S.length).map((j) => <div key={"f" + j} className="tk-flash" style={{ gridRow: "2 / -1", gridColumn: col(j) }} />)}
           {S.map((_, j) => sceneDone(j) ? <div key={"d" + j} className="tk-done" style={{ gridRow: "2 / -1", gridColumn: col(j) }} /> : null)}
           {S.map((_, j) => <span key={"t" + j} className="tk-t" style={at(1, col(j))}><span>{clock(starts[j])}{sceneDone(j) ? <i className="tk-done-mark" title={t("scene_all_done")} aria-label={t("scene_all_done")}>{CHECK_SM}</i> : null}</span>
             {j === cur ? <button className="tk-del" data-del={j} aria-label={`${t("delete_scene")} ${j + 1}`} onMouseEnter={() => setDelHover(true)} onMouseLeave={() => setDelHover(false)} onFocus={() => setDelHover(true)} onBlur={() => setDelHover(false)}
