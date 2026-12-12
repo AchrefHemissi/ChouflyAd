@@ -38,18 +38,3 @@ def test_the_end_card_shows_the_logo(tmp_path):
     w, h = a.size
     red = sum(1 for x in range(0, w, 8) for y in range(0, int(h * 0.46), 8) if a.getpixel((x, y))[0] > 180 and a.getpixel((x, y))[1] < 80)
     assert red > 50 and a.tobytes() != b.tobytes()
-
-
-def test_the_scenario_reads_the_brand_description(client, user, monkeypatch):
-    from app.infrastructure import config
-    from app.services import jobs, scenario
-    b = client.post("/api/brands", data={"name": "Hares", "description": "streetwear for young Tunisians"}).json()
-    ad = new_ad(client)
-    client.put(f"/api/projects/{ad['id']}", json={"brand_id": b["id"]})
-    seen = {}
-    monkeypatch.setattr(config, "MOCK_MODE", False)
-    monkeypatch.setattr(scenario.llm, "chat", lambda system, text, *a, **k: (
-        seen.update(text=text) or '{"blocks": [{"first": 0, "last": 9, "type": "talking"}]}', {}, "g"))
-    monkeypatch.setattr(scenario.costs, "llm_call", lambda *a, **k: None)
-    jobs.plan(ad["id"], "Asma3 hedhy w 9oli chrayek")
-    assert "About the brand: streetwear for young Tunisians" in seen["text"]

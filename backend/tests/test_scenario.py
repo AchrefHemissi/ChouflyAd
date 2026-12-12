@@ -1,9 +1,7 @@
 """The AI scenario: the person's text planned into talking blocks and product shots."""
-import pytest
 
 from app.infrastructure import config
-from app.services import assemble, jobs, media, prompts, scenario
-from app.services.errors import AppError
+from app.services import assemble, media, prompts, scenario
 from tests.test_projects import new_ad
 from tests.waiting import wait_until
 
@@ -102,32 +100,6 @@ def test_recordings_are_brought_to_the_same_loudness():
     assert media.gain_to(None) == 0.0 and media.gain_to(-45.0) == 20.0
 
 
-def test_plan_route_returns_a_scenario_that_saves_and_costs_its_credits(client, user):
-    ad = new_ad(client)
-    before = client.get("/api/account/credits").json()["balance"]
-    r = client.post(f"/api/projects/{ad['id']}/script/plan", json={"text": HARES})
-    assert r.status_code == 200, r.text
-    sc = r.json()
-    assert sc["lines"] and sc["scenes"][0]["type"] == "talking" and sc["scenes"][0]["motion_prompt"]
-    assert client.get("/api/account/credits").json()["balance"] == before - 2
-    body = {k: sc[k] for k in ("actor_prompt", "lines", "scenes")}
-    saved = client.put(f"/api/projects/{ad['id']}/script", json=body)
-    assert saved.status_code == 200, saved.text
-    assert saved.json()["script"]["scenes"][0]["shot"] == sc["scenes"][0]["shot"]
-
-
-def test_a_second_plan_while_one_runs_is_refused(client, user):
-    ad = new_ad(client)
-    with jobs._lock:
-        jobs._running.add((ad["id"], "plan"))
-    try:
-        with pytest.raises(AppError) as e:
-            jobs.plan(ad["id"], HARES)
-        assert e.value.code == "already_running"
-    finally:
-        jobs._running.discard((ad["id"], "plan"))
-
-
 def test_mock_mode_is_on_for_tests():
     assert config.MOCK_MODE
 
@@ -145,11 +117,11 @@ def _wait(client, pid, done):
 
 
 def test_a_planned_ad_recorded_block_by_block_builds(client, user, tmp_path):
-    """The whole new flow in test mode: plan, record each block on its own, generate, put together."""
+    """The whole new flow in test mode: blocks, record each block on its own, generate, put together."""
     import subprocess
     pid = new_ad(client)["id"]
     client.post("/api/account/consent", json={"kind": "voice"})
-    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    sc = scenario.to_script(*_blocks())
     client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
     for i, vol in enumerate([0.1, 0.8, 0.3][:len(sc["lines"])] + [0.5] * max(0, len(sc["lines"]) - 3)):
         wav = tmp_path / f"b{i}.wav"
@@ -184,7 +156,7 @@ def test_one_sheet_goes_into_every_prompt():
 
 def test_the_sheet_is_saved_with_the_script(client, user):
     pid = new_ad(client)["id"]
-    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    sc = scenario.to_script(*_blocks())
     body = {k: sc[k] for k in ("actor_prompt", "lines", "scenes")}
     body["sheet"] = {"wardrobe": "black tee", "place": "Tunis medina", "light": "soft"}
     saved = client.put(f"/api/projects/{pid}/script", json=body).json()
@@ -200,23 +172,10 @@ def test_a_camera_move_and_a_spot_go_into_the_prompts():
     assert "stable camera" in prompts.acting(s[2], "last")
 
 
-def test_the_ad_format_guides_the_plan(client, user, monkeypatch):
-    pid = new_ad(client)["id"]
-    assert client.put(f"/api/projects/{pid}", json={"format": "try_on"}).json()["format"] == "try_on"
-    assert client.put(f"/api/projects/{pid}", json={"format": "nope"}).status_code == 422
-    seen = {}
-    monkeypatch.setattr(config, "MOCK_MODE", False)
-    monkeypatch.setattr(scenario.llm, "chat", lambda system, text, *a, **k: (
-        seen.update(text=text) or '{"blocks": [{"first": 0, "last": 99, "type": "talking"}]}', {}, "g"))
-    monkeypatch.setattr(scenario.costs, "llm_call", lambda *a, **k: None)
-    jobs.plan(pid, HARES)
-    assert seen["text"].startswith("Ad format to follow: TRY-ON")
-
-
 def test_each_scene_gets_pictures_to_choose_from(client, user, monkeypatch):
     monkeypatch.setattr(config, "SCENE_IMAGE_OPTIONS", 3)            # one by default; up to 4 if wanted
     pid = new_ad(client)["id"]
-    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    sc = scenario.to_script(*_blocks())
     client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
     client.post(f"/api/projects/{pid}/actor")
     _wait(client, pid, lambda v: v["actor"]["image"])
@@ -272,7 +231,7 @@ def test_a_product_shot_after_a_talking_scene_starts_from_the_end_of_its_video(c
 
 def test_one_picture_per_scene_by_default(client, user):
     pid = new_ad(client)["id"]
-    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    sc = scenario.to_script(*_blocks())
     client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
     client.post(f"/api/projects/{pid}/actor")
     _wait(client, pid, lambda v: v["actor"]["image"])
@@ -284,7 +243,7 @@ def test_one_picture_per_scene_by_default(client, user):
 def test_the_place_is_picked_once_and_every_scene_is_made_in_it(client, user):
     from app.services import generators
     pid = new_ad(client)["id"]
-    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    sc = scenario.to_script(*_blocks())
     client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
     before = client.get("/api/account/credits").json()["balance"]
     assert client.post(f"/api/projects/{pid}/place", json={"description": "a café terrace in Sidi Bou Said"}).status_code == 202
@@ -298,9 +257,3 @@ def test_the_place_is_picked_once_and_every_scene_is_made_in_it(client, user):
     assert "the place shown in the last reference image" in prompts.scene_image({"type": "talking"}, True, True, in_place=True)
 
 
-def test_planning_waits_for_a_product_photo(client, user):
-    """#50: the scenes come after the product; planning them (paid) is refused while the ad has no photo."""
-    ad = client.post("/api/projects", json={}).json()
-    assert ad["photos"] == []
-    r = client.post(f"/api/projects/{ad['id']}/script/plan", json={"text": HARES})
-    assert r.status_code == 400 and r.json()["detail"] == "product_first"

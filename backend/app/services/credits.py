@@ -30,7 +30,6 @@ PACKS = {
 # Credits per action (≈ our provider cost ÷ $0.02, rounded up). Putting the video together is free.
 PRICE = {
     "script": 2,             # Claude writes the script
-    "plan": 2,               # Claude plans the person's own text into blocks (the scenario)
     "voice_line": 1,         # voice conversion, per started 10 seconds of recording (at least 1)
     "image": config.CREDITS_PER_ACTOR_IMAGE,    # a new actor's face (scene pictures: config.CREDITS_PER_SCENE_IMAGE)
     "talking_per_sec": 8,    # talking clip (lip sync), per second of voice (HD; Standard below)

@@ -164,3 +164,21 @@ def test_settings_show_the_chat_messages_today(client, user, monkeypatch):
     ask(client, pid, "hi")
     a = client.get("/api/account/usage").json()["assistant"]
     assert a["used"] == 1 and a["limit"] == 20 and a["resets_at"] > __import__("time").time()
+
+
+def test_new_scenes_add_up_to_the_length_and_end_with_the_pictures_button(client, user, monkeypatch):
+    """Seen with the real AI: scenes kept 3 s each (21 s for a 30 s ad), and 'make the pictures' came as a chip."""
+    pid = new_ad(client)["id"]
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    words = "Chouf hedha el sac fi jlid asli w design mezyen barsha"            # 11 words: about 5 s to say
+    scenes = [{"kind": "talking", "words": words, "scenario": "she shows the bag", "note": ""},
+              {"kind": "broll", "words": "", "scenario": "the bag on a table", "note": ""},
+              {"kind": "talking", "words": "Soumou 89 DT barka, commandi tawa!", "scenario": "she smiles", "note": ""}]
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: (json.dumps({
+        "reply": "Done!", "chips": [], "offer": None,
+        "changes": [{"op": "set_length", "value": "15"}, {"op": "set_scenes", "scenes": scenes}]}), {}, "r"))
+    r = ask(client, pid, "15 seconds").json()
+    secs = [s["duration"] for s in r["project"]["script"]["scenes"]]
+    assert 13 <= sum(secs) <= 15 and all(2 <= s <= 6 for s in secs)
+    assert secs[0] >= len(words.split()) / 2.5                                   # time to say its words
+    assert r["messages"][-1]["offer"] == {"action": "pictures"}

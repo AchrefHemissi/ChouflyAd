@@ -166,11 +166,6 @@ class SheetIn(BaseModel):
     ambience: str = Field("", max_length=20)         # street, shop, cafe… ("" = street, "none" = no sound)
 
 
-class PlanIn(BaseModel):
-    text: str = Field(..., min_length=1, max_length=6000)
-    lang: Literal["fr", "en", "ar"] = "fr"        # the seller's language: the plan's directions are written in it
-
-
 class AskIn(BaseModel):
     """A message to the assistant (#54): it can be about any scene, or the whole ad."""
     message: str = Field(..., min_length=1, max_length=2000)

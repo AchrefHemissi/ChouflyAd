@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile
 from starlette.concurrency import run_in_threadpool
 
 from ..deps import current_user, owned_project
-from ..schemas import AskIn, ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
+from ..schemas import AskIn, ActorIn, PlaceIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
 from ...infrastructure import config
 from ...services import actors, assistant, brands, credits, jobs, limits, places, projects, script_writer
 from ...services.errors import AppError
@@ -135,14 +135,6 @@ def generate_script(p: dict = Depends(owned_project)):
 def split_script(body: TextIn, p: dict = Depends(owned_project)):
     """The whole text pasted at once -> lines and scenes, for the person to check before saving."""
     return script_writer.split_text(body.text, body.size)
-
-
-@router.post("/{pid}/script/plan")
-def plan_script(body: PlanIn, p: dict = Depends(owned_project)):
-    """The person's text -> AI scenario (blocks, actions, framing), for the person to check before saving."""
-    if not p.get("photos"):
-        raise AppError("product_first")              # #50: the scenes come after the product (and it is paid)
-    return jobs.plan(p["id"], body.text, body.lang)
 
 
 @router.put("/{pid}/script")

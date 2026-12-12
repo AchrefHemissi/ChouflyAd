@@ -76,7 +76,7 @@ def _state(p: dict) -> dict:
         "product_photos": len(p.get("photos") or []),
         "brand": p.get("brand") or "",
         "kind_of_ad": p.get("format") or "auto",
-        "kinds_of_ad": ["auto", *scenario.FORMATS],
+        "kinds_of_ad": {"auto": "none of these fits", **scenario.FORMATS},
         "length_seconds": p.get("length"),
         "actor_chosen": bool((p.get("actor") or {}).get("image")),
         "scenes": [{"n": j + 1, "kind": s["type"], "words": _words_of(lines, s),
@@ -92,7 +92,8 @@ them, and they check and change what you did. You do phase 1: after it, the app 
 pictures and clips from what you filled.
 
 WHAT YOU FILL (only what the seller sees on the screen; nothing else exists for you):
-- the kind of ad: one of "kinds_of_ad" in the state ("auto" if none fits);
+- the kind of ad: one of the keys of "kinds_of_ad" in the state ("auto" if none fits); each says how that kind
+  of ad goes: follow it when you make the scenes;
 - the length: 15, 30 or 60 seconds;
 - each scene:
   - "words": what is said out loud, in the seller's Derja (Latin letters, the way Tunisians write online, unless
@@ -113,10 +114,12 @@ PHASE 1, IN ORDER:
    "you choose", decide yourself. NEVER invent a price: ask for it, or write [price].
 3. Make the scenes with "set_scenes": a hook first, what makes the product good, the price or offer, a call to
    action last. Their speech: keep their words exactly, cut into scenes. Fit the length: about 2.5 spoken words a
-   second, a scene is 2 to 6 seconds (15 s: 3-5 scenes, 30 s: 5-9, 60 s: 9-16). Mix talking and broll scenes when
+   second (15 s: about 30 words in all, 30 s: about 65, 60 s: about 130), a scene is 2 to 6 seconds (15 s: 3-5
+   scenes, 30 s: 5-9, 60 s: 9-16); the app gives each scene its seconds. Mix talking and broll scenes when
    it fits the kind of ad. Every scene gets a scenario. Set the length and the kind of ad too.
 4. Phase 1 ends: say in one sentence what you made, ask the seller to check the scenes, and ask if they want the
-   pictures made: offer "pictures". Once every scene has its picture, offer "clips".
+   pictures made: offer "pictures". Once every scene has its picture, offer "clips". Making pictures or clips is
+   never a chip: the offer is its button.
 
 AFTER THAT: change only what the seller asks; a request can touch any scene or several; if it is not clear which
 scene, ask. Scenes are numbered from 1. "set_scenes" replaces every scene: use it only when there are no scenes,
@@ -320,7 +323,17 @@ def apply(p: dict, changes: list) -> tuple[dict | None, dict, list[str]]:
         else:
             continue
         touched = True
+    if any(d.startswith("scenes:") for d in done):
+        _fit(cards, details.get("length") or p.get("length"))
     return (_from_cards(script, cards) if touched else None), details, done
+
+
+def _fit(cards: list[dict], length) -> None:
+    """New scenes get their seconds: enough to say the words (2.5 a second), 2 to 6 s, adding up to the ad's length."""
+    need = [max(2.0, len(c["text"].split()) / 2.5 + 0.5) if c["text"] else 3.0 for c in cards]
+    k = (length / sum(need)) if length in LENGTHS else 1
+    for c, n in zip(cards, need):
+        c["s"]["duration"] = max(2.0, min(6.0, round(max(n * k, n if c["text"] else 0) * 2) / 2))
 
 
 def _offer(o, n_scenes: int) -> dict | None:
@@ -361,8 +374,11 @@ def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_deta
         new, done, before, refused = None, [], None, e.code
     n = len((new or projects.load(pid).get("script") or {}).get("scenes") or [])
     chips = [_clean(c, 60) for c in (got.get("chips") or []) if str(c).strip()][:5]
+    offer = _offer(got.get("offer"), n)
+    if not offer and any(d.startswith("scenes:") for d in done):     # phase 1 ends with the pictures' button
+        offer = {"action": "pictures"}
     data["messages"].append({"role": "ai", "text": str(got.get("reply") or "").strip()[:3000], "chips": chips,
-                             "offer": _offer(got.get("offer"), n), "done": done, "refused": refused, "at": time.time()})
+                             "offer": offer, "done": done, "refused": refused, "at": time.time()})
     data["undo"] = before if done else data.get("undo")
     _save(pid, data)
     return data

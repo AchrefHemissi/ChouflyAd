@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from app.infrastructure import config
-from app.services import background, llm, scenario
+from app.services import background, llm
 from app.services.errors import AppError
 
 
@@ -46,18 +46,6 @@ def test_no_credit_left_on_openrouter_is_an_alert(monkeypatch):
     with pytest.raises(AppError) as e:
         llm.chat("sys", "hello")
     assert e.value.code == "provider_quota"
-
-
-def test_the_plan_uses_the_answer_of_the_model(monkeypatch):
-    ws = scenario.words("Asma3 hedhy w 9oli chrayek. Baggy b 49 DT.")
-    answer = json.dumps({"blocks": [{"first": 0, "last": 4, "type": "talking", "scenario": "he smiles"},
-                                    {"first": 5, "last": len(ws) - 1, "type": "talking", "scenario": "he shows the price"}]})
-    monkeypatch.setattr(config, "MOCK_MODE", False)
-    monkeypatch.setattr(llm, "chat", lambda *a, **k: (answer, {"prompt_tokens": 1, "completion_tokens": 1, "cost": 0.0}, "gen"))
-    monkeypatch.setattr(scenario.costs, "llm_call", lambda *a, **k: None)
-    sc = scenario.plan(" ".join(ws))
-    assert len(sc["scenes"]) == 1                                              # two talking blocks -> one clip
-    assert sc["scenes"][0]["motion_prompt"] == "he smiles, then he shows the price" and sc["scenes"][0]["overlay"] == ""
 
 
 def test_a_form_is_sent_and_a_model_that_cant_fill_one_answers_the_plain_way(monkeypatch):

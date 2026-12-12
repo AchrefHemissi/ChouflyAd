@@ -47,7 +47,6 @@ export const I18N: Record<string, Record<string, string>> = {
     voice_changed: "Voix changée. Cliquez sur « Reconvertir » pour l'entendre.",
     no_mic: "Micro indisponible. Autorisez-le dans le navigateur, ou importez un fichier audio.",
     line_saved: "Phrase {n} enregistrée. Conversion de la voix…",
-    plan_sub: "L'IA comprend votre texte et le découpe en scènes : face caméra quand on parle, plan produit quand on montre l'article. Vos mots ne changent pas.", or_free_cut: "Ou découper sans IA (gratuit) :",
     blk_talking: "Face caméra", blk_broll: "Plan produit (voix off)", shot_medium: "plan taille", shot_full: "en pied", shot_close: "gros plan", shot_auto: "auto", blk_meaning: "Ce que ça veut dire (en anglais, pour l'IA vidéo)", blk_meaning_ph: "Listen to this…", blk_emotion: "Ton", blk_shot: "Cadrage", blk_cue: "Le texte apparaît sur le mot",
     hear_prev: "Écouter la fin du bloc d'avant", tips_title: "Pour une prise fluide", tip_place: "Même endroit et même distance du téléphone pour tous les blocs.", tip_tone: "Gardez la même énergie : écoutez la fin du bloc d'avant avant d'enregistrer.", tip_hands: "Faites les gestes avec les mains en parlant : la voix devient plus vivante.", or_one_take: "Ou tout enregistrer d'une seule traite",
     waits_clip: "Prête après la vidéo de la scène {n}",
@@ -58,7 +57,7 @@ export const I18N: Record<string, Record<string, string>> = {
     sheet_title: "Fiche personnage et lieu (admin)", sheet_wardrobe: "Tenue (dans chaque scène)", sheet_place: "Lieu (toute la pub)", sheet_light: "Lumière",
     sc_join_hint: "La scène suivante est aussi face caméra. Les réunir ?",
    
-    ov_ph: "ex. 49 DT (facultatif)", plan_again: "Refaire les scènes avec l'IA ({n})", move_down: "Descendre", sc_words: "Ce qui est dit", sc_words_ph: "Ce que l'acteur dit face caméra…", sc_voiceover_ph: "La voix sur le plan produit (vide = sans voix)…", sc_too_long: "Un peu long pour une scène (max ≈ {n} s) : coupez-la en deux.", sc_split: "Couper en deux", sc_merge: "Fusionner avec la suivante", sc_direction: "Mise en scène (admin)", add_talking: "Ajouter une scène face caméra", sc_total: "{n} scènes, environ {s} s", sc_total_one: "1 scène, environ {s} s", replan_title: "Nouveau texte ?", replan_sub: "modifiez-le et l'IA refait les scènes",
+    ov_ph: "ex. 49 DT (facultatif)", move_down: "Descendre", sc_words: "Ce qui est dit", sc_words_ph: "Ce que l'acteur dit face caméra…", sc_voiceover_ph: "La voix sur le plan produit (vide = sans voix)…", sc_too_long: "Un peu long pour une scène (max ≈ {n} s) : coupez-la en deux.", sc_split: "Couper en deux", sc_merge: "Fusionner avec la suivante", sc_direction: "Mise en scène (admin)", add_talking: "Ajouter une scène face caméra", sc_total: "{n} scènes, environ {s} s", sc_total_one: "1 scène, environ {s} s",
     paste_title: "Collez tout votre texte", paste_sub: "on le découpe en phrases et en scènes pour vous",
    
     paste_split: "Découper en scènes", paste_size: "Scènes", size_short: "courtes (3–7 s, plus dynamique)", size_long: "longues (5–10 s, plus calme)", paste_len: "≈ {s} s à l'oral", paste_long: "conseillé : 25 à 35 s",
@@ -268,7 +267,6 @@ export const I18N: Record<string, Record<string, string>> = {
     voice_changed: "Voice changed. Click “Convert again” to hear it.",
     no_mic: "Microphone unavailable. Allow it in your browser, or upload an audio file.",
     line_saved: "Line {n} recorded. Converting the voice…",
-    plan_sub: "The AI understands your text and cuts it into scenes: to the camera when talking, a product shot when showing the item. Your words don't change.", or_free_cut: "Or cut without AI (free):",
     blk_talking: "To the camera", blk_broll: "Product shot (voice-over)", shot_medium: "waist up", shot_full: "full body", shot_close: "close-up", shot_auto: "auto", blk_meaning: "What it means (in English, for the video AI)", blk_meaning_ph: "Listen to this…", blk_emotion: "Tone", blk_shot: "Framing", blk_cue: "Label appears on the word",
     hear_prev: "Hear the end of the block before", tips_title: "For a smooth take", tip_place: "Same place and same phone distance for every block.", tip_tone: "Keep the same energy: hear the end of the block before, then record.", tip_hands: "Move your hands while you speak: your voice sounds more alive.", or_one_take: "Or record everything in one take",
     waits_clip: "Ready after scene {n}'s video",
@@ -279,7 +277,7 @@ export const I18N: Record<string, Record<string, string>> = {
     sheet_title: "Character and place sheet (admin)", sheet_wardrobe: "Wardrobe (every scene)", sheet_place: "Place (whole ad)", sheet_light: "Light",
     sc_join_hint: "The next scene is also to the camera. Merge them?",
    
-    ov_ph: "e.g. 49 DT (optional)", plan_again: "Plan the scenes again with AI ({n})", move_down: "Move down", sc_words: "What is said", sc_words_ph: "What the actor says to the camera…", sc_voiceover_ph: "The voice over the product shot (empty = no voice)…", sc_too_long: "A bit long for one scene (max ≈ {n} s): split it in two.", sc_split: "Split in two", sc_merge: "Merge with the next", sc_direction: "Direction (admin)", add_talking: "Add a to-the-camera scene", sc_total: "{n} scenes, about {s} s", sc_total_one: "1 scene, about {s} s", replan_title: "New text?", replan_sub: "edit it and the AI plans the scenes again",
+    ov_ph: "e.g. 49 DT (optional)", move_down: "Move down", sc_words: "What is said", sc_words_ph: "What the actor says to the camera…", sc_voiceover_ph: "The voice over the product shot (empty = no voice)…", sc_too_long: "A bit long for one scene (max ≈ {n} s): split it in two.", sc_split: "Split in two", sc_merge: "Merge with the next", sc_direction: "Direction (admin)", add_talking: "Add a to-the-camera scene", sc_total: "{n} scenes, about {s} s", sc_total_one: "1 scene, about {s} s",
     paste_title: "Paste your whole text", paste_sub: "we cut it into lines and scenes for you",
    
     paste_split: "Cut into scenes", paste_size: "Scenes", size_short: "short (3–7 s, livelier)", size_long: "long (5–10 s, calmer)", paste_len: "≈ {s} s spoken", paste_long: "recommended: 25 to 35 s",
@@ -488,7 +486,6 @@ export const I18N: Record<string, Record<string, string>> = {
     voice_changed: "تم تغيير الصوت. اضغط «إعادة التحويل» لسماعه.",
     no_mic: "الميكروفون غير متاح. اسمح به في المتصفح، أو استورد ملفًا صوتيًا.",
     line_saved: "تم حفظ الجملة {n}. جارٍ تحويل الصوت…",
-    plan_sub: "الذكاء الاصطناعي يفهم النص متاعك ويقسّمو لمشاهد: قدّام الكاميرا كي نحكيو، ولقطة للمنتوج كي نوريو الحاجة. كلامك ما يتبدّلش.", or_free_cut: "ولا قسّم بلا ذكاء اصطناعي (بلاش):",
     blk_talking: "قدّام الكاميرا", blk_broll: "لقطة للمنتوج (صوت برك)", shot_medium: "من الوسط للفوق", shot_full: "البدن كامل", shot_close: "قريب", shot_auto: "أوتوماتيك", blk_meaning: "شنوّة معناها (بالإنقليزية، للذكاء الاصطناعي متاع الفيديو)", blk_meaning_ph: "Listen to this…", blk_emotion: "النبرة", blk_shot: "الكادر", blk_cue: "الكتيبة تطلع على الكلمة",
     hear_prev: "اسمع آخر البلوك اللي قبل", tips_title: "باش التسجيل يجي سلس", tip_place: "نفس البلاصة ونفس البعد على التليفون في البلوكات الكل.", tip_tone: "خلّي نفس الطاقة: اسمع آخر البلوك اللي قبل وبعد سجّل.", tip_hands: "حرّك يديك وانت تحكي: الصوت يولّي حيّ أكثر.", or_one_take: "ولا سجّل كل شي في مرّة وحدة",
     waits_clip: "تحضر بعد الفيديو متاع المشهد {n}",
@@ -499,7 +496,7 @@ export const I18N: Record<string, Record<string, string>> = {
     sheet_title: "بطاقة الشخصية والبلاصة (admin)", sheet_wardrobe: "اللبسة (في كل مشهد)", sheet_place: "البلاصة (الإعلان كامل)", sheet_light: "الضوء",
     sc_join_hint: "المشهد اللي بعدو زادة قدّام الكاميرا. نلصّقوهم؟",
    
-    ov_ph: "مثلا 49 DT (اختياري)", plan_again: "عاود المشاهد بالذكاء الاصطناعي ({n})", move_down: "للتحت", sc_words: "شنوّة يتقال", sc_words_ph: "شنوّة يقول الممثل قدّام الكاميرا…", sc_voiceover_ph: "الصوت على لقطة المنتوج (فارغ = بلا صوت)…", sc_too_long: "طويلة شوية لمشهد واحد (أقصى ≈ {n} ث): قسّمها على زوز.", sc_split: "قسّم على زوز", sc_merge: "لصّق مع اللي بعدها", sc_direction: "الإخراج (admin)", add_talking: "زيد مشهد قدّام الكاميرا", sc_total: "{n} مشاهد، تقريبًا {s} ث", sc_total_one: "مشهد واحد، تقريبًا {s} ث", replan_title: "نص جديد؟", replan_sub: "بدّلو والذكاء الاصطناعي يعاود المشاهد",
+    ov_ph: "مثلا 49 DT (اختياري)", move_down: "للتحت", sc_words: "شنوّة يتقال", sc_words_ph: "شنوّة يقول الممثل قدّام الكاميرا…", sc_voiceover_ph: "الصوت على لقطة المنتوج (فارغ = بلا صوت)…", sc_too_long: "طويلة شوية لمشهد واحد (أقصى ≈ {n} ث): قسّمها على زوز.", sc_split: "قسّم على زوز", sc_merge: "لصّق مع اللي بعدها", sc_direction: "الإخراج (admin)", add_talking: "زيد مشهد قدّام الكاميرا", sc_total: "{n} مشاهد، تقريبًا {s} ث", sc_total_one: "مشهد واحد، تقريبًا {s} ث",
     paste_title: "الصق النص كامل", paste_sub: "نقسّموه لجمل ومشاهد في بلاصتك",
    
     paste_split: "قسّم لمشاهد", paste_size: "المشاهد", size_short: "قصار (3–7 ث، أسرع)", size_long: "طوال (5–10 ث، أهدى)", paste_len: "≈ {s} ث بالكلام", paste_long: "المستحسن: 25 حتى 35 ث",
