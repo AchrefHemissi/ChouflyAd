@@ -218,3 +218,49 @@ def test_the_stream_reads_the_pieces_of_the_answer(monkeypatch):
     llm.chat("s", "t", reasoning="low")
     llm.chat("s", "t", reasoning="off")
     assert sent[1]["reasoning"] == {"effort": "low"} and sent[2]["reasoning"] == {"enabled": False}
+
+
+def test_the_size_caps_come_from_one_place_and_hold_everywhere(client, user, monkeypatch):
+    """#72: the speech, the scenes, the chat and what the AI reads back are capped by config's size caps."""
+    pid = new_ad(client)["id"]
+    long_scene = {"actor_prompt": "", "lines": [{"text": "kelma " * (config.MAX_SCENE_WORDS + 1)}],
+                  "scenes": [{"type": "talking", "line": 0}]}
+    r = client.put(f"/api/projects/{pid}/script", json=long_scene)
+    assert r.status_code == 400 and r.json()["detail"] == "scene_too_long"
+    per = config.MAX_SCENE_WORDS
+    n = config.MAX_AD_WORDS // per + 1                               # each scene fits, all together don't
+    too_much = {"actor_prompt": "", "lines": [{"text": "kelma " * per} for _ in range(n)],
+                "scenes": [{"type": "talking", "line": j} for j in range(n)]}
+    r = client.put(f"/api/projects/{pid}/script", json=too_much)
+    assert r.status_code == 400 and r.json()["detail"] == "speech_too_long"
+    many = {"actor_prompt": "", "lines": [], "scenes": [{"type": "broll"}] * (config.MAX_SCENES + 1)}
+    assert client.put(f"/api/projects/{pid}/script", json=many).status_code == 422
+    assert ask(client, pid, "x" * (config.MAX_CHAT_CHARS + 1)).status_code == 422
+    assert client.post(f"/api/projects/{pid}/script/split", json={"text": "x " * config.MAX_PASTE_CHARS}).status_code == 422
+    assert client.get("/api/config").json()["limits"]["chat_chars"] == config.MAX_CHAT_CHARS
+    # what the AI reads back stays small however long the chat is; its reply is cut too
+    chat = [{"role": "user" if j % 2 else "ai", "text": "w" * 1900} for j in range(12)]
+    talk = assistant._history(chat)
+    assert len(talk) <= config.MAX_HISTORY_CHARS + 20 and talk.endswith("w")
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: (json.dumps({"reply": "r" * 5000, "chips": [], "changes": [],
+                                                                  "offer": None}), {}, "g"))
+    assert len(ask(client, pid, "hi").json()["messages"][-1]["text"]) == config.MAX_REPLY_CHARS
+
+
+def test_too_many_scenes_from_the_ai_is_refused_not_a_crash(client, user, monkeypatch):
+    """Review #6: the AI adding a scene past the caps gets a polite refusal; the message is kept."""
+    pid = new_ad(client)["id"]
+    full = {"actor_prompt": "", "lines": [{"text": "Chouf"} for _ in range(config.MAX_SCENES)],
+            "scenes": [{"type": "talking", "line": j} for j in range(config.MAX_SCENES)]}
+    assert client.put(f"/api/projects/{pid}/script", json=full).status_code == 200
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: (json.dumps({"reply": "Added.", "chips": [], "offer": None,
+        "changes": [{"op": "add_scene", "after": 1, "kind": "talking", "words": "Zid", "scenario": "x", "note": ""}]}), {}, "g"))
+    r = ask(client, pid, "add a scene")
+    assert r.status_code == 200 and not r.json()["messages"][-1]["done"]          # nothing added past the cap
+    assert len(r.json()["project"]["script"]["scenes"]) == config.MAX_SCENES
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: (json.dumps({"reply": "Longer now.", "chips": [], "offer": None,
+        "changes": [{"op": "set_words", "scene": 1, "text": "kelma " * (config.MAX_SCENE_WORDS + 5)}]}), {}, "g"))
+    m = ask(client, pid, "make scene 1 longer").json()["messages"][-1]
+    assert m["refused"] == "scene_too_long" and not m["done"]                     # refused and said, not a crash

@@ -178,6 +178,19 @@ ANSWER = _obj({
 })
 
 
+def _history(messages: list[dict]) -> str:
+    """The last messages the AI reads back, newest kept first, within MAX_HISTORY_CHARS (#72): a long chat doesn't
+    cost more with every message."""
+    out, size = [], 0
+    for m in reversed(messages[-HISTORY:]):
+        line = f"{'SELLER' if m['role'] == 'user' else 'YOU'}: {m.get('text', '')}"
+        if out and size + len(line) > config.MAX_HISTORY_CHARS:
+            break
+        out.append(line[:config.MAX_HISTORY_CHARS])
+        size += len(line)
+    return "\n".join(reversed(out))
+
+
 _REPLY = re.compile(r'"reply"\s*:\s*"')
 
 
@@ -216,8 +229,7 @@ def _think(p: dict, messages: list[dict], lang: str, on_reply=None) -> dict:
             for k in range(1, len(words) + 1):
                 on_reply(" ".join(words[:k]))
         return got
-    talk = "\n".join(f"{'SELLER' if m['role'] == 'user' else 'YOU'}: {m.get('text', '')}"
-                     for m in messages[-HISTORY:])
+    talk = _history(messages)
     text = (f"STATE OF THE AD:\n{json.dumps(_state(p), ensure_ascii=False)}\n\nTHE CHAT SO FAR:\n{talk}\n\n"
             f"Write \"reply\", \"chips\" and the scenes' \"scenario\" and \"note\" in {LANGUAGES.get(lang, LANGUAGES['fr'])}, "
             "even if the seller writes in another language (the scenes' words stay in Derja).")
@@ -301,7 +313,7 @@ def _clean(v, n: int) -> str:
 
 def _new_card(c: dict) -> dict | None:
     """A scene the AI made -> a card, or None if it doesn't fit (a talking scene says something)."""
-    kind, words = c.get("kind"), _clean(c.get("words"), 500)
+    kind, words = c.get("kind"), _clean(c.get("words"), config.MAX_SCENE_CHARS)
     if kind not in ("talking", "broll") or (kind == "talking" and not words):
         return None
     s = _blank(kind)
@@ -336,13 +348,13 @@ def apply(p: dict, changes: list) -> tuple[dict | None, dict, list[str]]:
             continue
         if op == "set_scenes" and isinstance(c.get("scenes"), list) \
                 and not any(x["s"].get("image") or x["s"].get("clip") for x in cards):   # nothing paid is lost
-            new = [x for x in (_new_card(x) for x in c["scenes"][:30] if isinstance(x, dict)) if x]
+            new = [x for x in (_new_card(x) for x in c["scenes"][:config.MAX_SCENES] if isinstance(x, dict)) if x]
             if not new:
                 continue
             cards = new
             done.append(f"scenes:{len(new)}")
         elif op == "set_words" and ok and text:
-            cards[n - 1]["text"] = text[:500]
+            cards[n - 1]["text"] = text[:config.MAX_SCENE_CHARS]
             done.append(f"words:{n}")
         elif op == "set_scenario" and ok:
             cards[n - 1]["s"]["motion_prompt"] = text
@@ -356,7 +368,7 @@ def apply(p: dict, changes: list) -> tuple[dict | None, dict, list[str]]:
                 continue
             s.update(type=c["value"], image_prompt="", shot="")       # a new kind of shot: its picture changes
             done.append(f"kind:{n}")
-        elif op == "add_scene" and len(cards) < 40 and (card := _new_card(c)):
+        elif op == "add_scene" and len(cards) < config.MAX_SCENES and (card := _new_card(c)):
             try:
                 at = max(0, min(int(c.get("after") or 0), len(cards)))
             except (TypeError, ValueError):
@@ -410,19 +422,24 @@ def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_deta
     """The seller's message -> the AI's answer, its changes applied at once (one step of Undo)."""
     p = check(pid, owner_id)
     data = load(pid)
-    data["messages"].append({"role": "user", "text": message.strip()[:2000], "at": time.time()})
+    data["messages"].append({"role": "user", "text": message.strip()[:config.MAX_CHAT_CHARS], "at": time.time()})
     got = _think(p, data["messages"], lang, on_reply)
     new, details, done = apply(p, got.get("changes"))
     before = {"script": p.get("script"), "format": p.get("format") or "auto", "length": p.get("length")} if done else None
-    refused = ""
+    refused, saved = "", False
     try:
         if new is not None:
             save_script(new)
+            saved = True
         if details:
             save_details(details)
     except AppError as e:              # the changes don't make a valid ad: nothing is changed, the seller is told
-        if new is not None and details:
-            save_script(_from_cards(p.get("script") or {}, _cards(p.get("script") or {})))
+        if saved:                      # the scenes were saved but the settings weren't: put the scenes back
+            old = p.get("script") or {}
+            try:
+                save_script(_from_cards(old, _cards(old)))
+            except AppError:
+                pass
         new, done, before, refused = None, [], None, e.code
     n = len((new or projects.load(pid).get("script") or {}).get("scenes") or [])
     chips = [_clean(c, 60) for c in (got.get("chips") or []) if str(c).strip()][:5]
@@ -430,7 +447,7 @@ def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_deta
     scenes = (new or p.get("script") or {}).get("scenes") or []
     if not offer and done and scenes and not any(s.get("image") for s in scenes):   # until there are pictures,
         offer = {"action": "pictures"}                                              # a change ends with their button
-    data["messages"].append({"role": "ai", "text": str(got.get("reply") or "").strip()[:3000], "chips": chips,
+    data["messages"].append({"role": "ai", "text": str(got.get("reply") or "").strip()[:config.MAX_REPLY_CHARS], "chips": chips,
                              "offer": offer, "done": done, "refused": refused, "at": time.time()})
     data["undo"] = before if done else data.get("undo")
     _save(pid, data)

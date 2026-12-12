@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from ..infrastructure import config
+
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -101,7 +103,7 @@ class ProjectUpdate(BaseModel):
 
 
 class LineIn(BaseModel):
-    text: str = Field(..., max_length=500)
+    text: str = Field(..., max_length=config.MAX_SCENE_CHARS)          # the words too: script_writer.validate
 
 
 class SceneIn(BaseModel):
@@ -155,7 +157,7 @@ class SceneActorIn(BaseModel):
 
 
 class TextIn(BaseModel):
-    text: str = Field(..., min_length=1, max_length=6000)
+    text: str = Field(..., min_length=1, max_length=config.MAX_PASTE_CHARS)
     size: Literal["short", "long"] = "short"
 
 
@@ -168,7 +170,7 @@ class SheetIn(BaseModel):
 
 class AskIn(BaseModel):
     """A message to the assistant (#54): it can be about any scene, or the whole ad."""
-    message: str = Field(..., min_length=1, max_length=2000)
+    message: str = Field(..., min_length=1, max_length=config.MAX_CHAT_CHARS)
     lang: Literal["fr", "en", "ar"] = "fr"
 
 
@@ -176,5 +178,5 @@ class ScriptIn(BaseModel):
     actor_prompt: str = Field("", max_length=2000)
     story: str | None = Field(None, max_length=600)       # the ad's story (from the plan); None keeps it
     sheet: SheetIn = Field(default_factory=SheetIn)       # the ad's character and place sheet (from the AI scenario)
-    lines: list[LineIn] = Field(..., max_length=30)
-    scenes: list[SceneIn] = Field(..., max_length=40)
+    lines: list[LineIn] = Field(..., max_length=config.MAX_SCENES)
+    scenes: list[SceneIn] = Field(..., max_length=config.MAX_SCENES)
