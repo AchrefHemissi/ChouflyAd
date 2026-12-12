@@ -1,0 +1,59 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="tl.js"></script>
+<style>
+body { width: 1600px; height: 900px; }
+.main { display: grid; grid-template-columns: 1fr 460px; gap: 16px; padding: 16px; }
+.tabs { display: flex; gap: 12px; font-size: 15px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 14px; }
+.tabs .on { color: var(--ink); font-weight: 600; }
+.me { align-self: flex-end; background: var(--ink); color: #fff; border-radius: 14px 14px 4px 14px; padding: 10px 14px; font-size: 15px; max-width: 85%; }
+.ai { background: #F3F4EF; border-radius: 14px 14px 14px 4px; padding: 14px; font-size: 15px; line-height: 1.5; }
+.chg { display: grid; grid-template-columns: 16px 1fr; gap: 8px; font-size: 14px; margin-top: 8px; }
+.input { border: 1px solid var(--line); border-radius: 999px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.mic { width: 38px; height: 38px; border-radius: 50%; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; margin-left: auto; }
+</style></head><body>
+<div id="h"></div>
+<div class="main">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="preview" style="height:500px">
+      <div style="display:flex;gap:18px">
+        <div class="frame" style="width:170px;height:300px;background:var(--sand)"></div>
+        <div class="frame" style="width:170px;height:300px;border:2px dashed var(--teal);background:rgba(31,199,176,.08);display:flex;align-items:center;justify-content:center;text-align:center;color:var(--teal);font-size:14px;padding:16px">Scene 3 in the café,<br>holding the bag<br><br>made once you press Redo</div>
+      </div>
+      <div class="play">Before &nbsp;·&nbsp; after</div>
+    </div>
+    <div class="card" style="padding:18px 20px"><div id="tl"></div>
+      <div class="muted" style="font-size:13px;margin-top:10px">Dashed: what the assistant proposes. Nothing changes until you press Apply, and Undo takes it back.</div></div>
+  </div>
+  <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px;height:824px">
+    <div class="tabs" style="margin-bottom:0"><span>Inspector</span><span class="on">🤖 Assistant</span></div>
+    <div class="me">bedel scenes 2 à 4 fi café, w houwa chéd el sac</div>
+    <div class="muted" style="font-size:12px;text-align:right;margin-top:-6px">“scenes 2 to 4 in a café, and he holds the bag”</div>
+    <div class="ai">
+      <b>Here's what I'd change:</b>
+      <div class="chg"><span class="deep">●</span><span><b>Place</b>, scenes 2–4: <span class="muted">Courtyard</span> → café terrace</span></div>
+      <div class="chg"><span class="deep">●</span><span><b>Props</b>, scenes 3–4: + holds the bag (photo 2)</span></div>
+      <div class="chg"><span class="deep">●</span><span><b>Transition</b> 2 → 3: continues</span></div>
+      <div class="chg"><span class="muted">○</span><span class="muted">Your framing and your text are kept</span></div>
+      <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:#FBF3DC;font-size:14px">3 pictures need redoing · <b>12 credits</b>, then their videos</div>
+      <div style="margin-top:12px;display:flex;gap:8px"><span class="btn teal">Apply</span><span class="btn ghost">Cancel</span></div>
+    </div>
+    <div class="muted" style="font-size:13px">The summary is written from the changes themselves, so it says exactly what will happen.</div>
+    <div style="flex:1"></div>
+    <div><span class="chip">a stronger first second</span><span class="chip">add a whoosh on the price</span><span class="chip">write the call to action</span></div>
+    <div class="input">📎 <span>Ask anything, in your words</span><div class="mic">🎤</div></div>
+  </div>
+</div>
+<script>
+document.getElementById("h").outerHTML = header();
+timeline(document.getElementById("tl"), {
+  scenes: [{label: "talking", secs: 4, tint: "blue", actor: true}, {label: "talking", secs: 3, tint: "pink", actor: true},
+           {label: "product", secs: 3, tint: "green", product: true}, {label: "talking", secs: 3, tint: "lav", actor: true}],
+  diamondSel: 1,
+  tracks: [
+    {label: "Props", items: [{from: 2, to: 3, cls: "ghost", text: "+ holds the bag"}]},
+    {label: "Actor", items: [{from: 0, to: 3, cls: "actorc", text: "Amine"}]},
+    {label: "Place", items: [{from: 0, to: 0, cls: "placec", text: "Courtyard"}, {from: 1, to: 3, cls: "ghost", text: "café terrace"}]},
+    {label: "Video", video: true},
+    {label: "Speech", items: [{wave: [0, 1]}, {wave: [3, 3]}]},
+    {label: "Music", items: [{from: 0, to: 3, cls: "music", text: "upbeat"}]},
+  ]});
+</script></body></html>

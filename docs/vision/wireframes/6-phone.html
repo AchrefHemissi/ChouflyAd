@@ -1,0 +1,65 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css">
+<style>
+body { width: 1600px; height: 900px; padding: 36px 40px; }
+.phones { display: flex; gap: 60px; justify-content: center; margin-top: 22px; }
+.ph { width: 330px; height: 690px; border-radius: 40px; background: #fff; border: 10px solid var(--ink); position: relative; overflow: hidden; display: flex; flex-direction: column; }
+.cap { text-align: center; margin-top: 14px; font-size: 15px; }
+.pv { background: var(--ink); height: 300px; display: flex; align-items: center; justify-content: center; }
+.mt { padding: 10px 10px 0; }
+.trk { display: flex; gap: 3px; margin-bottom: 5px; align-items: center; }
+.trk .l { width: 46px; font-size: 10px; color: var(--muted); flex: none; }
+.c { height: 20px; border-radius: 5px; font-size: 10px; padding: 0 6px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+.v { height: 38px; }
+.bar { position: absolute; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--line); background: #fff; display: flex; justify-content: space-around; padding: 10px 4px 16px; }
+.bar div { display: flex; flex-direction: column; align-items: center; font-size: 10.5px; gap: 3px; color: var(--ink); }
+.bar span { font-size: 18px; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.18); padding: 14px 16px 18px; }
+.grab { width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 12px; }
+</style></head><body>
+<h1>On a phone</h1>
+<div class="sub">The same editor, made for one hand: the preview on top, the timeline under it, the tools at the bottom (the way CapCut works on a phone).</div>
+<div class="phones">
+  <div><div class="ph">
+    <div class="pv"><div style="width:140px;height:250px;border-radius:10px;background:var(--blue)"></div></div>
+    <div style="text-align:center;font-size:12px;padding:6px">▶ 0:04 / 0:19</div>
+    <div class="mt" id="t1"></div>
+    <div class="bar"><div><span>＋</span>Scene</div><div><span>💬</span>Text</div><div><span>🔊</span>Sound</div><div><span>🧍</span>Actor</div><div><span>🏠</span>Place</div><div><span>✦</span>Elements</div><div><span>🤖</span>Ask</div></div>
+  </div><div class="cap"><b>The editor</b><div class="muted">swipe the timeline, pinch to zoom</div></div></div>
+
+  <div><div class="ph">
+    <div class="pv"><div style="width:140px;height:250px;border-radius:10px;background:var(--green)"></div></div>
+    <div style="text-align:center;font-size:12px;padding:6px">Scene 3 · product · 4 s</div>
+    <div class="mt" id="t2"></div>
+    <div class="sheet"><div class="grab"></div>
+      <div class="b" style="font-size:14px;margin-bottom:8px">Props · scenes 3–4</div>
+      <span class="chip on">a water bottle</span><span class="chip">a bag</span><span class="chip">sunglasses</span><span class="chip dash">+ photo</span>
+      <div style="display:flex;gap:8px;margin-top:6px"><span class="btn ghost" style="font-size:12px;padding:7px 11px;white-space:nowrap">Stretch</span><span class="btn ghost" style="font-size:12px;padding:7px 11px;white-space:nowrap">Delete</span><span class="btn" style="font-size:12px;padding:7px 11px;white-space:nowrap">Redo · 8 cr</span></div>
+    </div>
+  </div><div class="cap"><b>A clip tapped</b><div class="muted">its tools slide up from the bottom</div></div></div>
+
+  <div><div class="ph">
+    <div class="pv" style="height:220px"><div style="width:110px;height:190px;border-radius:10px;background:var(--pink)"></div></div>
+    <div class="sheet" style="height:440px;display:flex;flex-direction:column;gap:10px"><div class="grab"></div>
+      <div style="align-self:flex-end;background:var(--ink);color:#fff;border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:13px">zid whoosh ki yqoul el prix</div>
+      <div style="background:#F3F4EF;border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:13px;line-height:1.45"><b>Sound effect</b>, scene 2: a whoosh on “49”<br><span class="muted">free · nothing to redo</span>
+        <div style="margin-top:8px;display:flex;gap:6px"><span class="btn teal" style="font-size:12px;padding:6px 12px">Apply</span><span class="btn ghost" style="font-size:12px;padding:6px 12px">Cancel</span></div></div>
+      <div style="flex:1"></div>
+      <div style="display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px">
+        <div style="width:64px;height:64px;border-radius:50%;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px">🎤</div>
+        <span class="muted" style="font-size:12px">Hold to talk · Derja, French, Arabic</span></div>
+    </div>
+  </div><div class="cap"><b>Asking the assistant</b><div class="muted">the mic within reach of the thumb</div></div></div>
+</div>
+<script>
+const row = (l, cells) => `<div class="trk"><span class="l">${l}</span>${cells}</div>`;
+const c = (w, bg, t, extra) => `<div class="c ${extra || ""}" style="width:${w}px;background:${bg}">${t || ""}</div>`;
+const tl = (sel) => row("Text", c(60, "transparent") + c(60, "var(--ink);color:#fff;justify-content:center", "49 DT")) +
+  row("Props", c(124, "transparent") + c(120, "#FBF3DC", "bottle", sel ? "sel" : "") ) +
+  row("Actor", c(250, "var(--soft)", "Amine")) +
+  row("Place", c(250, "var(--sand)", "Courtyard")) +
+  row("Video", c(60, "var(--blue)", "1", "v") + c(60, "var(--pink)", "2", "v") + c(64, "var(--green)", "3", "v") + c(60, "var(--lav)", "4", "v")) +
+  row("Speech", `<div class="wave" style="width:250px;height:18px"></div>`) +
+  row("Music", c(250, "var(--lav)", "upbeat"));
+document.getElementById("t1").innerHTML = tl(false);
+document.getElementById("t2").innerHTML = tl(true).replace('class="c sel" style="', 'class="c" style="outline:2px solid #E9C46A;');
+</script></body></html>

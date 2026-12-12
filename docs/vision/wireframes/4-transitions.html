@@ -1,0 +1,55 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="tl.js"></script>
+<style>
+body { width: 1600px; height: 790px; padding: 40px; }
+.wrap { display: grid; grid-template-columns: 1fr 460px; gap: 24px; margin-top: 26px; }
+.links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+.links .card { padding: 14px 16px; font-size: 14px; line-height: 1.45; }
+.pair { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; }
+.fr { width: 54px; height: 76px; border-radius: 8px; position: relative; overflow: hidden; }
+.lbl { font-size: 12px; color: var(--muted); margin: 12px 0 6px; text-transform: uppercase; letter-spacing: .5px; }
+.ln { font-size: 22px; color: var(--deep); }
+</style></head><body>
+<h1>Transitions: the links between scenes</h1>
+<div class="sub">On every cut, a ◆. Tap it to say how the next scene follows from the one before, and how the cut looks. No ◆ chosen: a plain cut.</div>
+<div class="wrap">
+  <div>
+    <div class="card" style="padding:22px 20px"><div id="tl"></div></div>
+    <div class="links" id="links"></div>
+  </div>
+  <div class="card" style="padding:20px">
+    <h2>◆ Between scene 2 and scene 3</h2>
+    <div class="lbl">The story: how scene 3 follows</div>
+    <span class="chip on">Continues</span><span class="chip">Carries over</span><span class="chip">Same take</span><span class="chip">New moment</span><span class="chip">Before / after</span><span class="chip dash">Reveal · +1 clip · later</span>
+    <div class="lbl">What carries over</div>
+    <div style="border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px">he lifts the bag toward the camera <span class="muted" style="font-size:12px">· ✨ written by the AI, change it if you like</span></div>
+    <div class="lbl">The cut</div>
+    <span class="chip on">Cut</span><span class="chip">Fade</span><span class="chip">Slide</span><span class="chip">Zoom</span><span class="chip">Whip</span>
+    <div style="margin-top:14px;padding:12px 14px;border-radius:10px;background:#FBF3DC;font-size:14px;line-height:1.45">Scene 3's picture will start from scene 2's last frame.<br><b>Scene 3 needs redoing · 4 cr</b>, and waits for scene 2's video.</div>
+    <div class="muted" style="font-size:13px;margin-top:12px">The cut's look is added when the video is put together: it never costs credits.</div>
+  </div>
+</div>
+<script>
+timeline(document.getElementById("tl"), {
+  scenes: [{label: "talking", secs: 4, tint: "blue", actor: true}, {label: "talking · lifts the bag", secs: 4, tint: "pink", actor: true},
+           {label: "the bag", secs: 3, tint: "green", product: true}, {label: "talking", secs: 3, tint: "lav", actor: true}],
+  diamondSel: 1, labelW: 70,
+  tracks: [
+    {label: "Actor", items: [{from: 0, to: 3, cls: "actorc", text: "Amine"}]},
+    {label: "Place", items: [{from: 0, to: 2, cls: "placec", text: "Courtyard"}, {from: 3, to: 3, cls: "placec", text: "Home"}]},
+    {label: "Video", video: true},
+  ]});
+const f = (bg, inner) => `<div class="fr" style="background:var(--${bg})">${inner || ""}</div>`;
+const man = `<div style="position:absolute;left:17px;top:10px;width:20px;height:20px;border-radius:50%;background:var(--skin)"></div><div style="position:absolute;left:9px;top:30px;width:36px;height:46px;border-radius:12px 12px 0 0;background:var(--ink)"></div>`;
+const bag = `<div style="position:absolute;left:12px;top:22px;width:30px;height:34px;border-radius:6px;background:#8A6A10"></div>`;
+const manbag = man + `<div style="position:absolute;left:30px;top:40px;width:18px;height:20px;border-radius:4px;background:#8A6A10"></div>`;
+const cards = [
+  ["Continues", f("pink", manbag) + '<span class="ln">→</span>' + f("pink", bag), "Scene 3 starts from scene 2's last frame: the same moment. Today's rule for a product shot after a talking scene, now for any cut.", "free"],
+  ["Carries over", f("pink", manbag) + '<span class="ln">→</span>' + f("lav", manbag), "Scene 2's ending (he holds the bag) goes into scene 3's picture, even in another framing.", "free"],
+  ["Same take", f("blue", man) + '<span class="ln">→</span>' + f("blue", man), "Two talking scenes, one speech: the same picture, another framing. Today's rule, made visible.", "saves a picture"],
+  ["New moment", f("blue", man) + '<span class="ln">→</span>' + f("lav", man), "A new place or time (\"and at home…\"): nothing carries over.", "free"],
+  ["Before / after", f("sand", man) + '<span class="ln">→</span>' + f("sand", manbag), "The same framing, a different state: the old outfit, then the new one.", "free"],
+  ["Reveal (later)", f("pink", man) + '<span class="ln">⇢</span>' + f("green", bag), "A video that ends exactly on scene 3's first picture. Needs a model that takes a last frame.", "+1 clip"],
+];
+document.getElementById("links").innerHTML = cards.map(([t, p, d, c]) =>
+  `<div class="card"><div class="pair">${p}<span style="margin-left:auto" class="tag ${c === "+1 clip" ? "paid" : "free"}">${c}</span></div><b>${t}</b><div class="muted" style="margin-top:4px">${d}</div></div>`).join("");
+</script></body></html>

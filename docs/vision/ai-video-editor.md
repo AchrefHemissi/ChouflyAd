@@ -1,113 +1,171 @@
-# An AI video editor for ads, built around an AI director
+# An AI video editor for ads
 
-**In one sentence:** a video editor where **the AI makes the footage**. Sellers start from **whatever they have**, change anything **by dragging, dropping, tapping or talking**, and our **AI director** turns every request into the right prompts.
+**In one sentence:** a real video editor (tracks, clips, a timeline) where **the AI makes the footage**. Sellers start on an empty timeline, add scenes and the elements they want **by hand or by asking the AI**, and nothing has to be filled in: what's left empty, the AI or our defaults decide.
 
 **Who it's for:**
-- **Tunisian e-commerce sellers now:** drop photos, say your text, download.
-- **Big brands later:** scenarios, references, a brand kit, several formats.
+- **Tunisian e-commerce sellers now:** drop the photos, tap "Make the ad for me", export.
+- **Big brands later:** every scene, track and transition chosen by hand, with references and a brand kit.
 
 One editor, used lightly or deeply.
 
 ## Why
 Found while fixing the pipeline:
 - **The start is forced.** A new ad must begin with a pasted script and the paid AI planner. The free "Cut into scenes" exists on the server (`/script/split`) but is no longer on screen, and "+ Add a scene" only appears once a script exists. **Most sellers don't have a script.**
-- **Hidden prompts go stale.** The planner writes each scene's prompt once. After the seller edits the words, splits, joins or changes a scene, the prompt is silently wrong. That's how product shots ended up with the vague default and the "giant actor" (#43).
-- **Sellers can't ask for what they want:** the actions in a scene, the story between scenes, which product or detail, the outfit, a style, a transition, a fix to one part of a picture.
+- **The steps are locked.** Each of the 7 steps opens only once the ones before it are done (`reachable` in `frontend/src/app/ad/model.ts`).
+- **Hidden prompts go stale.** The planner writes each scene's prompt once (`image_prompt`, `motion_prompt`). After the seller edits the words, splits, joins or changes a scene, the prompt is silently wrong. That's how product shots ended up with the vague default and the "giant actor" (#43).
+- **Sellers can't ask for what they want:** the actions in a scene, the story between scenes, which product or detail, the outfit, props, a transition, a sound at a moment.
 - **The market** (research below) is split between one-click tools (fast, rigid, all alike) and pro pipelines (powerful, many tools, a lot of skill). Nobody does consistency or Arabic dialects well.
 
 ## Principles
-1. **Don't force a start.** Meet sellers where they are, then guide them. Only the product photos are required.
-2. **Simple by default, deep only when asked.** "I only have my speech, make someone say it" is the main path. Nothing advanced appears until the seller reaches for it. **The automatic first draft has to be good:** most sellers stop there.
-3. **No forms.** Drag, drop, tap, talk.
-4. **The AI is a helper, never forced:** prepare my ad, suggest a shot, write the text, improve a block. Each is optional and shows its price. A seller can build everything by hand.
-5. **Consistency first:** the same actor, outfit and place in every shot, unless asked otherwise.
-6. **Cheap drafts first, full quality at the end**, so trying things stays affordable.
+1. **The timeline is the start.** No form, no steps: everyone lands on the editor. #30 asked "steps, editor, or both?": the answer is **the editor only**, with the AI assistant as the guide.
+2. **A real editor's layout,** the way CapCut and Premiere work: media on the left, the preview, the selected clip's settings, tracks below. Sellers already know CapCut.
+3. **Nothing has to be filled in.** An empty part uses the AI's choice or our default. Only pictures need product photos.
+4. **Flexible:** add or delete scenes, add an element to one scene or several, delete it, add a transition, by hand or by asking the AI.
+5. **The AI is a helper, never required.** It proposes changes; the seller applies or cancels them, and anything can be undone. A seller can build everything by hand.
+6. **Consistency first:** the same actor, outfit and place across scenes, unless asked otherwise. On the timeline that's simply one clip covering several scenes.
+7. **Free changes are seen at once, paid ones show their price first.** Text, sound, music and cut effects play live in the preview. A change that needs a new picture or video marks the scene "out of date" with the price; **nothing is remade until the seller presses Redo.**
 
 ## The mock-ups
+Wireframes in the brand colours, with simple figures instead of faces. Their sources are in [wireframes/](wireframes/).
 
-### 1. One door: "show us your product"
-![The one door](img/1-one-door.png)
+### 1. The editor
+![The editor](img/1-editor.png)
 
-- **Only the photos are needed.** The seller adds whatever else they have, by writing or speaking: a price, an offer, an idea, their text.
-- **Other ways in are optional:** I have my text · start from a model · paste a product link · make it like this ad · empty timeline.
-- **The AI asks only for what's missing,** 2 or 3 tap-to-answer bubbles at most.
-- **Everyone lands on the same editor,** with a first draft to react to.
+- **Media** (left): photos, actors, places, sounds, and **Elements**, the features that can be added to a scene.
+- **The preview** in the middle, live for everything that costs nothing.
+- **The Inspector** (right) shows the selected clip, or for a scene, **the clips over it**. Its tab neighbour is **the AI assistant**.
+- **The timeline:** the Video track holds the scenes; every other track holds clips over the scenes they apply to. **◆** on each cut is the transition.
 
-### 2. The editor
-![The editor](img/2-editor.png)
+### 2. The start: an empty timeline and the assistant
+![The start](img/2-start.png)
 
-- **The preview, the library** (photos, actors, places, music, text), and **the selected block's panel** with its chips and takes.
-- **The timeline** with its rows: text, video, actor, place, voice, sound.
-- **A suggested "ghost" block** to keep or throw away.
-- **The talk bar** for asking anything, in Derja, French or Arabic.
-- **A guide on top** for beginners ("2 steps left"), and the **draft / final** switch.
+- **No door, no form.** The assistant greets the seller: "Drop your product photos and tell me about your ad".
+- **The old ways in become chips** in its first message: Make the ad for me · I have my text · I'll record my voice · Try-on · Review · Unboxing · Offer.
+- **It asks only for what's missing,** 2 or 3 questions at most, with answers to tap.
+- **Building by hand works the same:** drop photos on the Video track, "+ Add a scene", type or record the speech. Other tracks appear when something is added to them.
 
-### 3. Drag, drop, tap, mark
-![Drag drop tap mark](img/3-drag-drop-tap-mark.png)
+### 3. Scenes, tracks and clips
+![Scenes, tracks and clips](img/3-tracks-clips.png)
 
-- drag a product photo, an actor or a place onto a block
-- drop a reference picture: "like this"
-- tap a chip to pick another
-- circle a part of the preview and say what to change: only that part is remade (Nano Banana 3 accepts a mask)
+**A scene** is a clip on the Video track. **Everything else is a clip on its own track,** over the scenes it applies to: drag it from Media or Elements, stretch it, move it, delete it. A track appears with its first clip and goes with its last; dragging a track's name only changes the order on screen.
 
-### 4. Talking to edit
-![Talking to edit](img/4-talk-to-edit.png)
+There are **two kinds of track**, because our footage is made one scene at a time:
 
-The AI director turns a request into **changes to the shot's brief**, says back in plain words what it changed, and shows the price before anything is paid for. It **only fills what's empty** and **never overwrites the seller's choices**.
+| Kind | Tracks | Its clips | Changing one |
+|---|---|---|---|
+| **Make the picture** | Actor, Place, Product, Props, Shot, Style… | **snap to scene cuts**: a bottle can't cover half a scene | marks only the scenes under it "out of date", with the price to redo |
+| **Added at the end** | Speech, Text, Sound, Sound effects, Music, cut effects, colour grade | **free in time**: a whoosh at 0:10.2, a label on the price word | costs nothing, plays at once in the preview |
 
-### 5. On a phone
-![Phone](img/5-phone.png)
+**Speech sets a scene's length,** as today. A scene without speech has the length the seller drags.
 
-The same actions, made for one hand: the preview on top, the shots below, the mic within reach, and chips in a sheet that slides up.
+**The elements** are our features, each one built, tested and priced by us:
 
-### 6. How the picture and video prompts are built
-![How prompts are built](img/6-how-prompts-are-built.png)
+| Element | What it holds | Today |
+|---|---|---|
+| Speech | the words, the voice (their own or an AI voice) | ✅ |
+| Actor | who is in the scene, the outfit | ✅ (the outfit is in the planner's sheet, #40) |
+| Place | where, and the spot in it | ✅ |
+| Product | which product, which detail | ✅ (written by the planner only) |
+| Shot | framing, camera move, action, mood | ✅ (admins only today) |
+| Text | labels, subtitles | ✅ |
+| Sound | the place's ambience | ✅ |
+| Music | the music, where it changes | ✅ (one track, off by default) |
+| Transition | the story link and the cut's look | ⚠️ hidden rules today, see 4 |
+| **Props** | what is held or nearby | 🆕 |
+| **Sound effect** | a sound at a moment | 🆕 |
+| **Colour grade** | one look for the whole ad | 🆕 |
+| Later | second person, style from a reference picture, weather, a pet, fixing one part of a picture | 🆕 |
 
-### 7. Simple by default
-![Simple by default](img/7-simple-by-default.png)
+Each element is one definition: what a clip holds (text, a picture, a sound, a few choices), which kind of track it is, and **the tested English sentence it adds to each model's prompt**. A new element is mostly a definition and tests, not new pipeline code.
 
-## The core: briefs, the AI director, the prompt builder
+### 4. Transitions: the links between scenes
+![Transitions](img/4-transitions.png)
 
-**Each shot has a brief:** product, detail, framing, place, actor, outfit, action, movement, mood. Every line remembers **who set it**: the AI, or the seller by choosing or in their own words.
+A transition has two parts:
+- **The story: how the next scene follows.** It changes how that scene is made.
+- **The cut's look:** cut, fade, slide, zoom, whip. Added when the video is put together (FFmpeg's `xfade`, which `assemble.join_command` already uses for the end card): **always free.**
 
-**The seller can ask at three levels:**
+| Story link | Example | How the next scene is made | Cost |
+|---|---|---|---|
+| **Continues** | he points down → close-up of the pants | starts from the last frame of the scene before | free; waits for that scene's video |
+| **Carries over** | he picks up the bag → next scene he holds it | the ending ("holds the bag") goes into its prompt | free |
+| **Same take** | two talking scenes, one speech | the same picture, another framing | saves a picture |
+| **New moment** | "and at home…" | nothing carried over | free |
+| **Before / after** | old outfit → new outfit | the same framing, a different state | free |
+| **Reveal** (later) | "look at this" → the product appears | a video that ends exactly on the next scene's first picture | one more clip; needs a video model that takes a last frame |
 
-| Level | Examples |
-|---|---|
-| The whole ad | a scenario, an idea, a style, a reference ad ("like this ad") |
-| One shot | actions ("he picks up the bag and smiles"), the words, a framing, a reference picture |
-| Inside a picture | circle a part and say what to change |
+**Today these are hidden rules:** a product shot after a talking scene starts from its last frame (`credits.follows_talking`, `generators._last_frame_before`, one global switch `CHAIN_PRODUCT_SHOTS`), talking scenes in the same place share one picture (`credits.shares_anchor`), and every cut is hard except into the end card. The transition makes them visible and editable, scene by scene.
 
-They can ask by **choosing, writing, speaking in Derja, uploading pictures, or writing their own prompt** (experts).
+### 5. The AI assistant
+![The AI assistant](img/5-assistant.png)
 
-**The AI director:**
-1. understands the request
-2. finds the right level
-3. fills the brief, only what's empty, never overwriting the seller's choices
-4. keeps the actor, outfit and place consistent, and **the story between shots** (what the actor holds, where they are)
-5. says back what it changed
+- The seller asks **in Derja, French or Arabic**, by writing or (later) speaking, and can attach pictures.
+- **The assistant answers with changes to the timeline,** never with prompts: add, move or delete a scene, place, stretch or fill a clip, set a transition. **The same changes the hand makes,** so there is one code path and one undo.
+- **Its changes show as dashed clips** on the timeline, with a summary and the price, and **Apply** or **Cancel**. The summary is **written by code from the changes themselves**, so it can't say something that won't happen.
+- **Apply only changes the timeline.** Making the pictures and videos is still Redo, with its price.
+- **It only touches what it's asked about.** "Scene 2 shows the pocket" changes scene 2's product clip and nothing else.
 
-**The prompt builder** turns a brief into the **picture prompt** and the **video prompt** at the moment they're made:
-- the ad's look, plus the shot, plus our quality rules (same person, exact product, true scale)
+### 6. On a phone
+![On a phone](img/6-phone.png)
+
+The same editor, the way CapCut works on a phone: the preview on top, the timeline under it, a tool bar at the bottom (+ Scene, Text, Sound, Actor, Place, Elements, Ask). Tapping a clip slides its tools up; the assistant is a sheet with the mic under the thumb.
+
+### 7. How the pictures and videos are made
+![How the pictures and videos are made](img/7-how-made.png)
+
+**The prompt builder** (`backend/app/services/prompts.py`, which already does half of this) gathers **the clips over a scene** and writes the **picture prompt** and the **video prompt** at the moment they're made:
+- each element's tested sentence, plus the reference pictures (face, product photos, place, or the last frame of the scene before)
+- our quality rules: same person, exact product, true scale
 - **written for each model:** OmniHuman wants an acting direction, Kling a camera move and things to avoid
-- **prompts are never stored, so they can't go out of date.** The prompt actually used is saved **with each picture and video**, for support.
-- **a seller's own prompt** replaces the picture or video part of a shot, and our quality rules still apply
+- plain code, no AI: the same clips always give the same prompt
 
-## What sellers can't ask for today (to add, the first five first)
-1. **Actions per scene** (admin-only today)
-2. **The story between scenes:** each scene is made separately, and nothing carries an object or a moment from one to the next
-3. **Which product and which detail**, and **the outfit** (#40)
-4. **Transitions and music:** one global setting today, and music off by default
-5. **Fixing one part of a picture:** today only the whole picture can be redone
+**Prompts are never stored, so they can't go out of date.** The prompt and references actually used are **saved with each picture and video**. When a clip changes, the scene's prompt is built again: **a different prompt means "out of date"**, shown with the price. Nothing is remade by itself.
 
-Then:
-- props and a second person in a scene
-- the style and look, with reference pictures
-- one colour grade for the whole ad
-- sound effects at a moment
-- text and subtitle styles
-- versions of a scene or of the hook
-- other formats (1:1, 16:9)
+### 8. Simple by default
+![Simple by default](img/8-simple.png)
+
+The shortest path: drop the photos (one sentence if they like), tap **Make the ad for me**, answer at most 2 or 3 questions, and the assistant fills the timeline. A **"What I chose for you"** card lists its choices (actor, place, scenes, text, music); each "change" opens that clip. Most sellers will stop there, so **the assistant's first draft has to be good.**
+
+## The data: the ad as a timeline
+Still one record per ad (decision 008), in the `state` JSON. The full shape is written in its own ticket (#47); the idea:
+
+```json
+"scenes": [{"id": "s1", "secs": 4}, {"id": "s2", "secs": 3}, {"id": "s3", "secs": 4}],
+"clips": [
+  {"id": "c1", "track": "actor",   "ref": "actor:2",              "scenes": ["s1", "s2", "s3"]},
+  {"id": "c2", "track": "product", "photo": 1, "detail": "the cotton", "scenes": ["s3"]},
+  {"id": "c3", "track": "props",   "text": "a water bottle",      "scenes": ["s2", "s3"]},
+  {"id": "c4", "track": "speech",  "text": "qmach coton…",        "scene": "s3"},
+  {"id": "c5", "track": "sfx",     "ref": "whoosh",               "scene": "s2", "at": 0.2},
+  {"id": "c6", "track": "music",   "ref": "upbeat",               "from": "s1", "to": "s3"}
+],
+"transitions": {"s2|s3": {"story": "continues", "carries": "he lifts the bag", "effect": "cut"}},
+"made": {"s3": {"picture": {"file": "…", "prompt": "…", "refs": ["…"]}, "video": {"…": "…"}}}
+```
+
+- **Scenes have ids,** not positions, so moving a scene keeps its clips and transitions.
+- **A "make the picture" clip lists the scenes it covers.** If one of them moves away, the clip splits in two.
+- **An "added at the end" clip belongs to a scene plus an offset in seconds,** so it moves with its scene.
+- **A transition belongs to a pair of scenes.** If they stop being neighbours, it goes, and the seller is told if they had chosen it.
+- **Old ads are upgraded when read:** each line and scene becomes a scene with its clips; the planner's sheet becomes the actor, place and outfit clips; `image_prompt` and `motion_prompt` become the product, shot and action clips.
+- **No prompts in the data the browser receives** (#41): it gets choices, not prompts.
+
+## What changes in the code
+**Back end**
+- `services/scenario.py`: the planner fills clips (it already returns meaning, action, pose, product, details, shot, camera, setting and a sheet) instead of writing `image_prompt` and `motion_prompt`.
+- `services/prompts.py` becomes the prompt builder: it reads the clips over a scene.
+- `services/generators.py` and `services/jobs.py`: build the prompt at the last moment, save it with the result; the order of making follows the transitions (only "continues" and "reveal" wait for the scene before).
+- `services/projects.py`: the timeline, its changes (add, move, delete, fill) and the upgrade of old ads; `view()` says which scenes are out of date and what redoing them costs.
+- `services/assemble.py`: the cut effects, sound effects and colour grade.
+- New: the element definitions, the assistant (one AI call that returns changes, checked by code), the summary written from the changes.
+
+**Front end**
+- The 7 steps, `STEP_KEYS` and `reachable` go: there is only the editor.
+- `frontend/src/app/ad/Studio.tsx` grows into the editor: Media, Inspector, drag-drop between tracks, stretching and snapping, undo. The neighbouring blocks it already merges become real clips covering several scenes.
+- The live preview: Remotion's player, if #20's check says yes.
+- Built with shadcn (#18); the old Script and Scenes steps are not migrated.
+
+**What stays:** the models, the voice conversion, the lip-sync, the credits and their prices, the job queue, and FFmpeg for the final video.
 
 ## What others do (research, 2026-12-12)
 
@@ -133,11 +191,12 @@ Then:
 8. **Juggling many tools.**
 
 **For us:**
-- **The one door is right.** Add **a product link** and **"make it like this ad"** as ways in.
+- **One editor, many ways in:** the assistant's chips replace a separate start screen. Later: **a product link** and **"make it like this ad"**.
 - **Stills before video, with cheap drafts.**
-- **The library becomes @-able elements,** with **products** added.
+- **Clips covering several scenes** are our answer to consistency, and the library (actors, places, later products) is what fills them.
 - **Consistency and Derja are our chance to stand out:** the seller's **own voice** and our own Derja tests.
 - **Tailor each ad to the product**, not a fixed template.
+- **Price every redo before it's made,** and remake only what's out of date: the answer to the hidden cost of retries.
 
 **References:**
 - Higgsfield: [AI product videos without a studio](https://higgsfield.ai/blog/ai-product-videos-no-studio) · [how to make AI UGC videos](https://higgsfield.ai/blog/how-to-make-ai-ugc-videos) · [Marketing Studio](https://higgsfield.ai/blog/new-marketing-studio-higgsfield) · [test: Ad Reference vs URL to Ad](https://www.skool.com/ai-video-generator/i-tested-higgsfield-ad-reference-vs-url-to-ad-for-ai-ugc-ads)
@@ -148,37 +207,42 @@ Then:
 
 Most sources are the vendors' own blogs: their claims about themselves are marketing.
 
-## Building on what exists
-**The studio's timeline is already an editor's timeline** (`frontend/src/app/ad/Studio.tsx`):
-- rows for text, video, actor, place, voice and music
-- blocks as wide as their seconds, with thumbnails and waveforms
-- neighbouring scenes with the same actor or place shown as one block
-- "+" between scenes, dragging to reorder, clicking a block to open its tool
-- playing with a moving play head, status markers, keyboard and phone layouts
+## The path
+Each step ships on its own. The data comes before the editor, because in an editor the data is most of the work: an editor built on today's `lines` and `scenes` would be built twice.
 
-**The path,** each step shipped on its own:
-1. **The studio from the first step** (#23, reframed): everyone works on the timeline from the start.
-2. **Unlock editing:** any block, any time. Today steps open in order (`reachable`); they become a checklist guide.
-3. **Drag and drop onto the rows:** actors and places first (the server actions per scene already exist), then product photos and reference pictures.
-4. **One block panel with chips** (the brief), replacing the per-step side panels.
-5. **The talk bar:** the AI director, by text first, then voice.
-6. **Cheap drafts, ghost blocks, marks on the preview.**
+| # | Step | Ticket |
+|---|---|---|
+| 0 | **Quick win:** "Cut into scenes" back on screen, "+ Add a scene" on an empty script | #46 |
+| 1 | **Write the timeline's data shape** (scenes, tracks, clips, transitions) | #47 |
+| 2 | **Check Remotion** on one real ad converted to that shape: preview only, preview and rendering, or not at all | #20 |
+| 3 | **Store each ad as a timeline,** upgrade old ads when read | #48 |
+| 4 | **The prompt builder reads the clips;** the prompt used saved with each result; out-of-date marks. Sellers see nothing new, but stale prompts are gone | #49 |
+| 5 | **The editor's layout:** Media, preview, Inspector, timeline; no more steps | #50 |
+| 6 | **Editing the timeline:** scenes, clips, tracks, drag-drop, stretch and snap, undo | #51 |
+| 7 | **Transitions** on the cuts | #52 |
+| 8 | **The elements panel** and the first new elements: Props, Sound effects, Colour grade | #53 |
+| 9 | **The assistant makes an ad** from photos on the empty timeline | #54 |
+| 10 | **The assistant edits** by request, with dashed clips, Apply and Undo | #55 |
+| 11 | **Test speech-to-text on Tunisian Derja** before offering voice (the "I'll record my voice" chip, the mic) | #56 |
 
-**A quick win, now:** put the free **"Cut into scenes"** back next to "Let's plan the scenes", and show **"+ Add a scene"** on an empty script.
+**Later:** cheap drafts (480p video, 1K pictures), the reveal transition, a second person, style from a reference picture, fixing one part of a picture (Nano Banana 3 accepts a mask), a product link and "make it like this ad" as ways in, other formats (1:1, 16:9).
 
 ## What it changes in other tickets
-- **#23** becomes step 1 of the path, not obsolete.
-- **#20:** Remotion for the live preview, and "editing by talking" **is** the AI director.
-- **#41:** sellers see briefs and choices, never raw prompts (except an expert option); prompts aren't stored.
-- **#40:** solved by the outfit line of the ad's brief.
-- **#18:** don't migrate the Script and Scenes steps (they'll be replaced); build the editor with shadcn.
-- **#24 Safety goes before** reference pictures and free prompts are opened to sellers.
+- **#30** (steps or editor?): answered: **the editor only**, with the assistant as the guide.
+- **#23** (one layout for the 7 steps): replaced by the editor's layout (#50).
+- **#20:** step 2 of the path (the Remotion check), and its "editing by talking" **is** the assistant (#55).
+- **#18:** build the editor with shadcn; don't migrate the Script and Scenes steps.
+- **#41:** the browser receives choices, never prompts; prompts aren't stored at all.
+- **#40:** solved by one Actor clip (with the outfit) covering every scene.
+- **#43:** the class of bug (stale prompts) goes away with #49.
+- **#24 Safety goes before** sellers' reference pictures and free text reach the models.
 - **#37** is easier, because the builder already writes for each model.
-- **#29 / #19:** cloning an ad means copying its briefs.
+- **#29 / #19:** cloning an ad means copying its timeline.
 
 ## Questions to settle
-1. **Ask 5–10 real sellers** what they'd give us to make their ad, and try a clickable mock-up with them.
-2. **Draft quality and price:** which models for drafts (P-Video 480p, Nano Banana 3 at 1K), and what a draft costs in credits.
-3. **The first draft's quality** from speech alone: what the AI director must decide well (actor, shots, close-ups, rhythm).
-4. **On phones:** which actions, and which ones only on a computer.
-5. **The order of the new tickets:** briefs and the prompt builder (the foundation), the AI director, the one door, drafts, references and marks, phones.
+1. **Ask 5–10 real sellers** what they'd give us to make their ad, and try a clickable mock-up of the editor with them, on a phone too.
+2. **What the first draft includes:** the timeline only (an AI call: cents), with the pictures on one tap and their price? Or the pictures made at once (looks better, spends credits before the seller has seen anything)?
+3. **The first draft's quality:** what the assistant must decide well (actor, scenes, close-ups, rhythm, transitions).
+4. **Two AI models:** the strong one to build a whole ad, a cheaper one for small edits (they are small and checked by code)? Test both on real sellers' requests.
+5. **On phones:** which actions, and which ones only on a computer.
+6. **Draft quality and price:** which models for drafts (P-Video 480p, Nano Banana 3 at 1K), and what a draft costs in credits.
