@@ -16,12 +16,13 @@ import { Timeline, scriptInsert } from "./Studio";
 import { Action } from "./steps/Action";
 import { Overlay } from "./steps/Overlay";
 import { Product } from "./steps/Product";
+import { Settings } from "./steps/Settings";
 import { Actor, Place } from "./steps/Cast";
 import { Scenes } from "./steps/Scenes";
 import { Script, newScript } from "./steps/Script";
 import { ExportButton, Music, PreviewOptions } from "./steps/Video";
 import { Voice } from "./steps/Voice";
-import { AdBarSlot, ICON_ACTION, ICON_SCREEN, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
+import { AdBarSlot, ICON_ACTION, ICON_SCREEN, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_GEAR, ICON_TEXT, ICON_USER, useView } from "./ui";
 
 // The whole ad playing live (Remotion, decision 010), loaded with the editor only.
 const LivePreview = lazy(() => import("./preview/LivePreview"));
@@ -47,7 +48,7 @@ export function AdPage({ id, card }: { id: string; card: string | null }) {
 }
 
 const BODY: Record<CardKey, () => React.ReactNode> = {
-  product: Product, text: Script, overlay: Overlay, action: Action, voice: Voice, actor: Actor, place: Place, video: Scenes, music: Music,
+  product: Product, settings: Settings, text: Script, overlay: Overlay, action: Action, voice: Voice, actor: Actor, place: Place, video: Scenes, music: Music,
 };
 // the cards about one scene wait for the ad to have one
 const SCENE_CARDS: CardKey[] = ["overlay", "action", "voice", "actor", "place", "video"];
@@ -74,7 +75,7 @@ function Editor() {
   useLayoutEffect(() => { if (first.current) { first.current = false; return; } render(); }, [lang]);
 
   const scenes = (DRAFT_CARDS.includes(asked) && draft ? draft : P.script)?.scenes || [];
-  const card: CardKey = !hasProduct(P) || (SCENE_CARDS.includes(asked) && !scenes.length) ? "product" : asked;   // no product photo: only the Product card opens
+  const card: CardKey = (!hasProduct(P) && asked !== "settings") || (SCENE_CARDS.includes(asked) && !scenes.length) ? "product" : asked;   // no product photo: only the Product card opens
   const Body = BODY[card];
   const words = CARD_TEXT[card];
 
@@ -86,6 +87,7 @@ function Editor() {
           <div className="ad-actions">
           <button className={`ad-open ${card === "product" ? "now" : ""}`} id="openAdCard" aria-pressed={card === "product"} title={t("open_ad_card")} onClick={() => leaveTo("product")}>
             {P.photos[0] ? <img src={fileOf(P.id, P.photos[0])} alt="" /> : ICON_TAG}<span>{t("tk_product")}</span></button>
+          <button className={`ad-open ${card === "settings" ? "now" : ""}`} id="openSettings" aria-pressed={card === "settings"} onClick={() => leaveTo("settings")}>{ICON_GEAR}<span>{t("tk_settings")}</span></button>
           {P.script && P.script.scenes.length ? <button className="pill ghost sm" id="newScript" onClick={quiet(newScript)}>{t("new_script")}</button> : null}
           <PreviewOptions /></div></div>
         <div className="bar-right"><ExportButton /></div>
@@ -119,7 +121,7 @@ function Path({ card }: { card: CardKey }) {
   useAd((s) => s.open);
   const S = studioScenes({ P, draft, card }).scenes;
   const j = studioCur(S.length);
-  if (card === "product" || card === "music" || !S.length) return (     // a card about the whole ad
+  if (card === "product" || card === "settings" || card === "music" || !S.length) return (     // a card about the whole ad
     <nav className="path" aria-label={t("path")}><span>{t("whole_ad")}</span><span className="path-sep" aria-hidden="true">›</span><b aria-current="page">{t("tk_" + card)}</b></nav>
   );
   return (
@@ -188,12 +190,12 @@ function PhoneTools() {
   const { P, draft, card } = useView();
   const S = studioScenes({ P, draft, card }).scenes;
   const items: [CardKey, React.ReactNode, string][] = [["text", ICON_TEXT, "tk_text"], ["overlay", ICON_SCREEN, "tk_overlay"], ["action", ICON_ACTION, "tk_action"], ["actor", ICON_USER, "tk_actor"],
-    ["place", ICON_PIN, "tk_place"], ["voice", ICON_MIC, "tk_voice"], ["video", ICON_FILM, "tk_video"], ["product", ICON_TAG, "tk_product"]];
+    ["place", ICON_PIN, "tk_place"], ["voice", ICON_MIC, "tk_voice"], ["video", ICON_FILM, "tk_video"], ["product", ICON_TAG, "tk_product"], ["settings", ICON_GEAR, "tk_settings"]];
   return (
     <nav className="phone-tools" aria-label={t("tools")}>
       <button className="pt-btn add" onClick={() => scriptInsert(S.length, "talking")}>{ICON_PLUS}<span>{t("pt_scene")}</span></button>
       {items.map(([k, ico, label]) => (
-        <button key={k} className={`pt-btn ${card === k ? "on" : ""}`} data-card={k} disabled={k !== "product" && (!hasProduct(P) || (k !== "text" && !S.length))}
+        <button key={k} className={`pt-btn ${card === k ? "on" : ""}`} data-card={k} disabled={k !== "product" && k !== "settings" && (!hasProduct(P) || (k !== "text" && !S.length))}
           aria-pressed={card === k} onClick={() => leaveTo(k)}>{ico}<span>{t(label)}</span></button>
       ))}
       <button className="pt-btn" disabled title={t("soon")}>{ICON_SPARK}<span>{t("pt_ask")}</span></button>

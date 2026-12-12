@@ -7,7 +7,7 @@
 // typing changes the draft (and the studio and the footer follow), the card itself is drawn again only after
 // a change of type, order, a split, a merge, a new or deleted scene.
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
-import { api, putJSON, quiet } from "../../../lib/api";
+import { api } from "../../../lib/api";
 import { currentLang, t } from "../../../lib/i18n";
 import { toast } from "../../../lib/toast";
 import { confirmBox } from "../../confirm";
@@ -15,14 +15,13 @@ import { adPath, go } from "../../nav";
 import { PRICE, cr } from "../../shared/format";
 import { FieldErr, useNeed } from "../../shared/forms";
 import { openSheet } from "../dialogs";
-import { CAMERAS, SCENE_SECS, blankScene, cardsOf, fromCards, secsOf, type Card, type Line, type Project, type Scene, type Script as ScriptT, type Sheet } from "../model";
-import { needProduct, paid, render, setOpen, setP, useAd } from "../store";
+import { CAMERAS, SCENE_SECS, blankScene, cardsOf, fromCards, secsOf, type Card, type Line, type Scene, type Script as ScriptT, type Sheet } from "../model";
+import { needProduct, paid, render, setOpen, useAd } from "../store";
 import { focusSayLater, takeFocusSay } from "../Studio";
 import { ActBtn, AdBar, useView } from "../ui";
 
 const EMPTY: ScriptT = { actor_prompt: "", lines: [], scenes: [] };
 const draftNow = () => useAd.getState().draft || EMPTY;
-const FORMATS = ["auto", "try_on", "review", "unboxing", "offer"];
 const AMBIENCES = ["", "street", "market", "shop", "cafe", "gym", "home", "beach", "none"];
 
 // every change goes through the cards, then back into the draft
@@ -59,7 +58,6 @@ export function Script() {
   const cur = Math.min(Math.max(0, snap.current.open), Math.max(0, cards.length - 1));
   const has = cards.length > 0;
   const admin = !!(me && me.is_admin);
-  const fmt = P.format || "auto";
   const need = useNeed();
   const cursor = useRef<Record<number, number>>({});
 
@@ -75,10 +73,6 @@ export function Script() {
   const setText = (j: number, v: string) => { const c = live(); c[j].text = v; commit(c, false); };
   const setField = (j: number, f: keyof Scene, v: unknown) => { const c = live(); (c[j].s as Record<string, unknown>)[f] = v; commit(c, false); };
 
-  const setFormat = (f: string) => quiet(async () => {
-    if (f === (P.format || "auto")) return;
-    setP(await putJSON<Project>(`/api/projects/${P.id}`, { format: f }));
-  });
   const plan = paid("#planText", async () => {
     if (!needProduct()) return;
     const paste = document.getElementById("pasteText") as HTMLTextAreaElement | null;
@@ -174,12 +168,6 @@ export function Script() {
           {admin ? <details className="direction"><summary>{t("sheet_title")}</summary><SheetFields /></details> : null}
         </>
         : <div className="plan-form">
-          <section className="cast-sec">
-            <div className="cast-head"><h3>{t("plan_kind")}</h3></div>
-            <div className="chips" role="radiogroup" aria-label={t("plan_kind")}>
-              {FORMATS.map((f) => <button key={f} role="radio" className={`chip ${f === fmt ? "on" : ""}`} aria-checked={f === fmt} data-fmt={f} title={t("fmt_" + f + "_sub")} onClick={setFormat(f)}>{t("fmt_" + f)}</button>)}</div>
-            <p className="muted small">{t("fmt_" + fmt + "_sub")}</p>
-          </section>
           <section className="cast-sec">
             <div className="cast-head"><h3>{t("plan_text")}</h3></div>
             <textarea id="pasteText" rows={9} dir="auto" placeholder={t("paste_ph")} className={need.msg("pasteText") ? "bad" : undefined} onInput={() => need.clear("pasteText")} />

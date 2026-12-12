@@ -1,4 +1,4 @@
-// The Product card: the photos, the brand, the video quality (the details text is no longer asked, #50).
+// The Product card: the photos and the brand (the quality is in Video settings; no details text, #50).
 import { useEffect, useState } from "react";
 import { api, del, putJSON, quiet } from "../../../lib/api";
 import { t } from "../../../lib/i18n";
@@ -6,7 +6,7 @@ import { toast } from "../../../lib/toast";
 import { confirmBox } from "../../confirm";
 import { libCreateFromAd } from "../../pages/Library";
 import { refreshSide } from "../../session";
-import { quality, type Project } from "../model";
+import { type Project } from "../model";
 import { render, setP } from "../store";
 import { useView } from "../ui";
 import { SkelLines } from "../../shared/Skeleton";
@@ -14,14 +14,9 @@ import { SkelLines } from "../../shared/Skeleton";
 type Brand = { id: number; name: string; description: string; has_logo: boolean; created: number };
 
 export function Product() {
-  const { P, card, cfg, file } = useView();
+  const { P, card, file } = useView();
   const [over, setOver] = useState(false);
-  const q = quality(P, cfg);
 
-  const pickQuality = (v: string, locked: boolean) => quiet(async () => {
-    if (q === v || locked) return;
-    setP(await putJSON<Project>(`/api/projects/${P.id}`, { quality: v })); render(); toast(t("saved"));
-  });
   const addPhotos = quiet(async (files: FileList | null) => {
     if (!files || !files.length) return;
     const fd = new FormData(); [...files].forEach((f) => fd.append("photos", f));
@@ -48,16 +43,6 @@ export function Product() {
       <section className="cast-sec">
         <div className="cast-head"><h3>{t("brand")}</h3></div>
         <Brands P={P} onNew={() => libCreateFromAd("brands", P.id, card)} />
-      </section>
-      <section className="cast-sec">
-        <div className="cast-head"><h3>{t("q_title")}</h3></div>
-          <div className="choices quality" role="radiogroup" aria-label={t("q_title")}>{["standard", "hd"].map((v) => {
-            const locked = v === "hd" && P.hd_ok === false;
-            return (
-              <button key={v} className={`choice ${q === v ? "on" : ""} ${locked ? "locked" : ""}`} role="radio" aria-checked={q === v} data-q={v} aria-disabled={locked ? true : undefined} onClick={pickQuality(v, locked)}>
-                <b>{t("q_" + v)}{locked ? <span className="q-lock">{t("q_paid")}</span> : null}</b><span>{t("q_" + v + "_sub")}</span></button>
-            ); })}</div>
-          <p className="muted small">{P.hd_ok === false ? <>{t("q_free_note")} <a className="link" href="/#pricing">{t("see_plans")}</a></> : t("q_note")}</p>
       </section>
     </>
   );
