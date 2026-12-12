@@ -1234,7 +1234,7 @@ html[data-motion=off] .sk{animation:none}
 .plan-form textarea{margin:0;font-size:15.5px;line-height:1.6;resize:vertical}
 .tk-h span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* the chat, live (#54): the reply as it is written, the mic, the scene strip */
+/* the chat, live (#54): the reply as it is written, the mic */
 .chat-live::after{content:"";display:inline-block;width:7px;height:1em;margin-inline-start:2px;vertical-align:-2px;background:var(--acc);border-radius:2px;animation:chat-caret 1s steps(2) infinite}
 @keyframes chat-caret{50%{opacity:0}}
 html[data-motion=off] .chat-live::after{animation:none}
@@ -1244,9 +1244,3 @@ html[data-motion=off] .chat-live::after{animation:none}
 .chat-mic.on{color:var(--on-acc);background:var(--bad);animation:chat-hear 1.4s ease-in-out infinite}
 @keyframes chat-hear{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--bad) 25%,transparent)}}
 html[data-motion=off] .chat-mic.on{animation:none}
-.chat-scenes{display:flex;gap:6px;overflow-x:auto;padding:0 2px 8px;scrollbar-width:none}
-.chat-scenes::-webkit-scrollbar{display:none}
-.chat-scene{flex:none;position:relative;width:30px;height:40px;border-radius:8px;border:1px solid var(--line);background:var(--field);color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;overflow:hidden;padding:0;display:grid;place-items:center}
-.chat-scene:hover{border-color:var(--acc);color:var(--ink)}
-.chat-scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.chat-scene img+span{position:relative;background:rgb(0 0 0 / .55);color:#fff;border-radius:6px;padding:0 4px;line-height:16px}
