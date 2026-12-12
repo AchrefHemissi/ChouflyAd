@@ -263,13 +263,21 @@ def has_error(p: dict) -> bool:
         any("error" in (s["st_image"], s["st_clip"]) for s in sc.get("scenes", []))
 
 
+def is_ready(p: dict) -> bool:
+    """Everything the video is made from is made (every voice, every clip): it plays in the live preview and can
+    be downloaded. Building the MP4 is only for downloading it (decision 010)."""
+    sc = p.get("script") or {}
+    lines, scenes = sc.get("lines", []), sc.get("scenes", [])
+    return bool(scenes) and all(s.get("clip") for s in scenes) and all(l.get("converted") for l in lines)
+
+
 def status(p: dict) -> str:
     """One word for the sidebar dot: working, error, ready or draft."""
     if is_busy(p):
         return "working"
     if has_error(p):
         return "error"
-    return "ready" if p.get("final", {}).get("video") else "draft"
+    return "ready" if is_ready(p) else "draft"
 
 
 def public_state(p: dict) -> dict:
@@ -287,13 +295,15 @@ def summary(p: dict) -> dict:
         bool(p.get("actor", {}).get("image")),
         bool(ad_places(p)) or any(s.get("image") for s in scenes),   # required (older ads made without one stay open)
         bool(scenes) and all(s.get("clip") for s in scenes),
-        bool(p.get("final", {}).get("video")),
+        is_ready(p),                                    # the last step: ready to watch and download
     ]
     thumb = p.get("actor", {}).get("image") or next((s["image"] for s in scenes if s.get("image")), "") \
         or (p.get("photos") or [""])[0]
     return {"id": p["id"], "name": p["name"], "brand": p.get("brand", ""), "created": p["created"],
             "done": done, "thumb": thumb, "photo": (p.get("photos") or [""])[0], "video": p.get("final", {}).get("video", ""),
-            "status": status(p),
+            "status": status(p), "ready": is_ready(p),
+            # the last downloaded MP4 is still the ad as it is now (else: changed since)
+            "fresh": bool(p.get("final", {}).get("video")) and p["final"].get("of") == final_inputs(p),
             }
 
 
