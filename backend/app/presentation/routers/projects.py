@@ -162,9 +162,9 @@ def _assistant_savers(pid: str):
             script_writer.validate(script)
         projects.set_script(pid, script, refuse_busy=True)
 
-    def save_format(fmt: str) -> None:
-        projects.update_details(pid, {"format": fmt})
-    return save_script, save_format
+    def save_details(fields: dict) -> None:
+        projects.update_details(pid, fields)
+    return save_script, save_details
 
 
 def _chat(pid: str, data: dict) -> dict:
@@ -179,7 +179,7 @@ def assistant_chat(p: dict = Depends(owned_project)):
 @router.post("/{pid}/assistant")
 def assistant_ask(body: AskIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
     """The seller's message -> the AI's answer; its changes are applied at once (free, a daily limit)."""
-    return _chat(p["id"], assistant.ask(p["id"], user["id"], body.message, body.scene, body.lang,
+    return _chat(p["id"], assistant.ask(p["id"], user["id"], body.message, body.lang,
                                         *_assistant_savers(p["id"])))
 
 

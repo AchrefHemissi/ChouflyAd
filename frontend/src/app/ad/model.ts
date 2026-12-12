@@ -17,6 +17,7 @@ export type Scene = {
   image_prompt: string; motion_prompt: string; overlay: string; duration: number;
   meaning?: string; emotion?: string; shot?: string; cue?: string; camera?: string; setting?: string;
   subtitles?: boolean; place?: number | null; cast?: Cast;
+  note?: string;                          // what the forms don't say (from the chat): the prompts follow it
   image?: string; clip?: string; options?: string[]; st_image?: St; st_clip?: St; err?: Err;
   made_from?: { actor?: number | null; place?: number | string | null };
   face?: { of: string; band: [number, number] | null };   // where the face is in `of` (the clip, else the picture)
@@ -33,7 +34,7 @@ export type PreviewInfo = {
 export type Project = {
   id: string; name: string; brand: string; brand_id?: number; info: string; created: number;
   story?: string;                          // the ad's story (a few sentences, the AI's or the seller's)
-  photos: string[]; voice_id: string; format?: string; quality?: string; hd_ok?: boolean;
+  photos: string[]; voice_id: string; format?: string; quality?: string; length?: number; hd_ok?: boolean;
   script: Script | null; script_st: St;
   actor: { image: string; st: St; err: Err; from_actor?: number | null };
   place?: { image: string; description?: string; from_place?: number | null };

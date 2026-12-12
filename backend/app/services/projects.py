@@ -212,12 +212,14 @@ def new_media_file(pid: str, folder: str, ext: str, stem: str | None = None) -> 
 
 
 def update_details(pid: str, fields: dict) -> None:
-    allowed = {"name", "brand", "info", "voice_id", "captions", "end_card", "format", "ambience", "brand_id", "place_skip", "quality",
+    allowed = {"name", "brand", "info", "voice_id", "captions", "end_card", "format", "ambience", "brand_id", "place_skip", "quality", "length",
                "story"}
     with edit(pid) as p:
         for k, v in fields.items():
             if k in allowed and v is not None:
                 p[k] = v
+            elif k == "length" and v is None:      # the assistant's Undo: no length chosen again
+                p.pop("length", None)
         if "name" in fields:
             p["name_auto"] = fields["name"].strip() in DEFAULT_NAMES
         _auto_rename(p)
@@ -539,6 +541,7 @@ def fresh_scene(s: dict) -> dict:
         "shot": s.get("shot", ""), "cue": s.get("cue", ""),
         "camera": s.get("camera", ""), "setting": s.get("setting", ""),
         "place": s.get("place") if isinstance(s.get("place"), int) and s.get("place") > 0 else None, "subtitles": s.get("subtitles", True) is not False,
+        "note": s.get("note", "") or "",
         "image": "", "clip": "", "options": [],          # options: the starting pictures to choose from
         "st_image": "idle", "st_clip": "idle", "err": "",
     }

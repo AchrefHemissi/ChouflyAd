@@ -28,16 +28,16 @@ LIST_LAYERS = ("text", "sfx")            # a scene can have several, each at a m
 
 # Top-level keys of the timeline that the classic view writes itself; anything else passes through unchanged.
 _T_KEYS = {"shape", "ad", "cast", "settings", "scenes", "transitions", "plan", "take", "last_id", "v1"}
-_C_KEYS = {"brand", "brand_id", "info", "photos", "format", "offer", "story", "voice_id", "quality", "captions",
+_C_KEYS = {"brand", "brand_id", "info", "photos", "format", "offer", "story", "voice_id", "quality", "length", "captions",
            "end_card", "ambience", "place_skip", "actor", "place", "places", "script", "script_st", "script_err",
            "take", "take_new", "take_secs", "music"}
 _AD = ("photos", "brand", "brand_id", "info", "offer", "format", "story")
-_SETTINGS = ("voice_id", "quality", "captions", "end_card", "ambience", "place_skip")
+_SETTINGS = ("voice_id", "quality", "length", "captions", "end_card", "ambience", "place_skip")
 
 # The fields of a classic scene and line that map to the timeline; others pass through on the scene.
 _C_SCENE = {"id", "type", "line", "image_prompt", "motion_prompt", "overlay", "cue", "duration", "emotion", "shot",
             "camera", "setting", "place", "subtitles", "cast", "image", "clip", "options", "st_image", "st_clip",
-            "err", "made_from", "meaning", "picture_hash", "video_hash"}
+            "err", "made_from", "meaning", "picture_hash", "video_hash", "note"}
 _C_LINE = {"text", "recording", "converted", "duration", "st", "err"}
 
 
@@ -122,7 +122,7 @@ def classic(t: dict) -> dict:
         cs = {
             "id": s["id"], "type": s.get("kind", "broll"), "line": line_ix,
             "image_prompt": act.get("pose", "") if talking else prod.get("detail", ""),
-            "motion_prompt": act.get("text", ""), "emotion": act.get("mood", ""), "meaning": "",
+            "motion_prompt": act.get("text", ""), "emotion": act.get("mood", ""), "meaning": "", "note": act.get("note", ""),
             "overlay": texts[0].get("text", "") if texts else "", "cue": texts[0].get("on_word", "") if texts else "",
             "duration": s.get("secs", 3), "shot": (s.get("shot") or {}).get("framing", ""),
             "camera": (s.get("shot") or {}).get("camera", ""), "setting": place.get("spot", ""),
@@ -169,7 +169,8 @@ def from_classic(t: dict, c: dict) -> dict:
     out["shape"] = SHAPE
     out.setdefault("transitions", [])
     out["ad"] = {**(t.get("ad") or {}), **{k: c[k] for k in _AD if k in c}}
-    out["settings"] = {**(t.get("settings") or {}), **{k: c[k] for k in _SETTINGS if k in c}}
+    out["settings"] = {**{k: v for k, v in (t.get("settings") or {}).items() if k not in _SETTINGS},   # a setting taken
+                       **{k: c[k] for k in _SETTINGS if k in c}}                                       # off stays off
     out["plan"] = {**(t.get("plan") or {}), "st": c.get("script_st", "idle"), "err": c.get("script_err", ""),
                    "written": c.get("script") is not None}
     out["take"] = {"file": c.get("take", ""), "new": bool(c.get("take_new")), "secs": c.get("take_secs", 0)}
@@ -274,8 +275,13 @@ def _scene_from_classic(s, cs, lines, sheet, bsheet, c, before, b_cs, actors, ol
     elif b_cs.get("type") == "talking":
         act["pose"] = ""                                         # the pose moved to the product's detail
     act["text"], act["mood"] = cs.get("motion_prompt", "") or "", cs.get("emotion", "") or ""
+    note = (cs.get("note") or "").strip()
+    if note:
+        act["note"] = note
+    else:
+        act.pop("note", None)
     act.setdefault("chips", [])
-    if any(act.get(f) for f in ("pose", "text", "mood", "chips")):
+    if any(act.get(f) for f in ("pose", "text", "mood", "chips", "note")):
         L["action"] = act
     else:
         L.pop("action", None)

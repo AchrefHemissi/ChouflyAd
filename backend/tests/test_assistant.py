@@ -1,10 +1,11 @@
-"""The assistant (#54): the seller talks, the AI fills only the visible fields, changes land at once with an Undo,
-anything paid is an offer to tap, and the chat is free with a daily limit."""
+"""The assistant (#54): the seller talks, the AI learns the idea or speech and the length, makes the scenes and fills
+only the visible fields; changes land at once with an Undo, pictures and clips are an offer to tap, and the chat is
+free with a daily limit."""
 import json
 
 from app.infrastructure import config
 from app.repositories import usage
-from app.services import assistant, llm, projects
+from app.services import assistant, llm, projects, prompts
 from tests.test_projects import new_ad
 
 SCRIPT = {"actor_prompt": "", "lines": [{"text": "Chouf hedha"}, {"text": "Baggy b 49 DT"}],
@@ -12,33 +13,39 @@ SCRIPT = {"actor_prompt": "", "lines": [{"text": "Chouf hedha"}, {"text": "Baggy
                      {"type": "broll", "line": 1, "motion_prompt": "close-up of the fabric"}]}
 
 
-def ask(client, pid, message, scene=None):
-    return client.post(f"/api/projects/{pid}/assistant", json={"message": message, "scene": scene, "lang": "en"})
+def ask(client, pid, message):
+    return client.post(f"/api/projects/{pid}/assistant", json={"message": message, "lang": "en"})
 
 
-def test_it_asks_for_the_product_first_then_for_the_text(client, user):
+def test_from_scratch_it_asks_the_length_then_makes_the_scenes_and_undo_puts_back_nothing(client, user):
     bare = client.post("/api/projects", json={}).json()["id"]
     r = ask(client, bare, "hello")
     assert r.status_code == 200 and "product photos" in r.json()["messages"][-1]["text"]
     pid = new_ad(client)["id"]
     m = ask(client, pid, "hello").json()["messages"][-1]
-    assert m["role"] == "ai" and "Make the ad for me" in m["chips"] and not m["done"]
-    text = "Chouf hedha el baggy, qmach mezyen w confort, soumou 49 DT barka, commandi tawa w ma tfawethech"
-    m = ask(client, pid, text).json()["messages"][-1]
-    assert m["offer"] == {"action": "plan", "text": text}               # cutting into scenes is paid: offered
+    assert m["role"] == "ai" and "30 s" in m["chips"] and not m["done"]              # the length is missing
+    speech = "Chouf hedha el baggy. Qmach mezyen w confort. Soumou 49 DT barka. Commandi tawa w ma tfawethech!"
+    r = ask(client, pid, f"30 seconds please. {speech}").json()
+    m, P = r["messages"][-1], r["project"]
+    assert m["done"] == ["length:30", "scenes:5"] and P["length"] == 30
+    assert [l["text"] for l in P["script"]["lines"]][1:] == ["Chouf hedha el baggy.", "Qmach mezyen w confort.",
+                                                          "Soumou 49 DT barka.", "Commandi tawa w ma tfawethech!"]
+    assert m["offer"] == {"action": "pictures"}                                      # pictures: asked, never made
+    r = client.post(f"/api/projects/{pid}/assistant/undo").json()
+    assert not r["project"]["script"]["scenes"] and "length" not in r["project"]       # back to nothing
 
 
-def test_a_change_lands_at_once_on_the_selected_scene_and_can_be_undone(client, user):
+def test_a_change_lands_at_once_and_can_be_undone(client, user):
     pid = new_ad(client)["id"]
     assert client.put(f"/api/projects/{pid}/script", json=SCRIPT).status_code == 200
-    r = ask(client, pid, "on the beach at sunset", scene=2).json()
+    r = ask(client, pid, "on the beach at sunset").json()
     m = r["messages"][-1]
-    assert m["done"] == ["scenario:2"] and r["can_undo"]
-    assert r["project"]["script"]["scenes"][1]["motion_prompt"] == "on the beach at sunset"
-    assert r["project"]["script"]["scenes"][0]["motion_prompt"] == "he smiles"          # only what was asked
-    assert m["offer"] == {"action": "picture", "scene": 2}                               # never made by itself
+    assert m["done"] == ["scenario:1"] and r["can_undo"]
+    assert r["project"]["script"]["scenes"][0]["motion_prompt"] == "on the beach at sunset"
+    assert r["project"]["script"]["scenes"][1]["motion_prompt"] == "close-up of the fabric"   # only what was asked
+    assert m["offer"] == {"action": "picture", "scene": 1}                               # never made by itself
     r = client.post(f"/api/projects/{pid}/assistant/undo").json()
-    assert r["project"]["script"]["scenes"][1]["motion_prompt"] == "close-up of the fabric" and not r["can_undo"]
+    assert r["project"]["script"]["scenes"][0]["motion_prompt"] == "he smiles" and not r["can_undo"]
     assert r["messages"][-1]["undone"]
     assert client.post(f"/api/projects/{pid}/assistant/undo").json()["detail"] == "nothing_to_undo"
     assert len(client.get(f"/api/projects/{pid}/assistant").json()["messages"]) == 2      # kept with the ad
@@ -56,20 +63,36 @@ def test_the_chat_is_free_with_a_daily_limit(client, user, monkeypatch):
 
 def test_only_changes_that_fit_are_applied():
     p = {"script": {**SCRIPT, "scenes": [dict(s) for s in SCRIPT["scenes"]]}, "format": "auto"}
-    new, fmt, done = assistant.apply(p, [
+    new, details, done = assistant.apply(p, [
         {"op": "set_words", "scene": 9, "text": "x"},                       # no scene 9
         {"op": "set_kind", "scene": 1, "value": "dance"},                   # not a kind
         {"op": "add_scene", "after": 1, "kind": "talking", "words": ""},    # a talking scene says something
         {"op": "set_prompt", "scene": 1, "text": "8k cinematic"},           # nothing hidden exists for it
+        {"op": "set_length", "value": 45},                                  # 15, 30 or 60 only
         {"op": "set_kind_of_ad", "value": "try_on"},
-        {"op": "add_scene", "after": 2, "kind": "broll", "scenario": "the logo up close"},
+        {"op": "add_scene", "after": 2, "kind": "broll", "scenario": "the logo up close", "note": "logo sharp"},
         {"op": "set_kind", "scene": 2, "value": "talking"},
+        {"op": "set_note", "scene": 1, "text": "the red version"},
     ])
-    assert fmt == "try_on" and done == ["kind:try_on", "add:3", "kind:2"]
+    assert details == {"format": "try_on"} and done == ["kind:try_on", "add:3", "kind:2", "note:1"]
     assert [s["type"] for s in new["scenes"]] == ["talking", "talking", "broll"]
     assert new["scenes"][2]["motion_prompt"] == "the logo up close" and new["scenes"][2]["line"] is None
+    assert new["scenes"][2]["note"] == "logo sharp" and new["scenes"][0]["note"] == "the red version"
     one = {"script": {"lines": [{"text": "a"}], "scenes": [{"type": "talking", "line": 0}]}}
     assert assistant.apply(one, [{"op": "delete_scene", "scene": 1}])[2] == []        # an ad keeps one scene
+    paid = {"script": {"lines": [{"text": "a"}], "scenes": [{"type": "talking", "line": 0, "image": "s1.png"}]}}
+    again = [{"op": "set_scenes", "scenes": [{"kind": "broll", "words": "b"}]}]
+    assert assistant.apply(paid, again)[2] == []                                     # a picture is never thrown away
+
+
+def test_the_note_reaches_the_prompts(client, user):
+    pid = new_ad(client)["id"]
+    sc = {**SCRIPT, "scenes": [{**SCRIPT["scenes"][0], "note": "the logo stays visible"}, SCRIPT["scenes"][1]]}
+    P = client.put(f"/api/projects/{pid}/script", json=sc).json()
+    assert P["script"]["scenes"][0]["note"] == "the logo stays visible"
+    t = projects.load_timeline(pid)
+    assert prompts.gather(t, t["scenes"][0]["id"])["note"] == "the logo stays visible"
+    assert "note" in prompts._FREE                                        # it goes to the prompt writer
 
 
 def test_the_ai_answer_is_read_and_checked(client, user, monkeypatch):
@@ -91,7 +114,8 @@ def test_the_ai_answer_is_read_and_checked(client, user, monkeypatch):
     assert r["project"]["script"]["scenes"][0]["motion_prompt"] == "In a cafe, he smiles"
     state = json.loads(seen["text"].split("STATE OF THE AD:\n")[1].split("\n\nTHE CHAT")[0])
     assert state["scenes"][1] == {"n": 2, "kind": "broll", "words": "Baggy b 49 DT", "scenario": "close-up of the fabric",
-                                  "has_picture": False, "has_clip": False}       # only what the seller sees
+                                  "note": "", "has_picture": False, "has_clip": False}   # only what the seller sees
+    assert state["length_seconds"] is None
     assert "image_prompt" not in seen["text"]
     assert any(u["step"] == "assistant" for u in usage.for_ad(pid))
 

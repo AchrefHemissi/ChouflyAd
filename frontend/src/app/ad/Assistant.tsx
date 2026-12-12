@@ -1,18 +1,18 @@
-// The assistant's chat (#54): the seller talks, the AI fills the ad. Its changes land at once (the timeline and
-// the cards follow), with one Undo. What costs credits (cutting a text into scenes, pictures, clips) is never
-// done by the AI: it offers it, as a button with its price, and the seller taps it. The chat is free, with a
-// daily limit. A message can be about any scene, or the whole ad.
+// The assistant's chat (#54): the seller talks, the AI learns the idea (or the speech) and the length, makes the
+// scenes and fills the cards (phase 1). Its changes land at once (the timeline and the cards follow), with one
+// Undo. Pictures and clips cost credits: the AI asks, as a button with its price, and they start when the seller
+// taps it. The chat is free, with a daily limit. A message can be about any scene, or the whole ad.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { buttonVariants } from "../../components/ui/button";
 import { api, post, postJSON, quiet } from "../../lib/api";
 import { currentLang, t } from "../../lib/i18n";
 import { PRICE, cr } from "../shared/format";
-import { clipPrice, clone, hasProduct, type Line, type Project, type Scene, type Sheet } from "./model";
+import { clipPrice, clone, hasProduct, type Project } from "./model";
 import { leaveTo, needProduct, paid, render, saveScript, setOpen, setP, useAd } from "./store";
 import { ActBtn, ICON_SPARK, useView } from "./ui";
 
-type Offer = { action: "plan"; text: string } | { action: "pictures" | "clips" } | { action: "picture" | "clip"; scene: number };
+type Offer = { action: "pictures" | "clips" } | { action: "picture" | "clip"; scene: number };
 type Msg = { role: "user" | "ai"; text: string; chips?: string[]; offer?: Offer | null; done?: string[]; undone?: boolean; refused?: string; scene?: number | null };
 type Chat = { messages: Msg[]; can_undo: boolean; project?: Project };
 
@@ -53,22 +53,15 @@ export function Assistant({ folded, onToggle, phone }: { folded: boolean; onTogg
   const nOpt = (cfg.credits && cfg.credits.image_options) || 1;
   const picPrice = ((cfg.credits && cfg.credits.scene_image) || PRICE().image || 0) * nOpt;
   const priceOf = (o: Offer): number => {
-    if (o.action === "plan") return PRICE().plan || 2;
     if (o.action === "picture") return picPrice;
     if (o.action === "clip") return S[o.scene - 1] ? clipPrice(P, cfg, o.scene - 1) : 0;
     if (o.action === "pictures") return S.filter((s) => !s.image).length * picPrice;
     return S.reduce((n, s, j) => n + (s.image && !s.clip ? clipPrice(P, cfg, j) : 0), 0);
   };
-  const labelOf = (o: Offer) => o.action === "plan" ? t("as_do_plan")
-    : "scene" in o ? t(o.action === "picture" ? "as_do_picture" : "as_do_clip", { n: o.scene })
+  const labelOf = (o: Offer) => "scene" in o ? t(o.action === "picture" ? "as_do_picture" : "as_do_clip", { n: o.scene })
     : t(o.action === "pictures" ? "as_do_pictures" : "as_do_clips");
   const run = (o: Offer, k: string) => paid(k, async () => {
     if (!needProduct()) return;
-    if (o.action === "plan") {           // the existing plan: its scenes are saved at once, then shown
-      const sc = await postJSON<{ lines: Line[]; scenes: Scene[]; sheet?: Sheet; story?: string }>(`/api/projects/${P.id}/script/plan`, { text: o.text, lang: currentLang() });
-      useAd.setState({ draft: { actor_prompt: "", sheet: sc.sheet, story: sc.story, lines: sc.lines, scenes: sc.scenes }, dirty: true });
-      await saveScript(); setOpen(0); render(); return;
-    }
     if (!("scene" in o)) await post(`/api/projects/${P.id}/${o.action === "pictures" ? "images" : "clips"}/all`);
     else { setOpen(o.scene - 1); await post(`/api/projects/${P.id}/scenes/${o.scene - 1}/${o.action === "picture" ? "image" : "clip"}`); }
   });
@@ -76,7 +69,9 @@ export function Assistant({ folded, onToggle, phone }: { folded: boolean; onTogg
   // what the AI changed, written by code from the changes (so it never says what didn't happen)
   const doneText = (d: string) => {
     const [what, n] = d.split(":");
-    return what === "kind" && isNaN(+n) ? t("as_done_kind_ad", { k: t("fmt_" + n) }) : t("as_done_" + what, { n });
+    if (what === "kind" && isNaN(+n)) return t("as_done_kind_ad", { k: t("fmt_" + n) });
+    if (what === "length") return t("as_done_length", { n });
+    return t("as_done_" + what, { n });
   };
 
   if (folded) return (
