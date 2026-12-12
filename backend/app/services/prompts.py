@@ -258,18 +258,27 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
 
 
 _FREE = ("who", "wearing", "place", "spot", "pose", "detail", "action", "mood", "said", "story")
-ENGLISH_ASK = """You prepare short inputs for AI image and video models that only read English. You get a JSON
-object of fields a seller typed for one scene of a video ad, in any language (Tunisian Derja in Arabic or Latin
-letters, French, Arabic, English). Return ONLY the same JSON object with every value written in clear, plain
-English: translate faithfully and briefly, keep every concrete detail (colours, cuts, numbers, places), add nothing,
-explain nothing. "said" is what the person says out loud: give its meaning in one short English sentence.
+ENGLISH_ASK = """You prepare the inputs of AI image and video models that only read English, for one scene of a
+short vertical (9:16) video ad. You get a JSON object of what a seller typed for the scene, in any language
+(Tunisian Derja in Arabic or Latin letters, French, Arabic, English). "kind" is context only: "talking" (a person
+speaks to the camera) or "broll" (a shot of the product, a place or anything else); do not return it.
+Return ONLY the same JSON object (the same keys), every value in clear English:
+- "who", "wearing", "place", "said", "story", "mood": translate faithfully and briefly, keep every concrete detail
+  (colours, cuts, numbers, places), add nothing. "said" is what the person says out loud: its meaning in one short
+  sentence.
+- "pose", "detail", "spot" (what the scene's first picture shows) and "action" (what happens in its video): ALWAYS
+  improve them into a better direction for the model. Keep every idea and detail the seller gave and never
+  contradict it, then make it concrete and visual: the framing, what we see, what the hands, the person or the
+  product do, at a natural pace for about 4 seconds ("action": one or two movements at most). No text on screen,
+  no logos or other brands, no fast camera tricks. At most 60 words each.
 Also add "light": the light that fits the "place" (e.g. "warm afternoon sun", "soft shop lighting"), in 2-5 words."""
 _cache: dict[str, dict] = {}
 
 
 async def english(pid: str, inputs: dict) -> dict:
-    """Step 2: the free-text slots in English, written by a cheap text AI (about $0.001 a call); the same inputs
-    give the same answer from memory. In test mode, or if the AI fails, the fields go as typed: a picture is never
+    """Step 2: the free-text slots in English, written by a cheap text AI (about $0.001 a call), which always
+    improves what the seller wrote for the picture and the video (#50); the same inputs give the same answer
+    from memory. In test mode, or if the AI fails, the fields go as typed: a picture is never
     refused because of the translation."""
     from ..infrastructure import config
     from . import background, costs, llm
@@ -277,10 +286,11 @@ async def english(pid: str, inputs: dict) -> dict:
     out = {**inputs, "light": light_for(inputs.get("place", ""))}
     if not todo or config.MOCK_MODE or not config.OPENROUTER_API_KEY:
         return out
-    key = _hashlib.sha1(_json.dumps(todo, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    ask = {"kind": inputs.get("kind") or "broll", **todo}         # the kind of scene shapes the improved direction
+    key = _hashlib.sha1(_json.dumps(ask, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     if key not in _cache:
         try:
-            answer, usage, rid = await llm.achat(ENGLISH_ASK, _json.dumps(todo, ensure_ascii=False), max_tokens=600,
+            answer, usage, rid = await llm.achat(ENGLISH_ASK, _json.dumps(ask, ensure_ascii=False), max_tokens=900,
                                                  model=config.PROMPT_LLM_MODEL)
             await background.to_thread(costs.llm_call, pid, "prompt", usage, rid, config.PROMPT_LLM_MODEL)
             m = _re.search(r"\{.*\}", answer, _re.S)

@@ -129,6 +129,7 @@ def test_the_ai_writes_the_english_and_a_failure_sends_the_fields_as_typed(monke
     en = background.run(prompts.english(pid, inputs))
     assert en["pose"] == "hands on hips" and en["said"] == "Listen to this" and en["light"] == "bright gym light"
     assert asked[0][0] == config.PROMPT_LLM_MODEL and "action" not in asked[0][1]     # only what was typed
+    assert '"kind": "talking"' in asked[0][1] and "ALWAYS" in prompts.ENGLISH_ASK      # #50: the seller's words are improved
     background.run(prompts.english(pid, inputs))
     assert len(asked) == 1                                                          # the same inputs: from memory
     assert any(r["step"] == "prompt" for r in usage.for_ad(pid))
