@@ -328,3 +328,11 @@ def test_the_place_is_picked_once_and_every_scene_is_made_in_it(client, user):
     assert r.json()["place"]["image"] == v["place"]["options"][1]
     assert "café terrace in Sidi Bou Said" in prompts.place_image({}, "a café terrace in Sidi Bou Said")
     assert "the place shown in the last reference image" in prompts.scene_image({"type": "talking"}, True, True, in_place=True)
+
+
+def test_planning_waits_for_a_product_photo(client, user):
+    """#50: the scenes come after the product; planning them (paid) is refused while the ad has no photo."""
+    ad = client.post("/api/projects", json={}).json()
+    assert ad["photos"] == []
+    r = client.post(f"/api/projects/{ad['id']}/script/plan", json={"text": HARES})
+    assert r.status_code == 400 and r.json()["detail"] == "product_first"

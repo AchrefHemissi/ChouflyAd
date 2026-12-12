@@ -55,6 +55,9 @@ export const DRAFT_CARDS: CardKey[] = ["text", "overlay", "action"];
 // the words of the old steps' cards (title_*, intro_*), still used for these cards
 export const CARD_TEXT: Record<CardKey, string> = { product: "product", text: "script", overlay: "overlay", action: "action", voice: "voice", actor: "actor", place: "place", video: "scenes", music: "music" };
 
+/** Scenes come after the product: an ad needs at least one product photo first. */
+export const hasProduct = (P: Project | null) => !!P && P.photos.length > 0;
+
 export const adPlaces = (P: Project): AdPlace[] =>
   P.places || (P.place && P.place.image ? [{ image: P.place.image, description: P.place.description || "", from_place: P.place.from_place }] : []);
 

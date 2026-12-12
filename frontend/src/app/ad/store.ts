@@ -117,6 +117,14 @@ export async function leaveTo(card: CardKey) {
   if (mustSave(s.card, card) && !(await saveScript())) return;
   go(adPath(s.P.id, card));
 }
+/** No product photo yet: say so and open the Product card. Returns true when the ad has one. */
+export function needProduct() {
+  const P = get().P;
+  if (P && P.photos.length) return true;
+  toast(t("need_product_first"));
+  leaveTo("product");
+  return false;
+}
 /** A layer of scene j was clicked: that scene, that layer's card. */
 export function openLayer(card: CardKey, j: number) {
   const S = studioScenes().scenes;

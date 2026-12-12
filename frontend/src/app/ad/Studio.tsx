@@ -6,8 +6,8 @@ import { t } from "../../lib/i18n";
 import { useLang } from "../../lib/useLang";
 import { adPath, go } from "../nav";
 import { loadActors, peekActors } from "../shared/actors";
-import { adPlaces, blankScene, cardsOf, fromCards, picOutdated, placeIndex, sceneSecs, type CardKey, type Scene } from "./model";
-import { leaveTo, mustSave, openLayer, render, saveScript, setOpen, studioCur, studioGo, studioScenes, useAd } from "./store";
+import { adPlaces, blankScene, hasProduct, cardsOf, fromCards, picOutdated, placeIndex, sceneSecs, type CardKey, type Scene } from "./model";
+import { leaveTo, mustSave, needProduct, openLayer, render, saveScript, setOpen, studioCur, studioGo, studioScenes, useAd } from "./store";
 import { CHECK_SM, ICON_ACTION, ICON_SCREEN, ICON_FILM, ICON_MIC, ICON_NOTE, ICON_PIN, ICON_PLAY, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
 import { usePeaks } from "../shared/waves";
 
@@ -28,7 +28,7 @@ const EMPTY = { actor_prompt: "", lines: [], scenes: [] };
 /** Adds a scene at `at` and opens its words in the Text card. */
 export async function scriptInsert(at: number, type: Scene["type"]) {
   const { P, card } = useAd.getState();
-  if (!P) return;
+  if (!P || !needProduct()) return;
   if (card !== "text") {             // the Text card shows the new scene's words
     if (mustSave(card, "text") && !(await saveScript())) return;
     useAd.setState({ card: "text" });
@@ -141,10 +141,12 @@ export function Timeline() {
   // an empty ad: an empty timeline, "+ Add a scene", or the AI writes them from a text (the Text card)
   if (!S.length) return (
     <>
-      <div className="tl-start" id="tl">
+      <div className="tl-start" id="tl">{!hasProduct(P) ? <>
+        <span className="muted small">{t("need_product_first")}</span>
+        <button className={buttonVariants({ size: "sm" })} id="addProduct" onClick={() => leaveTo("product")}>{ICON_PLUS}<span>{t("add_product_photos")}</span></button></> : <>
         <button className={buttonVariants({ size: "sm" })} data-ins="0" onClick={(e) => { e.stopPropagation(); setMenuAt(menuAt === 0 ? null : 0); }}>{ICON_PLUS}<span>{t("add_scene")}</span></button>
         <span className="muted small">{t("tl_empty_or")}</span>
-        <button className={buttonVariants({ size: "sm", variant: "outline" })} id="writeAi" onClick={() => leaveTo("text")}>{ICON_SPARK}<span>{t("tl_write_ai")}</span></button>
+        <button className={buttonVariants({ size: "sm", variant: "outline" })} id="writeAi" onClick={() => leaveTo("text")}>{ICON_SPARK}<span>{t("tl_write_ai")}</span></button></>}
       </div>
       {menu}
     </>
