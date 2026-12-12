@@ -72,7 +72,6 @@ function Reel({ a, onDelete, onChange }: { a: AdSummary; onDelete: () => void; o
   const [muted, setMuted] = useState(true);
   const [time, setTime] = useState("");
   // the file the seller has may be older than the ad: say so
-  const note = !ready ? "" : !a.video ? t("not_downloaded") : !a.fresh ? t("changed_since_download") : "";
 
   useEffect(() => {
     const v = vid.current, o = watch();
@@ -86,7 +85,7 @@ function Reel({ a, onDelete, onChange }: { a: AdSummary; onDelete: () => void; o
     vid.current?.pause();
     const show = mp4 ? { video: fileOf(a.id, mp4) }        // the same as the live preview, and lighter
       : { node: <Suspense fallback={<div className="frame tall"><span>…</span></div>}><LiveAd pid={a.id} /></Suspense> };
-    openViewer([{ ...show, title: a.name, lines: [a.brand, day(a.created), note],
+    openViewer([{ ...show, title: a.name, lines: [a.brand, day(a.created)],
       actions: [{ label: t("open_ad"), dark: true, run: () => { go(adPath(a.id, a.done.length - 1)); } },
                 { label: t("download"), run: async () => { if (await downloadLatest(a.id, a.name)) onChange(); return true; } }] }]);
   };
@@ -110,7 +109,6 @@ function Reel({ a, onDelete, onChange }: { a: AdSummary; onDelete: () => void; o
       <button className="reel-btn reel-del" data-del={a.id} data-name={a.name} title={t("delete_ad")} aria-label={t("delete_ad")} onClick={onDelete}>✕</button>
       <div className="reel-foot"><h3>{a.name}</h3>
         {a.brand ? <p>{a.brand}</p> : null}<p className="reel-date">{day(a.created)}</p>
-        {note ? <p className="reel-note">{note}</p> : null}
         {ready ? null : <div className="reel-steps" title={`${n}/${a.done.length}`}>{a.done.map((d, i) => <i key={i} className={d ? "on" : ""} />)}</div>}</div>
     </article>
   );

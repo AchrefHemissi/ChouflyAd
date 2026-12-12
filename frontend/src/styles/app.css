@@ -513,7 +513,6 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .vw-stage{order:1;background:#0B0C0A;position:relative;min-height:0;min-width:0}
 .vw-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}   /* the whole picture, as it is */
 .vw-node{position:absolute;inset:0;display:grid;place-items:center}
-.reel-note{font-size:12px!important;color:#F9CDA8!important}
 @media (max-width:760px){.viewer{grid-template-columns:1fr;grid-template-rows:1fr auto;height:94vh}.vw-side{border:0;padding:18px}.vw-nav{margin-top:0}}
 
 /* the libraries: a gallery of big pictures */
