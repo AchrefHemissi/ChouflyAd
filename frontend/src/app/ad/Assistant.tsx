@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { buttonVariants } from "../../components/ui/button";
-import { api, fileOf, post, postStream, quiet } from "../../lib/api";
+import { api, post, postStream, quiet } from "../../lib/api";
 import { currentLang, t } from "../../lib/i18n";
 import { PRICE, cr } from "../shared/format";
 import { clipPrice, clone, hasProduct, type Project } from "./model";
@@ -93,15 +93,6 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
     ear.current = rec;
     setHearing(true);
     rec.start();
-  };
-  // a scene, picked in the strip: the message is about it ("Scene 2: ...")
-  const aboutScene = (j: number) => {
-    const el = input.current;
-    if (!el) return;
-    el.value = t("as_about_tag", { n: j + 1 }) + el.value.replace(/^[^:\n]{1,20}\d+\s*:\s*/, "");
-    grow(el);
-    el.focus();
-    flashScenes([j]);
   };
   const undo = quiet(async () => land(await post<Chat>(`/api/projects/${P.id}/assistant/undo`)));
 
@@ -203,12 +194,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
                 : <p className="chat-thinking" role="status">{t("as_thinking")}</p>}</div> : null}
           </div>
         </div>
-        <div className="chat-foot">
-          {S.length > 1 ? <div className="chat-scenes" role="group" aria-label={t("as_about_scene")}>
-            {S.map((sc, j) => <button key={j} type="button" className="chat-scene" title={t("scene_n", { n: j + 1 })} onClick={() => aboutScene(j)}>
-              {sc.image ? <img src={fileOf(P.id, sc.image)} alt="" /> : null}<span>{j + 1}</span></button>)}
-          </div> : null}
-          {composer}</div>
+        <div className="chat-foot">{composer}</div>
       </>}
     </aside>
   );
