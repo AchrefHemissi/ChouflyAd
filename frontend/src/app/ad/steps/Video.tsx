@@ -1,15 +1,14 @@
-// The whole video's parts of the editor: Export in the top bar, the video's options above the preview, the music.
+// The whole video's parts of the editor: Export in the top bar, the video's options (top bar), the music.
 // Decision 010: the live preview is always what's shown; the MP4 is built only to download it, and only when
 // the last one no longer matches the ad (final.fresh).
 import { useEffect, useState } from "react";
 import { api, del, post, putJSON, quiet } from "../../../lib/api";
-import { ErrLine } from "../../../components/ErrLine";
 import { t } from "../../../lib/i18n";
 import { toast } from "../../../lib/toast";
 import type { Project } from "../model";
 import { act, render, setP } from "../store";
 import { buttonVariants } from "../../../components/ui/button";
-import { ActBtn, ICON_AMB, ICON_CC, ICON_DOWNLOAD, ICON_END, useView } from "../ui";
+import { ActBtn, Badge, ICON_AMB, ICON_CC, ICON_DOWNLOAD, ICON_END, useView } from "../ui";
 
 /** Export, in the top bar: builds the MP4 on the server, then downloads it; when nothing changed since the last
  *  build, the file downloads at once. No credits, so no price. */
@@ -32,13 +31,14 @@ export function ExportButton() {
   return (
     <div className="export" id="export">
       {running ? <span className="muted small export-note" role="status">{t("preparing_video")}</span> : null}
+      {f.st === "error" ? <Badge s="error" /> : null}
       {f.video && f.fresh ? <a id="download" className={buttonVariants({ size: "sm" }) + " export-btn"} href={file(f.video)} download={name}>{ICON_DOWNLOAD}<span>{t("export")}</span></a>
         : <ActBtn k="#download" id="download" className={buttonVariants({ size: "sm" }) + " export-btn"} disabled={running || !ready} title={ready ? "" : t("export_needs_clips")} onClick={exportIt}>{ICON_DOWNLOAD}<span>{t("export")}</span></ActBtn>}
     </div>
   );
 }
 
-/** The video's options above the preview (captions, end card, the place's sound): they change what it plays. */
+/** The video's options in the top bar (captions, end card, the place's sound): they change what it plays. */
 export function PreviewOptions() {
   const { P, cfg } = useView();
   if (!P.script || !P.script.scenes.length) return null;
@@ -56,7 +56,6 @@ export function PreviewOptions() {
         const on = P[k] !== false;
         return <button key={k} className={`popt ${on ? "on" : ""}`} data-opt={k} role="switch" aria-checked={on} title={sub} onClick={flip(k)}>{icon}<span>{title}</span></button>;
       })}
-      {P.final.st === "error" ? <ErrLine err={P.final.err || "err_try_again"} /> : null}
     </div>
   );
 }

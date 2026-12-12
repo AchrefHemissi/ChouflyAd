@@ -82,9 +82,11 @@ function Editor() {
       <BarMid>
         <div className="ad-title"><button className="pill ghost sm" id="backHome" onClick={goHome}>{t("my_ads")}</button>
           <AdName P={P} />
+          <div className="ad-actions">
           <button className={`ad-open ${card === "product" ? "now" : ""}`} id="openAdCard" aria-pressed={card === "product"} title={t("open_ad_card")} onClick={() => leaveTo("product")}>
             {P.photos[0] ? <img src={fileOf(P.id, P.photos[0])} alt="" /> : ICON_TAG}<span>{t("tk_product")}</span></button>
-          {P.script && P.script.scenes.length ? <button className="pill ghost sm" id="newScript" onClick={quiet(newScript)}>{t("new_script")}</button> : null}</div>
+          {P.script && P.script.scenes.length ? <button className="pill ghost sm" id="newScript" onClick={quiet(newScript)}>{t("new_script")}</button> : null}
+          <PreviewOptions /></div></div>
         <div className="bar-right"><ExportButton /></div>
       </BarMid>
       <div className={`editor ${chat ? "chat-open" : "chat-shut"} ${narrow ? "phone" : ""} ${sheet ? "sheet-up" : ""} ${shut ? "insp-shut" : ""}`}>
@@ -101,7 +103,7 @@ function Editor() {
           ) : null}
         </aside>
         {narrow && sheet ? <div className="sheet-scrim" onClick={() => useAd.setState({ sheet: false })} /> : null}
-        <section className="preview" id="stage" aria-label={t("preview")}><PreviewOptions /><Preview /></section>
+        <section className="preview" id="stage" aria-label={t("preview")}><Preview /></section>
         {narrow ? null : <Assistant folded={!chat} onToggle={toggleChat} />}
         <div className="tlbar" id="tlbar"><div id="tlwrap"><Timeline /></div></div>
         {narrow ? <PhoneTools /> : null}
