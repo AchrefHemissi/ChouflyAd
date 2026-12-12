@@ -149,7 +149,7 @@ The same editor, the way CapCut works on a phone: the preview on top, the timeli
 The shortest path: drop the photos (one sentence if they like), tap **Make the ad for me**, answer at most 2 or 3 questions, and the assistant fills the timeline. A **"What I chose for you"** card lists its choices (actor, place, scenes, text, music); each "change" opens that clip. Most sellers will stop there, so **the assistant's first draft has to be good.**
 
 ## The data: the ad as a timeline
-Still one record per ad (decision 008), in the `state` JSON. The full shape is written in its own ticket (#47); the idea:
+Still one record per ad (decision 008), in the `state` JSON. The full shape is in [decision 009](../decisions/009-the-ad-as-a-timeline.md) (#47); the idea:
 
 ```json
 "scenes": [{"id": "s1", "secs": 4}, {"id": "s2", "secs": 3}, {"id": "s3", "secs": 4}],
@@ -162,7 +162,7 @@ Still one record per ad (decision 008), in the `state` JSON. The full shape is w
   {"id": "c5", "track": "sfx",     "ref": "whoosh",               "scene": "s2", "at": 0.2},
   {"id": "c6", "track": "music",   "ref": "upbeat",               "from": "s1", "to": "s3"}
 ],
-"version": 2,
+"shape": 2,
 "ad": {"photos": ["…"], "info": "…", "brand_id": 3, "format": "try_on", "story": {"text": "…", "en": "…"}},
 "made": {"s3": {"picture": {"file": "…", "prompt_hash": "…", "usage_id": 1234}, "video": {"…": "…"}}}
 ```
@@ -172,7 +172,7 @@ Still one record per ad (decision 008), in the `state` JSON. The full shape is w
 - **An "added at the end" clip belongs to a scene plus an offset in seconds,** so it moves with its scene.
 - **Free text keeps both versions:** the seller's words and the English for the models.
 - **The full prompt used goes to the usage log** we already have (one row per model call, with its cost and request id), not into the ad. The ad keeps only a short fingerprint of it, enough to know when a scene is out of date. The ad stays small however many times scenes are redone.
-- **A version number:** old ads are upgraded when read, no big migration.
+- **A shape number** (`shape`, since `version` already counts the row's saves): old ads are upgraded when read, no big migration.
 - **Layer definitions live in code,** since we write and test them. Undo is kept in the browser during the session.
 - **Transitions (later)** will belong to a pair of scenes.
 - **Old ads are upgraded when read:** each line and scene becomes a scene with its clips; the planner's sheet becomes the actor, place and outfit clips; `image_prompt` and `motion_prompt` become the product, shot and action clips.
