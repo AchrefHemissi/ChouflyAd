@@ -23,12 +23,13 @@ function landProject(P: Project) {
   render();
 }
 
-export function Assistant({ folded, onToggle, phone }: { folded: boolean; onToggle: () => void; phone?: boolean }) {
+/** `center`: an ad with no scenes yet, on a computer: the chat takes the middle of the editor (no preview yet). */
+export function Assistant({ folded, onToggle, phone, center }: { folded: boolean; onToggle: () => void; phone?: boolean; center?: boolean }) {
   const { P, cfg } = useView();
   const [chat, setChat] = useState<Chat | null>(null);
   const [busy, setBusy] = useState(false);
   const body = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const S = (P.script && P.script.scenes) || [];
 
   useEffect(() => { setChat(null); quiet(async () => setChat(await api<Chat>(`/api/projects/${P.id}/assistant`)))(); }, [P.id]);
@@ -41,7 +42,7 @@ export function Assistant({ folded, onToggle, phone }: { folded: boolean; onTogg
     const s = useAd.getState();
     if (s.dirty && !(await saveScript())) return;              // the AI works on the ad as the seller left it
     setChat((c) => ({ messages: [...(c?.messages || []), { role: "user", text }], can_undo: !!c?.can_undo }));
-    if (input.current) input.current.value = "";
+    if (input.current) { input.current.value = ""; input.current.style.height = "auto"; }
     setBusy(true);
     try { land(await postJSON<Chat>(`/api/projects/${P.id}/assistant`, { message: text, lang: currentLang() })); }
     catch (e) { setChat(await api<Chat>(`/api/projects/${P.id}/assistant`, {}, true).catch(() => chat)); throw e; }
@@ -74,6 +75,16 @@ export function Assistant({ folded, onToggle, phone }: { folded: boolean; onTogg
     return t("as_done_" + what, { n });
   };
 
+  // a change the AI made: tapping it opens where it is (the scene's card, the scenes, the video settings)
+  const openDone = (d: string) => {
+    const [what, n] = d.split(":"), j = +n - 1;
+    if ((what === "kind" && isNaN(+n)) || what === "length") return leaveTo("settings");
+    if (what === "delete") return;
+    if (what === "scenes") { setOpen(0); return leaveTo("text"); }
+    setOpen(Math.max(0, j));
+    leaveTo(what === "scenario" || what === "note" ? "action" : "text");
+  };
+
   if (folded) return (
     <aside className="chat folded" aria-label={t("ai_title")}>
       <button className="chat-fab" id="chatOpen" aria-label={t("ai_open")} title={t("ai_open")} aria-expanded={false} onClick={onToggle}>{ICON_SPARK}</button>
@@ -81,34 +92,62 @@ export function Assistant({ folded, onToggle, phone }: { folded: boolean; onTogg
   );
   const msgs = chat ? chat.messages : [];
   const lastDone = msgs.reduce((k, m, i) => (m.role === "ai" && m.done && m.done.length && !m.undone ? i : k), -1);
+  const product = hasProduct(P);
+  const fresh = !!chat && !msgs.length;
+  const grow = (el: HTMLTextAreaElement) => { el.style.height = "auto"; el.style.height = Math.min(el.scrollHeight, 168) + "px"; };
+  const submit = () => { const el = input.current; if (!el) return; send(el.value); };
+  const composer = (
+    <form className="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <textarea ref={input} rows={1} dir="auto" aria-label={t("ai_ph")} placeholder={t(fresh && center ? "as_ph_first" : "ai_ph")} maxLength={2000} disabled={busy}
+        onInput={(e) => grow(e.currentTarget)}
+        onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
+      <button className="chat-send" aria-label={t("ai_send")} title={t("ai_send")} disabled={busy}>{ICON_SEND}</button>
+    </form>
+  );
+  const hero = (
+    <div className="chat-hero">
+      <span className="chat-hero-mark">{ICON_SPARK}</span>
+      <h2>{t(product ? "as_hero" : "as_hero_photos")}</h2>
+      <p>{t(product ? "as_hero_sub" : "as_hello_photos")}</p>
+      {product ? composer : <button className={buttonVariants({ size: "sm" })} onClick={() => leaveTo("product")}>{t("add_product_photos")}</button>}
+    </div>
+  );
   const box = (
-    <aside className={`chat ${phone ? "chat-phone" : ""}`} aria-label={t("ai_title")}>
-      <div className="chat-head">{ICON_SPARK}<b>{t("ai_title")}</b>
-        <button className="icon-btn chat-fold" id="chatFold" aria-label={t(phone ? "close" : "ai_fold")} title={t(phone ? "close" : "ai_fold")} aria-expanded onClick={onToggle}>{phone ? "✕" : "›"}</button></div>
-      <div className="chat-body" role="log" aria-live="polite" ref={body}>
-        {chat && !msgs.length ? <div className="chat-msg ai">
-          <p className="chat-bubble ai">{t(hasProduct(P) ? "as_hello" : "as_hello_photos")}</p>
-          {hasProduct(P) ? null : <button className={buttonVariants({ size: "sm" })} onClick={() => leaveTo("product")}>{t("add_product_photos")}</button>}
-        </div> : null}
-        {msgs.map((m, i) => (
-          <div key={i} className={`chat-msg ${m.role}`}>
-            <p className={`chat-bubble ${m.role}`} dir="auto">{m.text}</p>
-            {m.done && m.done.length ? <ul className={`chat-done ${m.undone ? "undone" : ""}`}>{m.done.map((d) => <li key={d}>{doneText(d)}</li>)}</ul> : null}
-            {m.undone ? <p className="muted small">{t("as_undone")}</p> : null}
-            {m.refused ? <p className="warn small">{t("as_refused")}</p> : null}
-            {i === lastDone && chat!.can_undo ? <button className="link" id="chatUndo" onClick={undo}>{t("as_undo")}</button> : null}
-            {m.offer && i === msgs.length - 1 ? <ActBtn k="#chatOffer" id="chatOffer" className="pill dark sm chat-offer" onClick={run(m.offer, "#chatOffer")}>
-              {labelOf(m.offer)}{priceOf(m.offer) ? <span className="btn-price">{cr(priceOf(m.offer))}</span> : null}</ActBtn> : null}
-            {m.chips && m.chips.length && i === msgs.length - 1 ? <div className="chat-chips">{m.chips.map((c) => <button key={c} className="chip" onClick={() => send(c)}>{c}</button>)}</div> : null}
+    <aside className={`chat ${phone ? "chat-phone" : ""} ${center ? "chat-center" : ""} ${center && fresh ? "chat-fresh" : ""}`} aria-label={t("ai_title")}>
+      {center ? null : <div className="chat-head">{ICON_SPARK}<b>{t("ai_title")}</b>
+        <button className="icon-btn chat-fold" id="chatFold" aria-label={t(phone ? "close" : "ai_fold")} title={t(phone ? "close" : "ai_fold")} aria-expanded onClick={onToggle}>{phone ? "✕" : "›"}</button></div>}
+      {center && fresh ? hero : <>
+        <div className="chat-body" role="log" aria-live="polite" ref={body}>
+          <div className="chat-thread">
+            {fresh ? <div className="chat-msg ai"><span className="chat-av">{ICON_SPARK}</span><div className="chat-ai">
+              <p className="chat-text">{t(product ? "as_hello" : "as_hello_photos")}</p>
+              {product ? null : <button className={buttonVariants({ size: "sm" })} onClick={() => leaveTo("product")}>{t("add_product_photos")}</button>}
+            </div></div> : null}
+            {msgs.map((m, i) => m.role === "user" ? (
+              <div key={i} className="chat-msg user"><p className="chat-bubble" dir="auto">{m.text}</p></div>
+            ) : (
+              <div key={i} className="chat-msg ai"><span className="chat-av">{ICON_SPARK}</span><div className="chat-ai">
+                <p className="chat-text" dir="auto">{m.text}</p>
+                {m.done && m.done.length ? <div className={`chat-changes ${m.undone ? "undone" : ""}`}>
+                  {m.done.map((d) => <button key={d} type="button" className="chat-change" disabled={m.undone || d.startsWith("delete")} onClick={() => openDone(d)}>
+                    <span className="chat-check" aria-hidden="true">✓</span>{doneText(d)}</button>)}
+                  {i === lastDone && chat!.can_undo ? <button type="button" className="chat-undo" id="chatUndo" onClick={undo}>{t("as_undo")}</button> : null}
+                </div> : null}
+                {m.undone ? <p className="muted small">{t("as_undone")}</p> : null}
+                {m.refused ? <p className="warn small">{t("as_refused")}</p> : null}
+                {m.offer && i === msgs.length - 1 ? <ActBtn k="#chatOffer" id="chatOffer" className="pill dark sm chat-offer" onClick={run(m.offer, "#chatOffer")}>
+                  {labelOf(m.offer)}{priceOf(m.offer) ? <span className="btn-price">{cr(priceOf(m.offer))}</span> : null}</ActBtn> : null}
+                {m.chips && m.chips.length && i === msgs.length - 1 ? <div className="chat-chips">{m.chips.map((c) => <button key={c} type="button" className="chip" onClick={() => send(c)}>{c}</button>)}</div> : null}
+              </div></div>
+            ))}
+            {busy ? <div className="chat-msg ai"><span className="chat-av">{ICON_SPARK}</span><p className="chat-typing" aria-label={t("working")}><span /><span /><span /></p></div> : null}
           </div>
-        ))}
-        {busy ? <p className="chat-bubble ai chat-typing" aria-label={t("working")}><span /><span /><span /></p> : null}
-      </div>
-      <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(input.current?.value || ""); }}>
-        <input ref={input} dir="auto" aria-label={t("ai_ph")} placeholder={t("ai_ph")} maxLength={2000} disabled={busy} />
-        <button className={buttonVariants({ size: "sm" })} disabled={busy}>{t("ai_send")}</button>
-      </form>
+        </div>
+        <div className="chat-foot">{composer}</div>
+      </>}
     </aside>
   );
   return phone ? createPortal(box, document.body) : box;   // on a phone it covers the whole page, above the top bar
 }
+
+const ICON_SEND = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" /></svg>;

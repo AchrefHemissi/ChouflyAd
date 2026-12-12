@@ -66,6 +66,13 @@ function Editor() {
   useMainClass("ad editor-on");
   const [chat, setChat] = useState(chatWanted);
   const [ask, setAsk] = useState(false);             // the phone: the chat over the editor
+  // no scenes yet (on a computer): the chat takes the middle, where the preview will be
+  const center = !narrow && !((draft || P.script)?.scenes.length);
+  const wasCenter = useRef(center);
+  useEffect(() => {        // the chat just made the scenes: it stays open beside them
+    if (wasCenter.current && !center) { store.set("chat_open", "1"); setChat(true); }
+    wasCenter.current = center;
+  }, [center]);
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const toggleChat = () => { const v = !chat; store.set("chat_open", v ? "1" : "0"); setChat(v); };
   // "tell the assistant" (an empty ad): the chat opens, ready to type
@@ -101,7 +108,7 @@ function Editor() {
 </div></div>
         <div className="bar-right"><ExportButton /></div>
       </BarMid>
-      <div className={`editor ${chat ? "chat-open" : "chat-shut"} ${narrow ? "phone" : ""} ${sheet ? "sheet-up" : ""} ${shut ? "insp-shut" : ""}`}>
+      <div className={`editor ${center ? "chat-center" : chat ? "chat-open" : "chat-shut"} ${narrow ? "phone" : ""} ${sheet ? "sheet-up" : ""} ${shut ? "insp-shut" : ""}`}>
         <aside className="insp" id="card" aria-label={t("title_" + words)}>
           {narrow ? <button className="sheet-grip" aria-label={t("close")} onClick={() => useAd.setState({ sheet: false })}><span /></button> : null}
           <button className="icon-btn insp-close" id="closeCard" aria-label={t("close")} title={t("close")} onClick={() => useAd.setState(narrow ? { sheet: false } : { shut: true })}>✕</button>
@@ -115,8 +122,9 @@ function Editor() {
           ) : null}
         </aside>
         {narrow && sheet ? <div className="sheet-scrim" onClick={() => useAd.setState({ sheet: false })} /> : null}
-        <section className="preview" id="stage" aria-label={t("preview")}><Preview /></section>
-        {narrow ? (ask ? <Assistant folded={false} phone onToggle={() => setAsk(false)} /> : null) : <Assistant folded={!chat} onToggle={toggleChat} />}
+        {center ? null : <section className="preview" id="stage" aria-label={t("preview")}><Preview /></section>}
+        {narrow ? (ask ? <Assistant folded={false} phone onToggle={() => setAsk(false)} /> : null)
+          : <Assistant folded={!center && !chat} center={center} onToggle={toggleChat} />}
         <div className="tlbar" id="tlbar"><div id="tlwrap"><Timeline /></div></div>
         {narrow ? <PhoneTools onAsk={() => setAsk(true)} /> : null}
       </div>
