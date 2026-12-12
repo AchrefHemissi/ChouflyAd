@@ -48,6 +48,11 @@ What it showed:
 ## What we decided
 - **Remotion for the preview only.** It is what makes the editor feel live: every change (text, timing, order,
   end card) shows at once, for free.
+- **The live preview is always what the seller sees.** The MP4 is built only when they export or download it. If
+  nothing changed since the last build, the file they already have is downloaded at once. Building costs no
+  credits (only our server's time), so Export shows no price, just "preparing your video…".
+- **Before the preview replaces the built video on screen,** the differences below are fixed, so what the seller
+  watches is what they download.
 - **ffmpeg keeps making the final video** (`assemble.py`). It already works, runs on our server with no license
   question per render, and needs no Node or Chrome in production.
 - **Both read the same data:** the ad as a timeline (decision [009](009-the-ad-as-a-timeline.md)), with the same
@@ -68,7 +73,8 @@ What it showed:
 ## What it means
 - **The license:** we are free while the company is 3 people or fewer. The day we hire a fourth, we buy a
   Company License. This goes on the list of costs.
-- **#50** puts the preview in the middle of the editor and tries it on phones.
+- **#50** puts the preview in the middle of the editor, with **Export** in the top bar (build, then download), and
+  tries it on phones.
 - **#48 / #49:** once the ad is stored as a timeline, `fromAd.ts` reads decision 009's shape instead of today's.
 - **To do in the backend:** one shared font file, and the face band saved with each picture and clip.
 - **The switch in the Video step is a test.** It goes away when the editor (#50) replaces the studio.
