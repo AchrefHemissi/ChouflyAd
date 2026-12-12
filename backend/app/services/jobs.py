@@ -455,13 +455,11 @@ def pick_image(pid: str, j: int, k: int) -> None:
             _follow_anchor(scenes, j)
 
 
-def need_cast(p: dict, js) -> None:
-    """#50: a scene's picture shows the product and the actor: both are chosen first (refused before any credit)."""
+def need_product(p: dict) -> None:
+    """#50: no scene picture before a product photo (refused before any credit). An actor is not needed: a scene
+    may show only the product, a place, nature..."""
     if not p.get("photos"):
         raise AppError("product_first")
-    scenes = p["script"]["scenes"]
-    if not all((scenes[j].get("cast") or {}).get("image") or (p.get("actor") or {}).get("image") for j in js):
-        raise AppError("actor_first")
 
 
 def scene_image(pid, j, then=None):
@@ -469,7 +467,7 @@ def scene_image(pid, j, then=None):
     p0 = projects.load(pid)
     script = p0["script"]
     sid = projects.sid_at(p0, j)
-    need_cast(p0, [j])
+    need_product(p0)
     a = credits.anchor(script["scenes"])
     if j != a and not script["scenes"][a].get("image"):
         raise AppError("anchor_first", n=a + 1)        # refused before anything is set aside
@@ -575,7 +573,7 @@ def all_missing_images(pid):
     todo = [j for j, s in enumerate(scenes)
             if not s["image"] and s["st_image"] != "running" and not is_running(pid, f"scene image={s['id']}")
             and not credits.waits_for_clip(scenes, j)]     # made from the end of the video before it, later
-    need_cast(p, todo)
+    need_product(p)
     credits.ensure(pid, sum(credits.image_price(script, j) for j in todo))   # all or nothing
     a = credits.anchor(scenes)
     if not scenes[a].get("image"):
