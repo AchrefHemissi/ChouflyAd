@@ -64,7 +64,6 @@ input:not([type=file]):not([type=checkbox]),textarea,select{display:block;width:
 textarea{resize:vertical;line-height:1.55}
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink-2);box-shadow:0 0 0 4px rgba(18,20,16,.05)}
 .fields{display:grid;grid-template-columns:1fr 2fr;gap:16px}
-.product-fields{grid-template-columns:1fr}   /* the brand, then the quality (#50: no details field) */
 
 /* 1 · product */
 .photos{display:flex;gap:14px;flex-wrap:wrap}
@@ -1183,3 +1182,12 @@ html[data-motion=off] .sk{animation:none}
 .link.danger{color:var(--bad)}
 .editor .insp-head{padding-inline-end:52px}
 #barMid .ad-actions{display:flex;align-items:center;gap:8px;min-width:0}
+/* the whole ad's cards (Product, planning the scenes) in the scene cards' shape: sections, 2-column tiles */
+.insp .photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.insp .photo,.insp .add-photo{width:auto;height:auto;aspect-ratio:1}
+.insp .photos .add-photo:only-child{grid-column:1/-1;aspect-ratio:auto;min-height:160px}
+.insp .brand-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.insp .brand-logo{width:100%;height:auto;aspect-ratio:1}
+.insp .choices.quality{grid-template-columns:repeat(2,minmax(0,1fr))}
+.plan-form textarea{margin:0;font-size:15.5px;line-height:1.6;resize:vertical}
+.plan-form .plan-go{align-self:stretch;justify-content:center}

@@ -172,12 +172,19 @@ export function Script() {
             <button className="pill ghost sm" data-add="broll" onClick={() => add("broll")}>+ {t("add_broll")}</button></div>
           {admin ? <details className="direction"><summary>{t("sheet_title")}</summary><SheetFields /></details> : null}
         </>
-        : <div className="paste first">
-          <div className="formats" role="radiogroup" aria-label={t("fmt_title")}><span className="muted">{t("fmt_title")}</span>
-            {FORMATS.map((f) => <button key={f} role="radio" className="fmt" aria-checked={f === fmt} data-fmt={f} title={t("fmt_" + f + "_sub")} onClick={setFormat(f)}>{t("fmt_" + f)}</button>)}</div>
-          <textarea id="pasteText" rows={8} dir="auto" placeholder={t("paste_ph")} className={need.msg("pasteText") ? "bad" : undefined} onInput={() => need.clear("pasteText")} />
-          <FieldErr msg={need.msg("pasteText")} />
-          <div className="row"><ActBtn k="#planText" className="pill dark" id="planText" onClick={plan}>{t("plan_ai", { n: cr(PRICE().plan || 2) })}</ActBtn></div>
+        : <div className="plan-form">
+          <section className="cast-sec">
+            <div className="cast-head"><h3>{t("plan_kind")}</h3></div>
+            <div className="chips" role="radiogroup" aria-label={t("plan_kind")}>
+              {FORMATS.map((f) => <button key={f} role="radio" className={`chip ${f === fmt ? "on" : ""}`} aria-checked={f === fmt} data-fmt={f} title={t("fmt_" + f + "_sub")} onClick={setFormat(f)}>{t("fmt_" + f)}</button>)}</div>
+            <p className="muted small">{t("fmt_" + fmt + "_sub")}</p>
+          </section>
+          <section className="cast-sec">
+            <div className="cast-head"><h3>{t("plan_text")}</h3></div>
+            <textarea id="pasteText" rows={9} dir="auto" placeholder={t("paste_ph")} className={need.msg("pasteText") ? "bad" : undefined} onInput={() => need.clear("pasteText")} />
+            <FieldErr msg={need.msg("pasteText")} />
+            <ActBtn k="#planText" className="pill dark plan-go" id="planText" onClick={plan}>{t("plan_ai", { n: cr(PRICE().plan || 2) })}</ActBtn>
+          </section>
         </div>}
     </Fragment>
   );

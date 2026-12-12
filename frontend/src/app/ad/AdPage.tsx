@@ -118,7 +118,9 @@ function Path({ card }: { card: CardKey }) {
   useAd((s) => s.open);
   const S = studioScenes({ P, draft, card }).scenes;
   const j = studioCur(S.length);
-  if (card === "product" || card === "music" || !S.length) return null;
+  if (card === "product" || card === "music" || !S.length) return (     // a card about the whole ad
+    <nav className="path" aria-label={t("path")}><span>{t("whole_ad")}</span><span className="path-sep" aria-hidden="true">›</span><b aria-current="page">{t("tk_" + card)}</b></nav>
+  );
   return (
     <nav className="path" aria-label={t("path")}>
       <span className="path-scene">{t("scene_n", { n: j + 1 })}</span>

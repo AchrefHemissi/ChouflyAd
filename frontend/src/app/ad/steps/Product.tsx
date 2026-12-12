@@ -34,26 +34,31 @@ export function Product() {
 
   return (
     <>
-      <div className="photos">
+      <section className="cast-sec">
+        <div className="cast-head"><h3>{t("prod_photos")}</h3></div>
+        <div className="photos">
         {P.photos.map((ph, k) => <figure key={k} className="photo"><img src={file(ph)} alt={`${t("photo")} ${k + 1}`} />
           <button className="icon-btn x" data-delphoto={k} title={t("remove_photo")} aria-label={`${t("remove_photo")} ${k + 1}`} onClick={removePhoto(k)}>✕</button></figure>)}
         <label className={"add-photo" + (over ? " over" : "")} id="dropZone"
           onDragEnter={() => setOver(true)} onDragOver={() => setOver(true)} onDragLeave={() => setOver(false)} onDrop={() => setOver(false)}>
           <input type="file" id="photoIn" accept="image/*" multiple onChange={(e) => addPhotos(e.target.files)} />
           <span className="plus">+</span><span>{P.photos.length ? t("add_photos") : t("drop_photos")}</span></label>
-      </div>
-      <div className="fields product-fields">
-        <div className="brand-box"><span className="field-label">{t("brand")}</span>
-          <Brands P={P} onNew={() => libCreateFromAd("brands", P.id, card)} /></div>
-        <div className="quality-box"><span className="field-label">{t("q_title")}</span>
+        </div>
+      </section>
+      <section className="cast-sec">
+        <div className="cast-head"><h3>{t("brand")}</h3></div>
+        <Brands P={P} onNew={() => libCreateFromAd("brands", P.id, card)} />
+      </section>
+      <section className="cast-sec">
+        <div className="cast-head"><h3>{t("q_title")}</h3></div>
           <div className="choices quality" role="radiogroup" aria-label={t("q_title")}>{["standard", "hd"].map((v) => {
             const locked = v === "hd" && P.hd_ok === false;
             return (
               <button key={v} className={`choice ${q === v ? "on" : ""} ${locked ? "locked" : ""}`} role="radio" aria-checked={q === v} data-q={v} aria-disabled={locked ? true : undefined} onClick={pickQuality(v, locked)}>
                 <b>{t("q_" + v)}{locked ? <span className="q-lock">{t("q_paid")}</span> : null}</b><span>{t("q_" + v + "_sub")}</span></button>
             ); })}</div>
-          <p className="muted small">{P.hd_ok === false ? <>{t("q_free_note")} <a className="link" href="/#pricing">{t("see_plans")}</a></> : t("q_note")}</p></div>
-      </div>
+          <p className="muted small">{P.hd_ok === false ? <>{t("q_free_note")} <a className="link" href="/#pricing">{t("see_plans")}</a></> : t("q_note")}</p>
+      </section>
     </>
   );
 }
