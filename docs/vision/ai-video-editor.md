@@ -13,7 +13,7 @@ Found while fixing the pipeline:
 - **The start is forced.** A new ad must begin with a pasted script and the paid AI planner. The free "Cut into scenes" exists on the server (`/script/split`) but is no longer on screen, and "+ Add a scene" only appears once a script exists. **Most sellers don't have a script.**
 - **The steps are locked.** Each of the 7 steps opens only once the ones before it are done (`reachable` in `frontend/src/app/ad/model.ts`).
 - **Hidden prompts go stale.** The planner writes each scene's prompt once (`image_prompt`, `motion_prompt`). After the seller edits the words, splits, joins or changes a scene, the prompt is silently wrong. That's how product shots ended up with the vague default and the "giant actor" (#43).
-- **Sellers can't ask for what they want:** the actions in a scene, the story between scenes, which product or detail, the outfit, props, a transition, a sound at a moment.
+- **Sellers can't ask for what they want:** the actions in a scene, the story between scenes, which product or detail, the outfit, a transition, a sound at a moment.
 - **The market** (research below) is split between one-click tools (fast, rigid, all alike) and pro pipelines (powerful, many tools, a lot of skill). Nobody does consistency or Arabic dialects well.
 
 ## Principles
@@ -34,7 +34,7 @@ Wireframes in the brand colours, with simple figures instead of faces. Their sou
 - **The Inspector** (left) shows **the card of the selected layer, in today's style**, under a path: **Ad › Scene 3 › Actor**. The Actor card is today's "Who plays scene 3" with the actors to pick, "+" for a new one and "Every scene". **"Ad"** opens the **Ad card**: today's Product card (the product photos, what you sell, the price or offer, the brand) plus **the ad's story** (the format: try-on, review, unboxing, offer; and a few sentences the AI writes and the seller can change). Actors, places and product photos are chosen inside the cards: no separate media panel.
 - **The preview** in the middle, live for everything that costs nothing.
 - **The assistant** (right), as a chat: requests in, proposals with **Apply / Cancel** out, and **Undo**.
-- **The timeline:** the **layer bar** on top ("+ Speech, + Actor, + Action, + Place, + Product, + Props, + Text, + Sound, + Music, + Transition"); the Video track holds the scenes; every other track holds clips over the scenes they apply to, with a **"+"** in the scenes that don't have that layer yet. Transitions are a vertical layer between scenes, like Canva's (later, see 4).
+- **The timeline:** the **layer bar** on top ("+ Speech, + Actor, + Action, + Place, + Product, + Text, + Sound, + Music, + Transition"); the Video track holds the scenes; every other track holds clips over the scenes they apply to, with a **"+"** in the scenes that don't have that layer yet. Transitions are a vertical layer between scenes, like Canva's (later, see 4).
 - **The top bar** says what's left before export: "2 things left: words for scene 2 · your brand for the end card". Each item opens its card (#57).
 
 ### 2. The start: an empty timeline and the assistant
@@ -57,7 +57,7 @@ There are **two kinds of track**, because our footage is made one scene at a tim
 
 | Kind | Tracks | Its clips | Changing one |
 |---|---|---|---|
-| **Make the picture** | Actor, Action, Place, Product, Props, Shot… | **snap to scene cuts**: a bottle can't cover half a scene | marks only the scenes under it "out of date", with the price to redo |
+| **Make the picture** | Actor, Action, Place, Product, Shot… | **snap to scene cuts**: a place can't change halfway through a scene | marks only the scenes under it "out of date", with the price to redo |
 | **Added at the end** | Speech, Text, Sound, Sound effects, Music, cut effects, colour grade | **free in time**: a whoosh at 0:10.2, a label on the price word | costs nothing, plays at once in the preview |
 
 **Speech sets a scene's length,** as today. A scene without speech has the length the seller drags.
@@ -76,10 +76,9 @@ There are **two kinds of track**, because our footage is made one scene at a tim
 | Sound | the place's ambience | ✅ |
 | Music | the music, where it changes | ✅ (one track, off by default) |
 | Transition | the story link and the cut's look, between two scenes | later: see 4 |
-| **Props** | what is held or nearby | 🆕 |
 | **Sound effect** | a sound at a moment | 🆕 |
 | **Colour grade** | one look for the whole ad | 🆕 |
-| Later | second person, style from a reference picture, weather, a pet, fixing one part of a picture | 🆕 |
+| Later | props (what is held or nearby), second person, style from a reference picture, weather, a pet, fixing one part of a picture | 🆕 |
 
 Each layer is one definition: what a clip holds (text, a picture, a sound, a few choices), which kind of track it is, its card, and **the tested English sentence it adds to each model's prompt**. A new layer is mostly a definition, a card and tests, not new pipeline code. **The shot** (framing, camera move) stays in the scene's own card, as today.
 
@@ -132,16 +131,16 @@ The same editor, the way CapCut works on a phone: the preview on top, the timeli
 2. **Gather the layers covering the scene.**
 3. **Settle conflicts by fixed rules:** the scene's own layers, then the ad's story, then our defaults. A conflict is shown in the card, never decided silently.
 4. **Fill fixed slots for each model:**
-   - **Picture (Nano Banana 3):** who, wearing, where, light (the "sheet", built from the scene's Actor and Place layers) · what we see (product and detail, props, the starting pose) · framing · our quality rules (same person, exact product, true scale). References: the scene actor's face, the product photos, the place photo.
+   - **Picture (Nano Banana 3):** who, wearing, where, light (the "sheet", built from the scene's Actor and Place layers) · what we see (product and detail, the starting pose) · framing · our quality rules (same person, exact product, true scale). References: the scene actor's face, the product photos, the place photo.
    - **Talking video (OmniHuman):** the meaning of the words in English, the mood, what he does. The sound is the recorded voice.
    - **Product video (Kling):** the camera move and what moves, plus things to avoid.
 5. **Respect each model's limits** (prompt length, number of references): each layer's sentence stays short; the lowest-priority parts go first. The real limits are to measure.
 
-**Languages:** sellers see and type in their language; **the models always get English**, because Kling and OmniHuman barely understand Derja and our quality rules are tested in English. Under a free text, the card can show "Understood as: a water bottle in his hand" in the seller's language.
+**Languages:** sellers see and type in their language; **the models always get English**, because Kling and OmniHuman barely understand Derja and our quality rules are tested in English. Under a free text, the card can show "Understood as: he pinches the cotton and smiles" in the seller's language.
 
 **Never stored, never stale:** the prompt and references actually used are saved with each picture and video, in the usage log (one row per model call). When a layer changes, the scene's prompt is built again; **a different prompt means "out of date"**, shown with the price. Nothing is remade by itself.
 
-**An example, scene 3 (a product shot):** Actor Amine · Place Courtyard, La Marsa · Product T-shirt, photo 1, "the cotton, a hand pinching it" · Props "dabbouza fi ydou" (English: "a water bottle in his left hand") · Shot close-up, slow push-in. The picture prompt reads: *"Character: young Tunisian man, 25. Wearing: black t-shirt… Place: a courtyard in La Marsa. Light: warm late-afternoon sun. Close-up of the cotton of the T-shirt, a hand pinching it, holding a water bottle in his left hand, close-up shot. The product fills most of the frame… The person must be exactly the same person as in the first reference image… Any clothing or product shown must match the product reference images exactly…"*, sent with Amine's face, product photos 1–3 and the courtyard photo.
+**An example, scene 3 (a product shot):** Actor Amine · Place Courtyard, La Marsa · Product T-shirt, photo 1, "the cotton, a hand pinching it" · Shot close-up, slow push-in. The picture prompt reads: *"Character: young Tunisian man, 25. Wearing: black t-shirt… Place: a courtyard in La Marsa. Light: warm late-afternoon sun. Close-up of the cotton of the T-shirt, a hand pinching it, close-up shot. The product fills most of the frame… The person must be exactly the same person as in the first reference image… Any clothing or product shown must match the product reference images exactly…"*, sent with Amine's face, product photos 1–3 and the courtyard photo.
 
 ### 8. Simple by default
 ![Simple by default](img/8-simple.png)
@@ -156,7 +155,6 @@ Still one record per ad (decision 008), in the `state` JSON. The full shape is i
 "clips": [
   {"id": "c1", "track": "actor",   "ref": "actor:2",              "scenes": ["s1", "s2", "s3"]},
   {"id": "c2", "track": "product", "photo": 1, "detail": "the cotton", "scenes": ["s3"]},
-  {"id": "c3", "track": "props",   "text": "dabbouza fi ydou", "en": "a water bottle in his hand", "scenes": ["s2", "s3"]},
   {"id": "c7", "track": "action",  "chip": "shows_fabric", "mood": "proud", "scenes": ["s3"]},
   {"id": "c4", "track": "speech",  "text": "qmach coton…",        "scene": "s3"},
   {"id": "c5", "track": "sfx",     "ref": "whoosh",               "scene": "s2", "at": 0.2},
@@ -249,7 +247,7 @@ Each step ships on its own. The data comes before the editor, because in an edit
 | 5 | **The editor's layout:** Inspector (today's cards) on the left, preview, assistant chat on the right, timeline; no more steps | #50 |
 | 6 | **Editing the timeline:** scenes, the layer bar, the "+" per scene, stretch and snap, undo | #51 |
 | 7 | **Ask only when needed,** and the "what's left" line in place of the step bar | #57 |
-| 8 | **The first new layers,** with cards in today's style: Props, Sound effects, Colour grade | #53 |
+| 8 | **The first new layers,** with cards in today's style: Sound effects, Colour grade | #53 |
 | 9 | **The assistant makes an ad** from photos on the empty timeline | #54 |
 | 10 | **The assistant edits** by request, with dashed clips, Apply and Undo | #55 |
 | 11 | **Test speech-to-text on Tunisian Derja** before offering voice (the "I'll record my voice" chip, the mic) | #56 |

@@ -68,7 +68,7 @@ function timeline(el, cfg) {
   }
 }
 function layerBar(sel) {
-  const L = ["Speech", "Actor", "Action", "Place", "Product", "Props", "Text", "Sound", "Music", "Transition"];
+  const L = ["Speech", "Actor", "Action", "Place", "Product", "Text", "Sound", "Music", "Transition"];
   return `<div class="lbar"><span class="muted" style="font-size:13px;margin-right:4px">Add to the selected scene:</span>` +
     L.map((l) => `<span class="lchip${l === sel ? " on" : ""}">+ ${l}</span>`).join("") + `</div>`;
 }

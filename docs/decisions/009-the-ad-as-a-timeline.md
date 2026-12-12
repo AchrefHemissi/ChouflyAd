@@ -84,7 +84,7 @@ becomes a timeline: **scenes** with ids, **clips** on tracks, and what was **mad
 - **The shot stays in the scene** (framing and camera move), as in today's scene card.
 
 **Clips: two kinds of track** (as in the vision)
-- **"Make the picture" tracks** (`actor`, `place`, `product`, `action`, later `props`) hold a list of `scenes`.
+- **"Make the picture" tracks** (`actor`, `place`, `product`, `action`) hold a list of `scenes`.
   They snap to cuts: a clip covers whole scenes, and only scenes next to each other.
 - **"Added at the end" tracks** belong to one `scene` plus an offset `at` in seconds (`speech`, `text`,
   `sfx`), or run `from` one scene `to` another (`sound`, `music`). They move with their scene.

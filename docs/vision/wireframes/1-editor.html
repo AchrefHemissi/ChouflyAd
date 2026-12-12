@@ -35,8 +35,8 @@ body { width: 1600px; height: 1076px; }
   </div>
   <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
     <div class="b" style="font-size:15px;border-bottom:1px solid var(--line);padding-bottom:10px">🤖 Assistant</div>
-    <div class="me">zid dabbouza fi ydou, scenes 2 w 3</div>
-    <div class="ai"><b>Props</b>, scenes 2–3: + a water bottle in his hand<br><span class="muted">2 pictures need redoing · 8 cr</span>
+    <div class="me">fi scene 3 khallih yhezzou w yetbassem lel camera</div>
+    <div class="ai"><b>Action</b>, scene 3: + holds it up and smiles to the camera<br><span class="muted">1 picture needs redoing · 4 cr</span>
       <div style="margin-top:8px;display:flex;gap:6px"><span class="btn teal" style="font-size:12.5px;padding:6px 12px">Apply</span><span class="btn ghost" style="font-size:12.5px;padding:6px 12px">Cancel</span></div></div>
     <div class="muted" style="font-size:12px;text-align:center">Applied · <span class="deep">Undo</span></div>
     <div style="flex:1"></div>
@@ -57,10 +57,9 @@ timeline(document.getElementById("tl"), {
   trans: [null, {icon: "⇢", name: "continues"}, null, {icon: "◐", name: "fade"}], head: {at: 2, off: 0.55},
   tracks: [
     {label: "Text", h: 26, items: [{at: 1, off: 0.15, w: 0.7, cls: "txt", text: "BAGGY 49 DT"}, {at: 4, off: 0.1, w: 0.85, cls: "txt", text: "Commandi tawa"}]},
-    {label: "Props", items: [{plus: 0}, {from: 1, to: 2, cls: "propc", text: "a water bottle"}, {plus: 3}, {plus: 4}]},
     {label: "Actor", items: [{from: 0, to: 4, cls: "actorc sel", text: "Amine"}]},
     {label: "Place", items: [{from: 0, to: 2, cls: "placec", text: "Courtyard, La Marsa"}, {from: 3, to: 4, cls: "placec", text: "Shop window"}]},
-    {label: "Action", items: [{from: 0, to: 0, cls: "actc", text: "leans in, opens his hand"}, {from: 1, to: 1, cls: "actc", text: "a hand pinches the cotton"}, {from: 2, to: 2, cls: "actc", text: "holds up the bottle"}, {from: 3, to: 4, cls: "actc", text: "points at the camera, smiles"}]},
+    {label: "Action", items: [{from: 0, to: 0, cls: "actc", text: "leans in, opens his hand"}, {from: 1, to: 1, cls: "actc", text: "a hand pinches the cotton"}, {from: 2, to: 2, cls: "actc", text: "holds it up, smiles"}, {from: 3, to: 4, cls: "actc", text: "points at the camera, smiles"}]},
     {label: "Video", video: true},
     {label: "Speech", items: [{wave: [0, 0]}, {plus: 1}, {wave: [2, 4]}]},
     {label: "Sound", items: [{from: 0, to: 2, cls: "sound", text: "courtyard ambience"}, {at: 3, off: 0.0, w: 0.35, cls: "sound", text: "whoosh"}]},

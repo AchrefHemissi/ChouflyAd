@@ -14,15 +14,15 @@ body { width: 1600px; height: 870px; padding: 40px; }
   <div>
     <div class="card" style="padding:16px 20px 22px;position:relative">
       <div id="bar"></div><div id="tl"></div>
-      <div class="note" style="left:640px;top:100px">↔ stretch: snaps to the scene cuts</div>
-      <div class="note" style="left:870px;top:396px">← at 0:10.2: anywhere in time</div>
+      <div class="note" style="left:880px;top:144px">← stretch: snaps to cuts</div>
+      <div class="note" style="left:870px;top:360px">← at 0:10.2: anywhere in time</div>
       <div class="note" style="left:250px;top:73px">on the price word →</div>
     </div>
     <div class="legend">
       <div class="card" style="border-color:#E9C46A">
         <div class="b" style="margin-bottom:6px">Tracks that make the picture <span class="tag paid">redo, priced</span></div>
-        Actor · Action · Place · Product · Props · Shot…<br>
-        Their clips <b>snap to scene cuts</b>: a picture is made per scene, so a bottle can't cover half a scene. Change one and <b>only the scenes under it</b> are marked out of date, with the price to redo them.
+        Actor · Action · Place · Product · Shot…<br>
+        Their clips <b>snap to scene cuts</b>: a picture is made per scene, so a place can't change halfway through a scene. Change one and <b>only the scenes under it</b> are marked out of date, with the price to redo them.
       </div>
       <div class="card" style="border-color:var(--teal)">
         <div class="b" style="margin-bottom:6px">Tracks added when the video is put together <span class="tag free">free</span></div>
@@ -40,27 +40,25 @@ body { width: 1600px; height: 870px; padding: 40px; }
     <div class="el" style="background:#FAF5FC"><div class="ic">🎬</div><div><b>Action</b> · <span class="muted">what he does, the mood</span></div><span class="tag paid">picture, video</span></div>
     <div class="el"><div class="ic">🏠</div><div><b>Place</b> · <span class="muted">where, the spot</span></div><span class="tag paid">picture</span></div>
     <div class="el"><div class="ic">👕</div><div><b>Product</b> · <span class="muted">which one, which detail</span></div><span class="tag paid">picture</span></div>
-    <div class="el" style="background:#FFFBF0"><div class="ic">🧴</div><div><b>Props</b> · <span class="muted">held or nearby</span> <span class="deep" style="font-size:12px">new</span></div><span class="tag paid">picture</span></div>
     <div class="el"><div class="ic">🔤</div><div><b>Text</b> · <span class="muted">labels, subtitles</span></div><span class="tag free">free</span></div>
     <div class="el" style="background:#F5FCFA"><div class="ic">🔊</div><div><b>Sound</b> · <span class="muted">ambience, effects</span> <span class="deep" style="font-size:12px">effects new</span></div><span class="tag free">free</span></div>
     <div class="el"><div class="ic">🎵</div><div><b>Music</b></div><span class="tag free">free</span></div>
     <div class="el"><div class="ic">⇄</div><div><b>Transition</b> · <span class="muted">between two scenes</span> <span class="muted" style="font-size:12px">later</span></div><span class="tag free">mostly free</span></div>
-    <div class="muted" style="font-size:12px;margin-top:10px;line-height:1.5">The shot (framing, camera move) is in the scene's own card. Later: colour grade, second person, style from a picture. <b style="color:var(--ink)">An idea for later:</b> layers sellers define themselves.</div>
+    <div class="muted" style="font-size:12px;margin-top:10px;line-height:1.5">The shot (framing, camera move) is in the scene's own card. Later: props, colour grade, second person, style from a picture. <b style="color:var(--ink)">An idea for later:</b> layers sellers define themselves.</div>
   </div>
 
 </div>
 <script>
-document.getElementById("bar").innerHTML = layerBar("Props").replace('<span class="muted" style="font-size:13px;margin-right:4px">Add to the selected scene:</span>', "");
+document.getElementById("bar").innerHTML = layerBar("Place").replace('<span class="muted" style="font-size:13px;margin-right:4px">Add to the selected scene:</span>', "");
 timeline(document.getElementById("tl"), {
   trans: [null, {icon: "⇢"}, null],
   scenes: [{label: "talking", secs: 4, tint: "blue", actor: true}, {label: "product", secs: 3, tint: "sand", product: true},
            {label: "product", secs: 4, tint: "green", product: true}, {label: "talking", secs: 3, tint: "pink", actor: true}],
   tracks: [
     {label: "Text", h: 26, items: [{at: 1, off: 0.2, w: 0.65, cls: "txt", text: "BAGGY 49 DT"}]},
-    {label: "Props", items: [{plus: 0}, {from: 1, to: 2, cls: "propc sel", text: "a water bottle ⟷", style: {outline: "2.5px solid #E9C46A"}}]},
     {label: "Actor", items: [{from: 0, to: 3, cls: "actorc", text: "Amine"}]},
-    {label: "Place", items: [{from: 0, to: 3, cls: "placec", text: "Courtyard, La Marsa"}]},
-    {label: "Action", items: [{from: 0, to: 0, cls: "actc", text: "leans in"}, {from: 1, to: 1, cls: "actc", text: "pinches the cotton"}, {from: 2, to: 2, cls: "actc", text: "holds up the bottle"}, {from: 3, to: 3, cls: "actc", text: "points, smiles"}]},
+    {label: "Place", items: [{from: 0, to: 2, cls: "placec sel", text: "Courtyard, La Marsa ⟷", style: {outline: "2.5px solid #E9C46A"}}]},
+    {label: "Action", items: [{from: 0, to: 0, cls: "actc", text: "leans in"}, {from: 1, to: 1, cls: "actc", text: "pinches the cotton"}, {from: 2, to: 2, cls: "actc", text: "holds it up"}, {from: 3, to: 3, cls: "actc", text: "points, smiles"}]},
     {label: "Video", video: true},
     {label: "Speech", items: [{wave: [0, 0]}, {wave: [2, 3]}]},
     {label: "Sound", items: [{from: 0, to: 3, cls: "sound", text: "courtyard ambience"}]},

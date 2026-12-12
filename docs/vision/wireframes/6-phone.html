@@ -31,8 +31,8 @@ body { width: 1600px; height: 900px; padding: 36px 40px; }
     <div style="text-align:center;font-size:12px;padding:6px">Scene 3 · product · 4 s</div>
     <div class="mt" id="t2"></div>
     <div class="sheet"><div class="grab"></div>
-      <div class="b" style="font-size:14px;margin-bottom:8px">Props · scenes 3–4</div>
-      <span class="chip on">a water bottle</span><span class="chip">a bag</span><span class="chip">sunglasses</span><span class="chip dash">+ photo</span>
+      <div class="b" style="font-size:14px;margin-bottom:8px">Place · scenes 3–4</div>
+      <span class="chip on">Courtyard</span><span class="chip">Shop window</span><span class="chip">Café terrace</span><span class="chip dash">+ photo</span>
       <div style="display:flex;gap:8px;margin-top:6px"><span class="btn ghost" style="font-size:12px;padding:7px 11px;white-space:nowrap">Stretch</span><span class="btn ghost" style="font-size:12px;padding:7px 11px;white-space:nowrap">Delete</span><span class="btn" style="font-size:12px;padding:7px 11px;white-space:nowrap">Redo · 8 cr</span></div>
     </div>
   </div><div class="cap"><b>A clip tapped</b><div class="muted">its tools slide up from the bottom</div></div></div>
@@ -54,9 +54,8 @@ body { width: 1600px; height: 900px; padding: 36px 40px; }
 const row = (l, cells) => `<div class="trk"><span class="l">${l}</span>${cells}</div>`;
 const c = (w, bg, t, extra) => `<div class="c ${extra || ""}" style="width:${w}px;background:${bg}">${t || ""}</div>`;
 const tl = (sel) => row("Text", c(60, "transparent") + c(60, "var(--ink);color:#fff;justify-content:center", "49 DT")) +
-  row("Props", c(124, "transparent") + c(120, "#FBF3DC", "bottle", sel ? "sel" : "") ) +
   row("Actor", c(250, "var(--soft)", "Amine")) +
-  row("Place", c(250, "var(--sand)", "Courtyard")) +
+  row("Place", c(124, "var(--sand)", "Shop window") + c(120, "var(--sand)", "Courtyard", sel ? "sel" : "")) +
   row("Video", c(60, "var(--blue)", "1", "v") + c(60, "var(--pink)", "2", "v") + c(64, "var(--green)", "3", "v") + c(60, "var(--lav)", "4", "v")) +
   row("Speech", `<div class="wave" style="width:250px;height:18px"></div>`) +
   row("Music", c(250, "var(--lav)", "upbeat"));

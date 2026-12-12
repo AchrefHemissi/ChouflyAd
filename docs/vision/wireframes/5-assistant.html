@@ -40,11 +40,11 @@ body { width: 1600px; height: 1024px; }
   <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
     <div class="b" style="font-size:15px;border-bottom:1px solid var(--line);padding-bottom:10px">🤖 Assistant</div>
     <div class="me">bedel scenes 2 à 4 fi café, w houwa chéd el sac</div>
-    <div class="muted" style="font-size:12px;text-align:right;margin-top:-4px">“scenes 2 to 4 in a café, and he holds the bag”</div>
+    <div class="muted" style="font-size:12px;text-align:right;margin-top:-4px">“scenes 2 to 4 in a café, and he holds up the bag”</div>
     <div class="ai">
       <b>Here's what I'd change:</b>
       <div class="chg"><span class="deep">●</span><span><b>Place</b>, scenes 2–4: <span class="muted">Courtyard</span> → café terrace</span></div>
-      <div class="chg"><span class="deep">●</span><span><b>Props</b>, scenes 3–4: + holds the bag (photo 2)</span></div>
+      <div class="chg"><span class="deep">●</span><span><b>Action</b>, scenes 3–4: + holds up the bag (photo 2)</span></div>
       <div class="chg"><span class="deep">●</span><span><b>Transition</b> 2 → 3: continues</span></div>
       <div class="chg"><span class="muted">○</span><span class="muted">Your framing and your text are kept</span></div>
       <div style="margin-top:10px;padding:9px 12px;border-radius:10px;background:#FBF3DC;font-size:13.5px">3 pictures need redoing · <b>12 credits</b>, then their videos</div>
@@ -65,7 +65,7 @@ timeline(document.getElementById("tl"), {
            {label: "product", secs: 3, tint: "green", product: true}, {label: "talking", secs: 3, tint: "lav", actor: true}],
   trans: [null, {icon: "⇢", sel: true}, null],
   tracks: [
-    {label: "Props", items: [{from: 2, to: 3, cls: "ghost", text: "+ holds the bag"}]},
+    {label: "Action", items: [{from: 2, to: 3, cls: "ghost", text: "+ holds up the bag"}]},
     {label: "Actor", items: [{from: 0, to: 3, cls: "actorc", text: "Amine"}]},
     {label: "Place", items: [{from: 0, to: 0, cls: "placec", text: "Courtyard"}, {from: 1, to: 3, cls: "ghost", text: "café terrace"}]},
     {label: "Video", video: true},
