@@ -499,7 +499,7 @@ main.settings{max-width:860px}
 textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 0 0 3px rgb(180 53 42 / .12)}
 
 /* ---------------------------------------------------------------- the picture viewer */
-.viewer{border:0;padding:0;width:min(1200px,96vw);height:min(92vh,980px);max-width:none;max-height:none;border-radius:24px;overflow:hidden;
+.viewer{border:0;padding:0;width:min(1200px,96vw);height:min(calc(92vh / var(--z)),980px);max-width:none;max-height:none;border-radius:24px;overflow:hidden;
   display:none;grid-template-columns:1fr 320px;grid-template-rows:100%;background:var(--paper);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.35)}
 .viewer[open]{display:grid}
 .viewer::backdrop{background:rgba(18,16,14,.72);backdrop-filter:blur(3px)}
@@ -661,7 +661,7 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 /* My ads and the libraries: the title and the tiles sit in the middle of the screen, the same space above and
    below; a longer list simply starts at the top and scrolls */
 @media (min-width:901px){
-  body.pro main.home{min-height:calc(100vh - 12px);display:flex;flex-direction:column;justify-content:center;padding-block:26px 38px}
+  body.pro main.home{min-height:calc(100vh / var(--z) - 12px);display:flex;flex-direction:column;justify-content:center;padding-block:26px 38px}
   body.pro main.home>section{width:100%}
 }
 /* every list page keeps the room of one row of tiles, so the title and the button sit at the same place
@@ -741,7 +741,7 @@ html[data-motion=off] .tl-run{animation:none}
    Under 760 px wide: the phone layout at the end of this part. */
 main.ad.editor-on{max-width:none;padding:0 14px 12px}
 .editor{display:grid;grid-template-columns:minmax(330px,400px) minmax(0,1fr) minmax(280px,320px);grid-template-rows:minmax(0,1fr) auto;
-  grid-template-areas:"insp preview chat" "tl tl tl";gap:12px;height:calc(100vh - 84px);min-height:600px}
+  grid-template-areas:"insp preview chat" "tl tl tl";gap:12px;height:calc(100vh / var(--z) - 84px);min-height:600px}
 .editor.chat-shut{grid-template-columns:minmax(330px,400px) minmax(0,1fr) 46px}
 .editor.insp-shut{grid-template-columns:minmax(0,1fr) minmax(280px,320px);grid-template-areas:"preview chat" "tl tl"}
 .editor.insp-shut.chat-shut{grid-template-columns:minmax(0,1fr) 46px}
@@ -916,7 +916,7 @@ main.ad.editor-on{max-width:none;padding:0 14px 12px}
 .adbar .phase .pt{flex:none;font-size:13px}
 .adbar-hint{font-size:12.5px;margin-inline-start:auto}
 .adbar-pic{width:26px;height:36px;object-fit:cover;border-radius:5px;box-shadow:0 0 0 1px var(--line)}
-.sheet{width:min(920px,94vw);max-height:88vh;padding:0;display:none;flex-direction:column}
+.sheet{width:min(920px,94vw);max-height:calc(88vh / var(--z));padding:0;display:none;flex-direction:column}
 .sheet[open]{display:flex}
 .sheet:not(.wide){width:min(520px,94vw)}
 .sheet-head{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line-2)}
