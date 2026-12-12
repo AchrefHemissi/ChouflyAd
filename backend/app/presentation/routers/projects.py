@@ -140,6 +140,8 @@ def split_script(body: TextIn, p: dict = Depends(owned_project)):
 @router.post("/{pid}/script/plan")
 def plan_script(body: PlanIn, p: dict = Depends(owned_project)):
     """The person's text -> AI scenario (blocks, actions, framing), for the person to check before saving."""
+    if not p.get("photos"):
+        raise AppError("product_first")              # #50: the scenes come after the product (and it is paid)
     return jobs.plan(p["id"], body.text, body.lang)
 
 

@@ -1,37 +1,32 @@
-"""Product shots: one precise detail of one product, tied to the words, and the place at its true scale.
+"""Product shots: the scenario says what the camera shows; the place stays at its true scale.
 
 Without a precise instruction, the image model got "close-up of the product... same background" and pasted the
 whole wide place behind a close-up: the actor looked like a giant (seen on 2026-12-11, #38)."""
 from app.services import prompts, scenario
 
 
-def test_an_instruction_names_one_detail_of_one_product():
-    assert scenario.detail_prompt("a close-up of the grey piping down the side", "photo 2: the black baggy pants") == \
-        "the grey piping down the side (photo 2: the black baggy pants)"
-    assert scenario.detail_prompt("the soft cotton of the black t-shirt", "photo 1: the black t-shirt") == \
-        "the soft cotton of the black t-shirt (photo 1)"          # the name isn't repeated
-    assert scenario.detail_prompt("", "photo 1") == ""
-
-
-def test_each_part_of_a_long_product_block_shows_its_own_detail():
+def test_each_part_of_a_long_product_block_keeps_its_scenario():
     ws = ("Qmach coton ma yetkamech w ma ysakhanch fi sif w el bande el griza tji 3al jnab mel fou9 lel louta "
           "w taille haute confortable barcha barcha tnajem tlabsou kol nhar fil khedma wala fil sport").split()   # > 10 s
-    blocks = [{"first": 0, "last": len(ws) - 1, "type": "broll", "product": "photo 2: the black baggy pants",
-               "details": ["the cotton fabric, a hand pinching it", "the grey piping down the side"]}]
     end = len(ws) + 2                                                   # the ad ends on a talking call to action
     sc = scenario.to_script(["Ya", "jme3a"] + ws + ["Commandi", "tawa"],
-                            [{"first": 0, "last": 1, "type": "talking"}, {**blocks[0], "first": 2, "last": end - 1},
+                            [{"first": 0, "last": 1, "type": "talking"},
+                             {"first": 2, "last": end - 1, "type": "broll", "scenario": "Close-up of the cotton, a hand pinches it"},
                              {"first": end, "last": end + 1, "type": "talking"}])
     shots = [s for s in sc["scenes"] if s["type"] == "broll"]
     assert len(shots) >= 2, "the block should be long enough to be cut in parts"
-    assert all(s["image_prompt"].strip() for s in shots)                         # no part is left without one
-    assert shots[0]["image_prompt"] != shots[1]["image_prompt"]                    # never the same picture twice
+    assert all(s["motion_prompt"] == "Close-up of the cotton, a hand pinches it" for s in shots)
+    assert all(s["image_prompt"] == "" for s in shots)          # #50: the picture is worked out in phase 2
 
 
-def test_a_talking_block_keeps_its_pose():
-    sc = scenario.to_script(["Ya", "jme3a", "chouf"], [{"first": 0, "last": 2, "type": "talking",
-                                                        "pose": "He smiles at the camera, hands open"}])
-    assert sc["scenes"][0]["image_prompt"] == "He smiles at the camera, hands open"
+def test_the_plan_fills_only_what_the_person_sees():
+    sc = scenario.to_script(["Ya", "jme3a", "chouf"], [{"first": 0, "last": 2, "type": "talking", "pose": "hands open",
+                                                        "scenario": "He smiles at the camera", "emotion": "happy",
+                                                        "shot": "close", "camera": "handheld", "overlay": "49 DT"}])
+    s = sc["scenes"][0]
+    assert s["motion_prompt"] == "He smiles at the camera"
+    assert not any(s[k] for k in ("image_prompt", "emotion", "shot", "camera", "setting", "overlay", "cue", "meaning"))
+    assert sc["sheet"] == {} and sc["story"] == ""
 
 
 def test_the_product_shot_prompt_frames_the_product_and_keeps_the_place_at_its_true_scale():

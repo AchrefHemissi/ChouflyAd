@@ -76,7 +76,7 @@ function LiveTile({ pid, onPlaying }: { pid: string; onPlaying: (on: boolean) =>
     o.observe(b);
     return () => o.disconnect();
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  return <div ref={box} className="reel-live">{seen ? <Suspense fallback={null}><LiveAd pid={pid} tile playing={on} /></Suspense> : null}</div>;
+  return <div ref={box} className="reel-live" dir="ltr">{seen ? <Suspense fallback={null}><LiveAd pid={pid} tile playing={on} /></Suspense> : null}</div>;
 }
 
 function Reel({ a, onDelete, onChange }: { a: AdSummary; onDelete: () => void; onChange: () => void }) {
@@ -102,7 +102,7 @@ function Reel({ a, onDelete, onChange }: { a: AdSummary; onDelete: () => void; o
     const show = mp4 ? { video: fileOf(a.id, mp4) }        // the same as the live preview, and lighter
       : { node: <Suspense fallback={<div className="frame tall"><span>…</span></div>}><LiveAd pid={a.id} /></Suspense> };
     openViewer([{ ...show, title: a.name, lines: [a.brand, day(a.created)],
-      actions: [{ label: t("open_ad"), dark: true, run: () => { go(adPath(a.id, a.done.length - 1)); } },
+      actions: [{ label: t("open_ad"), dark: true, run: () => { go(adPath(a.id)); } },
                 { label: t("download"), run: async () => { if (await downloadLatest(a.id, a.name)) onChange(); return true; } }] }]);
   };
 

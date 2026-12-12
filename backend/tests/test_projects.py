@@ -126,3 +126,11 @@ def test_ai_script_is_off_for_now(client, user):
     assert client.get("/api/config").json()["script_ai"] is False
     r = client.post(f"/api/projects/{ad['id']}/script/generate")
     assert r.status_code == 400 and r.json()["detail"] == "script_ai_off"
+
+
+def test_the_ad_card_saves_the_story(client, user):
+    """#50: the Ad card's story (a few sentences the AI wrote, changed by the seller) is saved with the ad."""
+    ad = new_ad(client)
+    r = client.put(f"/api/projects/{ad['id']}", json={"story": "Hares wears the pack and shows the price."})
+    assert r.status_code == 200 and r.json()["story"] == "Hares wears the pack and shows the price."
+    assert client.put(f"/api/projects/{ad['id']}", json={"story": "x" * 2001}).status_code == 422

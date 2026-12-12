@@ -2,11 +2,11 @@
 //   /app                       home (list of ads)
 //   /app/settings              settings (appearance, account, usage)
 //   /app/actors                a library (actors, places, brands); /app/actors/new makes one; /app/brands/<id> edits a brand
-//   /app/ads/<ad>/<step>       an ad at one of its steps (product, script, voice…)
+//   /app/ads/<ad>/<card>       an ad in the editor, one card open (ad, text, voice…)
 import { createBrowserRouter, Navigate, useParams } from "react-router";
 import { AdPage } from "./ad/AdPage";
 import { Layout } from "./Layout";
-import { fromOldHash, href, setNavigate, STEPS } from "./nav";
+import { cardOfPath, fromOldHash, href, setNavigate } from "./nav";
 import { Home } from "./pages/Home";
 import { Library as LibraryPage, type LibKind } from "./pages/Library";
 import { Settings } from "./pages/Settings";
@@ -19,8 +19,7 @@ function Library({ kind }: { kind: LibKind }) {
 }
 function Ad() {
   const { adId, step } = useParams();
-  const i = STEPS.indexOf(step as (typeof STEPS)[number]);
-  return <AdPage id={adId!} n={i === -1 ? null : i} />;
+  return <AdPage id={adId!} card={cardOfPath(step)} />;
 }
 
 // Bookmarks and shared links from before the app used paths still open the same screen.

@@ -30,7 +30,7 @@ export function Layout() {
   const narrow = useNarrow();
   const [folded, setFolded] = useState(() => store.get("side_folded") === "1");
   const [help, setHelp] = useState(false);
-  const { cls, withAd, tight } = useMain();
+  const { cls, withAd } = useMain();
   const termsOk = useSession((s) => !!s.me?.terms_accepted);   // screens wait for the terms answer
 
   // One layout: the menu on the left ("pro"). Folding is for wide screens; on a phone the sidebar is a drawer.
@@ -83,7 +83,7 @@ export function Layout() {
           <img className="logo-l" src="/img/logo.svg" width="47" height="26" alt="" /><img className="logo-d" src="/img/logo-dark.svg" width="47" height="26" alt="" />
           <span className="wordmark">choufly<b>Ad</b></span>
         </a>
-        <div className={"bar-mid" + (withAd ? " with-ad" : "") + (tight ? " tight" : "")} id="barMid" />
+        <div className={"bar-mid" + (withAd ? " with-ad" : "")} id="barMid" />
         <div className="bar-end" />
       </header>
 

@@ -1,13 +1,12 @@
 // Two places in the layout that the screens fill:
-// - <BarMid>: the middle of the top bar (an ad's name and steps). Empty on home, libraries and settings,
+// - <BarMid>: the middle of the top bar (an ad's name and Export). Empty on home, libraries and settings,
 //   which the CSS relies on (#barMid:empty).
 // - useMainClass("settings"): the class of <main id="main">, which app.css styles each screen by.
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { create } from "zustand";
 
-// tight: the ad's top line does not fit, the other steps show their number only (ad/AdPage.tsx)
-export const useMain = create<{ cls: string; withAd: boolean; tight: boolean }>(() => ({ cls: "", withAd: false, tight: false }));
+export const useMain = create<{ cls: string; withAd: boolean }>(() => ({ cls: "", withAd: false }));
 
 export function useMainClass(cls: string) {
   useEffect(() => {

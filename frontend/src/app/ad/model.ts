@@ -1,5 +1,5 @@
 // An ad as the API returns it (GET /api/projects/<id>, backend services/projects.view) and the rules the
-// wizard computes from it. Same rules as web/js/app.js: progress, prices, the script's cards.
+// editor computes from it: prices, the script's cards.
 import { PRICE } from "../shared/format";
 
 export type St = "idle" | "running" | "done" | "error" | string;
@@ -32,6 +32,7 @@ export type PreviewInfo = {
 };
 export type Project = {
   id: string; name: string; brand: string; brand_id?: number; info: string; created: number;
+  story?: string;                          // the ad's story (a few sentences, the AI's or the seller's)
   photos: string[]; voice_id: string; format?: string; quality?: string; hd_ok?: boolean;
   script: Script | null; script_st: St;
   actor: { image: string; st: St; err: Err; from_actor?: number | null };
@@ -44,33 +45,21 @@ export type Project = {
   preview?: PreviewInfo;
 };
 
-export const STEP_KEYS = ["product", "script", "voice", "actor", "place", "scenes", "video"] as const;
-export type StepKey = (typeof STEP_KEYS)[number];
-export const STEP_TINT = ["sand", "lavender", "peach", "mint", "sky", "lavender", "rose"];
-export const LAST_STEP = STEP_KEYS.length - 1;
-// Script, Voice, Actors, Places and Scenes share one screen, the studio
-export const STUDIO_KEYS: StepKey[] = ["script", "voice", "actor", "place", "scenes"];
+// The editor's cards (#50): the layer clicked on the timeline chooses the card in the Inspector. "product" is the
+// whole ad's product (photos, what is sold and its price, the brand, the quality); the others are one scene's layer.
+export const CARDS = ["product", "settings", "text", "action", "voice", "actor", "place", "video", "music"] as const;
+export type CardKey = (typeof CARDS)[number];
+export const isCard = (k: unknown): k is CardKey => CARDS.includes(k as CardKey);
+// the cards that edit the scenes as a draft (saved when leaving them)
+export const DRAFT_CARDS: CardKey[] = ["text", "action"];
+// the words of the old steps' cards (title_*, intro_*), still used for these cards
+export const CARD_TEXT: Record<CardKey, string> = { product: "product", settings: "settings", text: "script", action: "action", voice: "voice", actor: "actor", place: "place", video: "scenes", music: "music" };
+
+/** Scenes come after the product: an ad needs at least one product photo first. */
+export const hasProduct = (P: Project | null) => !!P && P.photos.length > 0;
 
 export const adPlaces = (P: Project): AdPlace[] =>
   P.places || (P.place && P.place.image ? [{ image: P.place.image, description: P.place.description || "", from_place: P.place.from_place }] : []);
-
-export function progress(P: Project) {
-  const sc = P.script;
-  const done = [
-    P.photos.length > 0,
-    !!sc,
-    !!sc && sc.lines.length > 0 && sc.lines.every((l) => l.converted),
-    !!P.actor.image,
-    adPlaces(P).length > 0 || ((P.script && P.script.scenes) || []).some((s) => s.image),   // required (older ads made without one stay open)
-    !!sc && sc.scenes.length > 0 && sc.scenes.every((s) => s.clip),
-    !!P.final.video,
-  ];
-  const busy = [false, P.script_st === "running", !!sc && sc.lines.some((l) => l.st === "running"), P.actor.st === "running", false,
-    !!sc && sc.scenes.some((s) => s.st_image === "running" || s.st_clip === "running"), P.final.st === "running"];
-  return { done, busy, first: done.findIndex((d) => !d) };
-}
-// a step opens once the steps before it are done; Places is optional, so it never locks the steps after it
-export const reachable = (P: Project, i: number) => progress(P).done.slice(0, i).every(Boolean);
 
 // same rule as the server: per started 10 seconds of recording, at least the price of one
 export const voicePrice = (secs?: number) => Math.max(PRICE().voice_line || 1, Math.ceil((secs || 0) / 10) * (PRICE().voice_line || 1));
