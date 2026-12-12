@@ -47,10 +47,19 @@ def _save(pid: str, data: dict) -> None:
     _file(pid).write_text(json.dumps(data, ensure_ascii=False))
 
 
+def _midnight(days: int = 0) -> float:
+    t = time.localtime()
+    return time.mktime((t.tm_year, t.tm_mon, t.tm_mday + days, 0, 0, 0, 0, 0, -1))
+
+
+def usage(owner_id: int) -> dict:
+    """For Settings › Usage: the chat's messages today, the daily limit, and when the count starts again."""
+    return {"used": used_today(owner_id), "limit": config.ASSISTANT_DAILY, "resets_at": _midnight(1)}
+
+
 def used_today(owner_id: int) -> int:
     """The seller's messages since midnight (server time), over all their ads."""
-    t = time.localtime()
-    midnight = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1))
+    midnight = _midnight()
     return sum(1 for pid in repo.ids_for_owner(owner_id) for m in load(pid)["messages"]
                if m.get("role") == "user" and m.get("at", 0) >= midnight)
 

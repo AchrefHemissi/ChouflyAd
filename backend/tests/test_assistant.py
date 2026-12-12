@@ -156,3 +156,11 @@ def test_changes_that_would_break_the_ad_are_not_applied(client, user, monkeypat
     # scene 2 becomes talking and keeps its words: valid. The empty words are skipped, never saved.
     assert r["project"]["script"]["scenes"][1]["type"] == "talking" and r["messages"][-1]["done"] == ["kind:2"]
     assert projects.load(pid)["script"]["lines"][1]["text"] == "Baggy b 49 DT"
+
+
+def test_settings_show_the_chat_messages_today(client, user, monkeypatch):
+    monkeypatch.setattr(config, "ASSISTANT_DAILY", 20)
+    pid = new_ad(client)["id"]
+    ask(client, pid, "hi")
+    a = client.get("/api/account/usage").json()["assistant"]
+    assert a["used"] == 1 and a["limit"] == 20 and a["resets_at"] > __import__("time").time()

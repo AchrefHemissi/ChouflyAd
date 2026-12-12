@@ -31,6 +31,7 @@ type Grant = { pack: string; left: number; expired: boolean; expires_at: number;
 type Usage = {
   balance: number; held: number; ads_left: number; grants: Grant[]; used_month: number; used_total: number;
   per_ad: { ad_id: string; name: string; credits: number; deleted?: boolean }[];
+  assistant?: { used: number; limit: number; resets_at: number };   // the chat: free, a daily limit
 };
 
 // Loaded when the page opens.
@@ -129,6 +130,22 @@ export function Settings() {
               <div className="mt-1 text-sm text-muted-foreground">{C.held ? t("credits_held", { n: C.held }) : ""}</div>
             </div>
           </div>
+          <Separator />
+          {C.assistant ? (() => {
+            const A = C.assistant, pct = Math.min(100, Math.round((A.used / Math.max(1, A.limit)) * 100));
+            const at = new Date(A.resets_at * 1000).toLocaleTimeString(LOCALE(), { hour: "2-digit", minute: "2-digit" });
+            return (
+              <div className="py-4" id="chatUsage">
+                <div className="flex items-baseline justify-between gap-3">
+                  <div className="text-[15px] font-medium">{t("chat_usage")}</div>
+                  <div className="text-sm tabular-nums text-muted-foreground">{t("chat_used", { n: A.used, m: A.limit })}</div></div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={t("chat_usage")}
+                  aria-valuemin={0} aria-valuemax={A.limit} aria-valuenow={A.used}>
+                  <div className={`h-full rounded-full ${pct >= 100 ? "bg-destructive" : "bg-primary"}`} style={{ width: `${pct}%` }} /></div>
+                <div className="mt-1.5 text-sm text-muted-foreground">{t(pct >= 100 ? "chat_full" : "chat_free", { t: at })}</div>
+              </div>
+            );
+          })() : null}
           <Separator />
           <div className="py-4">
             <div className="text-[15px] font-medium">{t("used_per_ad")}</div>
