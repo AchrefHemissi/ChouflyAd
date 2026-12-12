@@ -35,7 +35,7 @@ function timeline(el, cfg) {
           : s.product ? `<div class="mini" style="width:34px;height:40px;background:#fff;border-radius:6px"></div>` : "";
         const cls = s.ghost ? "clip vid ghost" : "clip vid" + (s.sel ? " sel" : "");
         add(`<div class="${cls}" style="background:${s.ghost ? "" : "var(--" + (s.tint || "blue") + ")"}"><span class="muted b" style="color:var(--ink)">${i + 1}</span>&nbsp;${s.label || ""}${fig}</div>`, r, col(i));
-        if (i < S.length - 1) {
+        if (i < S.length - 1 && !cfg.trans) {
           const sel = cfg.diamondSel === i;
           add(`<div class="diamond${sel ? " sel" : ""}"></div>`, r, col(i) + 1);
         }
@@ -44,6 +44,7 @@ function timeline(el, cfg) {
       return;
     }
     (t.items || []).forEach((it) => {
+      if (it.plus !== undefined) { add(`<div class="cellplus">+</div>`, r, col(it.plus)); return; }
       if (it.wave) { add(`<div class="wave"></div>`, r, `${col(it.wave[0])} / ${col(it.wave[1]) + 1}`); return; }
       if (it.at !== undefined) {
         add(`<div class="clip ${it.cls || ""}">${it.text || ""}</div>`, r, col(it.at),
@@ -53,10 +54,23 @@ function timeline(el, cfg) {
       add(`<div class="clip ${it.cls || ""}">${it.text || ""}</div>`, r, `${col(it.from)} / ${col(it.to) + 1}`, it.style);
     });
   });
+  if (cfg.trans) {
+    cfg.trans.forEach((t, i) => {
+      if (i >= S.length - 1) return;
+      const html = t ? `<div class="vtr${t.sel ? " sel" : ""}" title="${t.name || ""}"><span>${t.icon || "⇄"}</span></div>`
+                     : `<div class="vtr empty"><span>+</span></div>`;
+      add(html, `1 / ${tracks.length + 1}`, col(i) + 1, {alignSelf: "stretch", justifySelf: "center", zIndex: 3});
+    });
+  }
   if (cfg.head) {
     add(`<div class="head"></div>`, `1 / ${tracks.length + 1}`, col(cfg.head.at),
         { position: "relative", marginLeft: (cfg.head.off * 100) + "%", width: "2px", alignSelf: "stretch", justifySelf: "start", zIndex: 5, background: "var(--red)" });
   }
+}
+function layerBar(sel) {
+  const L = ["Speech", "Actor", "Place", "Product", "Props", "Text", "Sound", "Music", "Transition"];
+  return `<div class="lbar"><span class="muted" style="font-size:13px;margin-right:4px">Add to the selected scene:</span>` +
+    L.map((l) => `<span class="lchip${l === sel ? " on" : ""}">+ ${l}</span>`).join("") + `</div>`;
 }
 function actorCard(name, tint, skin) {
   return `<div><div class="actor" style="height:110px;background:var(--${tint})">

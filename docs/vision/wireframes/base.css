@@ -64,3 +64,24 @@ h2 { font-size: 18px; font-weight: 600; }
 .head { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); }
 .mini { position: absolute; right: 8px; bottom: 6px; }
 .arrow { color: var(--deep); font-size: 26px; font-weight: 700; }
+
+/* transitions: a vertical layer between scenes (like Canva) */
+.vtr { width: 18px; border-radius: 9px; background: rgba(255,255,255,.55); border: 2px solid var(--teal); display: flex; align-items: center; justify-content: center; }
+.vtr span { font-size: 12px; color: var(--deep); font-weight: 700; background: #fff; border-radius: 50%; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; }
+.vtr.sel { background: rgba(31,199,176,.35); border-color: var(--deep); }
+.vtr.empty { width: 2px; background: none; border: 0; border-left: 2px dashed #D3D6CD; border-radius: 0; overflow: visible; }
+.vtr.empty span { color: var(--muted); border: 1px solid var(--line); flex: none; }
+.cellplus { height: 26px; margin: 0 6px; border: 1.5px dashed #D3D6CD; border-radius: 8px; color: var(--muted); display: flex; align-items: center; justify-content: center; font-size: 15px; }
+/* the layer bar on top of the timeline */
+.lbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.lchip { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13.5px; background: #fff; font-weight: 500; }
+.lchip.on { border-color: var(--teal); background: var(--soft); color: var(--deep); }
+/* today's inspector card style */
+.insp-h { font-size: 21px; font-weight: 600; }
+.insp-p { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
+.sec { padding: 16px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.sec h3 { font-size: 16px; font-weight: 500; }
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.tile { border: 1px solid var(--line); border-radius: 12px; padding: 6px; background: #fff; }
+.tile.on { background: color-mix(in srgb, var(--teal) 10%, #fff); border-color: color-mix(in srgb, var(--teal) 55%, transparent); }
+.tile.add { border-style: dashed; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 26px; min-height: 120px; }
