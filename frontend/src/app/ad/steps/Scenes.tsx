@@ -86,14 +86,15 @@ export function Scenes() {
     );
   };
 
-  const phases = (
+  // only what is left to make: the timeline already marks what is done (✓)
+  const phases = missingImg || missingClip ? (
     <div className="phases">
-      <div className={`phase ${phase === 1 ? "now" : "done"}`}><span className="pn">{phase === 1 ? "1" : CHECK_SM}</span><span className="pt">{t("phase_images")}</span>
-        <ActBtn k="#allImg" className={`pill ${phase === 1 ? "dark" : "ghost"} sm`} id="allImg" disabled={!missingImg} onClick={paid("#allImg", () => post(`/api/projects/${P.id}/images/all`))}>{missingImg ? <>{t("make_n_images", { n: missingImg })}<span className="btn-price">{cr(imgCost)}</span></> : t("all_images_done")}</ActBtn></div>
-      <div className={`phase ${phase === 2 ? "now" : ""}`}><span className="pn">2</span><span className="pt">{t("phase_clips")}</span>
-        <ActBtn k="#allClip" className={`pill ${phase === 2 ? "dark" : "ghost"} sm`} id="allClip" disabled={!missingClip} onClick={paid("#allClip", () => post(`/api/projects/${P.id}/clips/all`))}>{missingClip ? <>{t("make_n_clips", { n: missingClip })}<span className="btn-price">{cr(clipCost)}</span></> : S.every((x) => x.clip) ? t("all_clips_done") : t("make_clips_after")}</ActBtn></div>
+      {missingImg ? <div className={`phase ${phase === 1 ? "now" : ""}`}><span className="pn">1</span><span className="pt">{t("phase_images")}</span>
+        <ActBtn k="#allImg" className={`pill ${phase === 1 ? "dark" : "ghost"} sm`} id="allImg" onClick={paid("#allImg", () => post(`/api/projects/${P.id}/images/all`))}>{t("make_n_images", { n: missingImg })}<span className="btn-price">{cr(imgCost)}</span></ActBtn></div> : null}
+      {missingClip ? <div className={`phase ${phase === 2 ? "now" : ""}`}><span className="pn">2</span><span className="pt">{t("phase_clips")}</span>
+        <ActBtn k="#allClip" className={`pill ${phase === 2 ? "dark" : "ghost"} sm`} id="allClip" onClick={paid("#allClip", () => post(`/api/projects/${P.id}/clips/all`))}>{t("make_n_clips", { n: missingClip })}<span className="btn-price">{cr(clipCost)}</span></ActBtn></div> : null}
     </div>
-  );
+  ) : null;
 
-  return <><AdBar>{phases}</AdBar>{pipeline(cur)}</>;
+  return <>{phases ? <AdBar>{phases}</AdBar> : null}{pipeline(cur)}</>;
 }
