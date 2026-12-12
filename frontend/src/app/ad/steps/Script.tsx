@@ -11,6 +11,7 @@ import { api, putJSON, quiet } from "../../../lib/api";
 import { currentLang, t } from "../../../lib/i18n";
 import { toast } from "../../../lib/toast";
 import { confirmBox } from "../../confirm";
+import { adPath, go } from "../../nav";
 import { PRICE, cr } from "../../shared/format";
 import { FieldErr, useNeed } from "../../shared/forms";
 import { openSheet } from "../dialogs";
@@ -31,6 +32,16 @@ function commit(cards: Card[], again = true) {
 }
 const pick = (j: number) => setOpen(Math.max(0, j));
 let focusPaste = false;
+
+/** "New script", in the top bar: after a yes, the Text card opens on an empty script (pasting a text). */
+export async function newScript() {
+  if (!(await confirmBox(t("new_script_q"), t("new_script_text"), t("new_script_ok")))) return;
+  const { P, card } = useAd.getState();
+  if (!P) return;
+  useAd.setState({ draft: { actor_prompt: draftNow().actor_prompt || "", lines: [], scenes: [] }, dirty: true, shut: false, card: "text" });
+  if (card !== "text") go(adPath(P.id, "text"));
+  focusPaste = true; render();
+}
 
 export function Script() {
   const { P, studio, me } = useView();
@@ -63,11 +74,6 @@ export function Script() {
   const setText = (j: number, v: string) => { const c = live(); c[j].text = v; commit(c, false); };
   const setField = (j: number, f: keyof Scene, v: unknown) => { const c = live(); (c[j].s as Record<string, unknown>)[f] = v; commit(c, false); };
 
-  const newScript = async () => {
-    if (!(await confirmBox(t("new_script_q"), t("new_script_text"), t("new_script_ok")))) return;
-    useAd.setState({ draft: { actor_prompt: draftNow().actor_prompt || "", lines: [], scenes: [] }, dirty: true });
-    focusPaste = true; render();
-  };
   const setFormat = (f: string) => quiet(async () => {
     if (f === (P.format || "auto")) return;
     setP(await putJSON<Project>(`/api/projects/${P.id}`, { format: f }));
@@ -157,7 +163,7 @@ export function Script() {
 
   return (
     <Fragment key={`${rev}-${studio}`}>
-      {has && studio ? <AdBar>{newBtn}{admin ? <button className="pill ghost sm" id="sheetBtn" onClick={() => openSheet(t("sheet_title"), <div className="sheet-form"><SheetFields /></div>, false)}>{t("sheet_title")}</button> : null}</AdBar> : null}
+      {has && studio && admin ? <AdBar>{admin ? <button className="pill ghost sm" id="sheetBtn" onClick={() => openSheet(t("sheet_title"), <div className="sheet-form"><SheetFields /></div>, false)}>{t("sheet_title")}</button> : null}</AdBar> : null}
       {has && studio ? <div className="scene-list">{card(cards[cur], cur)}</div>
         : has ? <>
           <div className="new-script">{newBtn}</div>

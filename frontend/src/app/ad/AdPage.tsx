@@ -17,7 +17,7 @@ import { Action } from "./steps/Action";
 import { Product } from "./steps/Product";
 import { Actor, Place } from "./steps/Cast";
 import { Scenes } from "./steps/Scenes";
-import { Script } from "./steps/Script";
+import { Script, newScript } from "./steps/Script";
 import { ExportButton, Music, PreviewOptions } from "./steps/Video";
 import { Voice } from "./steps/Voice";
 import { AdBarSlot, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
@@ -58,6 +58,7 @@ function Editor() {
   const lang = useLang((s) => s.lang);
   const { P, card: asked, draft, narrow } = useView();
   const sheet = useAd((s) => s.sheet);
+  const shut = useAd((s) => s.shut) && !narrow;
   const rev = useAd((s) => s.rev);   // the Product card is drawn again from the ad (what is typed comes from it)
   const dirty = useAd((s) => s.dirty);
   useMainClass("ad editor-on");
@@ -82,12 +83,14 @@ function Editor() {
         <div className="ad-title"><button className="pill ghost sm" id="backHome" onClick={goHome}>{t("my_ads")}</button>
           <AdName P={P} />
           <button className={`ad-open ${card === "product" ? "now" : ""}`} id="openAdCard" aria-pressed={card === "product"} title={t("open_ad_card")} onClick={() => leaveTo("product")}>
-            {P.photos[0] ? <img src={fileOf(P.id, P.photos[0])} alt="" /> : ICON_TAG}<span>{t("tk_product")}</span></button></div>
+            {P.photos[0] ? <img src={fileOf(P.id, P.photos[0])} alt="" /> : ICON_TAG}<span>{t("tk_product")}</span></button>
+          {P.script && P.script.scenes.length ? <button className="pill ghost sm" id="newScript" onClick={quiet(newScript)}>{t("new_script")}</button> : null}</div>
         <div className="bar-right"><ExportButton /></div>
       </BarMid>
-      <div className={`editor ${chat ? "chat-open" : "chat-shut"} ${narrow ? "phone" : ""} ${sheet ? "sheet-up" : ""}`}>
+      <div className={`editor ${chat ? "chat-open" : "chat-shut"} ${narrow ? "phone" : ""} ${sheet ? "sheet-up" : ""} ${shut ? "insp-shut" : ""}`}>
         <aside className="insp" id="card" aria-label={t("title_" + words)}>
           {narrow ? <button className="sheet-grip" aria-label={t("close")} onClick={() => useAd.setState({ sheet: false })}><span /></button> : null}
+          <button className="icon-btn insp-close" id="closeCard" aria-label={t("close")} title={t("close")} onClick={() => useAd.setState(narrow ? { sheet: false } : { shut: true })}>✕</button>
           <Path card={card} />
           <div className="insp-head"><h1>{t("title_" + words)}</h1><p>{t("intro_" + words)}</p></div>
           <div className="adbar" role="toolbar" aria-label={t("whole_ad")} ref={setTools} />

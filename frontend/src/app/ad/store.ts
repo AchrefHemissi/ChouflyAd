@@ -17,6 +17,7 @@ type AdState = {
   dirty: boolean;              // the draft has changes not saved yet
   card: CardKey;               // the card in the Inspector: the layer clicked, or the whole ad
   sheet: boolean;              // on a phone: the card is slid up over the editor
+  shut: boolean;               // the card's panel is closed (any layer opens it again)
   /** Goes up each time the old app drew the step again from scratch (renderAd): screens that keep
    *  what is typed in their fields start fresh from the draft then, as the old innerHTML did. */
   rev: number;
@@ -27,7 +28,7 @@ type AdState = {
 };
 
 export const useAd = create<AdState>(() => ({
-  P: null, draft: null, dirty: false, card: "product", sheet: false, rev: 0, open: 0, waves: 0, waiting: [], rec: null,
+  P: null, draft: null, dirty: false, card: "product", sheet: false, shut: false, rev: 0, open: 0, waves: 0, waiting: [], rec: null,
 }));
 const set = useAd.setState, get = useAd.getState;
 
@@ -111,7 +112,7 @@ export const mustSave = (from: CardKey, to: CardKey) => DRAFT_CARDS.includes(fro
 /** Opens a card (on a phone, slid up). */
 export async function leaveTo(card: CardKey) {
   const s = get();
-  if (narrowNow()) set({ sheet: true });
+  set(narrowNow() ? { sheet: true, shut: false } : { shut: false });
   if (card === s.card || !s.P) return;
   if (mustSave(s.card, card) && !(await saveScript())) return;
   go(adPath(s.P.id, card));
