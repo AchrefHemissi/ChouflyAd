@@ -33,11 +33,11 @@ def test_a_recording_is_sent_to_elevenlabs_and_its_voice_kept(client, user, tmp_
     monkeypatch.setattr(config, "MOCK_MODE", False)
     monkeypatch.setattr(config, "ELEVENLABS_API_KEY", "key")
 
-    rel, secs = background.run(generators.convert_voice(pid, 0, "voice-7"))
+    rel, secs = background.run(generators.convert_voice(pid, projects.sid_of_line(projects.load(pid), 0), "voice-7"))
     req = sent[0]
     assert req.url.path == "/v1/speech-to-speech/voice-7" and req.headers["xi-api-key"] == "key"
     assert b'filename="line.wav"' in req.content and config.ELEVENLABS_STS_MODEL.encode() in req.content
-    assert rel == "audio/line0_voice.mp3" and (d / rel).is_file() and 1.5 < secs < 2.5
+    assert rel == "audio/s1_voice.mp3" and (d / rel).is_file() and 1.5 < secs < 2.5
     assert costs.repo.for_ad(pid)[-1]["request_id"] == "el-1"
 
 

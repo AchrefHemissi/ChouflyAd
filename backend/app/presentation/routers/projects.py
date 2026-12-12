@@ -158,7 +158,8 @@ async def upload_recording(i: int, audio: UploadFile = File(...), p: dict = Depe
     if not user["voice_consent"]:
         raise AppError("voice_consent_required")
     check_index(need_script(p)["lines"], i, "Line")
-    dst, rel = projects.new_media_file(p["id"], "audio", audio_ext(audio, ".webm"), stem=f"line{i}_rec")
+    sid = projects.sid_of_line(p, i)                   # named by its scene's id, as every new file
+    dst, rel = projects.new_media_file(p["id"], "audio", audio_ext(audio, ".webm"), stem=f"{sid}_rec")
     await save_upload(audio, dst, MAX_AUDIO)
     await run_in_threadpool(projects.attach_recording, p["id"], i, rel)   # ffmpeg: off the event loop
     # not converted yet: the person listens first, and pays only for the take they keep

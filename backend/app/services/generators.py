@@ -253,16 +253,17 @@ async def _elevenlabs_sts(wav: Path, voice_id: str) -> httpx.Response:
         )
 
 
-async def convert_voice(pid: str, i: int, voice_id: str) -> tuple[str, float]:
-    """Your recording -> pro AI voice that keeps your Tunisian accent (speech-to-speech)."""
+async def convert_voice(pid: str, sid: str, voice_id: str) -> tuple[str, float]:
+    """Scene `sid`'s recording -> pro AI voice that keeps your Tunisian accent (speech-to-speech)."""
     d = projects.pdir(pid)
-    line = (await _t(projects.load, pid))["script"]["lines"][i]
+    p = await _t(projects.load, pid)
+    line, i = projects.line_of(p, sid), projects.scene_of(p, sid)["line"]
     if not line["recording"]:
         raise AppError("record_first", n=i + 1)
-    out = d / "audio" / f"line{i}_voice.mp3"
+    out = d / "audio" / f"{sid}_voice.mp3"           # named by the scene's id: never another scene's file
 
     def prepare() -> Path:
-        wav = media.to_wav(d / line["recording"], d / "tmp" / f"line{i}.wav")
+        wav = media.to_wav(d / line["recording"], d / "tmp" / f"{sid}.wav")
         # no dead air: the silence before the first word and after the last one makes the ad drag
         # (and every second of it is paid again in the talking clip), and so do long pauses between words
         media.trim_silence(wav, wav, keep=config.VOICE_EDGE_AIR)
@@ -333,14 +334,15 @@ def split_points(total: float, pauses: list[tuple[float, float]], texts: list[st
     return cuts
 
 
-async def convert_take(pid: str, voice_id: str) -> list[tuple[str, str, float]]:
-    """The whole script recorded in one go -> one AI voice -> one piece per line.
+async def convert_take(pid: str, voice_id: str) -> list[tuple[str, str, str, float]]:
+    """The whole script recorded in one go -> one AI voice -> one piece per line: (scene id, recording, voice, secs).
 
     Recording in one take keeps the rhythm and the energy of a real person talking, and the pieces
     join without a gap, so the ad sounds like one continuous video."""
     p = await _t(projects.load, pid)
     d = projects.pdir(pid)
     lines = p["script"]["lines"]
+    sids = [projects.sid_of_line(p, i) for i in range(len(lines))]     # each line's scene: where its piece goes
     if not p.get("take"):
         raise AppError("record_first", n=1)
 
@@ -373,22 +375,22 @@ async def convert_take(pid: str, voice_id: str) -> list[tuple[str, str, float]]:
                                   r.headers.get("request-id"))
         await _t(keep)
 
-    def cut() -> list[tuple[str, str, float]]:
+    def cut() -> list[tuple[str, str, str, float]]:
         media.trim_silence(voice, voice, keep=config.VOICE_EDGE_AIR)
         texts = [l["text"] for l in lines]
-        voice_parts = _split(voice, texts, d / "audio", "line{i}_voice.mp3")
+        voice_parts = _split(voice, texts, d / "audio", [f"{sid}_voice.mp3" for sid in sids])
         # your own recording is cut the same way, so any single line can later be re-recorded or reconverted alone
-        rec_parts = _split(wav, texts, d / "audio", "line{i}_rec_take.wav")
-        return [(rec, v, secs) for (rec, _), (v, secs) in zip(rec_parts, voice_parts)]
+        rec_parts = _split(wav, texts, d / "audio", [f"{sid}_rec_take.wav" for sid in sids])
+        return [(sid, rec, v, secs) for sid, (rec, _), (v, secs) in zip(sids, rec_parts, voice_parts)]
     return await _t(cut)
 
 
-def _split(src: Path, texts: list[str], folder: Path, name: str) -> list[tuple[str, float]]:
+def _split(src: Path, texts: list[str], folder: Path, names: list[str]) -> list[tuple[str, float]]:
     total = media.duration(src)
     edges = [0.0, *split_points(total, media.silences(src), texts), total]
     out = []
     for i in range(len(texts)):
-        piece = media.cut(src, folder / name.format(i=i), edges[i], edges[i + 1])
+        piece = media.cut(src, folder / names[i], edges[i], edges[i + 1])
         out.append((f"{folder.name}/{piece.name}", media.duration(piece)))
     return out
 
@@ -549,10 +551,12 @@ async def make_actor_from_photo(pid: str, photo_rel: str) -> str:
     return str(out.relative_to(d))
 
 
-async def make_scene_image(pid: str, j: int) -> list[str]:
-    """The scene's starting pictures (config.SCENE_IMAGE_OPTIONS of them, in one call): the person picks one."""
+async def make_scene_image(pid: str, sid: str) -> list[str]:
+    """Scene `sid`'s starting pictures (config.SCENE_IMAGE_OPTIONS of them, in one call): the person picks one.
+    Files and the pending fal request are named by the scene's id, so they follow the scene when it moves."""
     p = await _t(projects.load, pid)
     d = projects.pdir(pid)
+    j = projects.at(p, sid)
     scene = p["script"]["scenes"][j]
     scenes = p["script"]["scenes"]
     a = credits.anchor(scenes)
@@ -560,9 +564,9 @@ async def make_scene_image(pid: str, j: int) -> list[str]:
         raise AppError("anchor_first", n=a + 1)       # every scene copies scene 1's place: it comes first
     if credits.shares_anchor(scenes, j):
         return [scenes[a]["image"]]                    # the same picture: free, and identical by design
-    n = await _t(_count, d / "images", f"scene{j}_*.jpg")
+    n = await _t(_count, d / "images", f"{sid}_*.jpg")
     want = config.SCENE_IMAGE_OPTIONS
-    outs = [d / "images" / f"scene{j}_{n + k}.jpg" for k in range(want)]
+    outs = [d / "images" / f"{sid}_{n + k}.jpg" for k in range(want)]
     follow = await _t(_last_frame_before, pid, p, j)   # a product shot after a talking clip: continue from its end
     pls = projects.ad_places(p)
     here = pls[credits.place_of(scene)] if credits.place_of(scene) < len(pls) else (pls[0] if pls else {})
@@ -589,7 +593,7 @@ async def make_scene_image(pid: str, j: int) -> list[str]:
     prompt = prompts.scene_image(scene, has_actor=bool(face), has_place=bool(place),
                                  sheet=prompts.sheet_text(p["script"], here.get("description", "")), follows=bool(follow),
                                  in_place=bool(chosen_place) and not follow)
-    slot = f"scene{j}_image"
+    slot = f"{sid}:picture"
     res, rid = await _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, "num_images": want,
                                             **config.FAL_EDIT_EXTRA}, pid, slot)
     imgs = _images(res)
@@ -611,7 +615,7 @@ def _last_frame_before(pid: str, p: dict, j: int) -> str:
         return ""
     d = projects.pdir(pid)
     clip = d / scenes[j - 1]["clip"]
-    out = d / "images" / f"scene{j}_from_{Path(clip).stem}.jpg"
+    out = d / "images" / f"{scenes[j]['id']}_from_{Path(clip).stem}.jpg"
     if not out.is_file():
         media.run(["ffmpeg", "-y", "-sseof", "-0.12", "-i", str(clip), "-frames:v", "1", "-q:v", "2", str(out)])
     return str(out.relative_to(d))
@@ -641,17 +645,18 @@ def _position(scenes: list[dict], j: int) -> str:
 
 
 # ---------------------------------------------------------------- video clips
-async def make_scene_clip(pid: str, j: int) -> str:
+async def make_scene_clip(pid: str, sid: str) -> str:
     p = await _t(projects.load, pid)
     d = projects.pdir(pid)
+    j = projects.at(p, sid)
     tier = config.tier(credits.quality_of(p))      # HD or Standard (Standard on the free trial): which models make the clip
     lip_min = tier["lipsync_min"]
     scene = p["script"]["scenes"][j]
     if not scene["image"]:
         raise AppError("image_first", n=j + 1)
     line = p["script"]["lines"][scene["line"]] if scene["line"] is not None else None
-    n = await _t(_count, d / "clips", f"scene{j}_*.mp4")
-    out = d / "clips" / f"scene{j}_{n}.mp4"
+    n = await _t(_count, d / "clips", f"{sid}_*.mp4")
+    out = d / "clips" / f"{sid}_{n}.mp4"
 
     if scene["type"] == "talking":
         if not line or not line["converted"]:
@@ -666,7 +671,7 @@ async def make_scene_clip(pid: str, j: int) -> str:
                 costs.fal_call(pid, f"scene {j + 1} lip sync", tier["lipsync"], None, seconds=media.duration(out))
             await _t(mock)
         else:
-            slot = f"scene{j}_clip"
+            slot = f"{sid}:video"
             voice = line["converted"]
             if secs < lip_min:     # too short for the model: send it with silence after it
                 padded = d / "audio" / f"{Path(voice).stem}_min{lip_min:g}.mp3"
@@ -699,7 +704,7 @@ async def make_scene_clip(pid: str, j: int) -> str:
             await _t(mock)
         else:
             prompt = prompts.scene_motion(scene, prompts.sheet_text(p["script"], _place_text(p, scene)))
-            slot = f"scene{j}_clip"
+            slot = f"{sid}:video"
             res, rid = await _fal(tier["video"], {
                 "prompt": prompt, "image_url": await _fal_url(pid, scene["image"]),
                 "duration": str(gen_secs), **config.FAL_VIDEO_EXTRA,

@@ -2,19 +2,79 @@
 import re
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Iterator
 
 from ..infrastructure import config
 from ..repositories import media_files
 from ..repositories import projects as repo
 from ..repositories.projects import NotFound  # noqa: F401  (re-exported for callers)
-from . import costs, credits, errors, media
+from . import costs, credits, errors, media, timeline
 from .errors import status as notice
 
-# --- storage access, passed through ---------------------------------------------------------
-load = repo.get          # load(pid) -> state dict (with "_version")
-save = repo.save
-edit = repo.edit         # with edit(pid) as state: ...
+# --- storage ------------------------------------------------------------------------------------
+# An ad is stored as a timeline (decision 009, services/timeline.py); an older ad is upgraded when it is read
+# and saved in the new shape at its next change. The code here and the screens still read and change the
+# classic view built from it (`script.lines` / `script.scenes`, each scene with its `id`) until the editor
+# replaces them.
+
+
+def load(pid: str) -> dict:
+    """The ad (classic view, with `_version`)."""
+    return timeline.classic(timeline.upgrade(repo.get(pid)))
+
+
+def load_timeline(pid: str) -> dict:
+    """The ad as stored: the timeline."""
+    return timeline.upgrade(repo.get(pid))
+
+
+@contextmanager
+def edit(pid: str) -> Iterator[dict]:
+    """with edit(pid) as p: p["x"] = 1  -> load, change, save, in one locked transaction (classic view)."""
+    with repo.edit(pid) as st:
+        t = timeline.upgrade(st)
+        c = timeline.classic(t)
+        yield c
+        _store(st, timeline.from_classic(t, c))
+
+
+@contextmanager
+def edit_timeline(pid: str) -> Iterator[dict]:
+    """with edit_timeline(pid) as t: ...  -> the same, on the timeline itself."""
+    with repo.edit(pid) as st:
+        t = timeline.upgrade(st)
+        yield t
+        _store(st, t)
+
+
+def _store(st: dict, t: dict) -> None:
+    st.clear()
+    st.update(t)
+
+
+def save(state: dict) -> None:
+    """Saves a whole ad given as a classic view (or a timeline)."""
+    repo.save(state if state.get("shape") == timeline.SHAPE else timeline.upgrade(state))
+
+
+def _update_all(change) -> int:
+    """change(classic view) -> True to save it, on every ad."""
+    def one(st: dict) -> bool:
+        t = timeline.upgrade(st)
+        c = timeline.classic(t)
+        if not change(c):
+            return False
+        _store(st, timeline.from_classic(t, c))
+        return True
+    return repo.update_all(one)
+
+
+def _states_for(owner_id: int) -> list[dict]:
+    return [timeline.classic(timeline.upgrade(st)) for st in repo.states_for_owner(owner_id)]
+
+
 exists = repo.exists
 owner_of = repo.owner_of
 ids_for = repo.ids_for_owner
@@ -56,14 +116,14 @@ def new_project(name: str, brand: str, info: str, owner_id: int) -> dict:
     pid = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6]
     media_files.ensure_dirs(pid)
     state = empty_state(pid, owner_id, name, brand, info)
-    repo.insert(state)
+    repo.insert(timeline.upgrade(state))
     return state
 
 
 def import_state(state: dict, owner_id: int) -> None:
     """Adds an ad that came from an older version, under owner_id."""
     state["owner_id"] = owner_id
-    repo.insert(state)
+    repo.insert(timeline.upgrade(state))
     media_files.ensure_dirs(state["id"])
 
 
@@ -186,7 +246,7 @@ def _auto_rename(p: dict) -> bool:
 
 def name_unnamed_ads() -> int:
     """At startup: ads created before automatic names get one too."""
-    return repo.update_all(_auto_rename)
+    return _update_all(_auto_rename)
 
 
 def add_photos(pid: str, rels: list[str]) -> None:
@@ -239,7 +299,7 @@ def public_file(pid: str, rel: str) -> Path | None:
 
 
 def remove_photo(pid: str, k: int) -> None:
-    with repo.edit(pid) as p:
+    with edit(pid) as p:
         rel = p["photos"].pop(k)
         p["fal_urls"].pop(rel, None)
     media_files.delete_file(pid, rel)
@@ -308,7 +368,7 @@ def summary(p: dict) -> dict:
 
 
 def summaries_for(owner_id: int) -> list[dict]:
-    return [summary(p) for p in repo.states_for_owner(owner_id) if not p.get("workspace")]
+    return [summary(p) for p in _states_for(owner_id) if not p.get("workspace")]
 
 
 def ad_places(p: dict) -> list[dict]:
@@ -365,10 +425,45 @@ def scene_actor(pid: str, j: int, cast: dict | None) -> None:
         scenes[j]["cast"] = cast
 
 
+# --- scenes by id (decision 009): a job finds its scene by id, so a scene that moves meanwhile is still the one
+def sid_at(p: dict, j: int) -> str:
+    """The id of the scene at position j (refused when there is none)."""
+    scenes = (p.get("script") or {}).get("scenes", [])
+    if not 0 <= j < len(scenes):
+        raise errors.AppError("not_found")
+    return scenes[j]["id"]
+
+
+def sid_of_line(p: dict, i: int) -> str:
+    """The id of the scene that says line i."""
+    for s in (p.get("script") or {}).get("scenes", []):
+        if s.get("line") == i:
+            return s["id"]
+    raise errors.AppError("not_found")
+
+
+def at(p: dict, sid: str) -> int:
+    """Where scene `sid` is now (refused when it was deleted)."""
+    for j, s in enumerate((p.get("script") or {}).get("scenes", [])):
+        if s["id"] == sid:
+            return j
+    raise errors.AppError("not_found")
+
+
+def scene_of(p: dict, sid: str) -> dict:
+    return p["script"]["scenes"][at(p, sid)]
+
+
+def line_of(p: dict, sid: str) -> dict | None:
+    """The words scene `sid` says (its line), or None for a scene without words."""
+    s = scene_of(p, sid)
+    return p["script"]["lines"][s["line"]] if s.get("line") is not None else None
+
+
 def workspace(owner_id: int) -> str:
     """The account's hidden workspace: where actors and places are made from the library pages, with the same
     steps (credits, costs, resume) as in an ad. Never listed among the ads."""
-    for st in repo.states_for_owner(owner_id):
+    for st in _states_for(owner_id):
         if st.get("workspace"):
             return st["id"]
     st = new_project("Library", "", "", owner_id)
@@ -402,7 +497,7 @@ def _interrupt(state: dict) -> bool:
 
 def recover_interrupted() -> int:
     """At startup: a job that was running when the server stopped will never finish. Mark it failed."""
-    return repo.update_all(_interrupt)
+    return _update_all(_interrupt)
 
 
 def fresh_line(text: str) -> dict:
@@ -468,18 +563,26 @@ def set_script(pid: str, script: dict, refuse_busy: bool = False) -> None:
         scenes, used = [], set()
         for s in script.get("scenes", []):
             ns = fresh_scene(s)
-            for k, prev in enumerate(old["scenes"]):
+            # the same scene: its id when the screen sent it back, else the same words and the same choices
+            by_id = [k for k, prev in enumerate(old["scenes"]) if s.get("id") and prev.get("id") == s.get("id")]
+            for k in by_id + [k for k in range(len(old["scenes"])) if k not in by_id]:
+                prev = old["scenes"][k]
                 if k in used:
                     continue
                 pl = prev.get("line")
                 same_line = (pl is None and ns["line"] is None) or (pl is not None and moved.get(pl) == ns["line"])
-                if same_line and all(prev.get(f, "") == ns[f] for f in ("type", "image_prompt", "motion_prompt", "shot")):
-                    for f in ("image", "clip", "st_image", "st_clip"):
-                        ns[f] = prev[f]
-                    ns["cast"] = prev.get("cast")
-                    ns["made_from"] = prev.get("made_from")
-                    ns["options"] = prev.get("options") or []
+                same = all(prev.get(f, "") == ns[f] for f in ("type", "image_prompt", "motion_prompt", "shot"))
+                if k in by_id or (same_line and same):
+                    ns["id"] = prev["id"]                 # the scene keeps its id (and what only the timeline holds)
                     used.add(k)
+                    if same_line and same:                # what was made still fits
+                        for f in ("image", "clip", "st_image", "st_clip"):
+                            ns[f] = prev[f]
+                        ns["made_from"] = prev.get("made_from")
+                        ns["options"] = prev.get("options") or []
+                    ns["cast"] = prev.get("cast")
+                    if prev.get("face"):
+                        ns["face"] = prev["face"]
                     break
             scenes.append(ns)
         p["script"] = {"actor_prompt": script.get("actor_prompt", ""), "sheet": script.get("sheet") or {},

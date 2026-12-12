@@ -76,24 +76,26 @@ async def prepare(pid: str) -> None:
     d = projects.pdir(pid)
     sc = p.get("script") or {}
     faces, gains = {}, {}
-    for j, s in enumerate(sc.get("scenes", [])):
+    for s in sc.get("scenes", []):                 # by scene id: a scene that moves meanwhile keeps its own
         rel = s.get("clip") or s.get("image")
         if rel and (s.get("face") or {}).get("of") != rel and (d / rel).is_file():
-            faces[j] = {"of": rel, "band": await background.to_thread(_band, d, rel)}
-    for i, line in enumerate(sc.get("lines", [])):
+            faces[s["id"]] = {"of": rel, "band": await background.to_thread(_band, d, rel)}
+        line = sc["lines"][s["line"]] if s.get("line") is not None else {}
         rel = line.get("converted")
         if rel and (line.get("gain") or {}).get("of") != rel and (d / rel).is_file():
-            gains[i] = {"of": rel, "db": await background.to_thread(_gain, d, line)}
+            gains[s["id"]] = {"of": rel, "db": await background.to_thread(_gain, d, line)}
     if faces or gains:
         def save():
             with projects.edit(pid) as q:
-                s2 = q.get("script") or {}
-                for j, f in faces.items():          # only if it is still the same file
-                    if j < len(s2.get("scenes", [])) and f["of"] in (s2["scenes"][j].get("clip"), s2["scenes"][j].get("image")):
-                        s2["scenes"][j]["face"] = f
-                for i, g in gains.items():
-                    if i < len(s2.get("lines", [])) and s2["lines"][i].get("converted") == g["of"]:
-                        s2["lines"][i]["gain"] = g
+                for sid, f in faces.items():          # only if it is still there, with the same file
+                    s2 = next((x for x in q["script"]["scenes"] if x["id"] == sid), None)
+                    if s2 and f["of"] in (s2.get("clip"), s2.get("image")):
+                        s2["face"] = f
+                for sid, g in gains.items():
+                    s2 = next((x for x in q["script"]["scenes"] if x["id"] == sid), None)
+                    line = q["script"]["lines"][s2["line"]] if s2 and s2.get("line") is not None else {}
+                    if line.get("converted") == g["of"]:
+                        line["gain"] = g
         await background.to_thread(save)
     kind = ambience_kind(p)
     if kind:

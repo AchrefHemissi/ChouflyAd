@@ -284,7 +284,7 @@ def test_a_product_shot_after_a_talking_scene_starts_from_the_end_of_its_video(c
     client.post(f"/api/projects/{pid}/clips/all")
     v = _wait(client, pid, lambda v: all(s["clip"] for s in v["script"]["scenes"]))
     from app.services import projects as pj
-    assert list((pj.pdir(pid) / "images").glob("scene1_from_scene0_*.jpg"))        # the last frame it started from
+    assert list((pj.pdir(pid) / "images").glob("s2_from_s1_*.jpg"))        # the last frame it started from (files named by scene id)
 
 
 def test_the_screen_stays_clean():
