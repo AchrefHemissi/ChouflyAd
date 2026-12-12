@@ -10,7 +10,7 @@ import { t } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 import { useLang } from "../../lib/useLang";
 import { BarMid, useMainClass } from "../slots";
-import { CARD_TEXT, DRAFT_CARDS, isCard, type CardKey, type Project } from "./model";
+import { CARD_TEXT, DRAFT_CARDS, hasProduct, isCard, type CardKey, type Project } from "./model";
 import { closeAd, goHome, leaveTo, mustSave, openAd, render, saveScript, setP, stopRecorder, studioCur, studioGo, studioScenes, useAd } from "./store";
 import { Timeline, scriptInsert } from "./Studio";
 import { Action } from "./steps/Action";
@@ -74,7 +74,7 @@ function Editor() {
   useLayoutEffect(() => { if (first.current) { first.current = false; return; } render(); }, [lang]);
 
   const scenes = (DRAFT_CARDS.includes(asked) && draft ? draft : P.script)?.scenes || [];
-  const card: CardKey = SCENE_CARDS.includes(asked) && !scenes.length ? "product" : asked;
+  const card: CardKey = !hasProduct(P) || (SCENE_CARDS.includes(asked) && !scenes.length) ? "product" : asked;   // no product photo: only the Product card opens
   const Body = BODY[card];
   const words = CARD_TEXT[card];
 
@@ -193,7 +193,7 @@ function PhoneTools() {
     <nav className="phone-tools" aria-label={t("tools")}>
       <button className="pt-btn add" onClick={() => scriptInsert(S.length, "talking")}>{ICON_PLUS}<span>{t("pt_scene")}</span></button>
       {items.map(([k, ico, label]) => (
-        <button key={k} className={`pt-btn ${card === k ? "on" : ""}`} data-card={k} disabled={k !== "product" && k !== "text" && !S.length}
+        <button key={k} className={`pt-btn ${card === k ? "on" : ""}`} data-card={k} disabled={k !== "product" && (!hasProduct(P) || (k !== "text" && !S.length))}
           aria-pressed={card === k} onClick={() => leaveTo(k)}>{ico}<span>{t(label)}</span></button>
       ))}
       <button className="pt-btn" disabled title={t("soon")}>{ICON_SPARK}<span>{t("pt_ask")}</span></button>

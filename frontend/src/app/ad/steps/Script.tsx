@@ -15,8 +15,8 @@ import { adPath, go } from "../../nav";
 import { PRICE, cr } from "../../shared/format";
 import { FieldErr, useNeed } from "../../shared/forms";
 import { openSheet } from "../dialogs";
-import { CAMERAS, SCENE_SECS, blankScene, hasProduct, cardsOf, fromCards, secsOf, type Card, type Line, type Project, type Scene, type Script as ScriptT, type Sheet } from "../model";
-import { leaveTo, needProduct, paid, render, setOpen, setP, useAd } from "../store";
+import { CAMERAS, SCENE_SECS, blankScene, cardsOf, fromCards, secsOf, type Card, type Line, type Project, type Scene, type Script as ScriptT, type Sheet } from "../model";
+import { needProduct, paid, render, setOpen, setP, useAd } from "../store";
 import { focusSayLater, takeFocusSay } from "../Studio";
 import { ActBtn, AdBar, useView } from "../ui";
 
@@ -174,7 +174,6 @@ export function Script() {
           {admin ? <details className="direction"><summary>{t("sheet_title")}</summary><SheetFields /></details> : null}
         </>
         : <div className="plan-form">
-          {!hasProduct(P) ? <p className="warn small plan-need">{t("need_product_first")} <button className="link" onClick={() => leaveTo("product")}>{t("add_product_photos")}</button></p> : null}
           <section className="cast-sec">
             <div className="cast-head"><h3>{t("plan_kind")}</h3></div>
             <div className="chips" role="radiogroup" aria-label={t("plan_kind")}>
@@ -185,7 +184,7 @@ export function Script() {
             <div className="cast-head"><h3>{t("plan_text")}</h3></div>
             <textarea id="pasteText" rows={9} dir="auto" placeholder={t("paste_ph")} className={need.msg("pasteText") ? "bad" : undefined} onInput={() => need.clear("pasteText")} />
             <FieldErr msg={need.msg("pasteText")} />
-            <ActBtn k="#planText" className="pill dark plan-go" id="planText" disabled={!hasProduct(P)} onClick={plan}>{t("plan_ai", { n: cr(PRICE().plan || 2) })}</ActBtn>
+            <ActBtn k="#planText" className="pill dark plan-go" id="planText" onClick={plan}>{t("plan_ai", { n: cr(PRICE().plan || 2) })}</ActBtn>
           </section>
         </div>}
     </Fragment>

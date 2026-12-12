@@ -1194,4 +1194,3 @@ html[data-motion=off] .sk{animation:none}
 .tk-overlay b{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
 .tk-overlay.empty{justify-content:center}
 .tk-h span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plan-need{margin:0 0 4px}
