@@ -151,35 +151,38 @@ The shortest path: drop the photos (one sentence if they like), tap **Make the a
 Still one record per ad (decision 008), in the `state` JSON. The full shape is in [decision 009](../decisions/009-the-ad-as-a-timeline.md) (#47); the idea:
 
 ```json
-"scenes": [{"id": "s1", "secs": 4}, {"id": "s2", "secs": 3}, {"id": "s3", "secs": 4}],
-"clips": [
-  {"id": "c1", "track": "actor",   "ref": "actor:2",              "scenes": ["s1", "s2", "s3"]},
-  {"id": "c2", "track": "product", "photo": 1, "detail": "the cotton", "scenes": ["s3"]},
-  {"id": "c7", "track": "action",  "chip": "shows_fabric", "mood": "proud", "scenes": ["s3"]},
-  {"id": "c4", "track": "speech",  "text": "qmach coton…",        "scene": "s3"},
-  {"id": "c5", "track": "sfx",     "ref": "whoosh",               "scene": "s2", "at": 0.2},
-  {"id": "c6", "track": "music",   "ref": "upbeat",               "from": "s1", "to": "s3"}
-],
 "shape": 2,
 "ad": {"photos": ["…"], "info": "…", "brand_id": 3, "format": "try_on", "story": "…"},
-"made": {"s3": {"picture": {"file": "…", "prompt_hash": "…", "usage_id": 1234}, "video": {"…": "…"}}}
+"scenes": [
+  {"id": "s3", "kind": "broll", "secs": 4,
+   "layers": {
+     "actor":   {"actor": "a1"},
+     "product": {"photos": [1], "detail": "the cotton"},
+     "action":  {"chips": ["shows_fabric"], "mood": "proud"},
+     "speech":  {"text": "qmach coton…"},
+     "sfx":     [{"at": 0.2, "sound": "whoosh"}],
+     "music":   {"file": "upbeat"}
+   },
+   "made": {"picture": {"file": "…", "hash": "…", "usage_id": 1234}, "video": {"…": "…"}}}
+]
 ```
 
-- **Scenes have ids,** not positions, so moving a scene keeps its clips and transitions.
-- **A "make the picture" clip lists the scenes it covers.** If one of them moves away, the clip splits in two.
-- **An "added at the end" clip belongs to a scene plus an offset in seconds,** so it moves with its scene.
+- **Scenes have ids,** not positions, so jobs and files follow a scene when it moves.
+- **Each scene holds its own layers** and what was made for it. Moving, deleting or splitting a scene takes its layers with it; nothing else changes.
+- **The timeline draws neighbours with the same value as one long clip** (the same actor over every scene shows as one bar). "Every scene" or stretching a clip copies the layer into those scenes.
+- **Text and sound effects sit at a moment in their scene** (`at`, in seconds), so they move with it.
 - **Only the fields sellers see are stored,** as they typed them, in their language. The AI fills the same fields when asked. The English prompt is written when a picture or video is made.
-- **The full prompt used goes to the usage log** we already have (one row per model call, with its cost and request id), not into the ad. The ad keeps only a short fingerprint of it, enough to know when a scene is out of date. The ad stays small however many times scenes are redone.
+- **The full prompt used goes to the usage log** we already have (one row per model call, with its cost and request id), not into the ad. The ad keeps only a short fingerprint of the layers that made each picture and video, enough to know when a scene is out of date. The ad stays small however many times scenes are redone.
 - **A shape number** (`shape`, since `version` already counts the row's saves): old ads are upgraded when read, no big migration.
 - **Layer definitions live in code,** since we write and test them. Undo is kept in the browser during the session.
-- **Transitions (later)** will belong to a pair of scenes.
-- **Old ads are upgraded when read:** each line and scene becomes a scene with its clips; the planner's sheet becomes the actor, place and outfit clips; `image_prompt` and `motion_prompt` become the product, shot and action clips.
+- **Transitions (later)** will belong to a pair of scenes: the only thing stored between scenes.
+- **Old ads are upgraded when read:** each line and scene becomes a scene with its layers; the planner's sheet becomes the outfit and spot in every scene; `image_prompt` and `motion_prompt` become the product detail, the starting pose and the action.
 - **No prompts in the data the browser receives** (#41): it gets choices, not prompts.
 
 ## What changes in the code
 **Back end**
 - `services/scenario.py`: the planner fills clips (it already returns meaning, action, pose, product, details, shot, camera, setting and a sheet) instead of writing `image_prompt` and `motion_prompt`.
-- `services/prompts.py` becomes the prompt builder: it reads the clips over a scene.
+- `services/prompts.py` becomes the prompt builder: it reads a scene's layers.
 - `services/generators.py` and `services/jobs.py`: build the prompt at the last moment, save it in the usage log with the result.
 - `services/projects.py`: the timeline, its changes (add, move, delete, fill) and the upgrade of old ads; `view()` says which scenes are out of date and what redoing them costs.
 - `services/assemble.py`: sound effects and the colour grade (the cut effects later, with transitions).
