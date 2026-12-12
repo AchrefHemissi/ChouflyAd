@@ -1,11 +1,11 @@
 // 2 · Script = the scenes (web/js/app.js: renderScript). The person pastes their text, the AI plans it into
 // scenes (said to the camera, or a product shot with the voice over it) with the words of each. The person
-// then shapes the flow: words, type, order, split, merge, add, delete. How each scene is directed stays hidden
+// then shapes the flow: words, type, order, add (a scene is deleted on the timeline). How each scene is directed stays hidden
 // from customers; admins see it to tune it.
 //
 // Like the old page, the cards are drawn from the draft as it was when the step was last drawn (useAd.rev):
 // typing changes the draft (and the studio and the footer follow), the card itself is drawn again only after
-// a change of type, order, a split, a merge, a new or deleted scene.
+// a change of type or order, a new or deleted scene.
 import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import { api } from "../../../lib/api";
 import { currentLang, t } from "../../../lib/i18n";
@@ -59,9 +59,8 @@ export function Script() {
   const has = cards.length > 0;
   const admin = !!(me && me.is_admin);
   const need = useNeed();
-  const cursor = useRef<Record<number, number>>({});
 
-  useEffect(() => { need.reset(); cursor.current = {}; }, [rev, studio]);   // a fresh drawing has no field messages
+  useEffect(() => { need.reset(); }, [rev, studio]);   // a fresh drawing has no field messages
   useLayoutEffect(() => {
     const j = takeFocusSay();
     if (j !== null) (document.querySelector(`[data-say='${j}']`) as HTMLElement | null)?.focus();
@@ -89,40 +88,12 @@ export function Script() {
     c[j].s.type = v; c[j].s.image_prompt = ""; c[j].s.motion_prompt = ""; c[j].s.shot = "";   // a new kind of shot: our defaults
     commit(c);
   };
-  const remove = (j: number) => { const c = live(); c.splice(j, 1); pick(Math.min(j, c.length - 1)); commit(c); };
   const add = (type: Scene["type"]) => { const c = live(); c.push({ s: blankScene(type), text: "" }); pick(c.length - 1); focusSayLater(c.length - 1); commit(c); };
-  // split where the cursor is (or at the sentence nearest the middle), merge with the next scene
-  const split = (j: number) => {
-    const c = live(), card = c[j], txt = card.text;
-    let at = cursor.current[j] ?? -1;
-    if (!(at > 0 && at < txt.length)) {
-      const marks = [...txt.matchAll(/[.!?؟,،;:]\s/g)].map((m) => m.index! + 1);
-      const spaces = [...txt.matchAll(/\s/g)].map((m) => m.index!);
-      const pool = marks.length ? marks : spaces;
-      at = pool.reduce((best, k) => (Math.abs(k - txt.length / 2) < Math.abs(best - txt.length / 2) ? k : best), pool[0] || 0);
-    }
-    const a = txt.slice(0, at).trim().replace(/[\s,،;:]+$/, ""), z = txt.slice(at).trim();
-    if (!a || !z) return;
-    const second = { ...card.s, image_prompt: "", overlay: "", cue: "" };
-    if (card.s.cue && z.toLowerCase().includes(card.s.cue.toLowerCase())) { second.overlay = card.s.overlay; second.cue = card.s.cue; card.s.overlay = ""; card.s.cue = ""; }
-    card.text = a; c.splice(j + 1, 0, { s: second, text: z }); commit(c);
-  };
-  const merge = (j: number) => {
-    const c = live(), a = c[j], n = c[j + 1];
-    a.text = [a.text.trim(), n.text.trim()].filter(Boolean).join(" ");
-    if (!a.s.overlay && n.s.overlay) { a.s.overlay = n.s.overlay; a.s.cue = n.s.cue; }
-    c.splice(j + 1, 1); commit(c);
-  };
-
-  // two to-the-camera scenes in a row that fit in one clip: suggest making them one (one take, smoother)
-  const joinable = (j: number) => j < cards.length - 1 && cards[j].s.type === "talking" && cards[j + 1].s.type === "talking"
-    && secsOf(words(j) + " " + words(j + 1)) <= SCENE_SECS.talking;
   const card = (c: Card, j: number) => {
     const text = words(j);
     const secs = text.trim() ? secsOf(text) : 0;
     const long = secs > SCENE_SECS[c.s.type];
     const silent = c.s.type === "broll" && !text.trim();
-    const keepCur = (e: React.SyntheticEvent<HTMLTextAreaElement>) => { cursor.current[j] = e.currentTarget.selectionStart; };
     return (
       <div key={j} className={`scene-card ${c.s.type}`} data-card={j}>
         <div className="sc-top"><span className="n">{j + 1}</span>
@@ -132,15 +103,9 @@ export function Script() {
 </div>
         <label className="sr-only" htmlFor={`say${j}`}>{t("sc_words")}</label>
         <textarea id={`say${j}`} className="derja" data-say={j} rows={2} dir="auto" placeholder={t(c.s.type === "talking" ? "sc_words_ph" : "sc_voiceover_ph")} defaultValue={c.text}
-          onInput={(e) => setText(j, e.currentTarget.value)} onKeyUp={keepCur} onClick={keepCur} onSelect={keepCur} />
+          onInput={(e) => setText(j, e.currentTarget.value)} />
         {long ? <p className="warn small">{t("sc_too_long", { n: SCENE_SECS[c.s.type] })}</p> : null}
-        {joinable(j) ? <p className="hint small">{t("sc_join_hint")} <button className="link" data-merge={j} onClick={() => merge(j)}>{t("sc_merge")}</button></p> : null}
-        <div className="sc-row">
-          {silent ? <label className="sc-label">{t("seconds")}<input data-dur={j} type="number" step="0.5" min="1" max="10" defaultValue={(now[j] || c).s.duration ?? 3} onInput={(e) => setField(j, "duration", +e.currentTarget.value || 3)} /></label> : null}
-          <span className="spacer" />
-          <button className="link" data-split={j} disabled={text.trim().split(/\s+/).length < 4} onClick={() => split(j)}>{t("sc_split")}</button>
-          {j < cards.length - 1 && !joinable(j) ? <button className="link" data-merge={j} onClick={() => merge(j)}>{t("sc_merge")}</button> : null}
-          <button className="link danger" data-del={j} aria-label={`${t("delete_scene")} ${j + 1}`} onClick={() => remove(j)}>{t("delete_scene")}</button></div>
+        {silent ? <div className="sc-row"><label className="sc-label">{t("seconds")}<input data-dur={j} type="number" step="0.5" min="1" max="10" defaultValue={(now[j] || c).s.duration ?? 3} onInput={(e) => setField(j, "duration", +e.currentTarget.value || 3)} /></label></div> : null}
         {admin ? <details className="direction"><summary>{t("sc_direction")}</summary>
           <label>{t("blk_meaning")}<textarea data-f="meaning" data-c={j} rows={1} dir="ltr" defaultValue={c.s.meaning || ""} onInput={(e) => setField(j, "meaning", e.currentTarget.value)} /></label>
           <label>{t(c.s.type === "broll" ? "how_moves" : "how_acts")}<textarea data-f="motion_prompt" data-c={j} rows={2} dir="ltr" placeholder={t("prompt_auto")} defaultValue={c.s.motion_prompt} onInput={(e) => setField(j, "motion_prompt", e.currentTarget.value)} /></label>

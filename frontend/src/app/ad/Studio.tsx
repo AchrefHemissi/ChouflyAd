@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { buttonVariants } from "../../components/ui/button";
 import { t } from "../../lib/i18n";
 import { useLang } from "../../lib/useLang";
+import { confirmBox } from "../confirm";
 import { adPath, go } from "../nav";
 import { loadActors, peekActors } from "../shared/actors";
 import { adPlaces, blankScene, hasProduct, cardsOf, fromCards, picOutdated, placeIndex, sceneSecs, type CardKey, type Scene } from "./model";
@@ -51,6 +52,20 @@ function scriptMove(from: number, to: number) {
   cards.splice(to, 0, c);
   useAd.setState({ draft: fromCards(cards, draft), dirty: true });
   setOpen(to);
+  render();
+  saveScript();
+}
+
+/** Deletes scene j, after a yes: its words, picture and clip go with it (from the timeline, #50). */
+export async function scriptRemove(j: number) {
+  const { P, draft } = useAd.getState();
+  const cards = cardsOf(draft || P?.script || EMPTY);
+  if (!P || j < 0 || j >= cards.length) return;
+  const sc = cards[j].s;
+  if (!(await confirmBox(t("del_scene_q", { n: j + 1 }), t(sc.image || sc.clip ? "del_scene_text_paid" : "del_scene_text"), t("delete_scene")))) return;
+  cards.splice(j, 1);
+  useAd.setState({ draft: fromCards(cards, useAd.getState().draft), dirty: true });
+  setOpen(Math.max(0, Math.min(j, cards.length - 1)));
   render();
   saveScript();
 }
@@ -160,6 +175,7 @@ export function Timeline() {
           const rtl = document.dir === "rtl";
           if (e.key === "ArrowRight") { e.preventDefault(); studioGo(cur + (rtl ? -1 : 1), true); }
           if (e.key === "ArrowLeft") { e.preventDefault(); studioGo(cur + (rtl ? 1 : -1), true); }
+          if ((e.key === "Delete" || e.key === "Backspace") && (e.target as HTMLElement).closest(".tk-video")) { e.preventDefault(); scriptRemove(cur); }
         }}>
         <div className="tk-grid" style={{ gridTemplateColumns: cols, gridTemplateRows: rows }}>
           <div className="tk-col" style={{ gridRow: "2 / -1", gridColumn: col(cur) }} />
@@ -192,6 +208,8 @@ export function Timeline() {
                 {run ? <span className="tl-run" aria-label={t("working")} /> : old ? <span className="tk-old" aria-label={t("pic_outdated")}>!</span> : x.clip ? <span className="tk-clip">{ICON_PLAY}</span> : null}</button>
             );
           })}
+          <button className="tk-del" style={at(3, col(cur))} data-del={cur} title={`${t("delete_scene")} ${cur + 1}`} aria-label={`${t("delete_scene")} ${cur + 1}`}
+            onClick={(e) => { e.stopPropagation(); scriptRemove(cur); }}><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7" /></svg></button>
           {[...S.map((_, j) => j), S.length].map((k) => (
             <button key={"i" + k} className={`tl-ins ${k === S.length ? "end" : ""} ${menuAt === k ? "open" : ""}`} style={{ gridRow: "2 / -1", gridColumn: 2 + 2 * k }} data-ins={k}
               aria-label={t("add_scene_here", { n: k + 1 })} title={t("add_scene_here", { n: k + 1 })}
