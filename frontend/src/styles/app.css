@@ -789,7 +789,6 @@ main.ad.editor-on{max-width:none;padding:0 14px 12px}
 .export-note{white-space:nowrap}
 .tl-start{display:flex;align-items:center;justify-content:center;gap:12px;padding:28px 12px;flex-wrap:wrap}
 .action-card{display:flex;flex-direction:column;gap:18px}
-.act-chips{margin:10px 0 12px}
 @media (max-width:1180px){
   .editor{grid-template-columns:minmax(300px,360px) minmax(0,1fr) minmax(260px,280px)}
   .editor.chat-shut{grid-template-columns:minmax(300px,360px) minmax(0,1fr) 46px}
