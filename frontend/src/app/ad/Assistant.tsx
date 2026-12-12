@@ -1,7 +1,7 @@
 // The assistant's chat (#54): the seller talks, the AI fills the ad. Its changes land at once (the timeline and
 // the cards follow), with one Undo. What costs credits (cutting a text into scenes, pictures, clips) is never
 // done by the AI: it offers it, as a button with its price, and the seller taps it. The chat is free, with a
-// daily limit. A message is about the selected scene unless the seller takes that off.
+// daily limit. A message can be about any scene, or the whole ad.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { buttonVariants } from "../../components/ui/button";
@@ -9,7 +9,7 @@ import { api, post, postJSON, quiet } from "../../lib/api";
 import { currentLang, t } from "../../lib/i18n";
 import { PRICE, cr } from "../shared/format";
 import { clipPrice, clone, hasProduct, type Line, type Project, type Scene, type Sheet } from "./model";
-import { leaveTo, needProduct, paid, render, saveScript, setOpen, setP, studioCur, useAd } from "./store";
+import { leaveTo, needProduct, paid, render, saveScript, setOpen, setP, useAd } from "./store";
 import { ActBtn, ICON_SPARK, useView } from "./ui";
 
 type Offer = { action: "plan"; text: string } | { action: "pictures" | "clips" } | { action: "picture" | "clip"; scene: number };
@@ -25,14 +25,11 @@ function landProject(P: Project) {
 
 export function Assistant({ folded, onToggle, phone }: { folded: boolean; onToggle: () => void; phone?: boolean }) {
   const { P, cfg } = useView();
-  useAd((s) => s.open);                               // the selected scene
   const [chat, setChat] = useState<Chat | null>(null);
   const [busy, setBusy] = useState(false);
-  const [about, setAbout] = useState(true);          // the message is about the selected scene
   const body = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const S = (P.script && P.script.scenes) || [];
-  const cur = studioCur(S.length);
 
   useEffect(() => { setChat(null); quiet(async () => setChat(await api<Chat>(`/api/projects/${P.id}/assistant`)))(); }, [P.id]);
   useLayoutEffect(() => { body.current?.scrollTo({ top: body.current.scrollHeight }); }, [chat, busy, folded]);
@@ -43,11 +40,10 @@ export function Assistant({ folded, onToggle, phone }: { folded: boolean; onTogg
     if (!text || busy) return;
     const s = useAd.getState();
     if (s.dirty && !(await saveScript())) return;              // the AI works on the ad as the seller left it
-    const scene = about && S.length ? cur + 1 : null;
-    setChat((c) => ({ messages: [...(c?.messages || []), { role: "user", text, scene }], can_undo: !!c?.can_undo }));
+    setChat((c) => ({ messages: [...(c?.messages || []), { role: "user", text }], can_undo: !!c?.can_undo }));
     if (input.current) input.current.value = "";
     setBusy(true);
-    try { land(await postJSON<Chat>(`/api/projects/${P.id}/assistant`, { message: text, scene, lang: currentLang() })); }
+    try { land(await postJSON<Chat>(`/api/projects/${P.id}/assistant`, { message: text, lang: currentLang() })); }
     catch (e) { setChat(await api<Chat>(`/api/projects/${P.id}/assistant`, {}, true).catch(() => chat)); throw e; }
     finally { setBusy(false); }
   })();
@@ -90,7 +86,6 @@ export function Assistant({ folded, onToggle, phone }: { folded: boolean; onTogg
   );
   const msgs = chat ? chat.messages : [];
   const lastDone = msgs.reduce((k, m, i) => (m.role === "ai" && m.done && m.done.length && !m.undone ? i : k), -1);
-  const hello = !hasProduct(P) ? [] : [t("as_chip_for_me"), t("as_chip_my_text"), t("fmt_try_on"), t("fmt_review"), t("fmt_offer")];
   const box = (
     <aside className={`chat ${phone ? "chat-phone" : ""}`} aria-label={t("ai_title")}>
       <div className="chat-head">{ICON_SPARK}<b>{t("ai_title")}</b>
@@ -98,12 +93,10 @@ export function Assistant({ folded, onToggle, phone }: { folded: boolean; onTogg
       <div className="chat-body" role="log" aria-live="polite" ref={body}>
         {chat && !msgs.length ? <div className="chat-msg ai">
           <p className="chat-bubble ai">{t(hasProduct(P) ? "as_hello" : "as_hello_photos")}</p>
-          {hasProduct(P) ? <div className="chat-chips">{hello.map((c) => <button key={c} className="chip" onClick={() => send(c)}>{c}</button>)}</div>
-            : <button className={buttonVariants({ size: "sm" })} onClick={() => leaveTo("product")}>{t("add_product_photos")}</button>}
+          {hasProduct(P) ? null : <button className={buttonVariants({ size: "sm" })} onClick={() => leaveTo("product")}>{t("add_product_photos")}</button>}
         </div> : null}
         {msgs.map((m, i) => (
           <div key={i} className={`chat-msg ${m.role}`}>
-            {m.role === "user" && m.scene ? <span className="chat-about">{t("as_about", { n: m.scene })}</span> : null}
             <p className={`chat-bubble ${m.role}`} dir="auto">{m.text}</p>
             {m.done && m.done.length ? <ul className={`chat-done ${m.undone ? "undone" : ""}`}>{m.done.map((d) => <li key={d}>{doneText(d)}</li>)}</ul> : null}
             {m.undone ? <p className="muted small">{t("as_undone")}</p> : null}
@@ -116,9 +109,6 @@ export function Assistant({ folded, onToggle, phone }: { folded: boolean; onTogg
         ))}
         {busy ? <p className="chat-bubble ai chat-typing" aria-label={t("working")}><span /><span /><span /></p> : null}
       </div>
-      {S.length && about ? <div className="chat-ctx"><span>{t("as_about", { n: cur + 1 })}</span>
-        <button className="icon-btn" aria-label={t("as_about_off")} title={t("as_about_off")} onClick={() => setAbout(false)}>✕</button></div>
-        : S.length ? <div className="chat-ctx off"><button className="link" onClick={() => setAbout(true)}>{t("as_about_on", { n: cur + 1 })}</button></div> : null}
       <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(input.current?.value || ""); }}>
         <input ref={input} dir="auto" aria-label={t("ai_ph")} placeholder={t("ai_ph")} maxLength={2000} disabled={busy} />
         <button className={buttonVariants({ size: "sm" })} disabled={busy}>{t("ai_send")}</button>
