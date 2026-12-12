@@ -47,5 +47,6 @@ def test_scenes_share_the_first_scene_place():
     assert generators._place_reference(p, 1) == "images/scene0_0.jpg"
     assert generators._position(p["script"]["scenes"], 0) == "first"
     assert generators._position(p["script"]["scenes"], 2) == "last"
-    assert "same place" in prompts.scene_image({"type": "broll"}, True, has_place=True)
+    assert "filmed for real in the place" in prompts.scene_image({"type": "broll"}, True, has_place=True)
+    assert "same place" in prompts.scene_image({"type": "talking"}, True, has_place=True)
     assert "same place" not in prompts.scene_image({"type": "talking"}, True)

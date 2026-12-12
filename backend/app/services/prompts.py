@@ -50,9 +50,9 @@ SHOT = {"medium": "medium shot from the waist up, hands visible",
         "close": "close-up shot"}
 # camera moves the video models know well (Higgsfield's guides describe the shot the same way); phase 2 picks one
 CAMERAS = ("static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking")
-_SAME_PLACE = ("Keep exactly the same place, background, light and time of day as the last reference image, "
-               "and the person wears exactly the same clothes as in that image, so this shot belongs to the same "
-               "video. ")
+_SAME_PLACE = ("Keep the same place, light and time of day as the last reference image, filmed from the angle this "
+               "shot needs (never that image pasted behind the person), and the person wears exactly the same "
+               "clothes as in that image, so this shot belongs to the same video. ")
 _ACTING_STYLE = (". Expressive face that matches the tone of his voice, natural head and shoulder movement, "
                  "never frozen, keeps eye contact with the camera, stable camera, realistic")
 
@@ -103,17 +103,23 @@ def actor_image(script: dict) -> str:
     return actor(script) + _ACTOR_STYLE
 
 
-_IN_PLACE = ("The scene happens in the place shown in the last reference image: the same location, background "
-             "and light, seen from the angle this shot needs. ")
+# A place picture used "as it is" comes out as a flat backdrop behind a pasted-in person, which looks fake: it only
+# shows what the place looks like, and the shot is filmed there for real.
+_IN_PLACE = ("The last reference image only shows what the place looks like: film the scene there for real, as a "
+             "frame of a video shot on location. Rebuild the place around the person from this shot's own camera "
+             "height and angle, with real depth and perspective, the person standing in it (feet on the ground, their "
+             "shadow, the place's light on them). Keep its kind of place, style, colours and light; small details can "
+             "differ. Never use that image as a flat backdrop behind the person. ")
 _FOLLOWS = ("This shot comes right after the last reference image, a frame of the video: the same moment, the same "
             "person, clothes, place and light, now framed on the product. ")
 # A product shot is taken close to the product. Told "the same background", the image models paste the whole wide
 # place behind a close-up and the person looks like a giant: say what a real camera this close would see instead.
 _PRODUCT_FRAME = "The product fills most of the frame and the face is out of the frame. "
-_CLOSE_PLACE = ("It happens in the same place and light as the last reference image, but seen the way a real camera "
-                "this close sees it: only a small, nearby part of that place shows behind the product (a bit of wall, "
-                "floor or doorway), at its true scale, softly out of focus. Never the whole place shrunk behind the "
-                "person: the person keeps their real size. ")
+_CLOSE_PLACE = ("It is filmed for real in the place the last reference image shows (that image only shows what the "
+                "place looks like, never paste it behind the product), seen the way a real camera this close sees it: "
+                "only a small, nearby part of that place shows behind the product (a bit of wall, floor or doorway), "
+                "at its true scale, softly out of focus. Never the whole place shrunk behind the person: the person "
+                "keeps their real size. ")
 _CLOSE_SCALE = ("The background is only the small part of the place a camera this close would see, at its true scale, "
                 "softly out of focus. ")
 

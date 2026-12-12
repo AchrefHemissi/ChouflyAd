@@ -254,6 +254,7 @@ def test_the_place_is_picked_once_and_every_scene_is_made_in_it(client, user):
     r = client.post(f"/api/projects/{pid}/place/pick/1")
     assert r.json()["place"]["image"] == v["place"]["options"][1]
     assert "café terrace in Sidi Bou Said" in prompts.place_image({}, "a café terrace in Sidi Bou Said")
-    assert "the place shown in the last reference image" in prompts.scene_image({"type": "talking"}, True, True, in_place=True)
+    p = prompts.scene_image({"type": "talking"}, True, True, in_place=True)
+    assert "only shows what the place looks like" in p and "Never use that image as a flat backdrop" in p
 
 
