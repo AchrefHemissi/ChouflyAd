@@ -1,4 +1,4 @@
-// 1 · Product: the photos, the brand, what is sold, the video quality (web/js/app.js: renderProduct).
+// The Product card: the photos, the brand, the video quality (the details text is no longer asked, #50).
 import { useEffect, useState } from "react";
 import { api, del, putJSON, quiet } from "../../../lib/api";
 import { t } from "../../../lib/i18n";
@@ -7,26 +7,16 @@ import { confirmBox } from "../../confirm";
 import { libCreateFromAd } from "../../pages/Library";
 import { refreshSide } from "../../session";
 import { quality, type Project } from "../model";
-import { render, setP, useAd } from "../store";
+import { render, setP } from "../store";
 import { useView } from "../ui";
 import { SkelLines } from "../../shared/Skeleton";
 
 type Brand = { id: number; name: string; description: string; has_logo: boolean; created: number };
 
-// the details are saved a moment after typing stops
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
-
 export function Product() {
   const { P, card, cfg, file } = useView();
   const [over, setOver] = useState(false);
   const q = quality(P, cfg);
-
-  const saveInfo = () => { clearTimeout(saveTimer); saveTimer = setTimeout(quiet(async () => {
-    const box = document.getElementById("info") as HTMLTextAreaElement | null, P0 = useAd.getState().P;
-    if (!box || !P0 || box.value === P0.info) return;
-    setP(await putJSON<Project>(`/api/projects/${P0.id}`, { info: box.value })); toast(t("saved"));
-    refreshSide();          // an ad without a name of its own is named from these details: show it everywhere
-  }), 400); };
 
   const pickQuality = (v: string, locked: boolean) => quiet(async () => {
     if (q === v || locked) return;
@@ -52,10 +42,9 @@ export function Product() {
           <input type="file" id="photoIn" accept="image/*" multiple onChange={(e) => addPhotos(e.target.files)} />
           <span className="plus">+</span><span>{P.photos.length ? t("add_photos") : t("drop_photos")}</span></label>
       </div>
-      <div className="fields">
+      <div className="fields product-fields">
         <div className="brand-box"><span className="field-label">{t("brand")}</span>
           <Brands P={P} onNew={() => libCreateFromAd("brands", P.id, card)} /></div>
-        <label>{t("info")}<textarea id="info" rows={4} dir="auto" placeholder={t("info_ph")} defaultValue={P.info} onInput={saveInfo} /></label>
         <div className="quality-box"><span className="field-label">{t("q_title")}</span>
           <div className="choices quality" role="radiogroup" aria-label={t("q_title")}>{["standard", "hd"].map((v) => {
             const locked = v === "hd" && P.hd_ok === false;

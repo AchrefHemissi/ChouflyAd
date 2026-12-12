@@ -64,6 +64,7 @@ input:not([type=file]):not([type=checkbox]),textarea,select{display:block;width:
 textarea{resize:vertical;line-height:1.55}
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--ink-2);box-shadow:0 0 0 4px rgba(18,20,16,.05)}
 .fields{display:grid;grid-template-columns:1fr 2fr;gap:16px}
+.product-fields{grid-template-columns:1fr}   /* the brand, then the quality (#50: no details field) */
 
 /* 1 · product */
 .photos{display:flex;gap:14px;flex-wrap:wrap}
