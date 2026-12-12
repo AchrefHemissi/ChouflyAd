@@ -751,7 +751,6 @@ main.ad.editor-on{max-width:none;padding:0 14px 12px}
 .popt:hover{border-color:var(--line-strong);color:var(--ink)}
 .popt.on{border-color:var(--acc-line);color:var(--ink);background:var(--run-bg)}
 .popt.on svg{color:var(--acc-line)}
-.brand-change{align-self:center;justify-self:start}
 .preview-box{flex:1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center}
 .preview-empty{aspect-ratio:9/16;max-height:100%;border:1.5px dashed var(--dash);border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);text-align:center;padding:24px;font-size:14px}
 .preview-empty svg{width:30px;height:30px}

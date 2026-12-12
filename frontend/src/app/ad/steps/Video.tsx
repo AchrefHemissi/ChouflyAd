@@ -1,4 +1,4 @@
-// The whole video's parts of the editor: Export in the top bar, the video's options under the preview, the music.
+// The whole video's parts of the editor: Export in the top bar, the video's options above the preview, the music.
 // Decision 010: the live preview is always what's shown; the MP4 is built only to download it, and only when
 // the last one no longer matches the ad (final.fresh).
 import { useEffect, useState } from "react";
@@ -38,7 +38,7 @@ export function ExportButton() {
   );
 }
 
-/** The video's options under the preview (captions, end card, the place's sound): they change what it plays. */
+/** The video's options above the preview (captions, end card, the place's sound): they change what it plays. */
 export function PreviewOptions() {
   const { P, cfg } = useView();
   if (!P.script || !P.script.scenes.length) return null;

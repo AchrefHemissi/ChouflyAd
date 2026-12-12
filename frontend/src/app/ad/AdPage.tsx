@@ -98,7 +98,7 @@ function Editor() {
           ) : null}
         </aside>
         {narrow && sheet ? <div className="sheet-scrim" onClick={() => useAd.setState({ sheet: false })} /> : null}
-        <section className="preview" id="stage" aria-label={t("preview")}><Preview /><PreviewOptions /></section>
+        <section className="preview" id="stage" aria-label={t("preview")}><PreviewOptions /><Preview /></section>
         {narrow ? null : <Assistant folded={!chat} onToggle={toggleChat} />}
         <div className="tlbar" id="tlbar"><div id="tlwrap"><Timeline /></div></div>
         {narrow ? <PhoneTools /> : null}

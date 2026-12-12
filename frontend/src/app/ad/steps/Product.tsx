@@ -71,22 +71,21 @@ export function Product() {
 
 // The account's brands: name, description, logo. Picked once per ad, like an actor or a place: click a
 // brand's card to use it (click it again to use none); a new brand is made in My brands. Once one is picked,
-// only it shows, with "Change" to see the others again.
+// only it shows; a click on it unpicks it, and the others show again.
 function Brands({ P, onNew }: { P: Project; onNew: () => void }) {
   const [list, setList] = useState<Brand[] | null>(null);
-  const [changing, setChanging] = useState(false);
   const load = async () => { try { setList(await api<Brand[]>("/api/brands")); } catch (_) { /* stays "loading" */ } };
   useEffect(() => { load(); }, []);
   const pick = (b: Brand) => quiet(async () => {
     const id = b.id === P.brand_id ? 0 : b.id;
     setP(await putJSON<Project>(`/api/projects/${P.id}`, id ? { brand_id: id } : { brand_id: 0, brand: "" }));
-    toast(t("saved")); load(); refreshSide(); setChanging(false);
+    toast(t("saved")); load(); refreshSide();
   });
   const chosen = list && P.brand_id ? list.find((b) => b.id === P.brand_id) : undefined;
-  const shown = chosen && !changing ? [chosen] : list || [];
+  const shown = chosen ? [chosen] : list || [];
   return (
     <div className="brand-grid" id="brandGrid">{list === null ? <SkelLines n={1} /> : <>
-      {chosen && !changing ? null : <button className="brand-tile new" id="newBrandBtn" onClick={onNew}><span className="brand-logo"><span className="plus">+</span></span><span>{t("libp_new_brand")}</span></button>}
+      {chosen ? null : <button className="brand-tile new" id="newBrandBtn" onClick={onNew}><span className="brand-logo"><span className="plus">+</span></span><span>{t("libp_new_brand")}</span></button>}
       {shown.map((b) => {
         const sel = b.id === P.brand_id;
         return (
@@ -96,6 +95,6 @@ function Brands({ P, onNew }: { P: Project; onNew: () => void }) {
             <span className="brand-name">{b.name}</span></button>
         );
       })}
-      {chosen && !changing ? <button className="link brand-change" id="changeBrand" onClick={() => setChanging(true)}>{t("change")}</button> : null}</>}</div>
+</>}</div>
   );
 }
