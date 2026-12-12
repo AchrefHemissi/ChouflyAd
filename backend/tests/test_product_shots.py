@@ -33,7 +33,8 @@ def test_the_product_shot_prompt_frames_the_product_and_keeps_the_place_at_its_t
     p = prompts.scene_image({"type": "broll", "image_prompt": "Close-up of the grey piping"}, True, has_place=True,
                             in_place=True)
     assert p.startswith("Close-up of the grey piping") and "face is out of the frame" in p
-    assert "true scale" in p and "same place" in p and "real size" in p
+    assert "true scale" in p and "filmed for real in the place" in p and "real size" in p
+    assert "never paste it behind the product" in p                     # the place picture is a guide, not a backdrop
     assert "same location, background" not in p                         # the wording that pasted the whole place
     follow = prompts.scene_image({"type": "broll", "image_prompt": "Close-up of the pocket"}, True, follows=True)
     assert "framed on the product" in follow and "true scale" in follow
