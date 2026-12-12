@@ -169,3 +169,209 @@ AMBIENCE = {
     "home": "Quiet apartment room tone: faint street outside the window, a clock far away. No music.",
     "beach": "Beach ambience: gentle waves, light wind, distant seagulls and people. No music.",
 }
+
+
+# =============================================================================================================
+# The prompt builder (#49): a scene's prompts are written from its own layers at the moment a picture or video
+# is made, and never stored (decision 009). Five steps:
+#   1. the scene's inputs, as the seller typed them (gather): chips are codes with a tested English sentence;
+#   2. a cheap text AI writes the English of each free-text slot (english); chips need no AI;
+#   3. conflicts settled by fixed rules: the scene's own layers, then the ad's story, then our defaults;
+#   4. fixed slots per model, with our quality rules added by code whatever the AI wrote (picture, acting, motion);
+#   5. each slot kept short enough for the models (MAX_SLOT), so the rules at the end are never cut.
+# =============================================================================================================
+import hashlib as _hashlib
+import json as _json
+import logging as _logging
+import re as _re
+
+_log = _logging.getLogger("choufly.prompts")
+
+# Action chips: a code in the ad, a tested English sentence here (no AI needed, the same words every time).
+CHIPS = {
+    "shows_fabric": "pinches the fabric between two fingers to show its texture",
+    "points_product": "points at the product he is wearing",
+    "turns_around": "turns slowly to show the whole outfit",
+    "walks_to_camera": "walks a few steps toward the camera",
+    "smiles": "smiles warmly at the camera",
+    "thumbs_up": "gives a confident thumbs up",
+    "points_camera": "points at the camera with a confident smile",
+    "holds_up": "holds the product up next to his face",
+}
+
+# The longest each free-text slot may be in a prompt (characters). The models read long prompts badly, and our
+# rules come last: capping the slots keeps them whole. Nano Banana takes long prompts; OmniHuman and Kling less.
+MAX_SLOT = {"who": 200, "wearing": 250, "place": 250, "spot": 150, "light": 100, "pose": 500, "detail": 400,
+            "action": 400, "mood": 60, "said": 400, "story": 300}
+_PLACE_LIGHT = {"outdoor": "natural daylight", "indoor": "soft indoor light"}
+_OUTSIDE = _re.compile(r"\b(street|road|beach|park|terrace|medina|market|garden|outside|outdoor|rue|plage|souk|"
+                       r"شارع|بحر|سوق)\b", _re.I)
+
+
+def _cut(text: str, n: int) -> str:
+    text = _re.sub(r"\s+", " ", str(text or "")).strip()
+    return text if len(text) <= n else text[:n].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
+def light_for(place: str) -> str:
+    """The light, picked from the place (the planner's separate "light" is gone): daylight outside, soft inside."""
+    return _PLACE_LIGHT["outdoor" if _OUTSIDE.search(place or "") else "indoor"] if place else _PLACE_LIGHT["outdoor"]
+
+
+def sheet(who: str, wearing: str = "", place: str = "", light: str = "") -> str:
+    """One scene's character and place sheet, at the start of its prompts: who, what they wear, where, which light.
+    Built from the scene's own Actor and Place layers (a scene played by another actor gets that actor)."""
+    parts = [f"Character: {_cut(who or ACTOR, MAX_SLOT['who']).rstrip('.')}"]
+    for label, v, key in (("Wearing", wearing, "wearing"), ("Place", place, "place"), ("Light", light, "light")):
+        v = _cut(v, MAX_SLOT[key]).rstrip(".")
+        if v:
+            parts.append(f"{label}: {v}")
+    return ". ".join(parts) + ". "
+
+
+def gather(t: dict, sid: str, who_of=None) -> dict:
+    """Step 1: what one scene's layers say, as the seller typed it, with the fallbacks settled.
+    `who_of(cast_actor)` describes a library actor (services/actors.describe); `t` is the timeline."""
+    from . import timeline
+    s = timeline.scene(t, sid)
+    L = s.get("layers") or {}
+    cast = t.get("cast") or {}
+    actor, place = L.get("actor") or {}, L.get("place") or {}
+    act, prod = L.get("action") or {}, L.get("product") or {}
+    a = next((x for x in cast.get("actors") or [] if x["id"] == (actor.get("actor") or "a1")), None) or {}
+    who = (a.get("description") or "").strip() if a.get("id") == "a1" else ""
+    if not who and who_of and a.get("from_actor"):
+        who = who_of(a) or ""
+    pl = next((x for x in cast.get("places") or [] if x["id"] == place.get("place")), None) \
+        or ((cast.get("places") or [None])[0] if place.get("place") is None else None) or {}
+    talking = [x["id"] for x in t["scenes"] if x.get("kind") == "talking"]
+    position = "first" if len(talking) > 1 and sid == talking[0] else "last" if talking and sid == talking[-1] else "middle"
+    return {
+        "kind": s.get("kind", "broll"), "framing": (s.get("shot") or {}).get("framing", ""),
+        "camera": (s.get("shot") or {}).get("camera", ""), "position": position,
+        "who": who, "wearing": actor.get("wearing", ""), "place": (pl.get("description") or "").strip(),
+        "spot": place.get("spot", ""), "pose": act.get("pose", ""), "action": act.get("text", ""),
+        "chips": [c for c in act.get("chips") or [] if c in CHIPS], "mood": act.get("mood", ""),
+        "detail": prod.get("detail", ""), "photos": prod.get("photos") or [],
+        "said": (L.get("speech") or {}).get("text", ""), "story": ((t.get("ad") or {}).get("story") or "").strip(),
+    }
+
+
+_FREE = ("who", "wearing", "place", "spot", "pose", "detail", "action", "mood", "said", "story")
+ENGLISH_ASK = """You prepare short inputs for AI image and video models that only read English. You get a JSON
+object of fields a seller typed for one scene of a video ad, in any language (Tunisian Derja in Arabic or Latin
+letters, French, Arabic, English). Return ONLY the same JSON object with every value written in clear, plain
+English: translate faithfully and briefly, keep every concrete detail (colours, cuts, numbers, places), add nothing,
+explain nothing. "said" is what the person says out loud: give its meaning in one short English sentence.
+Also add "light": the light that fits the "place" (e.g. "warm afternoon sun", "soft shop lighting"), in 2-5 words."""
+_cache: dict[str, dict] = {}
+
+
+async def english(pid: str, inputs: dict) -> dict:
+    """Step 2: the free-text slots in English, written by a cheap text AI (about $0.001 a call); the same inputs
+    give the same answer from memory. In test mode, or if the AI fails, the fields go as typed: a picture is never
+    refused because of the translation."""
+    from ..infrastructure import config
+    from . import background, costs, llm
+    todo = {k: inputs[k] for k in _FREE if (inputs.get(k) or "").strip()}
+    out = {**inputs, "light": light_for(inputs.get("place", ""))}
+    if not todo or config.MOCK_MODE or not config.OPENROUTER_API_KEY:
+        return out
+    key = _hashlib.sha1(_json.dumps(todo, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    if key not in _cache:
+        try:
+            answer, usage, rid = await llm.achat(ENGLISH_ASK, _json.dumps(todo, ensure_ascii=False), max_tokens=600,
+                                                 model=config.PROMPT_LLM_MODEL)
+            await background.to_thread(costs.llm_call, pid, "prompt", usage, rid, config.PROMPT_LLM_MODEL)
+            m = _re.search(r"\{.*\}", answer, _re.S)
+            got = _json.loads(m.group(0)) if m else {}
+            _cache[key] = {k: str(v) for k, v in got.items() if isinstance(v, (str, int, float)) and (k in todo or k == "light")}
+            if len(_cache) > 1000:
+                _cache.pop(next(iter(_cache)))
+        except Exception:  # noqa: BLE001
+            _log.warning("prompt inputs not put into English ad=%s: sent as typed", pid, exc_info=True)
+            return out
+    return {**out, **{k: v for k, v in _cache[key].items() if v.strip()}}
+
+
+def _classic_of(en: dict) -> dict:
+    """The English inputs, in the slots the per-model writers below fill (step 3: the scene's layers first, then
+    the ad's story, then our defaults)."""
+    acts = [en["action"]] if en.get("action") else []
+    acts += [CHIPS[c] for c in en.get("chips") or []]
+    action = ", then ".join(_cut(a, MAX_SLOT["action"]).rstrip(". ") for a in acts)
+    if en.get("kind") == "broll":
+        detail = _cut(en.get("detail"), MAX_SLOT["detail"]).rstrip(". ")
+        what = (detail if _re.match(r"(?i)close-?up", detail) else f"Close-up of {detail}") if detail else ""
+    else:
+        what = _cut(en.get("pose"), MAX_SLOT["pose"])
+    return {"type": en.get("kind"), "image_prompt": what, "motion_prompt": action,
+            "emotion": _cut(en.get("mood"), MAX_SLOT["mood"]), "meaning": _cut(en.get("said"), MAX_SLOT["said"]),
+            "shot": en.get("framing", ""), "camera": en.get("camera", ""), "setting": _cut(en.get("spot"), MAX_SLOT["spot"])}
+
+
+def scene_sheet(en: dict) -> str:
+    return sheet(en.get("who") or ACTOR, en.get("wearing", ""), en.get("place", ""), en.get("light", ""))
+
+
+def picture(en: dict, has_actor: bool, has_place: bool = False, follows: bool = False, in_place: bool = False) -> str:
+    """Step 4, the picture model: the scene's sheet, what we see (the starting pose, or the product's detail), the
+    spot and the framing, then our rules (same person, exact product, true scale, same place)."""
+    return scene_image(_classic_of(en), has_actor, has_place, scene_sheet(en), follows, in_place)
+
+
+def talking_video(en: dict) -> str:
+    """Step 4, the lip-sync model (OmniHuman): an acting direction: what is said and how, what he does."""
+    story = _cut(en.get("story"), MAX_SLOT["story"])
+    head = scene_sheet(en) + (f"The ad: {story.rstrip('.')}. " if story else "")
+    return acting(_classic_of(en), en.get("position", "middle"), head)
+
+
+_AVOID = " Avoid: text on screen, extra hands or fingers, the product changing shape or colour, fast spins."
+
+
+def product_video(en: dict) -> str:
+    """Step 4, the video model for product shots (Kling): the camera move and the subject's small motion, then
+    what to avoid."""
+    c = _classic_of(en)
+    mood = f" The mood is {c['emotion']}." if c["emotion"] else ""
+    return scene_motion(c, scene_sheet(en)) + "." + mood + _AVOID
+
+
+# ---------------------------------------------------------------- the fingerprint ("out of date")
+def fingerprint(t: dict, sid: str, part: str, quality: str = "") -> str:
+    """A short fingerprint of what one scene's picture or video is made from: the layers that make it and the
+    files it is made from. Saved with the picture or video; when the scene no longer gives the same fingerprint,
+    that part is out of date. Text, sound effects, music and subtitles are added at the end: never in it."""
+    from . import credits, timeline
+    s = timeline.scene(t, sid)
+    L, made = s.get("layers") or {}, s.get("made") or {}
+    cast = t.get("cast") or {}
+    actor = L.get("actor") or {}
+    a = next((x for x in cast.get("actors") or [] if x["id"] == (actor.get("actor") or "a1")), None) or {}
+    place = L.get("place") or {}
+    pl = next((x for x in cast.get("places") or [] if x["id"] == place.get("place")), None) or {}
+    act, prod = L.get("action") or {}, L.get("product") or {}
+    if part == "picture":
+        c = timeline.classic(t)
+        scenes, j = c["script"]["scenes"], timeline.index(t, sid)
+        follows = credits.follows_talking(scenes, j)
+        k = credits.anchor(scenes)
+        photos = (t.get("ad") or {}).get("photos") or []
+        chosen = [photos[i] for i in prod.get("photos") or [] if isinstance(i, int) and 0 <= i < len(photos)]
+        what = [s.get("kind"), (s.get("shot") or {}).get("framing", ""),
+                a.get("image", ""), a.get("from_actor"), a.get("description", "") if a.get("id") == "a1" else "",
+                actor.get("wearing", ""), pl.get("image", ""), pl.get("description", ""), place.get("spot", ""),
+                act.get("pose", "") if s.get("kind") == "talking" else "", prod.get("detail", ""), chosen or photos[:3],
+                scenes[j - 1].get("clip") if follows else "",                       # continues from the clip before
+                scenes[k].get("image") if j != k and not pl.get("image") else ""]   # the anchor sets the place
+    else:
+        voice = made.get("voice") or {}
+        what = [s.get("kind"), (s.get("shot") or {}).get("framing", ""), (s.get("shot") or {}).get("camera", ""),
+                (made.get("picture") or {}).get("file", ""), act.get("text", ""), act.get("mood", ""),
+                act.get("chips") or [], quality,
+                [voice.get("file", ""), (L.get("speech") or {}).get("text", "")] if s.get("kind") == "talking"
+                else credits.broll_seconds({"duration": s.get("secs", 3)},
+                                           {"duration": voice.get("secs", 0), "converted": voice.get("file", "")}
+                                           if voice.get("file") else None)]
+    return _hashlib.sha1(_json.dumps(what, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()[:16]

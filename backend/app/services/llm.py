@@ -28,23 +28,25 @@ def image_part(path: Path) -> dict | None:
     return {"type": "image_url", "image_url": {"url": f"data:{media};base64,{data}"}}
 
 
-def chat(system: str, text: str, images: list[Path] | None = None, max_tokens: int = 4000) -> tuple[str, dict, str]:
+def chat(system: str, text: str, images: list[Path] | None = None, max_tokens: int = 4000,
+         model: str | None = None) -> tuple[str, dict, str]:
     """`achat`, for code that is not async. Never from the job loop itself: there, `await achat(...)`."""
-    return background.run(achat(system, text, images, max_tokens))
+    return background.run(achat(system, text, images, max_tokens, model))
 
 
 def _parts(images: list[Path] | None) -> list[dict]:
     return [p for p in (image_part(i) for i in (images or [])) if p]
 
 
-async def achat(system: str, text: str, images: list[Path] | None = None, max_tokens: int = 4000) -> tuple[str, dict, str]:
-    """One question to the model. Returns (answer text, usage, request id).
+async def achat(system: str, text: str, images: list[Path] | None = None, max_tokens: int = 4000,
+                model: str | None = None) -> tuple[str, dict, str]:
+    """One question to the model (config.LLM_MODEL unless another is given). Returns (answer text, usage, request id).
     usage: prompt_tokens, completion_tokens and, from OpenRouter, cost (in USD)."""
     if not config.OPENROUTER_API_KEY:
         raise AppError("missing_key", service="OpenRouter", key="OPENROUTER_API_KEY")
     parts = await background.to_thread(_parts, images)       # the photos are read from disk
     parts.append({"type": "text", "text": text})
-    body = {"model": config.LLM_MODEL, "max_tokens": max_tokens,
+    body = {"model": model or config.LLM_MODEL, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": parts}]}
     headers = {"Authorization": f"Bearer {config.OPENROUTER_API_KEY}", "Content-Type": "application/json",
                "X-Title": "chouflyAd"}

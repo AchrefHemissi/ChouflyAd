@@ -129,8 +129,11 @@ def import_state(state: dict, owner_id: int) -> None:
 
 def view(pid: str) -> dict:
     """The ad as the app shows it: its progress, whether something is generating, and its total cost."""
-    p = load(pid)
+    t = load_timeline(pid)
+    p = timeline.classic(t)
     out = public_state(p)
+    for j, s in enumerate((out.get("script") or {}).get("scenes", [])):
+        s["outdated"] = outdated(t, p, j)
     out["busy"] = is_busy(p)
     from . import credits                          # here, not at the top: credits reads the ads too
     out["quality"] = credits.quality_of(p)         # what the clips are made in (Standard on the free trial)
@@ -147,6 +150,22 @@ def view(pid: str) -> dict:
     from . import preview                          # here: preview reads the ads too
     out["preview"] = preview.info(p)               # what the live preview plays besides the ad (decision 010)
     return _for_viewer(out)
+
+
+def outdated(t: dict, p: dict, j: int) -> dict | None:
+    """Whether scene j's picture or video no longer matches its layers (#49), with the credits to make it again.
+    Only parts made with a fingerprint can be out of date (older ones count as up to date). Nothing is remade by
+    itself: the person sees it and decides."""
+    from . import prompts
+    s = p["script"]["scenes"][j]
+    pic = bool(s.get("image") and s.get("picture_hash")
+               and s["picture_hash"] != prompts.fingerprint(t, s["id"], "picture"))
+    vid = bool(s.get("clip") and s.get("video_hash")
+               and s["video_hash"] != prompts.fingerprint(t, s["id"], "video", credits.quality_of(p)))
+    if not (pic or vid):
+        return None
+    price = (credits.image_price(p["script"], j) if pic else 0) + credits.clip_price(p["script"], j, credits.quality_of(p))
+    return {"picture": pic, "video": vid or pic, "credits": price}
 
 
 def final_inputs(p: dict) -> str:
@@ -181,6 +200,9 @@ def _for_viewer(out: dict) -> dict:
     sc = out.get("script") or {}
     for item in sc.get("lines", []) + sc.get("scenes", []):
         item["err"] = errors.for_client(item.get("err"), saved=True)
+    for s in sc.get("scenes", []):                 # fingerprints stay on the server (decision 009)
+        s.pop("picture_hash", None)
+        s.pop("video_hash", None)
     return out
 
 
@@ -578,6 +600,9 @@ def set_script(pid: str, script: dict, refuse_busy: bool = False) -> None:
                     if same_line and same:                # what was made still fits
                         for f in ("image", "clip", "st_image", "st_clip"):
                             ns[f] = prev[f]
+                        for f in ("picture_hash", "video_hash"):
+                            if prev.get(f):
+                                ns[f] = prev[f]
                         ns["made_from"] = prev.get("made_from")
                         ns["options"] = prev.get("options") or []
                     ns["cast"] = prev.get("cast")
@@ -587,5 +612,7 @@ def set_script(pid: str, script: dict, refuse_busy: bool = False) -> None:
             scenes.append(ns)
         p["script"] = {"actor_prompt": script.get("actor_prompt", ""), "sheet": script.get("sheet") or {},
                        "lines": lines, "scenes": scenes}
+        if script.get("story") is not None:
+            p["story"] = script["story"].strip()
         if old.get("actor_prompt") and old.get("actor_prompt") != script.get("actor_prompt"):
             p["actor"] = {"image": "", "st": "idle", "err": ""}

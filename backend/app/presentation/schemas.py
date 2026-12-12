@@ -165,10 +165,12 @@ class SheetIn(BaseModel):
 
 class PlanIn(BaseModel):
     text: str = Field(..., min_length=1, max_length=6000)
+    lang: Literal["fr", "en", "ar"] = "fr"        # the seller's language: the plan's directions are written in it
 
 
 class ScriptIn(BaseModel):
     actor_prompt: str = Field("", max_length=2000)
+    story: str | None = Field(None, max_length=600)       # the ad's story (from the plan); None keeps it
     sheet: SheetIn = Field(default_factory=SheetIn)       # the ad's character and place sheet (from the AI scenario)
     lines: list[LineIn] = Field(..., max_length=30)
     scenes: list[SceneIn] = Field(..., max_length=40)

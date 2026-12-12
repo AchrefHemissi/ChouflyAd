@@ -176,13 +176,13 @@ async def _wait(prov, model: str, task: str) -> dict:
         raise provider_error(prov.name, exc=e) from e
 
 
-def _cost_once(pid: str, slot: str, step: str, model: str, rid: str | None, **qty) -> None:
+def _cost_once(pid: str, slot: str, step: str, model: str, rid: str | None, detail: dict | None = None, **qty) -> None:
     """Records what fal bills us for this request, once, however many times it is collected.
     Blocking (the database, maybe fal's price API): call it with `await _t(_cost_once, ...)`."""
     pend = _pending(pid, slot)
     if pend and pend.get("rid") == rid and pend.get("costed"):
         return
-    costs.ai_call(pid, step, model, rid, pmodel=(pend or {}).get("pmodel"), **qty)
+    costs.ai_call(pid, step, model, rid, pmodel=(pend or {}).get("pmodel"), detail=detail, **qty)
     if pend and pend.get("rid") == rid:
         _set_pending(pid, slot, {**pend, "costed": True})
 
@@ -571,34 +571,33 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
     pls = projects.ad_places(p)
     here = pls[credits.place_of(scene)] if credits.place_of(scene) < len(pls) else (pls[0] if pls else {})
     chosen_place = "" if follow else (here.get("image") or "")      # the place this scene happens in
+    # the references follow the scene's layers: its actor's face, its product photos, its place
+    face = (scene.get("cast") or {}).get("image") or p["actor"]["image"]     # this scene's actor, else the ad's
+    place = follow or chosen_place or _place_reference(p, j)  # else every scene in the same street as the first one
+    inputs = await _inputs(pid, sid)
+    files = ([face] if face else []) + _product_photos(p, inputs) + ([place] if place else [])
+    if not files:
+        raise AppError("photos_first")
+    en = await prompts.english(pid, inputs)
+    prompt = prompts.picture(en, has_actor=bool(face), has_place=bool(place), follows=bool(follow),
+                             in_place=bool(chosen_place) and not follow)
+    used = {"prompt": prompt, "refs": files}                 # kept in the usage log, never in the ad
     if config.MOCK_MODE:
         def mock():
             for k, out in enumerate(outs):
                 media.placeholder_image(out, f"SCENE {j + 1} ({scene['type']}, test mode) option {k + 1}"
                                         + (" from the previous video" if follow else ""),
                                         (30 + 25 * k, 30, 38 + 10 * k))
-            costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, None, images=want)
+            costs.fal_call(pid, f"scene {j + 1} image", config.FAL_EDIT_MODEL, None, images=want, detail=used)
         await _t(mock)
         return [str(o.relative_to(d)) for o in outs]
-    refs = []
-    face = (scene.get("cast") or {}).get("image") or p["actor"]["image"]     # this scene's actor, else the ad's
-    if face:
-        refs.append(await _fal_url(pid, face))
-    refs += [await _fal_url(pid, ph) for ph in p["photos"][:3]]
-    if not refs:
-        raise AppError("photos_first")
-    place = follow or chosen_place or _place_reference(p, j)  # else every scene in the same street as the first one
-    if place:
-        refs.append(await _fal_url(pid, place))
-    prompt = prompts.scene_image(scene, has_actor=bool(face), has_place=bool(place),
-                                 sheet=prompts.sheet_text(p["script"], here.get("description", "")), follows=bool(follow),
-                                 in_place=bool(chosen_place) and not follow)
+    refs = [await _fal_url(pid, f) for f in files]
     slot = f"{sid}:picture"
     res, rid = await _fal(config.FAL_EDIT_MODEL, {"prompt": prompt, "image_urls": refs, "num_images": want,
                                             **config.FAL_EDIT_EXTRA}, pid, slot)
     imgs = _images(res)
     await _t(_cost_once, pid, slot, f"scene {j + 1} image", config.FAL_EDIT_MODEL, rid, images=len(imgs),
-             billed=_billed(res))
+             billed=_billed(res), detail=used)
     got = []
     for img, out in zip(imgs, outs):
         await _download(img["url"], out)
@@ -621,10 +620,18 @@ def _last_frame_before(pid: str, p: dict, j: int) -> str:
     return str(out.relative_to(d))
 
 
-def _place_text(p: dict, scene: dict) -> str:
-    pls = projects.ad_places(p)
-    k = credits.place_of(scene)
-    return (pls[k] if k < len(pls) else pls[0]).get("description", "") if pls else ""
+async def _inputs(pid: str, sid: str) -> dict:
+    """What the scene's layers say (prompts.gather), read from the timeline as it is now."""
+    from . import actors
+    t = await _t(projects.load_timeline, pid)
+    return await _t(prompts.gather, t, sid, actors.describe)
+
+
+def _product_photos(p: dict, inputs: dict) -> list[str]:
+    """The product photos the scene's Product layer picked, else the first three (older ads pick none)."""
+    photos = p.get("photos") or []
+    chosen = [photos[i] for i in inputs.get("photos") or [] if isinstance(i, int) and 0 <= i < len(photos)]
+    return chosen[:3] or photos[:3]
 
 
 def _place_reference(p: dict, j: int) -> str:
@@ -658,6 +665,7 @@ async def make_scene_clip(pid: str, sid: str) -> str:
     n = await _t(_count, d / "clips", f"{sid}_*.mp4")
     out = d / "clips" / f"{sid}_{n}.mp4"
 
+    en = await prompts.english(pid, await _inputs(pid, sid))
     if scene["type"] == "talking":
         if not line or not line["converted"]:
             raise AppError("voice_first", n=(scene["line"] or 0) + 1)
@@ -665,10 +673,12 @@ async def make_scene_clip(pid: str, sid: str) -> str:
         if secs > 29.5:
             raise AppError("line_too_long", n=scene["line"] + 1, max=30)
         rid = None
+        used = {"prompt": prompts.talking_video(en), "refs": [scene["image"], line["converted"]]}
         if config.MOCK_MODE:
             def mock():
                 media.placeholder_clip(d / scene["image"], out, secs, d / line["converted"])
-                costs.fal_call(pid, f"scene {j + 1} lip sync", tier["lipsync"], None, seconds=media.duration(out))
+                costs.fal_call(pid, f"scene {j + 1} lip sync", tier["lipsync"], None, seconds=media.duration(out),
+                               detail=used)
             await _t(mock)
         else:
             slot = f"{sid}:video"
@@ -681,35 +691,36 @@ async def make_scene_clip(pid: str, sid: str) -> str:
             res, rid = await _fal(tier["lipsync"], {
                 "image_url": await _fal_url(pid, scene["image"]),
                 "audio_url": await _fal_url(pid, voice),
-                "prompt": prompts.acting(scene, _position(p["script"]["scenes"], j),
-                                         prompts.sheet_text(p["script"], _place_text(p, scene))),
+                "prompt": used["prompt"],
                 **tier["lipsync_extra"],
             }, pid, slot)
             try:
                 await _download(_video_url(res), out)
             except Exception:
-                await _t(_cost_once, pid, slot, f"scene {j + 1} lip sync", tier["lipsync"], rid, seconds=secs)
+                await _t(_cost_once, pid, slot, f"scene {j + 1} lip sync", tier["lipsync"], rid, seconds=secs, detail=used)
                 raise
             # fal bills the seconds of video it returned: measure them from the file
             got = await _t(media.duration, out)
-            await _t(_cost_once, pid, slot, f"scene {j + 1} lip sync", tier["lipsync"], rid, seconds=got)
+            await _t(_cost_once, pid, slot, f"scene {j + 1} lip sync", tier["lipsync"], rid, seconds=got, detail=used)
             await _t(_collected, pid, slot)
     else:
         gen_secs = credits.broll_seconds(scene, line)   # the same rule sets its price in credits
         rid = None
+        prompt = prompts.product_video(en)
+        used = {"prompt": prompt, "refs": [scene["image"]]}
         if config.MOCK_MODE:
             def mock():
                 media.placeholder_clip(d / scene["image"], out, gen_secs)
-                costs.fal_call(pid, f"scene {j + 1} b-roll", tier["video"], None, seconds=float(gen_secs))
+                costs.fal_call(pid, f"scene {j + 1} b-roll", tier["video"], None, seconds=float(gen_secs), detail=used)
             await _t(mock)
         else:
-            prompt = prompts.scene_motion(scene, prompts.sheet_text(p["script"], _place_text(p, scene)))
             slot = f"{sid}:video"
             res, rid = await _fal(tier["video"], {
                 "prompt": prompt, "image_url": await _fal_url(pid, scene["image"]),
                 "duration": str(gen_secs), **config.FAL_VIDEO_EXTRA,
             }, pid, slot)
-            await _t(_cost_once, pid, slot, f"scene {j + 1} b-roll", tier["video"], rid, seconds=float(gen_secs))
+            await _t(_cost_once, pid, slot, f"scene {j + 1} b-roll", tier["video"], rid, seconds=float(gen_secs),
+                     detail=used)
             await _download(_video_url(res), out)
             await _t(_collected, pid, slot)
     return str(out.relative_to(d))
