@@ -1,12 +1,11 @@
-// The Scenario card (#50; the "action" layer): what we see and what happens in the chosen scene, and a mood.
-// The AI fills them when it plans (phase 1); the person changes them if they like. Then the AI turns them into
+// The Scenario card (#50; the "action" layer): what we see and what happens in the chosen scene (the mood
+// is no longer shown). The AI fills it when it plans (phase 1); the person changes it if they like. Then the AI turns it into
 // the picture's and the video's prompts (phase 2, prompts.english). Saved with the scenes like the Text card's
 // changes. Warns when there is more action than the scene's seconds can show.
 import { t } from "../../../lib/i18n";
 import { sceneSecs, type Scene } from "../model";
 import { studioCur, useAd } from "../store";
 
-const MOODS = ["happy", "confident", "calm", "excited", "surprised"];
 /** One action per about 2.5 seconds: a clip can't show more. */
 export const SECS_PER_ACTION = 2.5;
 /** The actions in a text: its parts between commas, full stops and "then". */
@@ -37,17 +36,6 @@ export function Action() {
             onChange={(e) => { const v = e.currentTarget.value; change((x) => { x.motion_prompt = v; }); }} /></label>
         {n > most ? <p className="warn small" role="status">{t("act_too_much", { n, s: secs, m: most })}</p>
           : <p className="muted small">{t("act_fits", { s: secs, m: most })}</p>}
-      </section>
-      <section className="cast-sec">
-        <div className="cast-head"><h3>{t("act_mood")}</h3></div>
-        <div className="chips" role="radiogroup" aria-label={t("act_mood")}>
-          {MOODS.map((m) => {
-            const w = t("mood_" + m), on = (s.emotion || "") === w;
-            return <button key={m} role="radio" aria-checked={on} className={`chip ${on ? "on" : ""}`} data-mood={m}
-              onClick={() => change((x) => { x.emotion = on ? "" : w; })}>{w}</button>;
-          })}</div>
-        <input data-act="mood" dir="auto" aria-label={t("act_mood")} placeholder={t("act_mood_ph")} value={s.emotion || ""}
-          onChange={(e) => { const v = e.currentTarget.value; change((x) => { x.emotion = v; }); }} />
       </section>
     </div>
   );
