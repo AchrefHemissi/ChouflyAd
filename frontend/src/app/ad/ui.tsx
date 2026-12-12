@@ -29,10 +29,6 @@ export const ICON_PLAY = <svg viewBox="0 0 24 24" width="12" height="12" aria-hi
 export const ICON_PLAY_L = <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor" /></svg>;
 export const ICON_PAUSE = <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" /><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" /></svg>;
 export const CHECK_SM = <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
-const opt = (d: string) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
-export const ICON_CC = opt('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 11.5h4M13 11.5h4M7 15h7"/>');
-export const ICON_END = opt('<rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 10h6M8 14.5h8"/>');
-export const ICON_AMB = opt('<path d="M4 14v-4M8 17V7M12 20V4M16 16V8M20 13v-2"/>');
 
 // Only what needs attention gets a label: working, or failed. Something done shows itself.
 export const Badge = ({ s }: { s?: string }) =>

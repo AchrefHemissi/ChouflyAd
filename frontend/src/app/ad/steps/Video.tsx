@@ -2,13 +2,13 @@
 // Decision 010: the live preview is always what's shown; the MP4 is built only to download it, and only when
 // the last one no longer matches the ad (final.fresh).
 import { useEffect, useState } from "react";
-import { api, del, post, putJSON, quiet } from "../../../lib/api";
+import { api, del, post, quiet } from "../../../lib/api";
 import { t } from "../../../lib/i18n";
 import { toast } from "../../../lib/toast";
 import type { Project } from "../model";
 import { act, render, setP } from "../store";
 import { buttonVariants } from "../../../components/ui/button";
-import { ActBtn, Badge, ICON_AMB, ICON_CC, ICON_DOWNLOAD, ICON_END, useView } from "../ui";
+import { ActBtn, Badge, ICON_DOWNLOAD, useView } from "../ui";
 
 /** Export, in the top bar: builds the MP4 on the server, then downloads it; when nothing changed since the last
  *  build, the file downloads at once. No credits, so no price. */
@@ -38,27 +38,6 @@ export function ExportButton() {
   );
 }
 
-/** The video's options in the top bar (captions, end card, the place's sound): they change what it plays. */
-export function PreviewOptions() {
-  const { P, cfg } = useView();
-  if (!P.script || !P.script.scenes.length) return null;
-  const opts: ["captions" | "end_card" | "ambience", React.ReactNode, string, string][] = [
-    ...(cfg.subtitles ? [["captions", ICON_CC, t("opt_captions"), t("opt_captions_sub")] as ["captions", React.ReactNode, string, string]] : []),
-    ["end_card", ICON_END, t("opt_end_card"), t("opt_end_card_sub", { brand: P.brand || t("opt_your_brand") })],
-    ["ambience", ICON_AMB, t("opt_ambience"), t("opt_ambience_sub")],
-  ];
-  const flip = (k: "captions" | "end_card" | "ambience") => quiet(async () => {
-    setP(await putJSON<Project>(`/api/projects/${P.id}`, { [k]: P[k] === false })); toast(t("opt_saved"));
-  });
-  return (
-    <div className="preview-opts" role="group" aria-label={t("opt_title")}>
-      {opts.map(([k, icon, title, sub]) => {
-        const on = P[k] !== false;
-        return <button key={k} className={`popt ${on ? "on" : ""}`} data-opt={k} role="switch" aria-checked={on} title={sub} onClick={flip(k)}>{icon}<span>{title}</span></button>;
-      })}
-    </div>
-  );
-}
 
 /** The Music card: the ad's music, under every scene. */
 export function Music() {
