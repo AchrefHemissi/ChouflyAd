@@ -125,7 +125,7 @@ function Editor() {
         {center ? null : <section className="preview" id="stage" aria-label={t("preview")}><Preview /></section>}
         {narrow ? (ask ? <Assistant folded={false} phone onToggle={() => setAsk(false)} /> : null)
           : <Assistant folded={!center && !chat} center={center} onToggle={toggleChat} />}
-        <div className="tlbar" id="tlbar"><div id="tlwrap"><Timeline /></div></div>
+        <div className="tlbar" id="tlbar"><div id="tlwrap"><Timeline center={center} /></div></div>
         {narrow ? <PhoneTools onAsk={() => setAsk(true)} /> : null}
       </div>
     </AdBarSlot.Provider>

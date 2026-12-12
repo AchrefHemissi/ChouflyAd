@@ -75,7 +75,7 @@ const STEP_OF: Record<string, CardKey> = { text: "text", video: "video", action:
 
 /** The timeline as an editor's tracks: one column per scene, as wide as its seconds, and a track per layer.
  *  A block opens its layer's card for that scene; a + between scenes adds one; a scene can be dragged. */
-export function Timeline() {
+export function Timeline({ center = false }: { center?: boolean }) {
   useLang();
   const { P, card, cfg, file } = useView();
   const draft = useAd((s) => s.draft);
@@ -160,10 +160,10 @@ export function Timeline() {
     <>
       <div className="tl-start" id="tl">{!hasProduct(P) ? <>
         <span className="muted small">{t("need_product_first")}</span>
-        <button className={buttonVariants({ size: "sm" })} id="addProduct" onClick={() => { pickProductPhotos(); }}>{ICON_PLUS}<span>{t("add_product_photos")}</span></button></> : <>
+        {center ? null : <button className={buttonVariants({ size: "sm" })} id="addProduct" onClick={() => { pickProductPhotos(); }}>{ICON_PLUS}<span>{t("add_product_photos")}</span></button>}</> : <>
         <button className={buttonVariants({ size: "sm" })} data-ins="0" onClick={(e) => { e.stopPropagation(); setMenuAt(menuAt === 0 ? null : 0); }}>{ICON_PLUS}<span>{t("add_scene")}</span></button>
-        <span className="muted small">{t("tl_empty_or")}</span>
-        <button className={buttonVariants({ size: "sm", variant: "outline" })} id="writeAi" onClick={openChat}>{ICON_COPILOT}<span>{t("tl_write_ai")}</span></button></>}
+        {center ? null : <><span className="muted small">{t("tl_empty_or")}</span>
+        <button className={buttonVariants({ size: "sm", variant: "outline" })} id="writeAi" onClick={openChat}>{ICON_COPILOT}<span>{t("tl_write_ai")}</span></button></>}</>}
       </div>
       {menu}
     </>
