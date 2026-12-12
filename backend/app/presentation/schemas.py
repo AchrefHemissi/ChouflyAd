@@ -103,7 +103,7 @@ class ProjectUpdate(BaseModel):
 
 
 class LineIn(BaseModel):
-    text: str = Field(..., max_length=config.MAX_SCENE_CHARS)          # the words too: script_writer.validate
+    text: str = Field(..., max_length=config.MAX_WORDS_CHARS)
 
 
 class SceneIn(BaseModel):
@@ -111,7 +111,7 @@ class SceneIn(BaseModel):
     type: Literal["talking", "broll"]
     line: int | None = None
     image_prompt: str = Field("", max_length=2000)
-    motion_prompt: str = Field("", max_length=1000)
+    motion_prompt: str = Field("", max_length=config.MAX_SCENARIO_CHARS)     # the scenario
     overlay: str = Field("", max_length=120)
     duration: float = Field(3, ge=1, le=10)
     # from the AI scenario (all optional, all editable): what the block means in English, its tone,
@@ -124,7 +124,7 @@ class SceneIn(BaseModel):
     setting: str = Field("", max_length=200)      # where in the place the scene happens
     subtitles: bool = True                        # the scenario turns them off where the screen should stay clean
     place: int | None = Field(None, ge=0)         # which of the ad's places (None: the first one)
-    note: str = Field("", max_length=500)         # what the forms don't say (from the chat); the prompts follow it
+    note: str = Field("", max_length=config.MAX_NOTE_CHARS)         # what the forms don't say (from the chat); the prompts follow it
 
 
 class ActorIn(BaseModel):

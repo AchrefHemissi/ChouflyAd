@@ -74,7 +74,7 @@ export function Script() {
 </div>
         <label className="sr-only" htmlFor={`say${j}`}>{t("sc_words")}</label>
         <textarea id={`say${j}`} className="derja" data-say={j} rows={2} dir="auto" placeholder={t(c.s.type === "talking" ? "sc_words_ph" : "sc_voiceover_ph")} defaultValue={c.text}
-          maxLength={(cfg.limits && cfg.limits.scene_chars) || 500}
+          maxLength={(cfg.limits && cfg.limits.words_chars) || 500}
           onInput={(e) => setText(j, e.currentTarget.value)} />
         {long ? <p className="warn small">{t("sc_too_long", { n: SCENE_SECS[c.s.type] })}</p> : null}
         {silent ? <div className="sc-row"><label className="sc-label">{t("seconds")}<input data-dur={j} type="number" step="0.5" min="1" max="10" defaultValue={(now[j] || c).s.duration ?? 3} onInput={(e) => setField(j, "duration", +e.currentTarget.value || 3)} /></label></div> : null}

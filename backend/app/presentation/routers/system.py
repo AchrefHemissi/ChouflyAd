@@ -23,9 +23,9 @@ def get_config():
         "usd_to_tnd": config.USD_TO_TND_PAID,
         "cost_image": config.FAL_FALLBACK_PRICES[config.FAL_IMAGE_MODEL][0],
         "quality": config.QUALITY,
-        "limits": {"scenes": config.MAX_SCENES, "ad_words": config.MAX_AD_WORDS, "scene_words": config.MAX_SCENE_WORDS,
-                   "scene_chars": config.MAX_SCENE_CHARS, "paste_chars": config.MAX_PASTE_CHARS,
-                   "chat_chars": config.MAX_CHAT_CHARS},     # the size caps (#72), to stop typing at the same place
+        "limits": {"scenes": config.MAX_SCENES, "words_chars": config.MAX_WORDS_CHARS,
+                   "scenario_chars": config.MAX_SCENARIO_CHARS, "note_chars": config.MAX_NOTE_CHARS,
+                   "paste_chars": config.MAX_PASTE_CHARS, "chat_chars": config.MAX_CHAT_CHARS},   # the size caps (#72)
         "credits": {"price": credits.PRICE, "clip": credits.CLIP_PRICE,
                     "talking_min": {q: config.TIERS[q]["lipsync_min"] for q in config.TIERS},
                     "per_ad": credits.CREDITS_PER_AD, "packs": credits.PACKS,

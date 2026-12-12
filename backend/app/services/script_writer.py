@@ -67,17 +67,9 @@ def validate(script: dict) -> dict:
     scenes = script.get("scenes") or []
     if not lines or not scenes:
         raise AppError("script_empty")
-    total = 0
     for i, l in enumerate(lines):
-        text = str(l.get("text", "") if isinstance(l, dict) else l)
-        if not text.strip():
+        if not str(l.get("text", "") if isinstance(l, dict) else l).strip():
             raise AppError("line_empty", n=i + 1)
-        n = len(text.split())
-        if n > config.MAX_SCENE_WORDS:                     # the size caps (#72): see config
-            raise AppError("scene_too_long", n=i + 1, max=config.MAX_SCENE_WORDS)
-        total += n
-    if total > config.MAX_AD_WORDS:
-        raise AppError("speech_too_long", n=total, max=config.MAX_AD_WORDS)
     used = [s.get("line") for s in scenes if s.get("line") is not None]
     for i in range(len(lines)):
         if used.count(i) != 1:

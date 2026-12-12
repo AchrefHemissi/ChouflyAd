@@ -178,6 +178,22 @@ ANSWER = _obj({
 })
 
 
+def _shorten(state: dict) -> dict:
+    """The ad's scenes as the AI reads them, within MAX_STATE_CHARS (#72): they are re-sent with every message of
+    the free chat, so a long ad has its scenes' texts shortened for the AI (never in the ad itself)."""
+    size = len(json.dumps(state, ensure_ascii=False))
+    scenes = state["scenes"]
+    if size <= config.MAX_STATE_CHARS or not scenes:
+        return state
+    others = size - sum(len(json.dumps(s, ensure_ascii=False)) for s in scenes)
+    each = max(30, (config.MAX_STATE_CHARS - others) // len(scenes) // 3 - 40)   # 3 texts a scene, plus its keys
+    for s in scenes:
+        for k in ("words", "scenario", "note"):
+            if len(s[k]) > each:
+                s[k] = s[k][:each].rstrip() + "…"
+    return state
+
+
 def _history(messages: list[dict]) -> str:
     """The last messages the AI reads back, newest kept first, within MAX_HISTORY_CHARS (#72): a long chat doesn't
     cost more with every message."""
@@ -230,7 +246,7 @@ def _think(p: dict, messages: list[dict], lang: str, on_reply=None) -> dict:
                 on_reply(" ".join(words[:k]))
         return got
     talk = _history(messages)
-    text = (f"STATE OF THE AD:\n{json.dumps(_state(p), ensure_ascii=False)}\n\nTHE CHAT SO FAR:\n{talk}\n\n"
+    text = (f"STATE OF THE AD:\n{json.dumps(_shorten(_state(p)), ensure_ascii=False)}\n\nTHE CHAT SO FAR:\n{talk}\n\n"
             f"Write \"reply\", \"chips\" and the scenes' \"scenario\" and \"note\" in {LANGUAGES.get(lang, LANGUAGES['fr'])}, "
             "even if the seller writes in another language (the scenes' words stay in Derja).")
     photos = [projects.pdir(p["id"]) / ph for ph in (p.get("photos") or [])[:3]]
@@ -313,11 +329,12 @@ def _clean(v, n: int) -> str:
 
 def _new_card(c: dict) -> dict | None:
     """A scene the AI made -> a card, or None if it doesn't fit (a talking scene says something)."""
-    kind, words = c.get("kind"), _clean(c.get("words"), config.MAX_SCENE_CHARS)
+    kind, words = c.get("kind"), _clean(c.get("words"), config.MAX_WORDS_CHARS)
     if kind not in ("talking", "broll") or (kind == "talking" and not words):
         return None
     s = _blank(kind)
-    s["motion_prompt"], s["note"] = _clean(c.get("scenario"), 1000), _clean(c.get("note"), 500)
+    s["motion_prompt"] = _clean(c.get("scenario"), config.MAX_SCENARIO_CHARS)
+    s["note"] = _clean(c.get("note"), config.MAX_NOTE_CHARS)
     return {"s": s, "text": words}
 
 
@@ -336,7 +353,7 @@ def apply(p: dict, changes: list) -> tuple[dict | None, dict, list[str]]:
         except (TypeError, ValueError):
             n = 0
         ok = 1 <= n <= len(cards)
-        text = _clean(c.get("text"), 1000)
+        text = _clean(c.get("text"), config.MAX_SCENARIO_CHARS)
         if op == "set_kind_of_ad" and c.get("value") in ("auto", *scenario.FORMATS):
             details["format"] = c["value"]
             done.append(f"kind:{c['value']}")
@@ -354,13 +371,13 @@ def apply(p: dict, changes: list) -> tuple[dict | None, dict, list[str]]:
             cards = new
             done.append(f"scenes:{len(new)}")
         elif op == "set_words" and ok and text:
-            cards[n - 1]["text"] = text[:config.MAX_SCENE_CHARS]
+            cards[n - 1]["text"] = text[:config.MAX_WORDS_CHARS]
             done.append(f"words:{n}")
         elif op == "set_scenario" and ok:
             cards[n - 1]["s"]["motion_prompt"] = text
             done.append(f"scenario:{n}")
         elif op == "set_note" and ok:
-            cards[n - 1]["s"]["note"] = text[:500]
+            cards[n - 1]["s"]["note"] = text[:config.MAX_NOTE_CHARS]
             done.append(f"note:{n}")
         elif op == "set_kind" and ok and c.get("value") in ("talking", "broll"):
             s = cards[n - 1]["s"]

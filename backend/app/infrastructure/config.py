@@ -113,18 +113,21 @@ LLM_MODEL = os.getenv("LLM_MODEL", "anthropic/claude-sonnet-5")
 PROMPT_LLM_MODEL = os.getenv("PROMPT_LLM_MODEL", "anthropic/claude-haiku-5.5")
 # the assistant's chat (#54) is free: this many messages a day per account (its AI costs about $0.001-0.002 each)
 ASSISTANT_DAILY = int(os.getenv("ASSISTANT_DAILY", "50"))
-# ---- Size caps (#72): how much text an ad, a scene and a chat message can hold. They go together: a 60 s ad says
-# about 150 words (2.5 a second), so each cap leaves room above what a real ad needs, and nothing bigger is ever
-# stored, checked or sent to an AI (which we pay by the word). Every check reads them here; the frontend gets them
-# from /api/config.
-MAX_SCENES = int(os.getenv("MAX_SCENES", "30"))                 # scenes in one ad (so at most as many spoken lines)
-MAX_AD_WORDS = int(os.getenv("MAX_AD_WORDS", "250"))            # words said in the whole ad (60 s: about 150)
-MAX_SCENE_WORDS = int(os.getenv("MAX_SCENE_WORDS", "40"))       # words said in one scene (about 15 s)
-MAX_SCENE_CHARS = int(os.getenv("MAX_SCENE_CHARS", "500"))      # the same in characters: a net for odd text
-MAX_PASTE_CHARS = int(os.getenv("MAX_PASTE_CHARS", "1500"))     # a speech pasted to be cut into scenes
+# ---- Size caps (#72): what goes into a prompt. Two kinds, kept together here:
+# - each form field: it goes into the picture and video prompts, and those models work worse with long text;
+# - what the free chat sends to its AI, which we pay for (not the seller): the message, the reply, the history and
+#   the ad's scenes, re-sent with every message.
+# How many scenes or words an ad has is not capped beyond a safety net: the seller pays for what they make.
+# Every check reads them here; the frontend gets the field caps from /api/config.
+MAX_SCENES = int(os.getenv("MAX_SCENES", "40"))                 # a safety net against abuse, far above a 60 s ad
+MAX_WORDS_CHARS = int(os.getenv("MAX_WORDS_CHARS", "500"))      # a scene's words
+MAX_SCENARIO_CHARS = int(os.getenv("MAX_SCENARIO_CHARS", "1000"))   # a scene's scenario
+MAX_NOTE_CHARS = int(os.getenv("MAX_NOTE_CHARS", "500"))        # a scene's note
+MAX_PASTE_CHARS = int(os.getenv("MAX_PASTE_CHARS", "6000"))     # a text pasted to be cut into scenes (free, no AI)
 MAX_CHAT_CHARS = int(os.getenv("MAX_CHAT_CHARS", "2000"))       # one message to Copilot (a 60 s speech fits)
 MAX_REPLY_CHARS = int(os.getenv("MAX_REPLY_CHARS", "600"))      # one reply from Copilot (1 to 3 sentences)
 MAX_HISTORY_CHARS = int(os.getenv("MAX_HISTORY_CHARS", "6000")) # the chat Copilot's AI reads back with each message
+MAX_STATE_CHARS = int(os.getenv("MAX_STATE_CHARS", "12000"))    # the ad's scenes as Copilot's AI reads them
 
 # the chat's model. Haiku 5.5 was compared with Sonnet 5 on the same messages: as good at making the scenes (it
 # follows the rules more reliably, Derja about the same), faster and about 20 times cheaper.
