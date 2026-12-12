@@ -511,7 +511,8 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .vw-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .vw-nav{margin-top:auto;display:flex;align-items:center;gap:10px}
 .vw-stage{order:1;background:#0B0C0A;position:relative;min-height:0;min-width:0}
-.vw-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}   /* the whole picture, as it is */
+.vw-stage>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}   /* the whole picture, as it is */
+.vw-node{position:absolute;inset:0;display:grid;place-items:center}
 @media (max-width:760px){.viewer{grid-template-columns:1fr;grid-template-rows:1fr auto;height:94vh}.vw-side{border:0;padding:18px}.vw-nav{margin-top:0}}
 
 /* the libraries: a gallery of big pictures */
@@ -626,7 +627,8 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .reel:hover{box-shadow:0 0 0 1px var(--ink-2),0 16px 40px rgba(18,20,16,.2);transform:translateY(-2px)}
 .reel:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .reel-media{position:absolute;inset:0;display:grid;place-items:center}
-.reel-media video,.reel-media img{width:100%;height:100%;object-fit:cover;display:block}
+.reel-live{position:absolute;inset:0}
+.reel-media>video,.reel-media>img{width:100%;height:100%;object-fit:cover;display:block}
 .reel-none{color:#A9ADB0;font-size:14px}
 /* the name sits on a dark fade at the bottom, always readable over any picture */
 .reel::after{content:"";position:absolute;inset:auto 0 0 0;height:42%;background:linear-gradient(to top,rgba(8,9,7,.86),rgba(8,9,7,.5) 45%,rgba(8,9,7,0));pointer-events:none}
@@ -655,8 +657,8 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
   background:rgba(255,255,255,.88);color:#0F1011;pointer-events:none;transition:opacity .2s,transform .2s}
 .reel.playing .reel-play{opacity:0;transform:scale(.9)}
 .reel:hover .reel-play{opacity:1;transform:none}
-.vw-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
-.vw-stage img[hidden],.vw-stage video[hidden]{display:none}
+.vw-stage>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.vw-stage>img[hidden],.vw-stage>video[hidden]{display:none}
 /* My ads and the libraries: the title and the tiles sit in the middle of the screen, the same space above and
    below; a longer list simply starts at the top and scrolls */
 @media (min-width:901px){

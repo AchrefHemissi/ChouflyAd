@@ -521,13 +521,16 @@ def final(pid):
         with projects.edit(pid) as p:
             p["final"]["st"], p["final"]["err"] = s, e
 
+    made_of = {}
+
     def save(amb):
         rel = assemble.build(pid, amb)
         with projects.edit(pid) as p:
-            p["final"].update(video=rel, st="done", err="")
+            p["final"].update(video=rel, st="done", err="", of=made_of.get("of", ""))
 
     async def work():
         p = await background.to_thread(projects.load, pid)
+        made_of["of"] = projects.final_inputs(p)      # what it is built from, read when the build starts
         amb = None
         if p.get("ambience", True):
             amb = await generators.ambience(pid, ((p.get("script") or {}).get("sheet") or {}).get("ambience", ""))

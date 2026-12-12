@@ -77,10 +77,16 @@ def test_list_shows_a_status_per_ad(client, user):
     with projects.edit(ad["id"]) as p:
         p["actor"]["st"] = "running"
     assert client.get("/api/projects").json()[0]["status"] == "working"
-    with projects.edit(ad["id"]) as p:
+    with projects.edit(ad["id"]) as p:              # an MP4 alone isn't "ready": the ad's parts are (decision 010)
         p["actor"]["st"] = "done"
         p["final"]["video"] = "final/ad.mp4"
-    assert client.get("/api/projects").json()[0]["status"] == "ready"
+    assert client.get("/api/projects").json()[0]["status"] == "draft"
+    with projects.edit(ad["id"]) as p:              # every voice and clip made: it plays live and can be downloaded
+        p["script"] = {"actor_prompt": "", "lines": [{"text": "a", "converted": "audio/a.mp3", "st": "done", "err": ""}],
+                       "scenes": [{"type": "talking", "line": 0, "clip": "clips/a.mp4", "st_image": "done", "st_clip": "done", "err": ""}]}
+    item = client.get("/api/projects").json()[0]
+    assert item["status"] == "ready" and item["ready"] is True
+    assert item["fresh"] is False                   # that MP4 was not made from this ad as it is now
 
 
 def test_unnamed_ads_are_named_from_brand_and_product(client, user):

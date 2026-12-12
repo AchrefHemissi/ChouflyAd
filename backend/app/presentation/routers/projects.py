@@ -334,6 +334,14 @@ def remove_music(p: dict = Depends(owned_project)):
     return projects.view(p["id"])
 
 
+@router.post("/{pid}/preview")
+async def prepare_preview(p: dict = Depends(owned_project)):
+    """Measures what the live preview still lacks (faces, voice loudness, the place's sound). Free."""
+    from ...services import preview
+    await preview.prepare(p["id"])
+    return await run_in_threadpool(projects.view, p["id"])
+
+
 @router.post("/{pid}/final", status_code=202)
 def build_video(p: dict = Depends(owned_project)):
     need_script(p)

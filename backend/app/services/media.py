@@ -188,11 +188,13 @@ def face_band(clip: Path, tmp: Path) -> tuple[float, float] | None:
         return None
     cv2, casc = model
     W, H = config.WIDTH // 2, config.HEIGHT // 2
-    secs = duration(clip) or 1.0
+    still = clip.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")     # a picture: one look is enough
+    secs = 0.0 if still else (duration(clip) or 1.0)
     tops, bottoms = [], []
-    for k, at in enumerate((0.1, 0.5, 0.9)):
+    for k, at in enumerate((0.0,) if still else (0.1, 0.5, 0.9)):
         png = tmp / f"face_{clip.stem}_{k}.png"
-        r = _sub(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{secs * at:.2f}", "-i", str(clip), "-frames:v", "1",
+        seek = [] if still else ["-ss", f"{secs * at:.2f}"]
+        r = _sub(["ffmpeg", "-y", "-loglevel", "error", *seek, "-i", str(clip), "-frames:v", "1",
                             "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", str(png)],
                            capture_output=True)
         if r.returncode or not png.exists():

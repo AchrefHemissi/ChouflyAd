@@ -81,7 +81,32 @@ def view(pid: str) -> dict:
     out["total_usd"] = round(sum(c["usd"] for c in out["costs"]), 4)
     out["total_tnd"] = costs.to_tnd(out["total_usd"])
     out["credits"] = credits.for_ad(pid)           # what the person sees: credits, not our cost
+    fin = out["final"] = dict(out.get("final") or {})
+    # the built MP4 still matches the ad (nothing changed since): Download gives it without building again
+    fin["fresh"] = bool(fin.get("video")) and fin.pop("of", None) == final_inputs(p)
+    from . import preview                          # here: preview reads the ads too
+    out["preview"] = preview.info(p)               # what the live preview plays besides the ad (decision 010)
     return _for_viewer(out)
+
+
+def final_inputs(p: dict) -> str:
+    """A short fingerprint of everything the final video is put together from (assemble.build): each scene's
+    clip, voice and on-screen text, and the ad's options. The built MP4 is up to date while it matches, so
+    Download gives the same file without building it again."""
+    import hashlib
+    import json
+    sc = p.get("script") or {}
+    lines = sc.get("lines", [])
+    scenes = []
+    for s in sc.get("scenes", []):
+        line = lines[s["line"]] if s.get("line") is not None and s["line"] < len(lines) else {}
+        scenes.append([s.get("clip"), s.get("overlay"), s.get("cue"), s.get("subtitles"), s.get("duration"),
+                       line.get("text"), line.get("converted"), line.get("duration"), line.get("recording")])
+    sheet = sc.get("sheet") or {}
+    what = [scenes, p.get("captions", True), p.get("end_card", True), p.get("ambience", True), sheet.get("ambience"),
+            p.get("music"), p.get("brand"), p.get("brand_id"), p.get("watermark"), credits.quality_of(p),
+            config.SUBTITLES, config.MUSIC, config.END_CARD_SECS, config.END_CARD_CTA]
+    return hashlib.sha1(json.dumps(what, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
 def _for_viewer(out: dict) -> dict:
@@ -238,13 +263,21 @@ def has_error(p: dict) -> bool:
         any("error" in (s["st_image"], s["st_clip"]) for s in sc.get("scenes", []))
 
 
+def is_ready(p: dict) -> bool:
+    """Everything the video is made from is made (every voice, every clip): it plays in the live preview and can
+    be downloaded. Building the MP4 is only for downloading it (decision 010)."""
+    sc = p.get("script") or {}
+    lines, scenes = sc.get("lines", []), sc.get("scenes", [])
+    return bool(scenes) and all(s.get("clip") for s in scenes) and all(l.get("converted") for l in lines)
+
+
 def status(p: dict) -> str:
     """One word for the sidebar dot: working, error, ready or draft."""
     if is_busy(p):
         return "working"
     if has_error(p):
         return "error"
-    return "ready" if p.get("final", {}).get("video") else "draft"
+    return "ready" if is_ready(p) else "draft"
 
 
 def public_state(p: dict) -> dict:
@@ -262,13 +295,15 @@ def summary(p: dict) -> dict:
         bool(p.get("actor", {}).get("image")),
         bool(ad_places(p)) or any(s.get("image") for s in scenes),   # required (older ads made without one stay open)
         bool(scenes) and all(s.get("clip") for s in scenes),
-        bool(p.get("final", {}).get("video")),
+        is_ready(p),                                    # the last step: ready to watch and download
     ]
     thumb = p.get("actor", {}).get("image") or next((s["image"] for s in scenes if s.get("image")), "") \
         or (p.get("photos") or [""])[0]
     return {"id": p["id"], "name": p["name"], "brand": p.get("brand", ""), "created": p["created"],
             "done": done, "thumb": thumb, "photo": (p.get("photos") or [""])[0], "video": p.get("final", {}).get("video", ""),
-            "status": status(p),
+            "status": status(p), "ready": is_ready(p),
+            # the last downloaded MP4 is still the ad as it is now (else: changed since)
+            "fresh": bool(p.get("final", {}).get("video")) and p["final"].get("of") == final_inputs(p),
             }
 
 
