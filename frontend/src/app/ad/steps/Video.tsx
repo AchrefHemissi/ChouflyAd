@@ -1,4 +1,4 @@
-// The whole video's parts of the editor: Export in the top bar, the video's options (in the Ad card), the music.
+// The whole video's parts of the editor: Export in the top bar, the video's options under the preview, the music.
 // Decision 010: the live preview is always what's shown; the MP4 is built only to download it, and only when
 // the last one no longer matches the ad (final.fresh).
 import { useEffect, useState } from "react";
@@ -10,23 +10,6 @@ import type { Project } from "../model";
 import { act, render, setP } from "../store";
 import { buttonVariants } from "../../../components/ui/button";
 import { ActBtn, ICON_AMB, ICON_CC, ICON_DOWNLOAD, ICON_END, useView } from "../ui";
-
-// Video options: a row with an icon, a title, one line about it, and a switch.
-function OptRow({ P, k, icon, title, sub }: { P: Project; k: "captions" | "end_card" | "ambience"; icon: React.ReactNode; title: string; sub: string }) {
-  return (
-    <label className="opt-row">
-      <span className="opt-ic">{icon}</span>
-      <span className="opt-txt"><b>{title}</b><small>{sub}</small></span>
-      <input type="checkbox" className="sw" role="switch" data-opt={k} defaultChecked={P[k] !== false} onChange={quiet(async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const x = e.currentTarget;
-        x.disabled = true;
-        try { setP(await putJSON<Project>(`/api/projects/${P.id}`, { [k]: x.checked })); toast(t("opt_saved")); }
-        catch (_) { x.checked = !x.checked; }        // not saved: show the real state
-        finally { x.disabled = false; }
-      })} />
-    </label>
-  );
-}
 
 /** Export, in the top bar: builds the MP4 on the server, then downloads it; when nothing changed since the last
  *  build, the file downloads at once. No credits, so no price. */
@@ -55,20 +38,26 @@ export function ExportButton() {
   );
 }
 
-/** The video's options (captions, end card, the place's sound), for the Ad card. */
-export function VideoOptions() {
+/** The video's options under the preview (captions, end card, the place's sound): they change what it plays. */
+export function PreviewOptions() {
   const { P, cfg } = useView();
-  const f = P.final;
+  if (!P.script || !P.script.scenes.length) return null;
+  const opts: ["captions" | "end_card" | "ambience", React.ReactNode, string, string][] = [
+    ...(cfg.subtitles ? [["captions", ICON_CC, t("opt_captions"), t("opt_captions_sub")] as ["captions", React.ReactNode, string, string]] : []),
+    ["end_card", ICON_END, t("opt_end_card"), t("opt_end_card_sub", { brand: P.brand || t("opt_your_brand") })],
+    ["ambience", ICON_AMB, t("opt_ambience"), t("opt_ambience_sub")],
+  ];
+  const flip = (k: "captions" | "end_card" | "ambience") => quiet(async () => {
+    setP(await putJSON<Project>(`/api/projects/${P.id}`, { [k]: P[k] === false })); toast(t("opt_saved"));
+  });
   return (
-    <>
-      {f.st === "error" ? <ErrLine err={f.err || "err_try_again"} /> : null}
-      <div className="opt-list" role="group" aria-label={t("opt_title")}>
-        {cfg.subtitles ? <OptRow P={P} k="captions" icon={ICON_CC} title={t("opt_captions")} sub={t("opt_captions_sub")} /> : null}
-        <OptRow P={P} k="end_card" icon={ICON_END} title={t("opt_end_card")} sub={t("opt_end_card_sub", { brand: P.brand || t("opt_your_brand") })} />
-        <OptRow P={P} k="ambience" icon={ICON_AMB} title={t("opt_ambience")} sub={t("opt_ambience_sub")} />
-      </div>
-      <p className="muted small">{t("label_ai")}</p>
-    </>
+    <div className="preview-opts" role="group" aria-label={t("opt_title")}>
+      {opts.map(([k, icon, title, sub]) => {
+        const on = P[k] !== false;
+        return <button key={k} className={`popt ${on ? "on" : ""}`} data-opt={k} role="switch" aria-checked={on} title={sub} onClick={flip(k)}>{icon}<span>{title}</span></button>;
+      })}
+      {P.final.st === "error" ? <ErrLine err={P.final.err || "err_try_again"} /> : null}
+    </div>
   );
 }
 

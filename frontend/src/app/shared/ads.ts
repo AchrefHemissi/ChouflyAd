@@ -8,7 +8,7 @@ import { adPath, go } from "../nav";
 export async function newAd() {
   const fd = new FormData(); fd.append("name", t("new_ad_name"));
   const p = await api<{ id: string }>("/api/projects", { method: "POST", body: fd });
-  go(adPath(p.id, "ad"));
+  go(adPath(p.id, "product"));
 }
 
 /** Asks first. Resolves true when the ad was deleted. */

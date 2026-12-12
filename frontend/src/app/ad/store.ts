@@ -27,7 +27,7 @@ type AdState = {
 };
 
 export const useAd = create<AdState>(() => ({
-  P: null, draft: null, dirty: false, card: "ad", sheet: false, rev: 0, open: 0, waves: 0, waiting: [], rec: null,
+  P: null, draft: null, dirty: false, card: "product", sheet: false, rev: 0, open: 0, waves: 0, waiting: [], rec: null,
 }));
 const set = useAd.setState, get = useAd.getState;
 
@@ -74,7 +74,7 @@ export async function openAd(id: string, want: CardKey | null) {
   const mine = ++opening;
   const P = await api<Project>(`/api/projects/${id}`);
   if (mine !== opening) return;
-  const card = want || (P.script && P.script.scenes.length ? "video" : "ad");
+  const card = want || (P.script && P.script.scenes.length ? "video" : "product");
   set((s) => ({ P, draft: P.script ? clone(P.script) : null, dirty: false, card, sheet: false, open: +(session.get("scene_open_" + P.id) || 0) || 0,
     rev: s.rev + 1 }));
   if (location.pathname !== href(adPath(P.id, card))) go(adPath(P.id, card), true);
@@ -90,7 +90,7 @@ export async function refresh() {
   if (!s.P || s.P.id !== pid) return;
   const draft = (wasScript && fresh.script_st !== "running") || !s.dirty ? (fresh.script ? clone(fresh.script) : null) : s.draft;
   // a refresh does not draw the Ad card again (what is being typed stays), nor the scenes with changes, nor Voice while recording
-  const keep = s.card === "ad" || (DRAFT_CARDS.includes(s.card) && s.dirty) || (s.card === "voice" && !!REC.recorder);
+  const keep = s.card === "product" || (DRAFT_CARDS.includes(s.card) && s.dirty) || (s.card === "voice" && !!REC.recorder);
   set({ P: fresh, draft, rev: keep ? s.rev : s.rev + 1 });
   poll(); refreshSide();
 }

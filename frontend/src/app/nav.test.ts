@@ -18,7 +18,7 @@ describe("old /app# links open the same screen", () => {
 
 describe("addresses", () => {
   it("names the card", () => expect(adPath("abc", "voice")).toBe("ads/abc/voice"));
-  it("reads the old steps' names as cards", () => { expect(cardOfPath("product")).toBe("ad"); expect(cardOfPath("scenes")).toBe("video"); expect(cardOfPath("actor")).toBe("actor"); });
+  it("reads the old steps' names as cards", () => { expect(cardOfPath("product")).toBe("product"); expect(cardOfPath("script")).toBe("text"); expect(cardOfPath("scenes")).toBe("video"); expect(cardOfPath("actor")).toBe("actor"); });
   it("leaves the card out when there is none", () => expect(adPath("abc", null)).toBe("ads/abc"));
   it("puts the screen under /app", () => { expect(href("")).toBe("/app"); expect(href("settings")).toBe("/app/settings"); });
 });

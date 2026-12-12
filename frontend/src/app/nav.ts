@@ -1,8 +1,8 @@
 // Moving between the app's screens. Every screen is a path under /app ("" is the list of ads):
 // "settings", "actors/new", "brands/<id>", adPath(id, "voice") -> "ads/<id>/voice" (the editor's card).
 
-/** The old steps' names in an address (before #50), as the editor's cards ("video" is a card's name too). */
-export const OLD_STEPS: Record<string, string> = { product: "ad", script: "text", scenes: "video" };
+/** The old steps' names in an address (before #50), as the editor's cards ("product", "voice", "video"… are cards' names too). */
+export const OLD_STEPS: Record<string, string> = { ad: "product", script: "text", scenes: "video" };
 const OLD_ORDER = ["product", "script", "voice", "actor", "place", "scenes", "video"];
 export const cardOfPath = (part?: string) => (part ? OLD_STEPS[part] || part : null);
 

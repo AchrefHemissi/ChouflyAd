@@ -14,11 +14,11 @@ import { CARD_TEXT, DRAFT_CARDS, isCard, type CardKey, type Project } from "./mo
 import { closeAd, goHome, leaveTo, mustSave, openAd, render, saveScript, setP, stopRecorder, studioCur, studioGo, studioScenes, useAd } from "./store";
 import { Timeline, scriptInsert } from "./Studio";
 import { Action } from "./steps/Action";
-import { AdCard } from "./steps/AdCard";
+import { Product } from "./steps/Product";
 import { Actor, Place } from "./steps/Cast";
 import { Scenes } from "./steps/Scenes";
 import { Script } from "./steps/Script";
-import { ExportButton, Music } from "./steps/Video";
+import { ExportButton, Music, PreviewOptions } from "./steps/Video";
 import { Voice } from "./steps/Voice";
 import { AdBarSlot, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_SPARK, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
 
@@ -46,7 +46,7 @@ export function AdPage({ id, card }: { id: string; card: string | null }) {
 }
 
 const BODY: Record<CardKey, () => React.ReactNode> = {
-  ad: AdCard, text: Script, action: Action, voice: Voice, actor: Actor, place: Place, video: Scenes, music: Music,
+  product: Product, text: Script, action: Action, voice: Voice, actor: Actor, place: Place, video: Scenes, music: Music,
 };
 // the cards about one scene wait for the ad to have one
 const SCENE_CARDS: CardKey[] = ["action", "voice", "actor", "place", "video"];
@@ -58,6 +58,7 @@ function Editor() {
   const lang = useLang((s) => s.lang);
   const { P, card: asked, draft, narrow } = useView();
   const sheet = useAd((s) => s.sheet);
+  const rev = useAd((s) => s.rev);   // the Product card is drawn again from the ad (what is typed comes from it)
   const dirty = useAd((s) => s.dirty);
   useMainClass("ad editor-on");
   const [chat, setChat] = useState(chatWanted);
@@ -71,7 +72,7 @@ function Editor() {
   useLayoutEffect(() => { if (first.current) { first.current = false; return; } render(); }, [lang]);
 
   const scenes = ((asked === "text" || asked === "action") && draft ? draft : P.script)?.scenes || [];
-  const card: CardKey = SCENE_CARDS.includes(asked) && !scenes.length ? "ad" : asked;
+  const card: CardKey = SCENE_CARDS.includes(asked) && !scenes.length ? "product" : asked;
   const Body = BODY[card];
   const words = CARD_TEXT[card];
 
@@ -80,8 +81,8 @@ function Editor() {
       <BarMid>
         <div className="ad-title"><button className="pill ghost sm" id="backHome" onClick={goHome}>{t("my_ads")}</button>
           <AdName P={P} />
-          <button className={`ad-open ${card === "ad" ? "now" : ""}`} id="openAdCard" aria-pressed={card === "ad"} title={t("open_ad_card")} onClick={() => leaveTo("ad")}>
-            {P.photos[0] ? <img src={fileOf(P.id, P.photos[0])} alt="" /> : ICON_TAG}<span>{t("path_ad")}</span></button></div>
+          <button className={`ad-open ${card === "product" ? "now" : ""}`} id="openAdCard" aria-pressed={card === "product"} title={t("open_ad_card")} onClick={() => leaveTo("product")}>
+            {P.photos[0] ? <img src={fileOf(P.id, P.photos[0])} alt="" /> : ICON_TAG}<span>{t("tk_product")}</span></button></div>
         <div className="bar-right"><ExportButton /></div>
       </BarMid>
       <div className={`editor ${chat ? "chat-open" : "chat-shut"} ${narrow ? "phone" : ""} ${sheet ? "sheet-up" : ""}`}>
@@ -90,14 +91,14 @@ function Editor() {
           <Path card={card} />
           <div className="insp-head"><h1>{t("title_" + words)}</h1><p>{t("intro_" + words)}</p></div>
           <div className="adbar" role="toolbar" aria-label={t("whole_ad")} ref={setTools} />
-          <div className="insp-body" id="body"><Body key={card} /></div>
+          <div className="insp-body" id="body"><Body key={card === "product" ? `p${rev}` : card} /></div>
           {DRAFT_CARDS.includes(card) && dirty ? (
             <div className="insp-foot"><span className="muted small">{t("unsaved")}</span>
               <button className={buttonVariants({ size: "sm" })} id="saveScenes" onClick={quiet(saveScript)}>{t("save_changes")}</button></div>
           ) : null}
         </aside>
         {narrow && sheet ? <div className="sheet-scrim" onClick={() => useAd.setState({ sheet: false })} /> : null}
-        <section className="preview" id="stage" aria-label={t("preview")}><Preview /></section>
+        <section className="preview" id="stage" aria-label={t("preview")}><Preview /><PreviewOptions /></section>
         {narrow ? null : <Assistant folded={!chat} onToggle={toggleChat} />}
         <div className="tlbar" id="tlbar"><div id="tlwrap"><Timeline /></div></div>
         {narrow ? <PhoneTools /> : null}
@@ -106,21 +107,20 @@ function Editor() {
   );
 }
 
-// "Ad › Scene 3 › Actor": Ad opens the Ad card; the arrows choose the scene before or after.
+// "Scene 3 › Actor" on a scene's card; the arrows choose the scene before or after.
 function Path({ card }: { card: CardKey }) {
   const { P, draft } = useView();
   useAd((s) => s.open);
   const S = studioScenes({ P, draft, card }).scenes;
   const j = studioCur(S.length);
-  const sceneCard = card !== "ad" && card !== "music" && S.length > 0;
+  if (card === "product" || card === "music" || !S.length) return null;
   return (
     <nav className="path" aria-label={t("path")}>
-      <button className={`path-ad ${card === "ad" ? "now" : ""}`} aria-current={card === "ad" ? "page" : undefined} title={t("open_ad_card")} onClick={() => leaveTo("ad")}>{t("path_ad")}</button>
-      {sceneCard ? <><span className="path-sep" aria-hidden="true">›</span><span className="path-scene">{t("scene_n", { n: j + 1 })}</span></> : null}
-      {card !== "ad" ? <><span className="path-sep" aria-hidden="true">›</span><b aria-current="page">{t("tk_" + card)}</b></> : null}
-      {sceneCard ? <span className="path-arrows">
+      <span className="path-scene">{t("scene_n", { n: j + 1 })}</span>
+      <span className="path-sep" aria-hidden="true">›</span><b aria-current="page">{t("tk_" + card)}</b>
+      <span className="path-arrows">
         <button className="path-go" aria-label={t("prev_scene")} title={t("prev_scene")} disabled={j === 0} onClick={() => studioGo(j - 1)}>‹</button>
-        <button className="path-go" aria-label={t("next_scene")} title={t("next_scene")} disabled={j === S.length - 1} onClick={() => studioGo(j + 1)}>›</button></span> : null}
+        <button className="path-go" aria-label={t("next_scene")} title={t("next_scene")} disabled={j === S.length - 1} onClick={() => studioGo(j + 1)}>›</button></span>
     </nav>
   );
 }
@@ -180,12 +180,12 @@ function PhoneTools() {
   const { P, draft, card } = useView();
   const S = studioScenes({ P, draft, card }).scenes;
   const items: [CardKey, React.ReactNode, string][] = [["text", ICON_TEXT, "tk_text"], ["action", ICON_ACTION, "tk_action"], ["actor", ICON_USER, "tk_actor"],
-    ["place", ICON_PIN, "tk_place"], ["voice", ICON_MIC, "tk_voice"], ["video", ICON_FILM, "tk_video"], ["ad", ICON_TAG, "path_ad"]];
+    ["place", ICON_PIN, "tk_place"], ["voice", ICON_MIC, "tk_voice"], ["video", ICON_FILM, "tk_video"], ["product", ICON_TAG, "tk_product"]];
   return (
     <nav className="phone-tools" aria-label={t("tools")}>
       <button className="pt-btn add" onClick={() => scriptInsert(S.length, "talking")}>{ICON_PLUS}<span>{t("pt_scene")}</span></button>
       {items.map(([k, ico, label]) => (
-        <button key={k} className={`pt-btn ${card === k ? "on" : ""}`} data-card={k} disabled={k !== "ad" && k !== "text" && !S.length}
+        <button key={k} className={`pt-btn ${card === k ? "on" : ""}`} data-card={k} disabled={k !== "product" && k !== "text" && !S.length}
           aria-pressed={card === k} onClick={() => leaveTo(k)}>{ico}<span>{t(label)}</span></button>
       ))}
       <button className="pt-btn" disabled title={t("soon")}>{ICON_SPARK}<span>{t("pt_ask")}</span></button>
