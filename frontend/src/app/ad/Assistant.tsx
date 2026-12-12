@@ -9,7 +9,8 @@ import { api, post, postJSON, quiet } from "../../lib/api";
 import { currentLang, t } from "../../lib/i18n";
 import { PRICE, cr } from "../shared/format";
 import { clipPrice, clone, hasProduct, type Project } from "./model";
-import { leaveTo, needProduct, paid, render, saveScript, setOpen, setP, useAd } from "./store";
+import { flashScenes, leaveTo, needProduct, paid, render, saveScript, setOpen, setP, useAd } from "./store";
+import { toast } from "../../lib/toast";
 import { ActBtn, CopilotMark, useView } from "./ui";
 
 type Offer = { action: "pictures" | "clips" } | { action: "picture" | "clip"; scene: number };
@@ -36,6 +37,27 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   useLayoutEffect(() => { body.current?.scrollTo({ top: body.current.scrollHeight }); }, [chat, busy, folded]);
 
   const land = (c: Chat) => { setChat({ messages: c.messages, can_undo: c.can_undo }); if (c.project) landProject(c.project); };
+  /** The scenes a reply changed glow on the timeline. */
+  const glow = (c: Chat) => {
+    const m = c.messages[c.messages.length - 1];
+    const js = new Set<number>();
+    for (const d of (m && m.role === "ai" && m.done) || []) {
+      const [what, n] = d.split(":");
+      if (what === "scenes") for (let j = 0; j < +n; j++) js.add(j);
+      else if (what !== "delete" && what !== "length" && !isNaN(+n)) js.add(+n - 1);
+    }
+    if (js.size) flashScenes([...js]);
+  };
+  // 📎: product photos added from the chat, without leaving it
+  const files = useRef<HTMLInputElement>(null);
+  const addPhotos = quiet(async (list: FileList | null) => {
+    if (!list || !list.length) return;
+    const fd = new FormData(); [...list].forEach((f) => fd.append("photos", f));
+    setP(await api<Project>(`/api/projects/${P.id}/photos`, { method: "POST", body: fd })); render(); toast(t("photos_added"));
+    if (files.current) files.current.value = "";
+    input.current?.focus();
+  });
+  const pick = () => files.current?.click();
   const send = (text: string) => quiet(async () => {
     text = text.trim();
     if (!text || busy) return;
@@ -44,7 +66,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
     setChat((c) => ({ messages: [...(c?.messages || []), { role: "user", text }], can_undo: !!c?.can_undo }));
     if (input.current) { input.current.value = ""; input.current.style.height = "auto"; }
     setBusy(true);
-    try { land(await postJSON<Chat>(`/api/projects/${P.id}/assistant`, { message: text, lang: currentLang() })); }
+    try { const c = await postJSON<Chat>(`/api/projects/${P.id}/assistant`, { message: text, lang: currentLang() }); land(c); glow(c); }
     catch (e) { setChat(await api<Chat>(`/api/projects/${P.id}/assistant`, {}, true).catch(() => chat)); throw e; }
     finally { setBusy(false); }
   })();
@@ -98,6 +120,8 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   const submit = () => { const el = input.current; if (!el) return; send(el.value); };
   const composer = (
     <form className="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+      <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => addPhotos(e.currentTarget.files)} />
+      <button type="button" className="chat-attach" id="chatAttach" aria-label={t("add_product_photos")} title={t("add_product_photos")} onClick={pick}>{ICON_CLIP}</button>
       <textarea ref={input} rows={1} dir="auto" aria-label={t("ai_ph")} placeholder={t(fresh && center ? "as_ph_first" : "ai_ph")} maxLength={2000} disabled={busy}
         onInput={(e) => grow(e.currentTarget)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
@@ -109,7 +133,8 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
       <span className="chat-hero-mark"><CopilotMark size={52} /></span>
       <h2>{t(product ? "as_hero" : "as_hero_photos")}</h2>
       <p>{t(product ? "as_hero_sub" : "as_hello_photos")}</p>
-      {product ? composer : <button className={buttonVariants({ size: "sm" })} onClick={() => leaveTo("product")}>{t("add_product_photos")}</button>}
+      {product ? composer : <button className={buttonVariants({ size: "sm" })} id="heroPhotos" onClick={pick}>{t("add_product_photos")}</button>}
+      {product ? null : <input ref={files} type="file" accept="image/*" multiple hidden onChange={(e) => addPhotos(e.currentTarget.files)} />}
     </div>
   );
   const box = (
@@ -121,7 +146,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
           <div className="chat-thread">
             {fresh ? <div className="chat-msg ai"><span className="chat-av"><CopilotMark size={26} /></span><div className="chat-ai">
               <p className="chat-text">{t(product ? "as_hello" : "as_hello_photos")}</p>
-              {product ? null : <button className={buttonVariants({ size: "sm" })} onClick={() => leaveTo("product")}>{t("add_product_photos")}</button>}
+              {product ? null : <button className={buttonVariants({ size: "sm" })} onClick={pick}>{t("add_product_photos")}</button>}
             </div></div> : null}
             {msgs.map((m, i) => m.role === "user" ? (
               <div key={i} className="chat-msg user"><p className="chat-bubble" dir="auto">{m.text}</p></div>
@@ -150,4 +175,5 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   return phone ? createPortal(box, document.body) : box;   // on a phone it covers the whole page, above the top bar
 }
 
+const ICON_CLIP = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20.5 11.5l-8.3 8.3a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" /></svg>;
 const ICON_SEND = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5.5 11.5L12 5l6.5 6.5" /></svg>;

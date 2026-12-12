@@ -25,14 +25,23 @@ type AdState = {
   waves: number;               // a voice's shape was read: draw again
   waiting: string[];           // buttons waiting for the server (act)
   rec: { key: number | "take"; start: number } | null;   // recording
+  flash: number[];             // scenes Copilot just changed: they glow a moment on the timeline
 };
 
 export const useAd = create<AdState>(() => ({
-  P: null, draft: null, dirty: false, card: "product", sheet: false, shut: false, rev: 0, open: 0, waves: 0, waiting: [], rec: null,
+  P: null, draft: null, dirty: false, card: "product", sheet: false, shut: false, rev: 0, open: 0, waves: 0, waiting: [], rec: null, flash: [],
 }));
 const set = useAd.setState, get = useAd.getState;
 
 export const render = () => set((s) => ({ rev: s.rev + 1 }));
+let flashTimer = 0;
+/** The scenes Copilot just changed glow on the timeline for a moment. */
+export function flashScenes(js: number[]) {
+  clearTimeout(flashTimer);
+  set({ flash: [] });                                     // a glow already running starts again
+  requestAnimationFrame(() => set({ flash: js }));
+  flashTimer = window.setTimeout(() => set({ flash: [] }), 2400);
+}
 export const setP = (P: Project) => set({ P });
 
 const session = {

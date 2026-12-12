@@ -83,6 +83,7 @@ export function Timeline() {
   const [, actorsLoaded] = useState(0);
   const [menuAt, setMenuAt] = useState<number | null>(null);
   const [drag, setDrag] = useState<{ from: number; over?: number; after?: boolean } | null>(null);
+  const flash = useAd((s) => s.flash);
   const [delHover, setDelHover] = useState(false);   // the delete button is pointed at: the whole scene shows what goes
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -180,6 +181,7 @@ export function Timeline() {
         }}>
         <div className="tk-grid" style={{ gridTemplateColumns: cols, gridTemplateRows: rows }}>
           <div className={`tk-col ${delHover ? "danger" : ""}`} style={{ gridRow: "2 / -1", gridColumn: col(cur) }} />
+          {flash.filter((j) => j < S.length).map((j) => <div key={"f" + j} className="tk-flash" style={{ gridRow: "2 / -1", gridColumn: col(j) }} />)}
           {S.map((_, j) => sceneDone(j) ? <div key={"d" + j} className="tk-done" style={{ gridRow: "2 / -1", gridColumn: col(j) }} /> : null)}
           {S.map((_, j) => <span key={"t" + j} className="tk-t" style={at(1, col(j))}><span>{clock(starts[j])}{sceneDone(j) ? <i className="tk-done-mark" title={t("scene_all_done")} aria-label={t("scene_all_done")}>{CHECK_SM}</i> : null}</span>
             {j === cur ? <button className="tk-del" data-del={j} aria-label={`${t("delete_scene")} ${j + 1}`} onMouseEnter={() => setDelHover(true)} onMouseLeave={() => setDelHover(false)} onFocus={() => setDelHover(true)} onBlur={() => setDelHover(false)}

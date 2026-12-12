@@ -777,7 +777,7 @@ main.ad.editor-on{max-width:none;padding:0 14px 12px}
 .chat-undo{border:0;background:none;font:inherit;font-size:12.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0 4px}
 .chat-undo:hover{color:var(--ink)}
 .chat-chips{display:flex;flex-wrap:wrap;gap:6px}
-.chat-offer{align-self:flex-start}
+.chat-offer{align-self:flex-start;max-width:100%;height:auto;min-height:36px;white-space:normal;text-align:start}
 .chat-thinking{margin:0;padding-top:4px;font-size:14px;color:var(--muted)}
 .copilot-mark{flex:none;display:block}
 .copilot-mark .copilot-pupil{transition:transform .3s}
@@ -787,9 +787,11 @@ main.ad.editor-on{max-width:none;padding:0 14px 12px}
 .chat-fab{color:inherit}
 .chat.chat-phone{position:fixed;inset:0;z-index:60;border-radius:0;border:0}
 .chat-foot{padding:4px 12px 12px}
-.chat-input{display:flex;align-items:flex-end;gap:8px;padding:8px 8px 8px 14px;border:1px solid var(--line);border-radius:18px;background:var(--canvas);transition:border-color .15s}
+.chat-input{display:flex;align-items:flex-end;gap:6px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:18px;background:var(--canvas);transition:border-color .15s}
 .chat-input:focus-within{border-color:var(--acc-line)}
 .chat .chat-input textarea,.chat .chat-input textarea:focus{flex:1;min-width:0;margin:0;padding:6px 0;border:0;background:none;resize:none;font:inherit;font-size:14.5px;line-height:1.45;color:var(--ink);outline:none;box-shadow:none;max-height:168px}
+.chat-attach{flex:none;width:34px;height:34px;border-radius:50%;border:0;display:grid;place-items:center;background:none;color:var(--muted);cursor:pointer;margin-inline-start:-6px}
+.chat-attach:hover{color:var(--ink);background:var(--hover)}
 .chat-send{flex:none;width:34px;height:34px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--acc);color:var(--on-acc);cursor:pointer}
 .chat-send:disabled{opacity:.45;cursor:default}
 /* an ad with no scenes yet: the chat in the middle, where the preview will be */
@@ -1092,6 +1094,9 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 .tk-del{margin-inline-start:auto;display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 7px;border:0;border-radius:999px;background:none;color:var(--muted);font:inherit;font-size:11px;cursor:pointer}
 .tk-del:hover,.tk-del:focus-visible{background:#B4352A;color:#fff}
 .tk-del + em{margin-inline-start:8px}
+.tk-flash{border-radius:6px;margin:-2px;pointer-events:none;z-index:4;animation:tk-flash 2.4s ease-out forwards}
+@keyframes tk-flash{0%{background:color-mix(in srgb,var(--acc) 0%,transparent);box-shadow:inset 0 0 0 2px transparent}12%{background:color-mix(in srgb,var(--acc) 22%,transparent);box-shadow:inset 0 0 0 2px var(--acc)}70%{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 2px var(--acc)}100%{background:transparent;box-shadow:inset 0 0 0 2px transparent}}
+[data-motion=off] .tk-flash{animation:none;background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 2px var(--acc)}
 .tk-col.danger{background:rgb(180 53 42 / .16);box-shadow:inset 0 0 0 2px #B4352A;z-index:5}
 .tk-clip{position:absolute;bottom:5px;inset-inline-end:5px;z-index:1;color:#F4F5F2;background:rgba(15,16,17,.6);border-radius:50%;width:18px;height:18px;display:grid;place-items:center}
 .tk .tl-run{position:absolute;bottom:7px;inset-inline-end:7px;z-index:1}
