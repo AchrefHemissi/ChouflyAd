@@ -11,6 +11,7 @@ import { adPlaces, blankScene, hasProduct, cardsOf, fromCards, picOutdated, plac
 import { mustSave, needProduct, openChat, openLayer, pickProductPhotos, render, saveScript, setOpen, studioCur, studioGo, studioScenes, useAd } from "./store";
 import { CHECK_SM, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_NOTE, ICON_PIN, ICON_PLAY, ICON_PLUS, ICON_COPILOT, ICON_TAG, ICON_TEXT, ICON_USER, useView } from "./ui";
 import { usePeaks } from "../shared/waves";
+import { menuSpot } from "./menuSpot";
 
 // ---- the shape of a voice (read from the audio, shared with the voice players)
 function Wave({ url }: { url: string }) {
@@ -124,9 +125,8 @@ export function Timeline({ center = false }: { center?: boolean }) {
     const menu = menuRef.current, bar = document.getElementById("tlbar");
     if (menuAt === null || !menu || !bar) return;
     const b = document.querySelector<HTMLElement>(`[data-ins="${menuAt}"]`); if (!b) return;
-    const r = b.getBoundingClientRect(), base = bar.getBoundingClientRect();
-    const left = Math.min(Math.max(8, r.left - base.left + r.width / 2 - menu.offsetWidth / 2), base.width - menu.offsetWidth - 8);
-    menu.style.left = left + "px"; menu.style.top = Math.max(8 - base.top, r.top - base.top - menu.offsetHeight - 8) + "px";
+    const { left, top } = menuSpot(b.getBoundingClientRect(), bar.getBoundingClientRect(), bar.offsetWidth, menu.offsetWidth, menu.offsetHeight);
+    menu.style.left = left + "px"; menu.style.top = top + "px";
     menu.querySelector("button")!.focus();
   }, [menuAt]);
   useEffect(() => {
