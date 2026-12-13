@@ -225,4 +225,3 @@ def test_the_stream_reads_the_pieces_of_the_answer(monkeypatch):
     llm.chat("s", "t", reasoning="low")
     llm.chat("s", "t", reasoning="off")
     assert sent[1]["reasoning"] == {"effort": "low"} and sent[2]["reasoning"] == {"enabled": False}
-
