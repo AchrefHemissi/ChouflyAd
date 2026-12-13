@@ -7,8 +7,8 @@ import { createPortal } from "react-dom";
 import { buttonVariants } from "../../components/ui/button";
 import { api, post, postStream, quiet } from "../../lib/api";
 import { currentLang, t } from "../../lib/i18n";
-import { PRICE, cr } from "../shared/format";
-import { clipPrice, clone, hasProduct, type Project } from "./model";
+import { cr } from "../shared/format";
+import { batchCosts, clone, hasProduct, type Project } from "./model";
 import { flashScenes, leaveTo, pickProductPhotos, needProduct, paid, render, saveScript, setOpen, setP, useAd } from "./store";
 import { ActBtn, CopilotMark, useView } from "./ui";
 
@@ -96,14 +96,12 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   };
   const undo = quiet(async () => land(await post<Chat>(`/api/projects/${P.id}/assistant/undo`)));
 
-  // what an offer costs, in the same numbers as the cards
-  const nOpt = (cfg.credits && cfg.credits.image_options) || 1;
-  const picPrice = ((cfg.credits && cfg.credits.scene_image) || PRICE().image || 0) * nOpt;
+  // what an offer costs: the same numbers as the Scenes card (model.ts: batchCosts, the server's rules)
   const priceOf = (o: Offer): number => {
-    if (o.action === "picture") return picPrice;
-    if (o.action === "clip") return S[o.scene - 1] ? clipPrice(P, cfg, o.scene - 1) : 0;
-    if (o.action === "pictures") return S.filter((s) => !s.image).length * picPrice;
-    return S.reduce((n, s, j) => n + (s.image && !s.clip ? clipPrice(P, cfg, j) : 0), 0);
+    const b = batchCosts(P, cfg);
+    if (o.action === "picture") return S[o.scene - 1] ? b.imgPrice(o.scene - 1) : 0;
+    if (o.action === "clip") return S[o.scene - 1] ? b.cp(o.scene - 1) : 0;
+    return o.action === "pictures" ? b.imgCost : b.clipCost;
   };
   const labelOf = (o: Offer) => "scene" in o ? t(o.action === "picture" ? "as_do_picture" : "as_do_clip", { n: o.scene })
     : t(o.action === "pictures" ? "as_do_pictures" : "as_do_clips");

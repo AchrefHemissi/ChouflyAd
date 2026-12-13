@@ -5,8 +5,8 @@ import { post, quiet } from "../../../lib/api";
 import { ErrLine } from "../../../components/ErrLine";
 import { t } from "../../../lib/i18n";
 import { confirmBox } from "../../confirm";
-import { PRICE, cr } from "../../shared/format";
-import { clipPrice, picOutdated } from "../model";
+import { cr } from "../../shared/format";
+import { batchCosts, picOutdated } from "../model";
 import { AdBar, ActBtn, Badge, CHECK_SM, useView } from "../ui";
 import { needProduct, paid, refresh, studioCur, useAd } from "../store";
 
@@ -14,21 +14,10 @@ export function Scenes() {
   const { P, cfg, file } = useView();
   useAd((s) => s.open);
   const L = P.script!.lines, S = P.script!.scenes;
-  // same rule as the server (credits.waits_for_clip): a product shot after a talking scene starts from the
-  // end of that scene's video, so its picture comes by itself once that video is made
-  const chain = cfg.chain_product_shots !== false;
-  const waits = (j: number) => chain && j > 0 && S[j].type === "broll" && S[j - 1].type === "talking" && !S[j].image && !S[j - 1].clip;
+  const { waits, A, shares, nOpt, imgPrice, cp, imgCost, clipCost } = batchCosts(P, cfg);   // the server's rules (model.ts)
   const missingImg = S.filter((s, j) => !s.image && s.st_image !== "running" && !waits(j)).length;
   const missingClip = S.filter((s) => s.image && !s.clip && s.st_clip !== "running").length;
   const phase = S.every((s, j) => s.image || waits(j)) ? 2 : 1;
-  // same rules as the server (credits.anchor / shares_anchor)
-  const A = Math.max(0, S.findIndex((s) => s.type === "talking"));
-  const shares = (j: number) => S[j].type === "talking" && j !== A && !(S[j].image_prompt || "").trim();
-  const nOpt = (cfg.credits && cfg.credits.image_options) || 1;
-  const imgPrice = (j: number) => (shares(j) ? 0 : ((cfg.credits && cfg.credits.scene_image) || PRICE().image) * nOpt);
-  const cp = (j: number) => clipPrice(P, cfg, j);
-  const imgCost = S.reduce((n, s, j) => n + (!s.image && s.st_image !== "running" && !waits(j) ? imgPrice(j) : 0), 0);
-  const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? cp(j) : waits(j) ? imgPrice(j) + cp(j) : 0), 0);
   const cur = studioCur(S.length);
 
   // no picture before a product photo (the click opens the Product card)

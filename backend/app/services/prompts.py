@@ -408,10 +408,11 @@ def product_video(en: dict) -> str:
 
 
 # ---------------------------------------------------------------- the fingerprint ("out of date")
-def fingerprint(t: dict, sid: str, part: str, quality: str = "") -> str:
+def fingerprint(t: dict, sid: str, part: str, quality: str = "", classic: dict | None = None) -> str:
     """A short fingerprint of what one scene's picture or video is made from: the layers that make it and the
     files it is made from. Saved with the picture or video; when the scene no longer gives the same fingerprint,
-    that part is out of date. Text, sound effects, music and subtitles are added at the end: never in it."""
+    that part is out of date. Text, sound effects, music and subtitles are added at the end: never in it.
+    classic: the ad's classic view when the caller has it (view() asks for every scene: not copied each time)."""
     from . import credits, timeline
     s = timeline.scene(t, sid)
     L, made = s.get("layers") or {}, s.get("made") or {}
@@ -422,7 +423,7 @@ def fingerprint(t: dict, sid: str, part: str, quality: str = "") -> str:
     pl = next((x for x in cast.get("places") or [] if x["id"] == place.get("place")), None) or {}
     act, prod = L.get("action") or {}, L.get("product") or {}
     if part == "picture":
-        c = timeline.classic(t)
+        c = classic or timeline.classic(t)
         scenes, j = c["script"]["scenes"], timeline.index(t, sid)
         follows = credits.follows_talking(scenes, j)
         k = credits.anchor(scenes)
@@ -443,4 +444,6 @@ def fingerprint(t: dict, sid: str, part: str, quality: str = "") -> str:
                 else credits.broll_seconds({"duration": s.get("secs", 3)},
                                            {"duration": voice.get("secs", 0), "converted": voice.get("file", "")}
                                            if voice.get("file") else None)]
+    if act.get("note"):                     # the note goes into both prompts (english): a new note, out of date.
+        what.append(act["note"])            # Added only when there is one: what was made before keeps its fingerprint
     return _hashlib.sha1(_json.dumps(what, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()[:16]

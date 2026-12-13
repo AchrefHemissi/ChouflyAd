@@ -168,7 +168,7 @@ export async function saveScript() {
   const clean = { actor_prompt: draft.actor_prompt, story: draft.story, sheet: { wardrobe: sh.wardrobe || "", place: sh.place || "", light: sh.light || "", ambience: sh.ambience || "" },
     lines: draft.lines.map((l) => ({ text: l.text })),
     scenes: draft.scenes.map((s) => ({ id: s.id, type: s.type, line: s.line, image_prompt: s.image_prompt, motion_prompt: s.motion_prompt, overlay: s.overlay, duration: s.duration,
-      meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "", camera: s.camera || "", setting: s.setting || "", subtitles: s.subtitles !== false,
+      meaning: s.meaning || "", emotion: s.emotion || "", shot: s.shot || "", cue: s.cue || "", camera: s.camera || "", setting: s.setting || "", note: s.note || "", subtitles: s.subtitles !== false,
       place: Number.isInteger(s.place) && (s.place as number) > 0 ? s.place : null })) };
   try {
     const saved = await putJSON<Project>(`/api/projects/${P.id}/script`, clean);

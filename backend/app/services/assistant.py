@@ -224,6 +224,10 @@ def partial_reply(answer: str) -> str:
             esc = answer[i:i + 6] if answer[i + 1:i + 2] == "u" else answer[i:i + 2]
             if len(esc) < (6 if esc[1:2] == "u" else 2):
                 break                                   # half an escape: wait for the rest
+            if esc[1:2] == "u" and "d800" <= esc[2:].lower() < "dc00":   # an emoji comes as two \u escapes: both
+                esc = answer[i:i + 12]
+                if len(esc) < 12:
+                    break
             try:
                 out.append(json.loads(f'"{esc}"'))
             except ValueError:
