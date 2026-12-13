@@ -41,13 +41,6 @@ html[data-theme=dark] .logo-d{display:inline-block}
 :root{--z:1}
 html[data-size=l]{zoom:1.12;--z:1.12}
 html[data-size=xl]{zoom:1.25;--z:1.25}
-/* big screens (a 24-27" monitor): everything a step larger by default, like the browser at 110%; Large and Larger
-   grow from there. Laptops and phones keep their size. */
-@media (min-width:1800px){
-  html:not([data-size]){zoom:1.1;--z:1.1}
-  html[data-size=l]{zoom:1.23;--z:1.23}
-  html[data-size=xl]{zoom:1.375;--z:1.375}
-}
 html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation:none!important;transition:none!important}
 *{box-sizing:border-box}
 html,body{margin:0}
