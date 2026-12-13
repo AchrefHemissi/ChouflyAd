@@ -5,6 +5,7 @@
 import { t } from "../../../lib/i18n";
 import { sceneSecs, type Scene } from "../model";
 import { studioCur, useAd } from "../store";
+import { useSession } from "../../session";
 
 /** One action per about 2.5 seconds: a clip can't show more. */
 export const SECS_PER_ACTION = 2.5;
@@ -15,6 +16,7 @@ export const actionsIn = (text: string) =>
 
 export function Action() {
   const draft = useAd((s) => s.draft);
+  const limits = (useSession((x) => x.cfg) || {}).limits || {};      // the size caps (#72)
   useAd((s) => s.open);
   if (!draft || !draft.scenes.length) return null;
   const j = studioCur(draft.scenes.length), s = draft.scenes[j];
@@ -33,12 +35,12 @@ export function Action() {
       <section className="cast-sec">
         <div className="cast-head"><h3>{t("act_what", { n: j + 1 })}</h3></div>
         <label>{t("act_free")}
-          <textarea data-act="text" rows={3} dir="auto" placeholder={t(talking ? "act_free_ph" : "act_free_ph_broll")} value={text}
+          <textarea data-act="text" rows={3} dir="auto" maxLength={limits.scenario_chars || 1000} placeholder={t(talking ? "act_free_ph" : "act_free_ph_broll")} value={text}
             onChange={(e) => { const v = e.currentTarget.value; change((x) => { x.motion_prompt = v; }); }} /></label>
         {n > most ? <p className="warn small" role="status">{t("act_too_much", { n, s: secs, m: most })}</p>
           : <p className="muted small">{t("act_fits", { s: secs, m: most })}</p>}
         <label>{t("act_note")}
-          <textarea data-act="note" rows={2} dir="auto" maxLength={500} placeholder={t("act_note_ph")} value={s.note || ""}
+          <textarea data-act="note" rows={2} dir="auto" maxLength={limits.note_chars || 500} placeholder={t("act_note_ph")} value={s.note || ""}
             onChange={(e) => { const v = e.currentTarget.value; change((x) => { x.note = v; }); }} /></label>
         <p className="muted small">{t("act_note_sub")}</p>
       </section>

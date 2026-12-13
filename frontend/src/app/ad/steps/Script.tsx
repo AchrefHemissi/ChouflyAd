@@ -27,7 +27,7 @@ function commit(cards: Card[], again = true) {
 }
 const pick = (j: number) => setOpen(Math.max(0, j));
 export function Script() {
-  const { studio, me } = useView();
+  const { studio, me, cfg } = useView();
   const rev = useAd((s) => s.rev);
   const open = useAd((s) => s.open);
   // the step is drawn again after rev goes up, and when the screen turns into the studio or back
@@ -74,6 +74,7 @@ export function Script() {
 </div>
         <label className="sr-only" htmlFor={`say${j}`}>{t("sc_words")}</label>
         <textarea id={`say${j}`} className="derja" data-say={j} rows={2} dir="auto" placeholder={t(c.s.type === "talking" ? "sc_words_ph" : "sc_voiceover_ph")} defaultValue={c.text}
+          maxLength={(cfg.limits && cfg.limits.words_chars) || 500}
           onInput={(e) => setText(j, e.currentTarget.value)} />
         {long ? <p className="warn small">{t("sc_too_long", { n: SCENE_SECS[c.s.type] })}</p> : null}
         {silent ? <div className="sc-row"><label className="sc-label">{t("seconds")}<input data-dur={j} type="number" step="0.5" min="1" max="10" defaultValue={(now[j] || c).s.duration ?? 3} onInput={(e) => setField(j, "duration", +e.currentTarget.value || 3)} /></label></div> : null}

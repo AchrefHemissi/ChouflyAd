@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from ..infrastructure import config
+
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -101,7 +103,7 @@ class ProjectUpdate(BaseModel):
 
 
 class LineIn(BaseModel):
-    text: str = Field(..., max_length=500)
+    text: str = Field(..., max_length=config.MAX_WORDS_CHARS)
 
 
 class SceneIn(BaseModel):
@@ -109,7 +111,7 @@ class SceneIn(BaseModel):
     type: Literal["talking", "broll"]
     line: int | None = None
     image_prompt: str = Field("", max_length=2000)
-    motion_prompt: str = Field("", max_length=1000)
+    motion_prompt: str = Field("", max_length=config.MAX_SCENARIO_CHARS)     # the scenario
     overlay: str = Field("", max_length=120)
     duration: float = Field(3, ge=1, le=10)
     # from the AI scenario (all optional, all editable): what the block means in English, its tone,
@@ -122,7 +124,7 @@ class SceneIn(BaseModel):
     setting: str = Field("", max_length=200)      # where in the place the scene happens
     subtitles: bool = True                        # the scenario turns them off where the screen should stay clean
     place: int | None = Field(None, ge=0)         # which of the ad's places (None: the first one)
-    note: str = Field("", max_length=500)         # what the forms don't say (from the chat); the prompts follow it
+    note: str = Field("", max_length=config.MAX_NOTE_CHARS)         # what the forms don't say (from the chat); the prompts follow it
 
 
 class ActorIn(BaseModel):
@@ -155,7 +157,7 @@ class SceneActorIn(BaseModel):
 
 
 class TextIn(BaseModel):
-    text: str = Field(..., min_length=1, max_length=6000)
+    text: str = Field(..., min_length=1, max_length=config.MAX_PASTE_CHARS)
     size: Literal["short", "long"] = "short"
 
 
@@ -168,7 +170,7 @@ class SheetIn(BaseModel):
 
 class AskIn(BaseModel):
     """A message to the assistant (#54): it can be about any scene, or the whole ad."""
-    message: str = Field(..., min_length=1, max_length=2000)
+    message: str = Field(..., min_length=1, max_length=config.MAX_CHAT_CHARS)
     lang: Literal["fr", "en", "ar"] = "fr"
 
 
@@ -176,5 +178,5 @@ class ScriptIn(BaseModel):
     actor_prompt: str = Field("", max_length=2000)
     story: str | None = Field(None, max_length=600)       # the ad's story (from the plan); None keeps it
     sheet: SheetIn = Field(default_factory=SheetIn)       # the ad's character and place sheet (from the AI scenario)
-    lines: list[LineIn] = Field(..., max_length=30)
-    scenes: list[SceneIn] = Field(..., max_length=40)
+    lines: list[LineIn] = Field(..., max_length=config.MAX_SCENES)
+    scenes: list[SceneIn] = Field(..., max_length=config.MAX_SCENES)

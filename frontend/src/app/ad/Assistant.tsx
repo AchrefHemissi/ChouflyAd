@@ -145,7 +145,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   const composer = (
     <form className="chat-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <button type="button" className="chat-attach" id="chatAttach" aria-label={t("add_product_photos")} title={t("add_product_photos")} onClick={pick}>{ICON_CLIP}</button>
-      <textarea ref={input} rows={1} dir="auto" aria-label={t("ai_ph")} placeholder={t(fresh && center ? "as_ph_first" : "ai_ph")} maxLength={2000} disabled={busy}
+      <textarea ref={input} rows={1} dir="auto" aria-label={t("ai_ph")} placeholder={t(fresh && center ? "as_ph_first" : "ai_ph")} maxLength={(cfg.limits && cfg.limits.chat_chars) || 2000} disabled={busy}
         onInput={(e) => grow(e.currentTarget)}
         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
       {speechRec() ? <button type="button" className={`chat-mic ${hearing ? "on" : ""}`} id="chatMic" aria-pressed={hearing} disabled={busy}

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import StreamingResponse
+from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from ..deps import current_user, owned_project
@@ -155,7 +156,10 @@ def save_script(body: ScriptIn, p: dict = Depends(owned_project)):
 def _assistant_savers(pid: str):
     """How the assistant's changes are saved: the same checks as the person's own edits."""
     def save_script(script: dict) -> None:
-        script = ScriptIn(**script).model_dump()
+        try:
+            script = ScriptIn(**script).model_dump()
+        except ValidationError as e:                  # too many scenes, a field too long: refused, never a crash
+            raise AppError("invalid_input") from e
         if script["scenes"]:
             script_writer.validate(script)
         projects.set_script(pid, script, refuse_busy=True)
