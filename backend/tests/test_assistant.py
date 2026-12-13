@@ -218,3 +218,10 @@ def test_the_stream_reads_the_pieces_of_the_answer(monkeypatch):
     llm.chat("s", "t", reasoning="low")
     llm.chat("s", "t", reasoning="off")
     assert sent[1]["reasoning"] == {"effort": "low"} and sent[2]["reasoning"] == {"enabled": False}
+
+
+def test_an_emoji_in_the_reply_never_breaks_the_stream():
+    """Review #7: an emoji written as two escapes is read only when both are there (never half of it)."""
+    f = assistant.partial_reply
+    assert f('{"reply": "ok \\ud83d') == "ok " and f('{"reply": "ok \\ud83d\\ude0a yes"') == "ok 😊 yes"
+    json.dumps({"t": "text", "text": f('{"reply": "ok \\ud83d\\ude0a')}).encode("utf-8")      # sendable

@@ -118,3 +118,20 @@ export function picOutdated(P: Project, sc: Scene) {
 }
 
 export const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+
+/** What "make every picture" and "make every clip" cost, by the server's rules (credits.waits_for_clip,
+ *  anchor / shares_anchor): a product shot after a talking scene waits for that scene's video and starts from its
+ *  end; a talking scene in the anchor's place shares its picture (free). Used by the Scenes card and Copilot. */
+export function batchCosts(P: Project, cfg: Record<string, any>) {
+  const S = (P.script && P.script.scenes) || [];
+  const chain = cfg.chain_product_shots !== false;
+  const waits = (j: number) => chain && j > 0 && S[j].type === "broll" && S[j - 1].type === "talking" && !S[j].image && !S[j - 1].clip;
+  const A = Math.max(0, S.findIndex((s) => s.type === "talking"));
+  const shares = (j: number) => S[j].type === "talking" && j !== A && !(S[j].image_prompt || "").trim();
+  const nOpt = (cfg.credits && cfg.credits.image_options) || 1;
+  const imgPrice = (j: number) => (shares(j) ? 0 : ((cfg.credits && cfg.credits.scene_image) || PRICE().image) * nOpt);
+  const cp = (j: number) => clipPrice(P, cfg, j);
+  const imgCost = S.reduce((n, s, j) => n + (!s.image && s.st_image !== "running" && !waits(j) ? imgPrice(j) : 0), 0);
+  const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? cp(j) : waits(j) ? imgPrice(j) + cp(j) : 0), 0);
+  return { waits, A, shares, nOpt, imgPrice, cp, imgCost, clipCost };
+}

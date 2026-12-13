@@ -204,7 +204,7 @@ def assistant_stream(body: AskIn, p: dict = Depends(owned_project), user: dict =
     def lines():
         while True:
             ev = out.get()
-            yield json.dumps(ev, ensure_ascii=False) + "\n"
+            yield json.dumps(ev) + "\n"           # escaped: a stray half-emoji can never break the stream
             if ev["t"] != "text":
                 return
     return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"X-Accel-Buffering": "no"})
@@ -400,11 +400,12 @@ def remove_music(p: dict = Depends(owned_project)):
 
 
 @router.post("/{pid}/preview")
-async def prepare_preview(p: dict = Depends(owned_project)):
-    """Measures what the live preview still lacks (faces, voice loudness, the place's sound). Free."""
-    from ...services import preview
-    await preview.prepare(p["id"])
-    return await run_in_threadpool(projects.view, p["id"])
+def prepare_preview(p: dict = Depends(owned_project)):
+    """Measures what the live preview still lacks (faces, voice loudness, the place's sound). Free.
+    It runs on the job loop: the place's sound uses that loop's provider limits and HTTP client."""
+    from ...services import background, preview
+    background.run(preview.prepare(p["id"]))
+    return projects.view(p["id"])
 
 
 @router.post("/{pid}/final", status_code=202)

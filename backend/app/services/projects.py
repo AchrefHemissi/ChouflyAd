@@ -132,11 +132,11 @@ def view(pid: str) -> dict:
     t = load_timeline(pid)
     p = timeline.classic(t)
     out = public_state(p)
-    for j, s in enumerate((out.get("script") or {}).get("scenes", [])):
-        s["outdated"] = outdated(t, p, j)
-    out["busy"] = is_busy(p)
     from . import credits                          # here, not at the top: credits reads the ads too
     out["quality"] = credits.quality_of(p)         # what the clips are made in (Standard on the free trial)
+    for j, s in enumerate((out.get("script") or {}).get("scenes", [])):
+        s["outdated"] = outdated(t, p, j, out["quality"])    # p and the quality worked out once, not per scene
+    out["busy"] = is_busy(p)
     out["hd_ok"] = credits.hd_allowed(p["owner_id"])
     # what this ad cost us, from the usage ledger (older ads also keep their earlier estimates)
     out["costs"] = [{"step": c["step"], "usd": c["usd"], "status": "estimate", "at": c["at"]} for c in p.get("costs", [])] \
@@ -146,25 +146,27 @@ def view(pid: str) -> dict:
     out["credits"] = credits.for_ad(pid)           # what the person sees: credits, not our cost
     fin = out["final"] = dict(out.get("final") or {})
     # the built MP4 still matches the ad (nothing changed since): Download gives it without building again
-    fin["fresh"] = bool(fin.get("video")) and fin.pop("of", None) == final_inputs(p)
+    of = fin.pop("of", None)                       # the fingerprint stays on the server, video or not
+    fin["fresh"] = bool(fin.get("video")) and of == final_inputs(p)
     from . import preview                          # here: preview reads the ads too
     out["preview"] = preview.info(p)               # what the live preview plays besides the ad (decision 010)
     return _for_viewer(out)
 
 
-def outdated(t: dict, p: dict, j: int) -> dict | None:
+def outdated(t: dict, p: dict, j: int, quality: str = "") -> dict | None:
     """Whether scene j's picture or video no longer matches its layers (#49), with the credits to make it again.
     Only parts made with a fingerprint can be out of date (older ones count as up to date). Nothing is remade by
     itself: the person sees it and decides."""
     from . import prompts
     s = p["script"]["scenes"][j]
+    q = quality or credits.quality_of(p)
     pic = bool(s.get("image") and s.get("picture_hash")
-               and s["picture_hash"] != prompts.fingerprint(t, s["id"], "picture"))
+               and s["picture_hash"] != prompts.fingerprint(t, s["id"], "picture", classic=p))
     vid = bool(s.get("clip") and s.get("video_hash")
-               and s["video_hash"] != prompts.fingerprint(t, s["id"], "video", credits.quality_of(p)))
+               and s["video_hash"] != prompts.fingerprint(t, s["id"], "video", q))
     if not (pic or vid):
         return None
-    price = (credits.image_price(p["script"], j) if pic else 0) + credits.clip_price(p["script"], j, credits.quality_of(p))
+    price = (credits.image_price(p["script"], j) if pic else 0) + credits.clip_price(p["script"], j, q)
     return {"picture": pic, "video": vid or pic, "credits": price}
 
 
@@ -601,7 +603,10 @@ def set_script(pid: str, script: dict, refuse_busy: bool = False) -> None:
                 if k in by_id or (same_line and same):
                     ns["id"] = prev["id"]                 # the scene keeps its id (and what only the timeline holds)
                     used.add(k)
-                    if same_line and same:                # what was made still fits
+                    # what was made still fits, or the scene was changed: it keeps what was made (paid for), and
+                    # its fingerprint marks it out of date (view: "outdated") so the person decides to remake it.
+                    # Undo then gets it back as it was. Parts made before fingerprints are dropped, as before.
+                    if (same_line and same) or (k in by_id and (prev.get("picture_hash") or prev.get("video_hash"))):
                         for f in ("image", "clip", "st_image", "st_clip"):
                             ns[f] = prev[f]
                         for f in ("picture_hash", "video_hash"):

@@ -119,7 +119,7 @@ class SceneIn(BaseModel):
     shot: Literal["", "medium", "full", "close"] = ""
     cue: str = Field("", max_length=60)
     camera: str = Field("", max_length=40)        # the camera move (static, slow orbit…)
-    setting: str = Field("", max_length=200)      # where in the place the scene happens
+    setting: str = Field("", max_length=300)      # where in the place the scene happens
     subtitles: bool = True                        # the scenario turns them off where the screen should stay clean
     place: int | None = Field(None, ge=0)         # which of the ad's places (None: the first one)
     note: str = Field("", max_length=500)         # what the forms don't say (from the chat); the prompts follow it

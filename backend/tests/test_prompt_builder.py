@@ -194,3 +194,41 @@ def _jpeg() -> bytes:
     buf = io.BytesIO()
     Image.new("RGB", (64, 64), (120, 80, 40)).save(buf, "JPEG")
     return buf.getvalue()
+
+
+def test_a_note_marks_the_scene_out_of_date_and_no_note_keeps_old_fingerprints():
+    """Review #4: the note goes into the prompts, so a new note makes the picture and video out of date. A scene
+    without a note keeps the fingerprint it had before notes existed (nothing made becomes out of date by itself)."""
+    t = made(T.upgrade(old_ad()))
+    assert changed(t) == []
+    T.scene(t, "s2")["layers"]["action"]["note"] = ""
+    assert changed(t) == []
+    T.scene(t, "s2")["layers"]["action"]["note"] = "the red version of the bag"
+    assert changed(t) == ["s2"]
+
+
+def test_changing_a_made_scene_keeps_its_picture_out_of_date_and_undo_brings_it_back(client, user):
+    """Review #3: a scene changed by the person or Copilot keeps its paid picture, marked out of date; putting the
+    change back makes it up to date again (Copilot's Undo does that)."""
+    pid = new_ad(client)["id"]
+    client.post(f"/api/projects/{pid}/photos", files=[("photos", ("p.jpg", _jpeg(), "image/jpeg"))])
+    script = {"actor_prompt": "", "lines": [{"text": "a"}, {"text": "b"}],
+              "scenes": [{"type": "talking", "line": 0, "image_prompt": "arms crossed"},
+                         {"type": "talking", "line": 1, "image_prompt": "holds the bag"}]}
+    client.put(f"/api/projects/{pid}/script", json=script)
+    client.post(f"/api/projects/{pid}/actor")
+    wait_until(lambda: projects.load(pid)["actor"]["image"], "the actor")
+    client.post(f"/api/projects/{pid}/images/all")
+    wait_until(lambda: all(s["image"] for s in projects.load(pid)["script"]["scenes"]), "the pictures")
+    before = client.get(f"/api/projects/{pid}").json()["script"]
+    ids = [s["id"] for s in before["scenes"]]
+    edited = copy.deepcopy(script)
+    for s, sid in zip(edited["scenes"], ids):
+        s["id"] = sid
+    edited["scenes"][1]["image_prompt"] = "points at the zip"
+    scenes = client.put(f"/api/projects/{pid}/script", json=edited).json()["script"]["scenes"]
+    assert scenes[1]["image"] == before["scenes"][1]["image"] and scenes[1]["outdated"]["picture"]
+    assert scenes[0]["outdated"] is None
+    edited["scenes"][1]["image_prompt"] = "holds the bag"                          # put back, as Undo does
+    scenes = client.put(f"/api/projects/{pid}/script", json=edited).json()["script"]["scenes"]
+    assert scenes[1]["image"] == before["scenes"][1]["image"] and scenes[1]["outdated"] is None
