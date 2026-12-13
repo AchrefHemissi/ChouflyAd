@@ -25,6 +25,7 @@ import { Voice } from "./steps/Voice";
 import { AdBarSlot, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_COPILOT, ICON_TAG, ICON_GEAR, ICON_TEXT, ICON_USER, useView } from "./ui";
 
 // The whole ad playing live (Remotion, decision 010), loaded with the editor only.
+import { previewWidth } from "./preview/fit";
 const LivePreview = lazy(() => import("./preview/LivePreview"));
 
 export function AdPage({ id, card }: { id: string; card: string | null }) {
@@ -160,7 +161,7 @@ function Preview() {
   const [w, setW] = useState(0);
   useLayoutEffect(() => {
     const el = box.current; if (!el) return;
-    const fit = () => { const r = el.getBoundingClientRect(); setW(Math.max(160, Math.floor(Math.min(r.width, (r.height * 9) / 16)))); };
+    const fit = () => setW(previewWidth(el));
     fit();
     const ro = new ResizeObserver(fit); ro.observe(el);
     return () => ro.disconnect();
