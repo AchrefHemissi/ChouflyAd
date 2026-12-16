@@ -1105,9 +1105,11 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 .tk .tl-seg .tl-n{top:5px;inset-inline-start:5px;height:18px;min-width:18px;font-size:11px}
 .tk-kind{position:absolute;top:5px;inset-inline-end:5px;z-index:1;color:#F4F5F2;background:rgba(15,16,17,.6);border-radius:5px;width:20px;height:18px;display:grid;place-items:center}
 .tk-kind svg{width:12px;height:12px}
-.tk-del{margin-inline-start:auto;display:inline-flex;align-items:center;gap:4px;height:18px;padding:0 7px;border:0;border-radius:999px;background:none;color:var(--muted);font:inherit;font-size:11px;cursor:pointer}
+.tk-del{position:relative;flex:none;width:18px;height:18px;margin-inline:4px auto;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}   /* right after the time: the same on every scene, whatever its length */
+.tk-del::after{content:"";position:absolute;inset:-5px}
 .tk-del:hover,.tk-del:focus-visible{background:#B4352A;color:#fff}
-.tk-del + em{margin-inline-start:8px}
+.tk-del + em{margin-inline-start:4px}
+.chat-made{display:flex;align-items:center;gap:6px;margin:0;color:var(--muted)}
 .tk-flash{border-radius:6px;margin:-2px;pointer-events:none;z-index:4;animation:tk-flash 2.4s ease-out forwards}
 @keyframes tk-flash{0%{background:color-mix(in srgb,var(--acc) 0%,transparent);box-shadow:inset 0 0 0 2px transparent}12%{background:color-mix(in srgb,var(--acc) 22%,transparent);box-shadow:inset 0 0 0 2px var(--acc)}70%{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 2px var(--acc)}100%{background:transparent;box-shadow:inset 0 0 0 2px transparent}}
 [data-motion=off] .tk-flash{animation:none;background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 2px var(--acc)}

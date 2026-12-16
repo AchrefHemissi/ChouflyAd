@@ -5,6 +5,7 @@ import { StrictMode, useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Glow } from "../components/Glow";
 import { LangMenu } from "../components/LangMenu";
+import { PasswordInput } from "../components/PasswordInput";
 import { currentLang, errText, t } from "../lib/i18n";
 import { useLang } from "../lib/useLang";
 
@@ -117,8 +118,8 @@ function ResetPage() {
           <h1>{t("reset_title")}</h1>
           <p className="sub">{t("reset_sub")}</p>
           {!dead && <>
-            <label><span>{t("f_new_password")}</span><input name="password" type="password" autoComplete="new-password" required minLength={8} dir="ltr" ref={first} /></label>
-            <label><span>{t("f_new_password2")}</span><input name="password2" type="password" autoComplete="new-password" required minLength={8} dir="ltr" /></label>
+            <label><span>{t("f_new_password")}</span><PasswordInput name="password" aria-label={t("f_new_password")} autoComplete="new-password" required minLength={8} ref={first} /></label>
+            <label><span>{t("f_new_password2")}</span><PasswordInput name="password2" aria-label={t("f_new_password2")} autoComplete="new-password" required minLength={8} /></label>
           </>}
           <p className="form-err" role="alert" hidden={!err}>{err ? errText(err) : ""}</p>
           {dead
@@ -181,7 +182,7 @@ function AuthPage() {
 
           <label className="signup-only"><span>{t("f_name")}</span><input name="name" autoComplete="name" maxLength={80} ref={login ? undefined : first} /></label>
           <label><span>{t("f_email")}</span><input name="email" type="email" autoComplete="email" required dir="ltr" ref={login ? first : undefined} /></label>
-          <label><span>{t("f_password")}</span><input name="password" type="password" required minLength={8} dir="ltr"
+          <label><span>{t("f_password")}</span><PasswordInput name="password" aria-label={t("f_password")} required minLength={8}
             autoComplete={login ? "current-password" : "new-password"} />
             <small className="hint signup-only">{t("f_password_hint")}</small></label>
           {login && <a className="forgot" href="/forgot-password">{t("forgot_link")}</a>}

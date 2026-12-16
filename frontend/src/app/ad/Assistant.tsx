@@ -9,16 +9,14 @@ import { buttonVariants } from "../../components/ui/button";
 import { api, post, postJSON, postStream, quiet } from "../../lib/api";
 import { currentLang, t } from "../../lib/i18n";
 import { cr } from "../shared/format";
-import { batchCosts, clone, hasProduct, type Project } from "./model";
+import { batchCosts, clone, hasProduct, offerState, type Offer, type Project } from "./model";
 import { flashScenes, leaveTo, pickProductPhotos, needProduct, paid, render, saveScript, setOpen, setP, useAd } from "./store";
 import { ActBtn, CopilotMark, useView } from "./ui";
 
-type Offer = { action: "pictures" | "clips" } | { action: "picture" | "clip"; scene: number }
-  | { action: "new_actor" | "new_place"; description?: string };
 type Saved = { id: number; name: string; image: string };
 type Pick = { actors?: Saved[]; places?: Saved[] };
 type Cast = { actors?: number[] | "new"; places?: number[] | "new" };
-type Msg = { role: "user" | "ai"; text: string; chips?: string[]; offer?: Offer | null; done?: string[]; undone?: boolean; refused?: string;
+type Msg = { role: "user" | "ai"; text: string; chips?: string[]; offer?: Offer | null; used?: boolean; done?: string[]; undone?: boolean; refused?: string;
   scene?: number | null; pick?: Pick };
 type Chat = { messages: Msg[]; can_undo: boolean; project?: Project };
 
@@ -124,7 +122,15 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
     }
     else if (!("scene" in o)) await post(`/api/projects/${P.id}/${o.action === "pictures" ? "images" : "clips"}/all`);
     else { setOpen(o.scene - 1); await post(`/api/projects/${P.id}/scenes/${o.scene - 1}/${o.action === "picture" ? "image" : "clip"}`); }
+    setChat((c) => c && { ...c, messages: c.messages.map((m, i) => (i === c.messages.length - 1 && m.offer === o ? { ...m, used: true } : m)) });
   });
+  const offerBtn = (m: Msg, o: Offer) => {
+    const st = offerState(P, cfg, o, m.used);
+    if (st === "done") return <p className="chat-made small" role="status"><span className="chat-check" aria-hidden="true">✓</span>{labelOf(o)} · {t("as_offer_done")}</p>;
+    if (st === "running") return <button type="button" className="pill dark sm chat-offer" id="chatOffer" disabled aria-busy="true">{t("working")}…</button>;
+    return <ActBtn k="#chatOffer" id="chatOffer" className="pill dark sm chat-offer" onClick={run(o, "#chatOffer")}>
+      {labelOf(o)}{priceOf(o) ? <span className="btn-price">{cr(priceOf(o))}</span> : null}</ActBtn>;
+  };
 
   // what the AI changed, written by code from the changes (so it never says what didn't happen)
   const doneText = (d: string) => {
@@ -202,8 +208,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
                 </div> : null}
                 {m.undone ? <p className="muted small">{t("as_undone")}</p> : null}
                 {m.refused ? <p className="warn small">{t("as_refused")}</p> : null}
-                {m.offer && i === msgs.length - 1 ? <ActBtn k="#chatOffer" id="chatOffer" className="pill dark sm chat-offer" onClick={run(m.offer, "#chatOffer")}>
-                  {labelOf(m.offer)}{priceOf(m.offer) ? <span className="btn-price">{cr(priceOf(m.offer))}</span> : null}</ActBtn> : null}
+                {m.offer && i === msgs.length - 1 ? offerBtn(m, m.offer) : null}
                 {m.pick && i === msgs.length - 1 && !busy ? <CastPick pick={m.pick} onDone={send} /> : null}
                 {m.chips && m.chips.length && i === msgs.length - 1 ? <div className="chat-chips">{m.chips.map((c) => <button key={c} type="button" className="chip" onClick={() => send(c)}>{c}</button>)}</div> : null}
               </div></div>

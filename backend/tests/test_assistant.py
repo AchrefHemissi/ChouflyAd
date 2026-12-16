@@ -383,3 +383,32 @@ def test_the_forms_are_in_the_apps_language_and_the_reply_in_the_sellers(client,
     assert "spoken language: Tunisian Derja" in seen["text"]
     assert "ALWAYS in the app's" in seen["system"] and "style of their last message" in seen["system"]
     assert "Derja" not in assistant.LANGUAGES["ar"]
+
+
+def test_a_pressed_offer_is_remembered_so_it_is_not_paid_twice(client, user):
+    """#86: the button under Copilot's message goes once what it offered has started, also after a reload."""
+    pid = ready_ad(client)
+    data = assistant.load(pid)
+    data["messages"].append({"role": "ai", "text": "Ok", "offer": {"action": "clip", "scene": 2}})
+    assistant._save(pid, data)
+    assistant.offer_used(pid, "clip", 1)                                              # another scene's video
+    assistant.offer_used(pid, "pictures")
+    assert "used" not in assistant.load(pid)["messages"][-1]
+    assistant.offer_used(pid, "clip", 2)
+    assert client.get(f"/api/projects/{pid}/assistant").json()["messages"][-1]["used"] is True
+
+
+def test_starting_the_pictures_uses_up_the_chats_offer_and_a_refusal_does_not(client, user):
+    """#86: through the app's own button: refused (no photo, no scenes) leaves the offer, started takes it."""
+    pid = ready_ad(client)
+    data = assistant.load(pid)
+    data["messages"].append({"role": "ai", "text": "Ok", "offer": {"action": "pictures"}})
+    assistant._save(pid, data)
+    assert client.post(f"/api/projects/{pid}/images/all").status_code >= 400          # no scenes yet
+    assert "used" not in assistant.load(pid)["messages"][-1]
+    ask(client, pid, "you write it"); ask(client, pid, "ok")                           # the scenes, approved
+    data = assistant.load(pid)
+    data["messages"].append({"role": "ai", "text": "Ok", "offer": {"action": "pictures"}})
+    assistant._save(pid, data)
+    assert client.post(f"/api/projects/{pid}/images/all").status_code == 202
+    assert assistant.load(pid)["messages"][-1]["used"] is True

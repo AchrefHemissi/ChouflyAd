@@ -276,6 +276,7 @@ def make_actor(body: ActorIn | None = None, p: dict = Depends(owned_project)):
     then kept in the account's actor library."""
     need_script(p)
     jobs.actor(p["id"], body.description if body and body.description is not None else None)
+    assistant.offer_used(p["id"], "new_actor")
     return {"ok": True}
 
 
@@ -283,6 +284,7 @@ def make_actor(body: ActorIn | None = None, p: dict = Depends(owned_project)):
 def make_place(body: PlaceIn | None = None, p: dict = Depends(owned_project)):
     """The place of the ad, as pictures to choose from. Every scene picture is then made in it."""
     jobs.place(p["id"], body.description if body else None)
+    assistant.offer_used(p["id"], "new_place")
     return {"ok": True}
 
 
@@ -361,6 +363,7 @@ def use_actor(body: UseActorIn, p: dict = Depends(owned_project), user: dict = D
 def make_scene_image(j: int, p: dict = Depends(owned_project)):
     check_index(need_script(p)["scenes"], j, "Scene")
     jobs.scene_image(p["id"], j)
+    assistant.offer_used(p["id"], "picture", j + 1)
     return {"ok": True}
 
 
@@ -376,6 +379,7 @@ def pick_scene_image(j: int, k: int, p: dict = Depends(owned_project)):
 def make_scene_clip(j: int, p: dict = Depends(owned_project)):
     check_index(need_script(p)["scenes"], j, "Scene")
     jobs.scene_clip(p["id"], j)
+    assistant.offer_used(p["id"], "clip", j + 1)
     return {"ok": True}
 
 
@@ -383,6 +387,7 @@ def make_scene_clip(j: int, p: dict = Depends(owned_project)):
 def make_all_images(p: dict = Depends(owned_project)):
     need_script(p)
     jobs.all_missing_images(p["id"])
+    assistant.offer_used(p["id"], "pictures")
     return {"ok": True}
 
 
@@ -390,6 +395,7 @@ def make_all_images(p: dict = Depends(owned_project)):
 def make_all_clips(p: dict = Depends(owned_project)):
     need_script(p)
     jobs.all_missing_clips(p["id"])
+    assistant.offer_used(p["id"], "clips")
     return {"ok": True}
 
 
