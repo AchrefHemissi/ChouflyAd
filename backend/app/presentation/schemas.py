@@ -168,10 +168,17 @@ class SheetIn(BaseModel):
     ambience: str = Field("", max_length=20)         # street, shop, cafe… ("" = street, "none" = no sound)
 
 
+class CastIn(BaseModel):
+    """The seller's answer to "your actors and places, or new ones?" (#80): ids of their saved ones, or "new"."""
+    actors: list[int] | Literal["new"] | None = Field(None, max_length=12)
+    places: list[int] | Literal["new"] | None = Field(None, max_length=12)
+
+
 class AskIn(BaseModel):
     """A message to the assistant (#54): it can be about any scene, or the whole ad."""
     message: str = Field(..., min_length=1, max_length=config.MAX_CHAT_CHARS)
     lang: Literal["fr", "en", "ar"] = "fr"
+    cast: CastIn | None = None
 
 
 class ScriptIn(BaseModel):

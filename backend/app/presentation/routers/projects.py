@@ -104,6 +104,7 @@ def update_project(body: ProjectUpdate, p: dict = Depends(owned_project), user: 
     if fields.get("brand_id"):                     # one of the person's own brands: the ad takes its name
         fields["brand"] = brands.get_for(user["id"], fields["brand_id"])["name"]
     projects.update_details(p["id"], fields)
+    assistant.confirm(p["id"], fields)              # chosen by hand: Copilot won't ask it (#80)
     return projects.view(p["id"])
 
 
@@ -169,6 +170,10 @@ def _assistant_savers(pid: str):
     return save_script, save_details
 
 
+def _cast(body: AskIn) -> dict | None:
+    return body.cast.model_dump() if body.cast else None
+
+
 def _chat(pid: str, data: dict) -> dict:
     return {"messages": data["messages"], "can_undo": bool(data.get("undo")), "project": projects.view(pid)}
 
@@ -182,7 +187,7 @@ def assistant_chat(p: dict = Depends(owned_project)):
 def assistant_ask(body: AskIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
     """The seller's message -> the AI's answer; its changes are applied at once (free, a daily limit)."""
     return _chat(p["id"], assistant.ask(p["id"], user["id"], body.message, body.lang,
-                                        *_assistant_savers(p["id"])))
+                                        *_assistant_savers(p["id"]), cast=_cast(body)))
 
 
 @router.post("/{pid}/assistant/stream")
@@ -195,7 +200,7 @@ def assistant_stream(body: AskIn, p: dict = Depends(owned_project), user: dict =
     def work():
         try:
             data = assistant.ask(pid, user["id"], body.message, body.lang, *_assistant_savers(pid),
-                                 on_reply=lambda text: out.put({"t": "text", "text": text}))
+                                 on_reply=lambda text: out.put({"t": "text", "text": text}), cast=_cast(body))
             out.put({"t": "done", **_chat(pid, data)})
         except AppError as e:
             shown = for_client({"code": e.code, "params": e.params})

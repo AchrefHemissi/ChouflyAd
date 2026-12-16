@@ -777,6 +777,17 @@ main.ad.editor-on{max-width:none;padding:0 14px 12px}
 .chat-undo{border:0;background:none;font:inherit;font-size:12.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0 4px}
 .chat-undo:hover{color:var(--ink)}
 .chat-chips{display:flex;flex-wrap:wrap;gap:6px}
+/* #80: the seller's saved actors and places to pick under Copilot's question */
+.chat-pick{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.chat-pick-group{display:flex;flex-direction:column;gap:6px;width:100%}
+.chat-pick-group b{font-size:13px;font-weight:500;color:var(--ink-2)}
+.chat-pick-row{display:flex;flex-wrap:wrap;gap:8px}
+.chat-pick-tile{width:76px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink-2);font:inherit;font-size:12px;cursor:pointer}
+.chat-pick-tile img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px}
+.chat-pick-tile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-pick-tile.new .plus{width:100%;aspect-ratio:3/4;display:grid;place-items:center;border:1.5px dashed var(--dash);border-radius:8px;font-size:22px}
+.chat-pick-tile:hover{border-color:var(--acc-line)}
+.chat-pick-tile.on{border-color:var(--acc-line);box-shadow:0 0 0 2px var(--acc-line) inset;color:var(--ink)}
 .chat-offer{align-self:flex-start;max-width:100%;height:auto;min-height:36px;white-space:normal;text-align:start}
 .chat-thinking{margin:0;padding-top:4px;font-size:14px;color:var(--muted)}
 .copilot-mark{flex:none;display:block}
