@@ -157,6 +157,38 @@ def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_
     assert en["pose"] == "les bras croisés" and "picture" not in en                  # asked again (here: fails, as typed)
 
 
+def test_the_place_photo_is_described_once_and_the_director_gets_it(monkeypatch, client, user):
+    """#84: a seller's name for a place is often vague ("plcae in tunis"): the AI looks at the place's photo once,
+    and the director gets what it shows."""
+    pid = new_ad(client)["id"]
+    (projects.pdir(pid) / "images").mkdir(exist_ok=True)
+    (projects.pdir(pid) / "images" / "place_1.jpg").write_bytes(b"a courtyard photo")
+    inputs = {"kind": "talking", "action": "yahki", "place": "plcae in tunis", "place_image": "images/place_1.jpg",
+              "chips": []}
+    assert background.run(prompts.place_look(pid, "images/place_1.jpg")) == ""        # test mode: no AI
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
+    looked, directed = [], []
+
+    async def fake(system, text, images=None, max_tokens=4000, model=None, **kw):
+        if images:
+            looked.append(images)
+            return "A Tunisian courtyard with white arches, blue doors and olive trees in clay pots.", {}, "r"
+        directed.append(json.loads(text))
+        return '{"picture": "The person in the courtyard", "video": "Talks"}', {}, "r"
+    monkeypatch.setattr(llm, "achat", fake)
+    prompts._cache.clear()
+    background.run(prompts.direct(pid, inputs))
+    background.run(prompts.direct(pid, {**inputs, "action": "ychir"}))                 # another scene, same place
+    assert len(looked) == 1 and looked[0][0].name == "place_1.jpg"                    # described once
+    assert all(d["place_seen"].startswith("A Tunisian courtyard") for d in directed)
+    assert "trust it over" in prompts.DIRECT_ASK
+    prompts._cache.clear()                                                             # a restart: kept with the ad
+    background.run(prompts.direct(pid, {**inputs, "action": "yedhak"}))
+    assert len(looked) == 1
+    assert prompts.gather(T.upgrade(old_ad()), "s1")["place_image"].startswith("images/place_")   # the scene's own
+
+
 def test_the_scenes_own_actor_place_and_moves_are_kept_whatever_the_ai_directs():
     """#84: the AI writes the direction; the scene's own actor and place, the product rules, the framing chosen by
     hand and the seller's moves are added by code."""

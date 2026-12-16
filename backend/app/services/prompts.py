@@ -281,6 +281,7 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
         "kind": s.get("kind", "broll"), "framing": (s.get("shot") or {}).get("framing", ""),
         "camera": (s.get("shot") or {}).get("camera", ""), "position": position,
         "who": who, "wearing": actor.get("wearing", ""), "place": (pl.get("description") or "").strip(),
+        "place_image": pl.get("image") or "",          # described in words for the AI (place_look)
         "spot": place.get("spot", ""), "pose": act.get("pose", ""), "action": act.get("text", ""),
         "chips": [c for c in act.get("chips") or [] if c in CHIPS], "mood": act.get("mood", ""),
         "detail": prod.get("detail", ""), "photos": prod.get("photos") or [], "note": act.get("note", ""),
@@ -326,8 +327,9 @@ English), and the ad around it:
 - "said": what the person says out loud. "action": the scene's scenario. "pose" (talking) or "detail" (broll): what
   the seller wants the first moment to show. "spot": where in the place. "mood": the tone. "note": what the seller
   asked for this scene beyond the rest: it wins over your own ideas, never over a fact typed elsewhere.
-- "who" (the scene's actor), "wearing", "place" (the scene's place), "product" (what the ad sells and how people
-  use it), "story" (the ad's idea). "framing" and "camera", when given, were chosen by the seller: follow them.
+- "who" (the scene's actor), "wearing", "place" (the scene's place, as the seller named it), "place_seen" (what
+  the place's photo really shows: trust it over "place"), "product" (what the ad sells and how people use it),
+  "story" (the ad's idea). "framing" and "camera", when given, were chosen by the seller: follow them.
 - "ad_kind" (try_on, review, unboxing, offer or auto), "scene" (e.g. "2 of 5"), "seconds" (its length),
   "position" (first, middle or last talking scene), "before" and "after" (the scenes next to it, in short).
 
@@ -358,7 +360,7 @@ Rules:
   seller says she smells the perfume, she smells it. Keep every idea and detail the seller gave and never
   contradict it; your own ideas only fill what they left open.
 - Describe the person only with what "who" and "wearing" say, never more: no other face, hair, age, body or
-  clothes; the place only with what "place" says (its photo is given to the model). Never change who is in the
+  clothes; the place only with what "place_seen" and "place" say (its photo is given to the model). Never change who is in the
   scene, what they wear or where it happens.
 - Every scene happens in its own "place", product shots too (a close shot shows only a small nearby part of it).
   Words like "clean background", "studio" or "plain backdrop" mean a tidy, simple spot in that place, never a
@@ -371,6 +373,10 @@ Rules:
 - "moves" are gestures the seller picked: they are added right after your "video". Never write them yourself: end
   your "video" just before them.
 - No text on screen, no logos or other brands, no fast camera tricks, no music or sounds."""
+PLACE_LOOK_ASK = """You describe a photo of a place for an AI image model that will film a video ad there. In clear
+English, 30-60 words, say only what is seen: the kind of place (a street, a courtyard, a shop, a room...), its
+architecture, walls, floor, doors and windows, colours and materials, the objects and plants, and the light. No
+people, no guesses about what is not in the photo. Return only the description."""
 _cache: dict[str, dict] = {}
 _KEPT = 300          # prompt answers kept per ad (the newest)
 
@@ -403,6 +409,37 @@ def _keep(pid: str, key: str, answer: dict) -> None:
         _log.warning("prompt answer not kept ad=%s", pid, exc_info=True)
 
 
+async def place_look(pid: str, image: str) -> str:
+    """What the scene's place photo shows, in words (#84): the seller's own name for a place is often vague
+    ("place in tunis"), so the director AI would guess. Asked once per photo (about $0.001), kept with the ad;
+    "" in test mode or if the AI fails (then the seller's words are all there is)."""
+    from ..infrastructure import config
+    from . import background, costs, llm, projects
+    f = projects.pdir(pid) / image
+    if not image or config.MOCK_MODE or not config.OPENROUTER_API_KEY or not f.is_file():
+        return ""
+    key = "place:" + _hashlib.sha1(await background.to_thread(f.read_bytes)).hexdigest()[:20]
+    if key not in _cache:
+        saved = (await background.to_thread(_saved, pid)).get(key)
+        if isinstance(saved, dict) and saved.get("seen"):
+            _cache[key] = saved
+    if key not in _cache:
+        try:
+            answer, usage, rid = await llm.achat(PLACE_LOOK_ASK, "Describe this place.", [f],
+                                                 max_tokens=config.PROMPT_MAX_TOKENS, model=config.PROMPT_LLM_MODEL,
+                                                 reasoning=config.PROMPT_REASONING)
+            await background.to_thread(costs.llm_call, pid, "place", usage, rid, config.PROMPT_LLM_MODEL)
+            seen = _cut(answer, 600)
+            if len(seen) < 20:                          # a cut or empty answer: never kept, asked again
+                raise ValueError("the place could not be described")
+            _cache[key] = {"seen": seen}
+            await background.to_thread(_keep, pid, key, _cache[key])
+        except Exception:  # noqa: BLE001
+            _log.warning("place photo not described ad=%s", pid, exc_info=True)
+            return ""
+    return _cache[key]["seen"]
+
+
 async def direct(pid: str, inputs: dict) -> dict:
     """Step 2, the AI's second phase (#50, #84): a cheap text AI (about $0.002 a call) directs the scene: it reads
     the scene, the ad and the scenes next to it, and writes the picture's first moment and what happens in the
@@ -416,7 +453,8 @@ async def direct(pid: str, inputs: dict) -> dict:
     if not todo or config.MOCK_MODE or not config.OPENROUTER_API_KEY:
         return out
     moves = [CHIPS[c] for c in inputs.get("chips") or [] if c in CHIPS]
-    ask = {"kind": inputs.get("kind") or "broll", **todo, **{k: inputs[k] for k in _CONTEXT if inputs.get(k)},
+    seen = await place_look(pid, inputs.get("place_image") or "")
+    ask = {**({"place_seen": seen} if seen else {}),"kind": inputs.get("kind") or "broll", **todo, **{k: inputs[k] for k in _CONTEXT if inputs.get(k)},
            **({"moves": moves} if moves else {}),
            **{k: v for k in ("framing", "camera") if (v := inputs.get(k))}}        # chosen by hand: the AI fits them
     key = "d:" + _hashlib.sha1(_json.dumps(ask, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
