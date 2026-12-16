@@ -243,8 +243,8 @@ AMBIENCE = {
 # The prompt builder (#49): a scene's prompts are written from its own layers at the moment a picture or video
 # is made, and never stored (decision 009). Five steps:
 #   1. the scene's inputs, as the seller typed them (gather): chips are codes with a tested English sentence;
-#   2. a cheap text AI directs the scene (direct, #84): it reads the scene, the ad and the scenes around it, and
-#      writes the picture's first moment and what happens in the video, in English; chips need no AI;
+#   2. the production crew (services/crew.py, #90) directs the whole ad and writes each scene's picture and video
+#      prompts in English; chips need no AI;
 #   3. conflicts settled by fixed rules: the scene's own layers, then the ad's story, then our defaults;
 #   4. fixed slots per model, with our rules added by code whatever the AI wrote (picture, acting, motion): the
 #      scene's own actor and place, the product as in its photos, the seller's framing, camera and moves;
@@ -318,12 +318,10 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
         or ((cast.get("places") or [None])[0] if place.get("place") is None else None) or {}
     talking = [x["id"] for x in t["scenes"] if x.get("kind") == "talking"]
     position = "first" if len(talking) > 1 and sid == talking[0] else "last" if talking and sid == talking[-1] else "middle"
-    j = timeline.index(t, sid)
+    photos = (t.get("ad") or {}).get("photos") or []
     return {
-        "ad_kind": (t.get("ad") or {}).get("format") or "auto", "scene": f"{j + 1} of {len(t['scenes'])}",
-        "seconds": s.get("secs") or 3,
-        "before": _around(t["scenes"][j - 1]) if j > 0 else {},
-        "after": _around(t["scenes"][j + 1]) if j + 1 < len(t["scenes"]) else {},
+        "ad_kind": (t.get("ad") or {}).get("format") or "auto",
+        "seconds": s.get("secs") or 3, "id": sid,
         "kind": s.get("kind", "broll"),
         "framing": framing_for(s.get("kind", "broll"), (s.get("shot") or {}).get("framing", "")),
         "camera": camera_for(s.get("kind", "broll"), (s.get("shot") or {}).get("camera", "")), "position": position,
@@ -331,18 +329,24 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
         "place_image": pl.get("image") or "", "place_from": pl.get("from_place"),   # described (place_look)
         "spot": place.get("spot", ""), "pose": act.get("pose", ""), "action": act.get("text", ""),
         "chips": [c for c in act.get("chips") or [] if c in CHIPS], "mood": act.get("mood", ""),
-        "detail": prod.get("detail", ""), "photos": prod.get("photos") or [], "note": act.get("note", ""),
+        "detail": prod.get("detail", ""), "photos": prod.get("photos") or [],
+        "product_images": [photos[i] for i in prod.get("photos") or [] if isinstance(i, int) and 0 <= i < len(photos)][:3]
+        or photos[:3], "note": act.get("note", ""),
         "said": (L.get("speech") or {}).get("text", ""), "story": ((t.get("ad") or {}).get("story") or "").strip(),
         "product": ((t.get("ad") or {}).get("info") or "").strip(),       # "What is this ad for?" (#77)
     }
 
 
-def _around(s: dict) -> dict:
-    """A scene next to the one being directed, in short: so the AI makes them follow on (#84)."""
-    L = s.get("layers") or {}
-    out = {"kind": s.get("kind", "broll"), "said": _cut((L.get("speech") or {}).get("text"), 200),
-           "action": _cut((L.get("action") or {}).get("text"), 200)}
-    return {k: v for k, v in out.items() if v}
+def gather_all(t: dict, who_of=None) -> list[dict]:
+    """Every scene's inputs, in order, for the crew (services/crew.py, #90): the director plans the whole ad."""
+    from . import credits, timeline
+    scenes = timeline.classic(t)["script"]["scenes"]
+    out = []
+    for j, s in enumerate(t["scenes"]):
+        shares = credits.shares_anchor(scenes, j)                    # filmed from the anchor scene's own picture
+        out.append({**gather(t, s["id"], who_of), "follows": credits.follows_talking(scenes, j),
+                    "starts_from": credits.anchor(scenes) + 1 if shares else None})
+    return out
 
 
 # Things people wear or carry on them (#77): when the AI can't say, these words in the product's description do.
@@ -364,101 +368,6 @@ def is_worn(en: dict) -> bool:
 
 
 _FREE = ("who", "wearing", "place", "spot", "pose", "detail", "action", "mood", "said", "story", "note", "product")
-_CONTEXT = ("ad_kind", "scene", "seconds", "position")          # the ad around the scene: always sent
-DIRECT_ASK = """You are the director of one scene of a short vertical (9:16) video ad that a Tunisian seller makes
-with AI image and video models, and you write the two prompts those models get for it. You get a JSON object: the
-scene as the seller filled its form, in any language (Tunisian Derja in Arabic or Latin letters, French, Arabic,
-English), and the ad around it:
-- "kind": "talking" (a person speaks to the camera; their voice and lips come from the seller's recording) or
-  "broll" (a shot of the product, a place or anything else; nobody speaks on screen).
-- "said": what the person says out loud. "action": the scene's scenario. "pose" (talking) or "detail" (broll): what
-  the seller wants the first moment to show. "spot": where in the place. "mood": the tone. "note": what the seller
-  asked for this scene beyond the rest: it wins over your own ideas, never over a fact typed elsewhere.
-- "who" (the scene's actor), "wearing", "place" (the scene's place, as the seller named it), "place_seen" (what
-  the place's photo really shows: trust it over "place"), "product" (what the ad sells and how people use it),
-  "story" (the ad's idea). "framing" and "camera", when given, were chosen by the seller: follow them.
-- "ad_kind" (try_on, review, unboxing, offer or auto), "scene" (e.g. "2 of 5"), "seconds" (its length),
-  "position" (first, middle or last talking scene), "before" and "after" (the scenes next to it, in short).
-
-First understand the scene: what is said and with what feeling (excited, convincing, calm, funny, surprised...),
-what it does in the ad (the first one grabs attention, the last one invites to buy), how it follows the scene
-before and leads to the next. Then return ONLY a JSON object, in clear English:
-
-"picture": the prompt of the image model, which makes the scene's first moment as a photo. It also gets reference
-  images: the scene's actor, the product photos and the scene's place. Write one flowing, concrete paragraph of
-  80-150 words, in this order: who (as "who" and "wearing" say, nothing more), where (the place and the spot),
-  what this first moment shows (the expression, where the eyes look, the pose, where each hand is, the product; for "broll": the
-  product or detail that fills the frame, what is sharp), the framing and the camera's height and angle, the light
-  that fits the place, and the look: a candid, photorealistic vertical phone photo.
-"video": the prompt of the video model, which starts from that photo.
-  For "talking" (a lip-sync model that gets the photo and the voice; the lips follow the voice): 110-170 words of
-  precise acting direction, as a director tells an actor. Start with what the person says (its meaning, in English,
-  in quotes) and the tone. Then cut the sentence into 2 to 4 beats and direct each one, in order: 'On "look at
-  this bag": ...'. Every beat says, concretely:
-    - the eyes: on the camera, the WHOLE time, also while pointing (never write that they look or glance elsewhere);
-    - the hands: which hand does what, where it starts and exactly where it goes ("the right hand rises
-      from the hip and points at the buckle of the bag on the left shoulder"), and what the other hand does meanwhile;
-    - the body and head: a step, a lean, a tilt, a nod, on which word;
-    - the face: the eyebrows, the smile, the energy.
-  The gestures show what the words are about: a word about the product goes with a gesture toward that very part of
-  it. Gestures are BIG enough to be seen on a phone: the hand starts away from the product (in "picture" it hangs at
-  the side or is raised at chest height), makes a clear move of the whole forearm, and the pointing finger is well
-  visible. A hand that is already on the product, or only slides on it, looks like nothing happens. One gesture a
-  beat, finished before the next, at a natural pace. End on the last pose, held.
-  For "broll" (a video model, no sound): 50-90 words. ONE thing moves, as in a real film:
-    - either the camera moves ("slow push-in", "slow pan") and the person stands still, only breathing: the whole
-      picture comes closer together, the product and the background alike. The move is small: write that at the end
-      the WHOLE product is still in the frame, from its top to its bottom, never a tight shot of the fabric;
-    - or the camera is "static" and the person does one everyday action where they are (takes two steps toward the
-      camera, slides a hand in the pocket): the background doesn't move at all.
-  Say which one, what exactly moves, from where to where, and that the rest stays still. Never a person who turns or
-  slides on the spot like on a turntable.
-"person": "yes" if any part of a person is seen in "picture" (a hand or the legs count), else "no".
-"framing": for "talking": "medium" (waist up), "close" (face and shoulders), "knees" (from the knees up) or "seated"
-  (sitting, the shoes toward the camera). For "broll": "medium", "full" (head to shoes) or "close" (a detail).
-"camera": one of "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking".
-When there is a "product": "worn": "yes" if people wear or carry it on them (clothes, shoes, bags, jewellery,
-  glasses, watches), else "no".
-
-Rules:
-- Everything the scenario ("action"), the "pose" or "detail" and the "note" ask for happens, in its order: if the
-  seller says she smells the perfume, she smells it. Keep every idea and detail the seller gave and never
-  contradict it; your own ideas only fill what they left open.
-- Describe the person only with what "who" and "wearing" say, never more: no other face, hair, age, body or
-  clothes; the place only with what "place_seen" and "place" say (its photo is given to the model). Never change who is in the
-  scene, what they wear or where it happens.
-- Every scene happens in its own "place", product shots too (a close shot shows only a small nearby part of it).
-  Words like "clean background", "studio" or "plain backdrop" mean a tidy, simple spot in that place, never a
-  studio or a backdrop somewhere else.
-- A product people wear (clothes, shoes, a bag, jewellery) is worn by the person in every scene, never held up in
-  front of them, unless the seller's scenario asks for it. With no "product", the product is the clothes in the
-  product photos, and the person wears them. "broll" too: a close shot of it on their body, the face out of the
-  frame. It lies flat, hangs or is folded only when the scenario says so in words ("laid on the bed", "on a
-  hanger"): "the pants on a clean background" or "an orbit around the pants" is still the person wearing them.
-- "picture" is the instant BEFORE the scenario's action, "video" plays the action: every step of it, in its order,
-  none left out and none already finished in "picture". "He points at his shoes, then smiles": in
-  "picture" his hand is still at his side; in "video" he points at them, then smiles. For "talking" the face always stays clearly visible (at most three-quarter), for the lips.
-- A "talking" scene shows the face AND the product. The face must be readable (the lips are synced), so it is
-  NEVER "full". The framing follows what is sold, as the words, "product" or "action" tell you:
-    - trousers, jeans, a skirt, shorts, a dress, a whole outfit: "knees", the garment well visible, the hands free to
-      point at it;
-    - shoes, sneakers, sandals: "seated" on a low step of the place, a foot forward, a hand pointing at the shoe;
-    - worn above the waist, or held in the hands: "medium", the product held at chest height, near the face;
-    - glasses, earrings, make-up, a cap: "close".
-  Your "picture" only describes what that framing shows. In "picture" the person looks straight into the camera, with
-  the expression of their first words. The "broll" scenes show the product whole: "full", or from the waist down.
-- The product keeps its exact shape. Hands never pull, stretch, lift, pinch, twist or bunch it, EVEN when the
-  scenario says so: the video models deform it. Replace that gesture with pointing at it or a hand laid lightly on
-  it, and keep the rest of the scenario.
-- Only the side of the product seen in "picture" exists for the video model: it invents any other side (a back
-  pocket, a seam, a label). So in "video" the camera never goes around the product and neither the product nor the
-  person wearing it turns to another side, EVEN when the scenario says "orbit", "around", "from every side" or
-  "turns": replace it with a slow push-in, or a slow slide along the same side.
-- The product is used the way it really is: never worn if it isn't (a perfume is sprayed or smelled, a phone held,
-  a dish eaten).
-- "moves" are gestures the seller picked: they are added right after your "video". Never write them yourself: end
-  your "video" just before them.
-- No text on screen, no logos or other brands, no fast camera tricks, no music or sounds."""
 PLACE_LOOK_ASK = """You describe a photo of a place for an AI image model that will film a video ad there. In clear
 English, 30-60 words, say only what is seen: the kind of place (a street, a courtyard, a shop, a room...), its
 architecture, walls, floor, doors and windows, colours and materials, the objects and plants, and the light. No
@@ -547,67 +456,6 @@ async def place_look(pid: str, image: str, from_place: int | None = None) -> str
     return _cache[key]["seen"]
 
 
-async def direct(pid: str, inputs: dict) -> dict:
-    """Step 2, the AI's second phase (#50, #84): a cheap text AI (about $0.002 a call) directs the scene: it reads
-    the scene, the ad and the scenes next to it, and writes the picture's first moment and what happens in the
-    video, in English. The same scene gives the same answer from memory: the AI runs again only when the scene or
-    the ad changes (not when a scene next to it does). In test mode, or if the AI fails, the fields go as typed: a
-    picture is never refused because of the AI."""
-    from ..infrastructure import config
-    from . import background, costs, llm
-    todo = {k: inputs[k] for k in _FREE if (inputs.get(k) or "").strip()}
-    out = {**inputs, "light": light_for(inputs.get("place", ""))}
-    if not todo or config.MOCK_MODE or not config.OPENROUTER_API_KEY:
-        return out
-    moves = [CHIPS[c] for c in inputs.get("chips") or [] if c in CHIPS]
-    seen = await place_look(pid, inputs.get("place_image") or "", inputs.get("place_from"))
-    ask = {**({"place_seen": seen} if seen else {}),"kind": inputs.get("kind") or "broll", **todo, **{k: inputs[k] for k in _CONTEXT if inputs.get(k)},
-           **({"moves": moves} if moves else {}),
-           **{k: v for k in ("framing", "camera") if (v := inputs.get(k))}}        # chosen by hand: the AI fits them
-    # the instructions are in the key: when they change, the scene is directed again (not the old answer)
-    key = "d:" + _hashlib.sha1((DIRECT_ASK + _json.dumps(ask, sort_keys=True, ensure_ascii=False)).encode()).hexdigest()
-    ask.update({k: inputs[k] for k in ("before", "after") if inputs.get(k)})   # context only: not in the key
-    if key not in _cache:                       # written before for these same fields (kept with the ad): not paid again
-        saved = (await background.to_thread(_saved, pid)).get(key)
-        if isinstance(saved, dict) and saved:            # an empty one was a cut answer, kept by mistake: asked again
-            _cache[key] = saved
-    if key not in _cache:
-        try:
-            answer, usage, rid = await llm.achat(DIRECT_ASK, _json.dumps(ask, ensure_ascii=False),
-                                                 max_tokens=config.PROMPT_MAX_TOKENS, model=config.PROMPT_LLM_MODEL,
-                                                 reasoning=config.PROMPT_REASONING)
-            await background.to_thread(costs.llm_call, pid, "prompt", usage, rid, config.PROMPT_LLM_MODEL)
-            m = _re.search(r"\{.*\}", answer, _re.S)
-            got = _json.loads(m.group(0)) if m else {}
-            worked_out = {"framing", "camera", "worn", "person"}  # a value given by hand always wins
-            keep = {k: str(v).strip() for k, v in got.items()
-                    if isinstance(v, (str, int, float)) and str(v).strip()
-                    and (k in ("picture", "video") or (k in worked_out and not inputs.get(k)))}
-            if keep.get("framing") and keep["framing"] not in SHOT:
-                keep.pop("framing")
-            if keep.get("camera") and keep["camera"] not in CAMERAS:
-                keep.pop("camera")
-            if keep.get("framing"):
-                keep["framing"] = framing_for(ask["kind"], keep["framing"])
-            if keep.get("camera"):
-                keep["camera"] = camera_for(ask["kind"], keep["camera"])
-            for k in ("worn", "person"):
-                if keep.get(k) and keep[k].lower() not in ("yes", "no"):
-                    keep.pop(k)
-            if not (keep.get("picture") and keep.get("video")):   # a cut answer: never kept, asked again
-                raise ValueError("the prompt AI's answer could not be read")
-            _cache[key] = keep
-            if len(_cache) > 1000:
-                _cache.pop(next(iter(_cache)))
-            await background.to_thread(_keep, pid, key, keep)
-        except Exception:  # noqa: BLE001
-            _log.warning("scene not directed by the AI ad=%s: sent as typed", pid, exc_info=True)
-            return out
-    # a value worked out by the AI never replaces one given by hand (the cache is shared by both)
-    return {**out, **{k: v for k, v in _cache[key].items()
-                      if v.strip() and (k in ("picture", "video") or not inputs.get(k))}}
-
-
 def _classic_of(en: dict) -> dict:
     """The English inputs, in the slots the per-model writers below fill (step 3: the scene's layers first, then
     the ad's story, then our defaults)."""
@@ -657,7 +505,8 @@ def talking_video(en: dict) -> str:
     return acting(_classic_of(en), en.get("position", "middle"), head, is_worn(en))
 
 
-_AVOID = (" The camera move is small: at the end the whole product is still in the frame. Avoid: text on screen, extra hands or fingers, hands pulling the product, the product changing shape or colour, "
+_AVOID = (" The camera move is small: what is seen of the product at the start is still in the frame at the end. "
+          "Avoid: text on screen, extra hands or fingers, hands pulling the product, the product changing shape or colour, "
           "the camera going around, the product or the person turning to another side, fast spins.")
 
 

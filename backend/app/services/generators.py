@@ -22,7 +22,7 @@ import httpx
 import requests
 
 from ..infrastructure import config
-from . import background, costs, credits, media, projects, prompts
+from . import background, costs, credits, crew, media, projects, prompts
 import logging
 
 from .errors import AppError, new_ref, provider_error
@@ -574,11 +574,12 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
     # the references follow the scene's layers: its actor's face, its product photos, its place
     face = (scene.get("cast") or {}).get("image") or p["actor"]["image"]     # this scene's actor, else the ad's
     place = follow or chosen_place or _place_reference(p, j)  # else every scene in the same street as the first one
-    inputs = await _inputs(pid, sid)
+    scenes_in = await _inputs(pid)
+    inputs = next(x for x in scenes_in if x["id"] == sid)
     files = ([face] if face else []) + _product_photos(p, inputs) + ([place] if place else [])
     if not files:
         raise AppError("photos_first")
-    en = await prompts.direct(pid, inputs)
+    en = await crew.direct(pid, sid, scenes_in)
     if face and len(files) > 1 and not prompts.has_person(en):      # nobody in this shot: no face to copy (#88)
         files, face = files[1:], ""
     prompt = prompts.picture(en, has_actor=bool(face), has_place=bool(place), follows=bool(follow),
@@ -628,11 +629,11 @@ def _last_frame_before(pid: str, p: dict, j: int) -> str:
     return str(out.relative_to(d))
 
 
-async def _inputs(pid: str, sid: str) -> dict:
-    """What the scene's layers say (prompts.gather), read from the timeline as it is now."""
+async def _inputs(pid: str) -> list[dict]:
+    """What every scene's layers say (prompts.gather_all), read from the timeline as it is now."""
     from . import actors
     t = await _t(projects.load_timeline, pid)
-    return await _t(prompts.gather, t, sid, actors.describe)
+    return await _t(prompts.gather_all, t, actors.describe)
 
 
 def _product_photos(p: dict, inputs: dict) -> list[str]:
@@ -673,7 +674,7 @@ async def make_scene_clip(pid: str, sid: str) -> str:
     n = await _t(_count, d / "clips", f"{sid}_*.mp4")
     out = d / "clips" / f"{sid}_{n}.mp4"
 
-    en = await prompts.direct(pid, await _inputs(pid, sid))
+    en = await crew.direct(pid, sid, await _inputs(pid))
     if scene["type"] == "talking":
         if not line or not line["converted"]:
             raise AppError("voice_first", n=(scene["line"] or 0) + 1)
