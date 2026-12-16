@@ -603,6 +603,11 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
     got = []
     for img, out in zip(imgs, outs):
         await _download(img["url"], out)
+        if scene["type"] == "talking":              # a face big enough for the lips (#88)
+            try:
+                await _t(media.closer_to_face, out, 1080 if credits.quality_of(p) == "hd" else 720)
+            except Exception:  # noqa: BLE001  (the picture is paid and good: kept as it came)
+                log.warning("picture not framed on the face ad=%s scene=%s", pid, sid, exc_info=True)
         got.append(str(out.relative_to(d)))
     await _t(_collected, pid, slot)
     return got
