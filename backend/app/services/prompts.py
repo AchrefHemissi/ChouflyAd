@@ -401,10 +401,14 @@ before and leads to the next. Then return ONLY a JSON object, in clear English:
     - the body and head: a step, a lean, a tilt, a nod, on which word;
     - the face: the eyebrows, the smile, the energy.
   The gestures show what the words are about: a word about the product goes with a gesture toward that very part of
-  it. One gesture a beat, finished before the next, at a natural pace. End on the last pose, held.
+  it. Gestures are BIG enough to be seen on a phone: the hand starts away from the product (in "picture" it hangs at
+  the side or is raised at chest height), makes a clear move of the whole forearm, and the pointing finger is well
+  visible. A hand that is already on the product, or only slides on it, looks like nothing happens. One gesture a
+  beat, finished before the next, at a natural pace. End on the last pose, held.
   For "broll" (a video model, no sound): 50-90 words. ONE thing moves, as in a real film:
     - either the camera moves ("slow push-in", "slow pan") and the person stands still, only breathing: the whole
-      picture comes closer together, the product and the background alike;
+      picture comes closer together, the product and the background alike. The move is small: write that at the end
+      the WHOLE product is still in the frame, from its top to its bottom, never a tight shot of the fabric;
     - or the camera is "static" and the person does one everyday action where they are (takes two steps toward the
       camera, slides a hand in the pocket): the background doesn't move at all.
   Say which one, what exactly moves, from where to where, and that the rest stays still. Never a person who turns or
@@ -653,7 +657,7 @@ def talking_video(en: dict) -> str:
     return acting(_classic_of(en), en.get("position", "middle"), head, is_worn(en))
 
 
-_AVOID = (" Avoid: text on screen, extra hands or fingers, hands pulling the product, the product changing shape or colour, "
+_AVOID = (" The camera move is small: at the end the whole product is still in the frame. Avoid: text on screen, extra hands or fingers, hands pulling the product, the product changing shape or colour, "
           "the camera going around, the product or the person turning to another side, fast spins.")
 
 

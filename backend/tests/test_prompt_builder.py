@@ -139,6 +139,7 @@ def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_
     assert "never held up in\n  front of them" in system   # clothes are worn, even when the speech says "look at these"
     assert "is still the person wearing them" in system and 'the instant BEFORE the scenario\'s action' in system   # #88
     assert 'NEVER "full"' in system and "Hands never pull" in system and "ONE thing moves" in system
+    assert "BIG enough to be seen on a phone" in system and "the WHOLE product is still in the frame" in system
     assert "which hand does what" in system and '"seated" on a low step' in system     # step by step; the shoes seen
     assert sent["said"] == "Asma3 hedhy" and sent["ad_kind"] == "review" and sent["scene"] == "1 of 3"   # all of it
     assert sent["after"] == {"kind": "broll", "action": "el qmach"} and sent["moves"] == [prompts.CHIPS["smiles"]]
@@ -204,6 +205,7 @@ def test_a_product_shot_never_goes_around_the_product(monkeypatch, client, user)
     shot = prompts.gather(t, "s2")
     assert shot["camera"] == "slow push-in" and prompts.gather(t, "s1")["camera"] == "slow orbit"
     assert "the camera going around" in prompts.product_video(shot)
+    assert "at the end the whole product is still in the frame" in prompts.product_video(shot)
     pid = new_ad(client)["id"]
     monkeypatch.setattr(config, "MOCK_MODE", False)
     monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
