@@ -168,16 +168,18 @@ def _picture_model(model: str) -> dict:
     if "nano-banana-pro" in model:
         return {"extra": {"resolution": "1K"}, "usd": 0.15, "credits": 8}
     return {"extra": {}, "usd": 0.039, "credits": 2}          # Nano Banana and others: price per picture
-# image + audio (+ acting prompt) -> talking video. OmniHuman v1.5: 1080p, takes lines of any length.
+# image + audio (+ acting prompt) -> talking video. HeyGen Avatar 6 (#78): chosen by the user over OmniHuman and
+# Wan 2.7 on a Derja line (the best lips and acting); 1080p, $0.10 a second, the voice sets the length.
+# OmniHuman v1.5 ("fal-ai/bytedance/omnihuman/v1.5"): 1080p, takes lines of any length.
 # v2 ("bytedance/omnihuman/v2"): about a third cheaper, 720p (scaled to 1080p), lines under 4 s padded.
 # The resolution, the shortest line and the fallback price below follow whichever model is set.
-FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman/v1.5")
+FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "heygen/avatar-6/image-to-video")
 # The shortest voice the lip-sync model takes (v1.5: no minimum; v2: 4 s). A shorter line is sent padded with silence,
 # and the clip is cut back to the line's real length when the video is put together.
 FAL_LIPSYNC_MIN_SECS = float(os.getenv("FAL_LIPSYNC_MIN_SECS", "4" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0"))
 FAL_VIDEO_MODEL = os.getenv("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")  # image -> b-roll
 # Standard quality (720p): the cheaper sibling of each clip model. HD (1080p) uses the two models above.
-FAL_LIPSYNC_MODEL_STANDARD = os.getenv("FAL_LIPSYNC_MODEL_STANDARD", "bytedance/omnihuman/v2")
+FAL_LIPSYNC_MODEL_STANDARD = os.getenv("FAL_LIPSYNC_MODEL_STANDARD", "heygen/avatar-6/image-to-video")
 FAL_VIDEO_MODEL_STANDARD = os.getenv("FAL_VIDEO_MODEL_STANDARD", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video")
 # The quality a new ad starts with: "hd" or "standard" (QUALITY=standard is handy for tests).
 QUALITY = os.getenv("QUALITY", "hd") if os.getenv("QUALITY", "hd") in ("hd", "standard") else "hd"
@@ -223,6 +225,16 @@ AI_ROUTES = {**AI_ROUTES, **_json_env("AI_ROUTES", {})}
 FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distort, low quality, extra fingers, deformed clothes, text, logo"})
 
 
+def lipsync_prompt(model: str) -> str:
+    """The name each talking model gives to our acting direction."""
+    return "motion_prompt" if model.startswith("heygen/") else "prompt"
+
+
+def _lip_price(model: str) -> float:
+    """What a second of talking video costs (USD)."""
+    return 0.105 if "omnihuman/v2" in model else 0.10 if model.startswith("heygen/") else 0.16
+
+
 def _lip_min(model: str) -> float:
     return 4.0 if "omnihuman/v2" in model else 0.0
 
@@ -259,13 +271,13 @@ JOB_HELPER_THREADS = max(4, int(os.getenv("JOB_HELPER_THREADS", "16")))
 # fal.ai: the live price comes from fal's pricing API. These are only used if that API can't be
 # reached, and in test mode, to show what a step would have cost.
 FAL_FALLBACK_PRICES = {
+    FAL_LIPSYNC_MODEL_STANDARD: (_lip_price(FAL_LIPSYNC_MODEL_STANDARD), "second"),       # first: the HD model's own price wins
     # pictures: Nano Banana 3 ≈ $0.08 at 2K (billed by tokens: the real cost is read from fal's answer),
     # Nano Banana Pro $0.15 (1K or 2K), Nano Banana $0.039
     FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", str(_picture_model(FAL_IMAGE_MODEL)["usd"]))), "image"),
     FAL_EDIT_MODEL: (float(os.getenv("COST_SCENE_IMAGE", str(_picture_model(FAL_EDIT_MODEL)["usd"]))), "image"),
-    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.105" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0.16")), "second"),
+    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", str(_lip_price(FAL_LIPSYNC_MODEL)))), "second"),
     FAL_VIDEO_MODEL: (float(os.getenv("COST_VIDEO_PER_SEC", "0.07")), "second"),
-    FAL_LIPSYNC_MODEL_STANDARD: (0.105 if "omnihuman/v2" in FAL_LIPSYNC_MODEL_STANDARD else 0.16, "second"),
     FAL_VIDEO_MODEL_STANDARD: (float(os.getenv("COST_VIDEO_STANDARD_PER_SEC", "0.042")), "second"),
 }
 FAL_PRICE_TTL = 6 * 3600          # ask fal for its prices again after 6 hours

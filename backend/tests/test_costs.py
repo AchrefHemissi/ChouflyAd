@@ -58,7 +58,7 @@ def test_fal_price_falls_back_to_config_when_fal_is_unreachable(live, monkeypatc
         raise ConnectionError("down")
 
     monkeypatch.setattr(costs.requests, "get", down)
-    assert costs.fal_price(config.FAL_LIPSYNC_MODEL) == (0.16, "second", "config")
+    assert costs.fal_price(config.FAL_LIPSYNC_MODEL) == (0.10, "second", "config")
 
 
 def test_each_call_is_recorded_for_the_ads_owner(client, user, admin, live, monkeypatch):
@@ -194,3 +194,23 @@ def test_pictures_are_made_at_2k_with_nano_banana_3():
     assert config.FAL_EDIT_MODEL == "google/nano-banana-3/edit" and config.FAL_EDIT_EXTRA["resolution"] == "2K"
     assert config.FAL_EDIT_EXTRA["aspect_ratio"] == "9:16" and config.CREDITS_PER_SCENE_IMAGE == 4
     assert config._picture_model("fal-ai/nano-banana-pro/edit") == {"extra": {"resolution": "1K"}, "usd": 0.15, "credits": 8}
+
+
+def test_heygen_is_sold_in_fals_own_units_and_still_counted_by_the_second(monkeypatch):
+    """#78: fal lists "0.05 per units" (2 units a second at 1080p): a 4 s clip was written down as $0.05."""
+    monkeypatch.setattr(config, "FAL_KEY", "k")
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    costs._prices.clear()
+
+    class Answer:
+        def raise_for_status(self): ...
+        def json(self): return {"prices": [{"endpoint_id": "heygen/avatar-6/image-to-video", "unit_price": 0.05, "unit": "units"}]}
+    monkeypatch.setattr(costs.requests, "get", lambda *a, **k: Answer())
+    assert costs.fal_price("heygen/avatar-6/image-to-video")[:2] == (0.10, "second")
+    costs._prices.clear()
+
+
+def test_each_talking_model_gets_the_direction_under_its_own_name():
+    assert config.TIERS["hd"]["lipsync"] == config.TIERS["standard"]["lipsync"] == "heygen/avatar-6/image-to-video"
+    assert config.lipsync_prompt("heygen/avatar-6/image-to-video") == "motion_prompt"
+    assert config.lipsync_prompt("bytedance/omnihuman/v2") == "prompt"

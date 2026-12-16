@@ -115,17 +115,19 @@ def test_interrupted_steps_get_their_credits_back_at_startup(client, user):
     assert balance(client) == T
 
 
-def test_clip_prices_follow_the_voice_length_and_the_quality():
+def test_clip_prices_follow_the_voice_length_and_the_quality(monkeypatch):
     script = {"lines": [{"duration": 2.6, "converted": "a.mp3"}, {"duration": 7.0, "converted": "b.mp3"},
                         {"duration": 7.5, "converted": "c.mp3"}],
               "scenes": [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}, {"type": "broll", "line": None, "duration": 3},
                          {"type": "broll", "line": 2}]}
-    # HD: OmniHuman 1.5 takes any length, 8 credits a second; Kling Turbo Pro 18 / 35
+    # HD: the talking model takes any length, 8 credits a second; Kling Turbo Pro 18 / 35
     assert credits.clip_price(script, 0, "hd") == 21          # 2.6 s × 8, rounded up
     assert credits.clip_price(script, 1, "hd") == 35          # 7 s of voice: a 10-second shot (never slowed down)
     assert credits.clip_price(script, 2, "hd") == 18          # a silent 3-second shot: 5 seconds
-    # Standard (720p): OmniHuman v2 bills at least 4 s, 6 credits a second; Kling Turbo Standard 11 / 21
-    assert credits.clip_price(script, 0, "standard") == 24    # 2.6 s is billed as 4 × 6
+    # Standard (720p): 6 credits a second; Kling Turbo Standard 11 / 21
+    assert credits.clip_price(script, 0, "standard") == 16    # 2.6 s × 6, rounded up
+    monkeypatch.setitem(config.TIERS["standard"], "lipsync_min", 4.0)
+    assert credits.clip_price(script, 0, "standard") == 24    # a model that bills at least 4 s (OmniHuman v2): 4 × 6
     assert credits.clip_price(script, 1, "standard") == 21
     assert credits.clip_price(script, 2, "standard") == 11
 

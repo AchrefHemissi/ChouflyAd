@@ -92,7 +92,8 @@ def test_a_short_line_is_sent_padded_to_the_models_minimum(client, user, monkeyp
         p["script"]["lines"][0].update(converted="audio/v0.mp3", duration=2.0, st="done")
         p["script"]["scenes"][0]["image"] = "images/a.jpg"
     monkeypatch.setattr(config, "MOCK_MODE", False)
-    monkeypatch.setitem(config.TIERS[config.QUALITY], "lipsync_min", 4.0)
+    for q in config.TIERS:
+        monkeypatch.setitem(config.TIERS[q], "lipsync_min", 4.0)
     sent = {}
     monkeypatch.setattr(generators, "_fal_url", aio(lambda pid, rel: rel))
     monkeypatch.setattr(generators, "_fal", aio(lambda model, args, pid="", slot="": (sent.update(args) or {"video": {"url": "x"}}, "r1")))
@@ -100,6 +101,7 @@ def test_a_short_line_is_sent_padded_to_the_models_minimum(client, user, monkeyp
         ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=720x1280:d=4.6", str(dst)], check=True) and dst))
     monkeypatch.setattr(generators.costs, "fal_call", lambda *a, **k: None)
     background.run(generators.make_scene_clip(pid, projects.sid_at(projects.load(pid), 0)))
+    assert sent["motion_prompt"] and "prompt" not in sent          # HeyGen's own name for the direction
     assert sent["audio_url"] != "audio/v0.mp3"                     # a padded copy was sent…
     assert media.duration(d / sent["audio_url"]) >= 4.0            # …at least 4 s long
 

@@ -366,11 +366,13 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
         or photos[:3], "note": act.get("note", ""),
         "said": (L.get("speech") or {}).get("text", ""), "story": ((t.get("ad") or {}).get("story") or "").strip(),
         "product": ((t.get("ad") or {}).get("info") or "").strip(),       # "What is this ad for?" (#77)
+        "brand": ((t.get("ad") or {}).get("brand") or "").strip(),       # its name; gather_all adds what it says of itself
     }
 
 
-def gather_all(t: dict, who_of=None) -> list[dict]:
-    """Every scene's inputs, in order, for the crew (services/crew.py, #90): the director plans the whole ad."""
+def gather_all(t: dict, who_of=None, brand: str = "") -> list[dict]:
+    """Every scene's inputs, in order, for the crew (services/crew.py, #90): the director plans the whole ad. `brand`:
+    the brand's own description (what it sells, its tone), from its card."""
     from . import credits, timeline
     scenes = timeline.classic(t)["script"]["scenes"]
     out = []
@@ -378,6 +380,8 @@ def gather_all(t: dict, who_of=None) -> list[dict]:
         shares = credits.shares_anchor(scenes, j)                    # filmed from the anchor scene's own picture
         out.append({**gather(t, s["id"], who_of), "follows": credits.follows_talking(scenes, j),
                     "starts_from": credits.anchor(scenes) + 1 if shares else None})
+        if out[-1]["brand"] and brand.strip():
+            out[-1]["brand"] += ": " + _cut(brand, 300)
     return out
 
 
