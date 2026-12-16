@@ -189,6 +189,37 @@ def test_the_place_photo_is_described_once_and_the_director_gets_it(monkeypatch,
     assert prompts.gather(T.upgrade(old_ad()), "s1")["place_image"].startswith("images/place_")   # the scene's own
 
 
+def test_a_library_place_is_described_once_for_every_ad_and_again_after_a_new_picture(monkeypatch, client, user):
+    """#84: the description is kept with the place in the library: any ad that uses it reads it for free; the
+    seller's words for the place are the AI's hint; a new picture of the place is described again."""
+    from app.repositories import places as place_repo
+    from app.services import places
+    a, b = new_ad(client)["id"], new_ad(client)["id"]
+    me = client.get("/api/auth/me").json()["id"]
+    lib = place_repo.insert(me, "plcae in tunis")
+    places.LIBRARY.mkdir(parents=True, exist_ok=True)
+    (places.LIBRARY / "place_t.jpg").write_bytes(b"a courtyard")
+    place_repo.set_file(lib["id"], "place_t.jpg")
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
+    asked = []
+
+    async def fake(system, text, images=None, max_tokens=4000, model=None, **kw):
+        asked.append((text, images))
+        return "A narrow courtyard with white arches and blue doors.", {}, "r"
+    monkeypatch.setattr(llm, "achat", fake)
+    assert background.run(prompts.place_look(a, "images/place_0.jpg", lib["id"])).startswith("A narrow courtyard")
+    assert background.run(prompts.place_look(b, "images/place_0.jpg", lib["id"])).startswith("A narrow courtyard")
+    assert len(asked) == 1 and '"plcae in tunis"' in asked[0][0] and asked[0][1][0].name == "place_t.jpg"
+    assert place_repo.get(lib["id"])["seen"].startswith("A narrow courtyard")        # kept in the library
+    (projects.pdir(a) / "images").mkdir(exist_ok=True)
+    (projects.pdir(a) / "images" / "new.jpg").write_bytes(b"a beach")
+    places.replace_picture(a, lib["id"], "images/new.jpg", me, lib["created_at"])
+    assert place_repo.get(lib["id"])["seen"] == ""                                   # a new picture: forgotten
+    background.run(prompts.place_look(a, "images/place_0.jpg", lib["id"]))
+    assert len(asked) == 2                                                           # …and described again
+
+
 def test_the_scenes_own_actor_place_and_moves_are_kept_whatever_the_ai_directs():
     """#84: the AI writes the direction; the scene's own actor and place, the product rules, the framing chosen by
     hand and the seller's moves are added by code."""

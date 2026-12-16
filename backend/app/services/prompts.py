@@ -281,7 +281,7 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
         "kind": s.get("kind", "broll"), "framing": (s.get("shot") or {}).get("framing", ""),
         "camera": (s.get("shot") or {}).get("camera", ""), "position": position,
         "who": who, "wearing": actor.get("wearing", ""), "place": (pl.get("description") or "").strip(),
-        "place_image": pl.get("image") or "",          # described in words for the AI (place_look)
+        "place_image": pl.get("image") or "", "place_from": pl.get("from_place"),   # described (place_look)
         "spot": place.get("spot", ""), "pose": act.get("pose", ""), "action": act.get("text", ""),
         "chips": [c for c in act.get("chips") or [] if c in CHIPS], "mood": act.get("mood", ""),
         "detail": prod.get("detail", ""), "photos": prod.get("photos") or [], "note": act.get("note", ""),
@@ -376,7 +376,8 @@ Rules:
 PLACE_LOOK_ASK = """You describe a photo of a place for an AI image model that will film a video ad there. In clear
 English, 30-60 words, say only what is seen: the kind of place (a street, a courtyard, a shop, a room...), its
 architecture, walls, floor, doors and windows, colours and materials, the objects and plants, and the light. No
-people, no guesses about what is not in the photo. Return only the description."""
+people, no guesses about what is not in the photo. When the seller's words for the place are given, use their
+name for it if the photo agrees, but describe what the photo shows. Return only the description."""
 _cache: dict[str, dict] = {}
 _KEPT = 300          # prompt answers kept per ad (the newest)
 
@@ -409,15 +410,35 @@ def _keep(pid: str, key: str, answer: dict) -> None:
         _log.warning("prompt answer not kept ad=%s", pid, exc_info=True)
 
 
-async def place_look(pid: str, image: str) -> str:
-    """What the scene's place photo shows, in words (#84): the seller's own name for a place is often vague
-    ("place in tunis"), so the director AI would guess. Asked once per photo (about $0.001), kept with the ad;
-    "" in test mode or if the AI fails (then the seller's words are all there is)."""
+async def place_look(pid: str, image: str, from_place: int | None = None) -> str:
+    """What the scene's place picture shows, in words (#84): the seller's own name for a place is often vague
+    ("place in tunis"), so the director AI would guess. Asked once per place (about $0.001): a library place keeps
+    it (every ad that uses it reads it for free; its words are the AI's hint), a place of this ad only keeps it
+    with the ad. "" in test mode or if the AI fails (then the seller's words are all there is)."""
     from ..infrastructure import config
-    from . import background, costs, llm, projects
-    f = projects.pdir(pid) / image
-    if not image or config.MOCK_MODE or not config.OPENROUTER_API_KEY or not f.is_file():
+    from ..repositories import places as place_repo
+    from . import background, costs, llm, places, projects
+    lib = await background.to_thread(place_repo.get, from_place) if from_place else None
+    if lib and lib.get("seen"):
+        return lib["seen"]
+    f = places.LIBRARY / lib["file"] if lib and (places.LIBRARY / lib["file"]).is_file() else projects.pdir(pid) / image
+    if not (image or lib) or config.MOCK_MODE or not config.OPENROUTER_API_KEY or not f.is_file():
         return ""
+    if lib:
+        try:
+            hint = f'The seller asked for: "{lib["description"]}".' if (lib.get("description") or "").strip() else ""
+            answer, usage, rid = await llm.achat(PLACE_LOOK_ASK, f"Describe this place. {hint}".strip(), [f],
+                                                 max_tokens=config.PROMPT_MAX_TOKENS, model=config.PROMPT_LLM_MODEL,
+                                                 reasoning=config.PROMPT_REASONING)
+            await background.to_thread(costs.llm_call, pid, "place", usage, rid, config.PROMPT_LLM_MODEL)
+            seen = _cut(answer, 600)
+            if len(seen) < 20:                          # a cut or empty answer: never kept, asked again
+                raise ValueError("the place could not be described")
+            await background.to_thread(place_repo.update, from_place, seen=seen)
+            return seen
+        except Exception:  # noqa: BLE001
+            _log.warning("library place not described ad=%s place=%s", pid, from_place, exc_info=True)
+            return ""
     key = "place:" + _hashlib.sha1(await background.to_thread(f.read_bytes)).hexdigest()[:20]
     if key not in _cache:
         saved = (await background.to_thread(_saved, pid)).get(key)
@@ -453,7 +474,7 @@ async def direct(pid: str, inputs: dict) -> dict:
     if not todo or config.MOCK_MODE or not config.OPENROUTER_API_KEY:
         return out
     moves = [CHIPS[c] for c in inputs.get("chips") or [] if c in CHIPS]
-    seen = await place_look(pid, inputs.get("place_image") or "")
+    seen = await place_look(pid, inputs.get("place_image") or "", inputs.get("place_from"))
     ask = {**({"place_seen": seen} if seen else {}),"kind": inputs.get("kind") or "broll", **todo, **{k: inputs[k] for k in _CONTEXT if inputs.get(k)},
            **({"moves": moves} if moves else {}),
            **{k: v for k in ("framing", "camera") if (v := inputs.get(k))}}        # chosen by hand: the AI fits them
