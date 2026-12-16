@@ -115,6 +115,11 @@ PROMPT_LLM_MODEL = os.getenv("PROMPT_LLM_MODEL", "anthropic/claude-haiku-5.5")
 # left its answer was cut and the prompts went as typed, untranslated. Its answer gets PROMPT_MAX_TOKENS in all.
 PROMPT_REASONING = os.getenv("PROMPT_REASONING", "low")
 PROMPT_MAX_TOKENS = int(os.getenv("PROMPT_MAX_TOKENS", "3000"))
+# The crew's director (services/crew.py, #90) plans the whole ad in one answer, so it needs more room than
+# the cameraman and the checker (PROMPT_*): about $0.003 an ad with the default model (claude-sonnet-5.5: $0.04).
+DIRECTOR_MODEL = os.getenv("DIRECTOR_MODEL", "anthropic/claude-haiku-5.5")
+DIRECTOR_REASONING = os.getenv("DIRECTOR_REASONING", "low")
+DIRECTOR_MAX_TOKENS = int(os.getenv("DIRECTOR_MAX_TOKENS", "16000"))
 # the assistant's chat (#54) is free: this many messages a day per account (its AI costs about $0.001-0.002 each)
 ASSISTANT_DAILY = int(os.getenv("ASSISTANT_DAILY", "50"))
 # ---- Size caps (#72): what goes into a prompt. Two kinds, kept together here:

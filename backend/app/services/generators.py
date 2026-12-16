@@ -22,7 +22,7 @@ import httpx
 import requests
 
 from ..infrastructure import config
-from . import background, costs, credits, media, projects, prompts
+from . import background, costs, credits, crew, media, projects, prompts
 import logging
 
 from .errors import AppError, new_ref, provider_error
@@ -574,15 +574,23 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
     # the references follow the scene's layers: its actor's face, its product photos, its place
     face = (scene.get("cast") or {}).get("image") or p["actor"]["image"]     # this scene's actor, else the ad's
     place = follow or chosen_place or _place_reference(p, j)  # else every scene in the same street as the first one
-    inputs = await _inputs(pid, sid)
+    scenes_in = await _inputs(pid)
+    inputs = next(x for x in scenes_in if x["id"] == sid)
     files = ([face] if face else []) + _product_photos(p, inputs) + ([place] if place else [])
     if not files:
         raise AppError("photos_first")
-    en = await prompts.direct(pid, inputs)
+    en = await crew.direct(pid, sid, scenes_in)
     if face and len(files) > 1 and not prompts.has_person(en):      # nobody in this shot: no face to copy (#88)
         files, face = files[1:], ""
-    prompt = prompts.picture(en, has_actor=bool(face), has_place=bool(place), follows=bool(follow),
-                             in_place=bool(chosen_place) and not follow)
+    if ground := prompts.ground(en, follows=bool(follow)):          # the place in words: no picture of it to copy (#90)
+        before = follow or (scenes[a].get("image") if j != a and credits.actor_of(scene) == credits.actor_of(scenes[a]) else "")
+        filmed = await _t(_only_person, pid, before) if ground == "near" and face and before else ""
+        face = "" if filmed else face                               # the face is out of a close shot: the clothes matter
+        files = ([face] if face else []) + _product_photos(p, inputs) + ([filmed] if filmed else [])
+        prompt = prompts.picture(en, has_actor=bool(face), ground=ground, as_filmed=bool(filmed))
+    else:
+        prompt = prompts.picture(en, has_actor=bool(face), has_place=bool(place), follows=bool(follow),
+                                 in_place=bool(chosen_place) and not follow)
     used = {"prompt": prompt, "refs": files}                 # kept in the usage log, never in the ad
     if config.MOCK_MODE:
         def mock():
@@ -614,6 +622,18 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
     return got
 
 
+def _only_person(pid: str, picture: str) -> str:
+    """The person of a picture or a frame, cut out of what is around them: what they wear, without a view to copy. "" if
+    no face is found."""
+    d = projects.pdir(pid)
+    out = d / "images" / f"{Path(picture).stem}_person.jpg"
+    try:
+        return str(out.relative_to(d)) if out.is_file() or media.person_only(d / picture, out) else ""
+    except Exception:  # noqa: BLE001  (the actor's own picture is used instead)
+        log.warning("person not cut out ad=%s", pid, exc_info=True)
+        return ""
+
+
 def _last_frame_before(pid: str, p: dict, j: int) -> str:
     """The last frame of the talking clip right before scene j (a product shot), saved as a picture: its
     starting point, so the cut keeps the moment, the light and the pose. "" if there is none."""
@@ -628,11 +648,11 @@ def _last_frame_before(pid: str, p: dict, j: int) -> str:
     return str(out.relative_to(d))
 
 
-async def _inputs(pid: str, sid: str) -> dict:
-    """What the scene's layers say (prompts.gather), read from the timeline as it is now."""
+async def _inputs(pid: str) -> list[dict]:
+    """What every scene's layers say (prompts.gather_all), read from the timeline as it is now."""
     from . import actors
     t = await _t(projects.load_timeline, pid)
-    return await _t(prompts.gather, t, sid, actors.describe)
+    return await _t(prompts.gather_all, t, actors.describe)
 
 
 def _product_photos(p: dict, inputs: dict) -> list[str]:
@@ -673,7 +693,7 @@ async def make_scene_clip(pid: str, sid: str) -> str:
     n = await _t(_count, d / "clips", f"{sid}_*.mp4")
     out = d / "clips" / f"{sid}_{n}.mp4"
 
-    en = await prompts.direct(pid, await _inputs(pid, sid))
+    en = await crew.direct(pid, sid, await _inputs(pid))
     if scene["type"] == "talking":
         if not line or not line["converted"]:
             raise AppError("voice_first", n=(scene["line"] or 0) + 1)

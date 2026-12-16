@@ -396,6 +396,10 @@ above, or were left for later:
   is picked from the place. Each picture and video saves a fingerprint (`made.*.hash`); `view()` marks a scene
   whose layers no longer match, with the credits to redo it. `usage_id` isn't saved yet: the usage row is found
   by the provider's request id.
+- **A production crew writes the prompts (#90):** `services/crew.py` replaces the text AI above. Each role decides
+  one thing and a later role can't change it: the director plans the whole ad as one shot list (it has seen the
+  product's photos), the cameraman turns each shot into the prompts, the checker sends them back once. The shot list
+  is kept with the ad (`prompts.json`); a scene that changes is directed again alone, the others are locked.
 
 ## What it means
 - **#48** writes the upgrade (`shape` 1 → 2) as a pure function with tests on real ads, keeps the old `script` as

@@ -8,7 +8,7 @@ It is phase 1 of the AI (#50), in steps that code keeps (#80), so the AI never h
    list under the AI's reply), or new ones.
 3. "scenes": the AI writes every scene complete: words, kind, scenario, note, actor and place.
 4. "review": the seller changes what they want, by asking or by hand.
-It never writes prompts: the backend does that (phase 2, prompts.direct) from the filled forms when a picture or
+It never writes prompts: the backend does that (phase 2, services/crew.py) from the filled forms when a picture or
 video is made, following each scene's note for what the forms don't say.
 
 Its changes land at once, with one step of Undo. Pictures and clips cost credits: the AI asks the seller, as a
@@ -23,7 +23,7 @@ import time
 
 from ..infrastructure import config
 from ..repositories import projects as repo
-from . import actors, brands, costs, credits, llm, places, projects, scenario
+from . import actors, background, brands, costs, credits, crew, llm, places, projects, scenario
 from .errors import AppError
 
 KEEP = 80            # messages kept per ad
@@ -791,6 +791,8 @@ def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_deta
     data["messages"].append(msg)
     data["undo"] = before if done else data.get("undo")
     _save(pid, data)
+    if offer and offer["action"] == "pictures" and not config.MOCK_MODE:
+        background.start(crew.prepare(pid))               # the crew gets to work while the seller reads (#90)
     return data
 
 
