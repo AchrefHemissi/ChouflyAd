@@ -11,6 +11,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PasswordInput } from "@/components/PasswordInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -211,7 +212,7 @@ export function Settings() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="grid w-full max-w-sm gap-2">
               <Label htmlFor="delPw" className="text-sm font-normal text-muted-foreground">{t("delete_pw")}</Label>
-              <Input id="delPw" type="password" autoComplete="current-password" dir="ltr" value={pw}
+              <PasswordInput as={Input} id="delPw" autoComplete="current-password" value={pw}
                 aria-invalid={!!delErr} onChange={(e) => { setPw(e.target.value); setDelErr(null); }} />
             </div>
             <AlertDialog>

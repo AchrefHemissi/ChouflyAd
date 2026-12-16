@@ -789,6 +789,17 @@ def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_deta
     return data
 
 
+def offer_used(pid: str, action: str, scene: int | None = None) -> None:
+    """What the last message offered has been started (from the chat or from its own card): its button goes, so a
+    second press can't pay for it again (#86)."""
+    data = load(pid)
+    last = data["messages"][-1] if data["messages"] else {}
+    offer = last.get("offer") or {}
+    if offer.get("action") == action and offer.get("scene") == scene and not last.get("used"):
+        last["used"] = True
+        _save(pid, data)
+
+
 def _confirmed(data: dict, done: list) -> list[str]:
     """The card fields chosen so far: before, plus the ones this answer set."""
     got = {d.split(":")[0] for d in done} & {"brand", "quality"}

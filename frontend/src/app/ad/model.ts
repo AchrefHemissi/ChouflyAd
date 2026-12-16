@@ -37,7 +37,7 @@ export type Project = {
   photos: string[]; voice_id: string; format?: string; quality?: string; length?: number; speech_lang?: string; hd_ok?: boolean;
   script: Script | null; script_st: St;
   actor: { image: string; st: St; err: Err; from_actor?: number | null };
-  place?: { image: string; description?: string; from_place?: number | null };
+  place?: { image: string; description?: string; from_place?: number | null; st?: St };
   places?: AdPlace[];
   take?: string; take_new?: boolean; take_secs?: number;
   music: string; final: { video: string; st: St; err: Err; fresh?: boolean };
@@ -134,4 +134,21 @@ export function batchCosts(P: Project, cfg: Record<string, any>) {
   const imgCost = S.reduce((n, s, j) => n + (!s.image && s.st_image !== "running" && !waits(j) ? imgPrice(j) : 0), 0);
   const clipCost = S.reduce((n, s, j) => n + (s.image && !s.clip && s.st_clip !== "running" ? cp(j) : waits(j) ? imgPrice(j) + cp(j) : 0), 0);
   return { waits, A, shares, nOpt, imgPrice, cp, imgCost, clipCost };
+}
+
+// ---- what Copilot offers to make: a button with its price, started by a tap
+export type Offer = { action: "pictures" | "clips" } | { action: "picture" | "clip"; scene: number }
+  | { action: "new_actor" | "new_place"; description?: string };
+/** Where an offer is: still to press, being made, or done. One pressed (`used`) can be pressed again only if it
+ *  failed, so nobody pays twice for it (#86). */
+export function offerState(P: Project, cfg: Record<string, any>, o: Offer, used = false): "ready" | "running" | "done" {
+  const S = (P.script && P.script.scenes) || [];
+  const of = (st?: St) => (st === "running" ? "running" : used && st !== "error" ? "done" : "ready");
+  if (o.action === "new_actor") return of(P.actor && P.actor.st);
+  if (o.action === "new_place") return of(P.place && P.place.st);
+  if ("scene" in o) { const s = S[o.scene - 1]; return s ? of(o.action === "picture" ? s.st_image : s.st_clip) : "done"; }
+  const { waits } = batchCosts(P, cfg), clips = o.action === "clips";
+  // a product shot's picture comes between two videos: making the videos isn't over while it is made
+  if (S.some((s) => (clips && s.st_clip === "running") || s.st_image === "running")) return "running";
+  return S.some((s, j) => (clips ? !s.clip : !s.image && !waits(j))) ? "ready" : "done";
 }
