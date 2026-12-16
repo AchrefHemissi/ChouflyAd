@@ -13,6 +13,9 @@ ACTOR = ("Photorealistic young Tunisian man, 25, athletic build, short dark hair
 SCENE = {
     "talking": "The same person wearing the product from the photos, sunny street in Tunis, "
                "natural light, medium shot from the waist up so the hands are visible, looking at the camera",
+    # a product that isn't worn (a perfume, a phone, a dish: #77): it is in their hands
+    "talking_held": "The same person holding the product from the photos, sunny street in Tunis, "
+                    "natural light, medium shot from the waist up so the hands and the product are visible, looking at the camera",
     # used only when a product shot has no instruction of its own (the planner writes one for each: jobs.ensure_direction)
     "broll": "Close-up of the main detail of the product from the photos, the camera at the product's height",
 }
@@ -26,6 +29,8 @@ ACTING = {
               "nods when he stresses a word",
     "last": "He invites the viewer to buy: points at the camera with a confident smile, then a small nod",
 }
+ACTING_HELD = {**ACTING, "middle": "He explains with natural hand gestures, shows the product in his hand to the camera, "
+                                   "nods when he stresses a word"}
 
 MOTION = {
     "broll": "slow cinematic push-in on the product, the person moves slightly and naturally, "
@@ -42,7 +47,12 @@ _SAME_PERSON = "The person must be exactly the same person as in the first refer
 _SAME_PRODUCT = ("Any clothing or product shown must match the product reference images exactly "
                  "(same cut, colour, seams, piping and details). Photorealistic, vertical 9:16 phone photo, "
                  f"{_REAL_SKIN}, no text, no logos.")
-_MOTION_STYLE = (", photorealistic, smooth motion, keep the clothes exactly as in the image, "
+# a product that isn't worn (#77): its shape, label and size, held or used the way it really is
+_SAME_PRODUCT_HELD = ("The product shown must match the product reference images exactly (same shape, colour, "
+                      "material, label and details), at its true size in the person's hands or in the place, held or "
+                      "used the way people really use it; the person never wears it. Photorealistic, vertical 9:16 "
+                      f"phone photo, {_REAL_SKIN}, no text, no logos.")
+_MOTION_STYLE = (", photorealistic, smooth motion, keep the clothes and the product exactly as in the image, "
                  "nobody talks on screen (the voice is added later)")
 # the framing a scenario block asks for, in the words the image model understands
 SHOT = {"medium": "medium shot from the waist up, hands visible",
@@ -125,9 +135,12 @@ _CLOSE_SCALE = ("The background is only the small part of the place a camera thi
 
 
 def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: str = "", follows: bool = False,
-                in_place: bool = False) -> str:
-    """Prompt for a scene still: the sheet + what we see + same person + same product (+ same place as scene 1)."""
-    what = (scene.get("image_prompt") or "").strip() or SCENE.get(scene.get("type"), SCENE["talking"])
+                in_place: bool = False, worn: bool = True) -> str:
+    """Prompt for a scene still: the sheet + what we see + same person + same product (+ same place as scene 1).
+    worn=False: a product people don't wear (#77): held or used, never worn."""
+    talking = SCENE["talking"] if worn else SCENE["talking_held"]
+    same_product = _SAME_PRODUCT if worn else _SAME_PRODUCT_HELD
+    what = (scene.get("image_prompt") or "").strip() or (talking if scene.get("type") != "broll" else SCENE["broll"])
     setting = (scene.get("setting") or "").strip().rstrip(".")
     if setting:
         what = f"{what.rstrip('. ')}, {setting}"
@@ -136,16 +149,17 @@ def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: st
         what = f"{what.rstrip('. ')}, {shot}"
     if scene.get("type") == "broll":            # close to the product: the framing and the true scale of the place
         place = (_FOLLOWS + _CLOSE_SCALE) if follows else _CLOSE_PLACE if (in_place or has_place) else _CLOSE_SCALE
-        return sheet + f"{what}. " + _PRODUCT_FRAME + (_SAME_PERSON if has_actor else "") + place + _SAME_PRODUCT
+        return sheet + f"{what}. " + _PRODUCT_FRAME + (_SAME_PERSON if has_actor else "") + place + same_product
     return (sheet + f"{what}. " + (_SAME_PERSON if has_actor else "")
             + (_FOLLOWS if follows else _IN_PLACE if in_place else _SAME_PLACE if has_place else "")
-            + _SAME_PRODUCT)
+            + same_product)
 
 
-def acting(scene: dict, position: str, sheet: str = "") -> str:
+def acting(scene: dict, position: str, sheet: str = "", worn: bool = True) -> str:
     """Direction for a talking clip. position: "first", "middle" or "last" talking scene of the ad.
     In a talking scene, the advanced editor's "what he does" field (motion_prompt) replaces the default."""
-    what = (scene.get("motion_prompt") or "").strip() or ACTING.get(position, ACTING["middle"])
+    acts = ACTING if worn else ACTING_HELD
+    what = (scene.get("motion_prompt") or "").strip() or acts.get(position, acts["middle"])
     # the models can't read Derja: say in English what is said and how, so the gestures fit the words
     meaning = (scene.get("meaning") or "").strip().strip('"')
     tone = (scene.get("emotion") or "").strip().rstrip(".")
@@ -198,7 +212,7 @@ _log = _logging.getLogger("choufly.prompts")
 # Action chips: a code in the ad, a tested English sentence here (no AI needed, the same words every time).
 CHIPS = {
     "shows_fabric": "pinches the fabric between two fingers to show its texture",
-    "points_product": "points at the product he is wearing",
+    "points_product": "points at the product",
     "turns_around": "turns slowly to show the whole outfit",
     "walks_to_camera": "walks a few steps toward the camera",
     "smiles": "smiles warmly at the camera",
@@ -210,7 +224,7 @@ CHIPS = {
 # The longest each free-text slot may be in a prompt (characters). The models read long prompts badly, and our
 # rules come last: capping the slots keeps them whole. Nano Banana takes long prompts; OmniHuman and Kling less.
 MAX_SLOT = {"who": 200, "wearing": 250, "place": 250, "spot": 150, "light": 100, "pose": 500, "detail": 400,
-            "action": 400, "mood": 60, "said": 400, "story": 300}
+            "action": 400, "mood": 60, "said": 400, "story": 300, "product": 200}
 _PLACE_LIGHT = {"outdoor": "natural daylight", "indoor": "soft indoor light"}
 _OUTSIDE = _re.compile(r"\b(street|road|beach|park|terrace|medina|market|garden|outside|outdoor|rue|plage|souk|"
                        r"شارع|بحر|سوق)\b", _re.I)
@@ -226,11 +240,13 @@ def light_for(place: str) -> str:
     return _PLACE_LIGHT["outdoor" if _OUTSIDE.search(place or "") else "indoor"] if place else _PLACE_LIGHT["outdoor"]
 
 
-def sheet(who: str, wearing: str = "", place: str = "", light: str = "") -> str:
-    """One scene's character and place sheet, at the start of its prompts: who, what they wear, where, which light.
-    Built from the scene's own Actor and Place layers (a scene played by another actor gets that actor)."""
+def sheet(who: str, wearing: str = "", place: str = "", light: str = "", product: str = "") -> str:
+    """One scene's character and place sheet, at the start of its prompts: who, what they wear, where, which light,
+    and what the ad sells (#77: the models know a perfume from a hoodie). Built from the scene's own Actor and Place
+    layers (a scene played by another actor gets that actor)."""
     parts = [f"Character: {_cut(who or ACTOR, MAX_SLOT['who']).rstrip('.')}"]
-    for label, v, key in (("Wearing", wearing, "wearing"), ("Place", place, "place"), ("Light", light, "light")):
+    for label, v, key in (("Wearing", wearing, "wearing"), ("Place", place, "place"), ("Light", light, "light"),
+                          ("Product", product, "product")):
         v = _cut(v, MAX_SLOT[key]).rstrip(".")
         if v:
             parts.append(f"{label}: {v}")
@@ -262,18 +278,41 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
         "chips": [c for c in act.get("chips") or [] if c in CHIPS], "mood": act.get("mood", ""),
         "detail": prod.get("detail", ""), "photos": prod.get("photos") or [], "note": act.get("note", ""),
         "said": (L.get("speech") or {}).get("text", ""), "story": ((t.get("ad") or {}).get("story") or "").strip(),
+        "product": ((t.get("ad") or {}).get("info") or "").strip(),       # "What is this ad for?" (#77)
     }
 
 
-_FREE = ("who", "wearing", "place", "spot", "pose", "detail", "action", "mood", "said", "story", "note")
+# Things people wear or carry on them (#77): when the AI can't say, these words in the product's description do.
+_WORN = _re.compile(r"\b(cloth\w*|shirt|t-?shirt|tee|hoodie|sweat\w*|jeans?|baggy|pants?|trousers?|dress\w*|robe|skirt|"
+                    r"jupe|jacket|veste|coat|manteau|shoes?|sneakers?|baskets?|chaussures?|boots?|bags?|sacs?|hats?|caps?|"
+                    r"casquette|scarf|hijab|jewel\w*|bijoux?|rings?|bague|necklace|collier|bracelet|watch|montre|"
+                    r"glasses|lunettes|socks?|chaussettes?|abaya|jebba|kachabia|pyjamas?|outfit|tenue|wear\w*|"
+                    r"qmach|sabbat|7wayej|hwayej|ملابس|حوايج|سباط|صباط)\b", _re.I)
+
+
+def is_worn(en: dict) -> bool:
+    """Whether the ad's product is worn (clothes, shoes, a bag, jewellery): what the prompt AI said, else its words.
+    An ad that doesn't say what it is for stays as it always was (the app began with clothes)."""
+    v = str(en.get("worn") or "").strip().lower()
+    if v in ("yes", "no"):
+        return v == "yes"
+    product = (en.get("product") or "").strip()
+    return not product or bool(_WORN.search(product))
+
+
+_FREE = ("who", "wearing", "place", "spot", "pose", "detail", "action", "mood", "said", "story", "note", "product")
 ENGLISH_ASK = """You prepare the inputs of AI image and video models that only read English, for one scene of a
 short vertical (9:16) video ad. You get a JSON object of what a seller typed for the scene, in any language
 (Tunisian Derja in Arabic or Latin letters, French, Arabic, English). "kind" is context only: "talking" (a person
 speaks to the camera) or "broll" (a shot of the product, a place or anything else); do not return it.
 Return ONLY the same JSON object (the same keys, plus the ones you are told to add below), every value in clear English:
-- "who", "wearing", "place", "said", "story", "mood": translate faithfully and briefly, keep every concrete detail
-  (colours, cuts, numbers, places), add nothing. "said" is what the person says out loud: its meaning in one short
-  sentence.
+- "who", "wearing", "place", "said", "story", "mood", "product": translate faithfully and briefly, keep every
+  concrete detail (colours, cuts, numbers, places), add nothing. "said" is what the person says out loud: its
+  meaning in one short sentence. "product" is what the ad sells and how people use it.
+- When there is a "product", add "worn": "yes" if people wear or carry it on them (clothes, shoes, bags, jewellery,
+  glasses, watches), else "no". In "pose", "detail" and "action" the person holds, uses, shows, tastes, serves or
+  wears the product as fits what it is: they never wear what isn't worn (a perfume is sprayed, a phone held, a dish
+  eaten).
 - "pose", "detail", "spot" (what the scene's first picture shows) and "action" (what happens in its video): ALWAYS
   improve them into a better direction for the model. Keep every idea and detail the seller gave and never
   contradict it, then make it concrete and visual: the framing, what we see, what the hands, the person or the
@@ -335,23 +374,28 @@ async def english(pid: str, inputs: dict) -> dict:
     key = _hashlib.sha1(_json.dumps(ask, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     if key not in _cache:                       # written before for these same fields (kept with the ad): not paid again
         saved = (await background.to_thread(_saved, pid)).get(key)
-        if isinstance(saved, dict):
+        if isinstance(saved, dict) and saved:            # an empty one was a cut answer, kept by mistake: asked again
             _cache[key] = saved
     if key not in _cache:
         try:
-            answer, usage, rid = await llm.achat(ENGLISH_ASK, _json.dumps(ask, ensure_ascii=False), max_tokens=900,
-                                                 model=config.PROMPT_LLM_MODEL)
+            answer, usage, rid = await llm.achat(ENGLISH_ASK, _json.dumps(ask, ensure_ascii=False),
+                                                 max_tokens=config.PROMPT_MAX_TOKENS, model=config.PROMPT_LLM_MODEL,
+                                                 reasoning=config.PROMPT_REASONING)
             await background.to_thread(costs.llm_call, pid, "prompt", usage, rid, config.PROMPT_LLM_MODEL)
             m = _re.search(r"\{.*\}", answer, _re.S)
             got = _json.loads(m.group(0)) if m else {}
             first = "pose" if ask["kind"] == "talking" else "detail"     # the picture, written from the scenario
-            worked_out = {"light", first, "mood", "spot", "framing", "camera"}   # phase 2: from the scenario
+            worked_out = {"light", first, "mood", "spot", "framing", "camera", "worn"}   # phase 2: from the scenario
             keep = {k: str(v).strip() for k, v in got.items()
                     if isinstance(v, (str, int, float)) and (k in todo or (k in worked_out and not inputs.get(k)))}
             if keep.get("framing") and keep["framing"] not in SHOT:
                 keep.pop("framing")
             if keep.get("camera") and keep["camera"] not in CAMERAS:
                 keep.pop("camera")
+            if keep.get("worn") and keep["worn"].lower() not in ("yes", "no"):
+                keep.pop("worn")
+            if not keep:                                 # nothing readable (a cut answer): never kept, asked again
+                raise ValueError("the prompt AI's answer could not be read")
             _cache[key] = keep
             if len(_cache) > 1000:
                 _cache.pop(next(iter(_cache)))
@@ -380,20 +424,21 @@ def _classic_of(en: dict) -> dict:
 
 
 def scene_sheet(en: dict) -> str:
-    return sheet(en.get("who") or ACTOR, en.get("wearing", ""), en.get("place", ""), en.get("light", ""))
+    return sheet(en.get("who") or ACTOR, en.get("wearing", ""), en.get("place", ""), en.get("light", ""),
+                 en.get("product", ""))
 
 
 def picture(en: dict, has_actor: bool, has_place: bool = False, follows: bool = False, in_place: bool = False) -> str:
     """Step 4, the picture model: the scene's sheet, what we see (the starting pose, or the product's detail), the
     spot and the framing, then our rules (same person, exact product, true scale, same place)."""
-    return scene_image(_classic_of(en), has_actor, has_place, scene_sheet(en), follows, in_place)
+    return scene_image(_classic_of(en), has_actor, has_place, scene_sheet(en), follows, in_place, is_worn(en))
 
 
 def talking_video(en: dict) -> str:
     """Step 4, the lip-sync model (OmniHuman): an acting direction: what is said and how, what he does."""
     story = _cut(en.get("story"), MAX_SLOT["story"])
     head = scene_sheet(en) + (f"The ad: {story.rstrip('.')}. " if story else "")
-    return acting(_classic_of(en), en.get("position", "middle"), head)
+    return acting(_classic_of(en), en.get("position", "middle"), head, is_worn(en))
 
 
 _AVOID = " Avoid: text on screen, extra hands or fingers, the product changing shape or colour, fast spins."
@@ -446,4 +491,6 @@ def fingerprint(t: dict, sid: str, part: str, quality: str = "", classic: dict |
                                            if voice.get("file") else None)]
     if act.get("note"):                     # the note goes into both prompts (english): a new note, out of date.
         what.append(act["note"])            # Added only when there is one: what was made before keeps its fingerprint
+    if ((t.get("ad") or {}).get("info") or "").strip():     # what the ad sells (#77) is in every prompt's sheet
+        what.append("product:" + t["ad"]["info"].strip())
     return _hashlib.sha1(_json.dumps(what, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()[:16]

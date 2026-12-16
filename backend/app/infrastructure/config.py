@@ -111,6 +111,10 @@ LLM_MODEL = os.getenv("LLM_MODEL", "anthropic/claude-sonnet-5")
 # The cheap model that puts a scene's fields into English for the picture and video models (#49): one short call
 # per picture or video, about $0.001.
 PROMPT_LLM_MODEL = os.getenv("PROMPT_LLM_MODEL", "anthropic/claude-haiku-5.5")
+# how long the prompt AI thinks first ("off", "low", "medium", "high"). Haiku 5.5 thinks by default: with no room
+# left its answer was cut and the prompts went as typed, untranslated. Its answer gets PROMPT_MAX_TOKENS in all.
+PROMPT_REASONING = os.getenv("PROMPT_REASONING", "low")
+PROMPT_MAX_TOKENS = int(os.getenv("PROMPT_MAX_TOKENS", "3000"))
 # the assistant's chat (#54) is free: this many messages a day per account (its AI costs about $0.001-0.002 each)
 ASSISTANT_DAILY = int(os.getenv("ASSISTANT_DAILY", "50"))
 # ---- Size caps (#72): what goes into a prompt. Two kinds, kept together here:
