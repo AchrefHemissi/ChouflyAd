@@ -368,6 +368,9 @@ Rules:
 - A product people wear (clothes, shoes, a bag, jewellery) is worn by the person in every scene, never held up in
   front of them, unless the seller's scenario asks for it. With no "product", the product is the clothes in the
   product photos, and the person wears them.
+- The framing always shows the product: a "talking" scene selling something worn below the waist (trousers,
+  shoes, a skirt, a full outfit) is "full", so it is seen from head to shoes; "medium" only when the product shows
+  above the waist or is held. A framing the seller chose wins, and then your "picture" never says what it hides.
 - The product is used the way it really is: never worn if it isn't (a perfume is sprayed or smelled, a phone held,
   a dish eaten).
 - "moves" are gestures the seller picked: they are added right after your "video". Never write them yourself: end
@@ -478,7 +481,8 @@ async def direct(pid: str, inputs: dict) -> dict:
     ask = {**({"place_seen": seen} if seen else {}),"kind": inputs.get("kind") or "broll", **todo, **{k: inputs[k] for k in _CONTEXT if inputs.get(k)},
            **({"moves": moves} if moves else {}),
            **{k: v for k in ("framing", "camera") if (v := inputs.get(k))}}        # chosen by hand: the AI fits them
-    key = "d:" + _hashlib.sha1(_json.dumps(ask, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    # the instructions are in the key: when they change, the scene is directed again (not the old answer)
+    key = "d:" + _hashlib.sha1((DIRECT_ASK + _json.dumps(ask, sort_keys=True, ensure_ascii=False)).encode()).hexdigest()
     ask.update({k: inputs[k] for k in ("before", "after") if inputs.get(k)})   # context only: not in the key
     if key not in _cache:                       # written before for these same fields (kept with the ad): not paid again
         saved = (await background.to_thread(_saved, pid)).get(key)

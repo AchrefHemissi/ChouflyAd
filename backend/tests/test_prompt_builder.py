@@ -137,6 +137,7 @@ def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_
     assert model == config.PROMPT_LLM_MODEL and system == prompts.DIRECT_ASK and "director" in system
     assert "never a\n  studio" in system                  # "clean background" in a form: a spot in the scene's place
     assert "never held up in\n  front of them" in system   # clothes are worn, even when the speech says "look at these"
+    assert "below the waist" in system and '"full", so it is seen from head to shoes' in system   # trousers: shown
     assert sent["said"] == "Asma3 hedhy" and sent["ad_kind"] == "review" and sent["scene"] == "1 of 3"   # all of it
     assert sent["after"] == {"kind": "broll", "action": "el qmach"} and sent["moves"] == [prompts.CHIPS["smiles"]]
     assert sent["framing"] == "full" and "action" not in sent                       # only what was typed or chosen
@@ -152,6 +153,12 @@ def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_
     monkeypatch.setattr(llm, "achat", down)
     prompts._cache.clear()                                                          # a restart
     assert background.run(prompts.direct(pid, inputs))["picture"].startswith("The person")   # kept with the ad
+    monkeypatch.setattr(prompts, "DIRECT_ASK", prompts.DIRECT_ASK + " New rule.")
+    assert "picture" not in background.run(prompts.direct(pid, inputs))     # new instructions: asked again (fails)
+    monkeypatch.undo()
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
+    monkeypatch.setattr(llm, "achat", down)
     changed = {**inputs, "pose": "les bras croisés"}                                # the scene changed
     en = background.run(prompts.direct(pid, changed))
     assert en["pose"] == "les bras croisés" and "picture" not in en                  # asked again (here: fails, as typed)
