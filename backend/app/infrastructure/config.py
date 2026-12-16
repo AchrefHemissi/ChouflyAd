@@ -177,6 +177,11 @@ FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman/v
 # The shortest voice the lip-sync model takes (v1.5: no minimum; v2: 4 s). A shorter line is sent padded with silence,
 # and the clip is cut back to the line's real length when the video is put together.
 FAL_LIPSYNC_MIN_SECS = float(os.getenv("FAL_LIPSYNC_MIN_SECS", "4" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0"))
+# The lips of every talking clip are then redrawn on the seller's voice by a second model (#95): chosen by the user on a
+# Derja line, OmniHuman for the acting and Sync 3 for the lips. $8 a minute. FAL_LIPS_MODEL=off: OmniHuman's own lips.
+FAL_LIPS_MODEL = os.getenv("FAL_LIPS_MODEL", "fal-ai/sync-lipsync/v3")
+if FAL_LIPS_MODEL.lower() in ("", "off", "0", "none"):
+    FAL_LIPS_MODEL = ""
 FAL_VIDEO_MODEL = os.getenv("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")  # image -> b-roll
 # Standard quality (720p): the cheaper sibling of each clip model. HD (1080p) uses the two models above.
 FAL_LIPSYNC_MODEL_STANDARD = os.getenv("FAL_LIPSYNC_MODEL_STANDARD", "bytedance/omnihuman/v2")
@@ -276,6 +281,7 @@ JOB_HELPER_THREADS = max(4, int(os.getenv("JOB_HELPER_THREADS", "16")))
 # fal.ai: the live price comes from fal's pricing API. These are only used if that API can't be
 # reached, and in test mode, to show what a step would have cost.
 FAL_FALLBACK_PRICES = {
+    "fal-ai/sync-lipsync/v3": (8 / 60, "second"),
     FAL_LIPSYNC_MODEL_STANDARD: (_lip_price(FAL_LIPSYNC_MODEL_STANDARD), "second"),       # first: the HD model's own price wins
     # pictures: Nano Banana 3 ≈ $0.08 at 2K (billed by tokens: the real cost is read from fal's answer),
     # Nano Banana Pro $0.15 (1K or 2K), Nano Banana $0.039

@@ -673,6 +673,33 @@ def _position(scenes: list[dict], j: int) -> str:
 
 
 # ---------------------------------------------------------------- video clips
+async def _redo_lips(pid: str, sid: str, j: int, filmed: str, clip: Path, voice: str) -> None:
+    """The talking clip with its lips redrawn on the seller's voice (#95), in place of the one on disk. `filmed`: its
+    address at the provider, the same when it is collected again, so this step isn't paid twice either. The clip is
+    already paid and usable: if this fails, it stays as it was filmed."""
+    if not config.FAL_LIPS_MODEL:
+        return
+    slot, new = f"{sid}:lips", clip.with_suffix(".lips")
+    try:
+        res, rid = await _fal(config.FAL_LIPS_MODEL, {"video_url": filmed, "audio_url": await _fal_url(pid, voice),
+                                                      "sync_mode": "cut_off"}, pid, slot)
+        await _download(_video_url(res), new)
+        secs = await _t(media.duration, new)
+        await _t(_cost_once, pid, slot, f"scene {j + 1} lips", config.FAL_LIPS_MODEL, rid, seconds=secs)
+        if secs < 0.5:
+            raise ValueError("the clip came back empty")
+        await _t(new.replace, clip)
+        await _t(_collected, pid, slot)
+    except AppError as e:
+        if e.code == "provider_slow":               # still being made: the next click collects it
+            raise
+        log.warning("lips not redone, the clip stays as filmed ad=%s scene=%s code=%s", pid, sid, e.code)
+    except Exception:  # noqa: BLE001
+        log.warning("lips not redone, the clip stays as filmed ad=%s scene=%s", pid, sid, exc_info=True)
+    finally:
+        new.unlink(missing_ok=True)
+
+
 async def make_scene_clip(pid: str, sid: str) -> str:
     p = await _t(projects.load, pid)
     d = projects.pdir(pid)
@@ -723,7 +750,8 @@ async def make_scene_clip(pid: str, sid: str) -> str:
             # fal bills the seconds of video it returned: measure them from the file
             got = await _t(media.duration, out)
             await _t(_cost_once, pid, slot, f"scene {j + 1} lip sync", tier["lipsync"], rid, seconds=got, detail=used)
-            await _t(_collected, pid, slot)
+            await _redo_lips(pid, sid, j, _video_url(res), out, line["converted"])
+            await _t(_collected, pid, slot)     # only now: stopped before, the clip is fetched again, not paid again
     else:
         gen_secs = credits.broll_seconds(scene, line)   # the same rule sets its price in credits
         rid = None
