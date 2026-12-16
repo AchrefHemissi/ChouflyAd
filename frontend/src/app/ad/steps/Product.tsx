@@ -1,11 +1,11 @@
-// The Product card: the photos and the brand (the quality is in Video settings; no details text, #50).
+// The Product card: the photos, what the ad is for (#77) and the brand (the quality is in Video settings).
 import { useEffect, useState } from "react";
 import { api, del, putJSON, quiet } from "../../../lib/api";
 import { t } from "../../../lib/i18n";
 import { toast } from "../../../lib/toast";
 import { confirmBox } from "../../confirm";
 import { libCreateFromAd } from "../../pages/Library";
-import { refreshSide } from "../../session";
+import { refreshSide, useSession } from "../../session";
 import { type Project } from "../model";
 import { render, setP } from "../store";
 import { useView } from "../ui";
@@ -40,11 +40,33 @@ export function Product() {
           <span className="plus">+</span><span>{P.photos.length ? t("add_photos") : t("drop_photos")}</span></label>
         </div>
       </section>
+      <About P={P} />
       <section className="cast-sec">
         <div className="cast-head"><h3>{t("brand")}</h3></div>
         <Brands P={P} onNew={() => libCreateFromAd("brands", P.id, card)} />
       </section>
     </>
+  );
+}
+
+// What the ad is for, in the seller's words: what they sell and how it is used (a perfume, a dish, a repair…),
+// so the ad isn't made as if every product were worn (#77). Saved when the field is left.
+function About({ P }: { P: Project }) {
+  const max = (useSession((x) => x.cfg) || {}).limits?.about_chars || 1000;     // the size caps (#72)
+  const [text, setText] = useState(P.info || "");
+  useEffect(() => { setText(P.info || ""); }, [P.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const save = quiet(async () => {
+    const v = text.trim();
+    if (v === (P.info || "").trim()) return;
+    setP(await putJSON<Project>(`/api/projects/${P.id}`, { info: v })); toast(t("saved")); refreshSide();
+  });
+  return (
+    <section className="cast-sec">
+      <div className="cast-head"><h3 id="adAboutTitle">{t("about_title")}</h3></div>
+      <textarea id="adAbout" aria-labelledby="adAboutTitle" aria-describedby="adAboutSub" rows={3} dir="auto" maxLength={max} placeholder={t("about_ph")} value={text}
+        onChange={(e) => setText(e.currentTarget.value)} onBlur={save} />
+      <p id="adAboutSub" className="muted small">{t("about_sub")}</p>
+    </section>
   );
 }
 

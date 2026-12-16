@@ -89,7 +89,7 @@ class DeleteAccountIn(BaseModel):
 class ProjectUpdate(BaseModel):
     name: str | None = Field(None, max_length=120)
     brand: str | None = Field(None, max_length=120)
-    info: str | None = Field(None, max_length=5000)
+    info: str | None = Field(None, max_length=config.MAX_ABOUT_CHARS)   # what the ad is for (#77)
     voice_id: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_-]*$")   # an ElevenLabs voice id: goes into a URL path
     captions: bool | None = None
     end_card: bool | None = None
