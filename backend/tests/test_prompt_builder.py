@@ -120,7 +120,7 @@ def test_the_ai_writes_the_english_and_a_failure_sends_the_fields_as_typed(monke
     monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
     asked = []
 
-    async def fake(system, text, images=None, max_tokens=4000, model=None):
+    async def fake(system, text, images=None, max_tokens=4000, model=None, **kw):
         asked.append((model, text))
         return '{"pose": "hands on hips", "said": "Listen to this", "place": "gym", "light": "bright gym light"}', \
             {"prompt_tokens": 100, "completion_tokens": 30, "cost": 0.0001}, "r1"
@@ -131,14 +131,14 @@ def test_the_ai_writes_the_english_and_a_failure_sends_the_fields_as_typed(monke
     assert asked[0][0] == config.PROMPT_LLM_MODEL and "action" not in asked[0][1]     # only what was typed
     assert '"kind": "talking"' in asked[0][1] and "ALWAYS" in prompts.ENGLISH_ASK      # #50: the seller's words are improved
 
-    async def from_scenario(system, text, images=None, max_tokens=4000, model=None):
+    async def from_scenario(system, text, images=None, max_tokens=4000, model=None, **kw):
         return '{"action": "she smiles and turns", "pose": "standing, smiling at the camera"}', \
             {"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.0001}, "r2"
     monkeypatch.setattr(llm, "achat", from_scenario)
     en = background.run(prompts.english(pid, {"kind": "talking", "action": "tdhak w tdour", "chips": []}))
     assert en["pose"] == "standing, smiling at the camera"            # the picture, written from the scenario
 
-    async def worked_out(system, text, images=None, max_tokens=4000, model=None):
+    async def worked_out(system, text, images=None, max_tokens=4000, model=None, **kw):
         return ('{"action": "slow pan along the fabric", "detail": "the cotton fabric", "mood": "calm", '
                 '"framing": "close", "camera": "zoom like crazy"}'), {"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.0}, "r3"
     monkeypatch.setattr(llm, "achat", worked_out)
@@ -232,3 +232,49 @@ def test_changing_a_made_scene_keeps_its_picture_out_of_date_and_undo_brings_it_
     edited["scenes"][1]["image_prompt"] = "holds the bag"                          # put back, as Undo does
     scenes = client.put(f"/api/projects/{pid}/script", json=edited).json()["script"]["scenes"]
     assert scenes[1]["image"] == before["scenes"][1]["image"] and scenes[1]["outdated"] is None
+
+
+def test_a_product_that_is_not_worn_is_held_never_worn_and_clothes_stay_as_they_were():
+    """#77: what the ad is for goes into every prompt, and a perfume or a phone is held or used, never worn."""
+    t = T.upgrade(old_ad())
+    clothes = english_of(t, "s1", pose="")
+    assert "Product: Pack Hares: baggy 49 DT" in prompts.scene_sheet(clothes)
+    assert prompts.is_worn(clothes) and "wearing the product" in prompts.picture(clothes, True)   # clothes: as before
+    assert prompts._SAME_PRODUCT in prompts.picture(clothes, True)
+    t["ad"]["info"] = "Parfum Yasmine, a perfume in a glass bottle"
+    perfume = english_of(t, "s1", pose="", action="")
+    pic, video = prompts.picture(perfume, True), prompts.talking_video(perfume)
+    assert not prompts.is_worn(perfume) and "Product: Parfum Yasmine" in pic and "Product: Parfum Yasmine" in video
+    assert "holding the product" in pic and "wearing the product" not in pic and "never wears it" in pic
+    shot = english_of(t, "s2")
+    assert prompts._SAME_PRODUCT_HELD in prompts.picture(shot, True)              # product shots too
+    assert prompts.is_worn({**perfume, "worn": "yes"}) and not prompts.is_worn({**clothes, "worn": "no"})   # the AI says first
+    assert prompts.is_worn({"product": ""}) and prompts.is_worn({"product": "sabbat jdid, chaussures en cuir"})
+
+
+def test_changing_what_the_ad_is_for_marks_its_pictures_and_videos_out_of_date():
+    t = made(T.upgrade(old_ad()))
+    assert changed(t) == []
+    t["ad"]["info"] = "a phone case"
+    assert changed(t) == [s["id"] for s in t["scenes"]]
+
+
+def test_a_cut_answer_from_the_prompt_ai_is_never_kept_and_is_asked_again(monkeypatch, client, user):
+    """Seen with Haiku 5.5: it thought until its 900 tokens ran out, the answer was cut, the prompts went as typed
+    (untranslated) and that empty answer was kept, so the scene was never translated again."""
+    pid = new_ad(client)["id"]
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
+    inputs = {"kind": "talking", "action": "tchem el parfum", "product": "parfum", "pose": "", "chips": []}
+    sent, answers = [], ['{"action": "She sniffs the perf', '{"action": "She sniffs the perfume", "worn": "no"}']
+
+    async def fake(system, text, images=None, max_tokens=4000, model=None, **kw):
+        sent.append({"max_tokens": max_tokens, **kw})
+        return answers[len(sent) - 1], {"prompt_tokens": 10, "completion_tokens": 900}, "r"
+    monkeypatch.setattr(llm, "achat", fake)
+    prompts._cache.clear()
+    assert background.run(prompts.english(pid, inputs))["action"] == "tchem el parfum"     # cut: as typed, this time
+    assert prompts._saved(pid) == {}                                                       # …and not kept
+    en = background.run(prompts.english(pid, inputs))
+    assert en["action"] == "She sniffs the perfume" and en["worn"] == "no"                 # asked again
+    assert sent[0] == {"max_tokens": config.PROMPT_MAX_TOKENS, "reasoning": config.PROMPT_REASONING}
