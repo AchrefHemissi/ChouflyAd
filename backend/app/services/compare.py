@@ -112,7 +112,8 @@ def estimate(secs: float, names: list[str]) -> list[tuple[str, float]]:
 
 async def _direction(pid: str, sid: str) -> str:
     """The very direction the app would send for this scene (the crew's, #90): each model is judged on real work."""
-    return prompts.talking_video(await crew.direct(pid, sid, await crew.scenes_of(pid)))
+    room = min(config.lipsync_room(m) for m, _, _ in MODELS.values())       # the same words for all
+    return prompts.talking_video(await crew.direct(pid, sid, await crew.scenes_of(pid)), room)
 
 
 def run(pid: str, n: int | None = None, names: list[str] | None = None) -> dict:

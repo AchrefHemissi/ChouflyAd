@@ -694,7 +694,7 @@ async def make_scene_clip(pid: str, sid: str) -> str:
         if secs > 29.5:
             raise AppError("line_too_long", n=scene["line"] + 1, max=30)
         rid = None
-        used = {"prompt": prompts.talking_video(en), "refs": [scene["image"], line["converted"]]}
+        used = {"prompt": prompts.talking_video(en, config.lipsync_room(tier["lipsync"])), "refs": [scene["image"], line["converted"]]}
         if config.MOCK_MODE:
             def mock():
                 media.placeholder_clip(d / scene["image"], out, secs, d / line["converted"])

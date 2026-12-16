@@ -230,6 +230,11 @@ def lipsync_prompt(model: str) -> str:
     return "motion_prompt" if model.startswith("heygen/") else "prompt"
 
 
+def lipsync_room(model: str) -> int:
+    """The longest direction a talking model takes, in characters: HeyGen refuses the whole request past 1200."""
+    return 1200 if model.startswith("heygen/") else 2500
+
+
 def _lip_price(model: str) -> float:
     """What a second of talking video costs (USD)."""
     return 0.105 if "omnihuman/v2" in model else 0.10 if model.startswith("heygen/") else 0.16

@@ -137,7 +137,8 @@ are the scene's actor, clothes, place and product: use them as they are and add 
   place you only see the nearest wall and floor, out of focus, with their colours and patterns. Never its doors,
   arches, plants or depth there.
 "video": for the video model, which starts from that photo.
-  For "talking" (it lip-syncs the photo on a voice): 110-170 words, the spoken words always by their English meaning. First what the person says ("meaning", in quotes)
+  For "talking" (it lip-syncs the photo on a voice): 90-140 words and NEVER more than 1000 characters (the model
+  refuses more): short plain sentences, only what is seen. The spoken words always by their English meaning. First what the person says ("meaning", in quotes)
   and the feeling, and how the shot's "character" carries himself or herself: posture, energy, hands. Then every beat, in order: 'On "...": ' and what the eyes, the hands, the body and the face do, as
   precisely as the director wrote it. End on the last pose, held.
   For "broll": 50-90 words: what moves, from where to where, how slowly, and that everything else stays still. If the
