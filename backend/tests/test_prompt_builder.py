@@ -190,6 +190,28 @@ def test_someone_talking_is_never_filmed_full_body_and_hands_never_pull_the_prod
         assert background.run(prompts.direct(pid, {"kind": kind, "action": "yahki", "chips": []}))["framing"] == framing
 
 
+def test_a_product_shot_never_goes_around_the_product(monkeypatch, client, user):
+    """#88: the orbit around the trousers showed a side and a back the AI had invented, with a pocket and piping that
+    don't exist: the video model only has one picture."""
+    t = T.upgrade(old_ad())
+    for s in t["scenes"]:
+        s["shot"] = {**(s.get("shot") or {}), "camera": "slow orbit"}
+    shot = prompts.gather(t, "s2")
+    assert shot["camera"] == "slow push-in" and prompts.gather(t, "s1")["camera"] == "slow orbit"
+    assert "the camera going around" in prompts.product_video(shot)
+    pid = new_ad(client)["id"]
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
+
+    async def fake(system, text, images=None, max_tokens=4000, model=None, **kw):
+        assert "the camera never goes around the product" in system
+        return '{"picture": "The pants", "video": "It moves", "camera": "slow orbit"}', {}, "r"
+    monkeypatch.setattr(llm, "achat", fake)
+    prompts._cache.clear()
+    en = background.run(prompts.direct(pid, {"kind": "broll", "action": "a slow orbit around the pants", "chips": []}))
+    assert en["camera"] == "slow push-in"
+
+
 def test_a_talking_picture_is_cropped_so_the_face_is_big_enough_for_the_lips(tmp_path, monkeypatch):
     """#88: the picture model films from the knees up whatever it is asked; the picture is bigger than the video, so
     coming closer is free."""

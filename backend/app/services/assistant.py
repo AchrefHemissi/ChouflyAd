@@ -243,7 +243,8 @@ WHAT YOU FILL (only what the seller sees on the screen; nothing else exists for 
     shoes and what people wear are shown worn, product shots too (a close shot of them on the person), unless the
     seller asks to see them laid out or hung. Someone talking is filmed from the waist up, so their face is clear:
     trousers, shoes or a skirt are shown whole in a product shot soon after. Nobody pulls, lifts or stretches the
-    product (the video would deform it): they point at it, wear it, walk in it, turn. The
+    product (the video would deform it): they point at it, wear it, walk in it. In a product shot nothing
+    turns around and the camera never goes around it (the back would be invented): it comes slowly closer. The
     person holds, uses, shows, tastes or wears the product, as fits what it is: they only wear what is worn;
   - "note": only for what the seller wants and the other fields can't say (e.g. "the logo stays visible", "the
     red version of the bag"); usually empty;

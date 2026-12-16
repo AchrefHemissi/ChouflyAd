@@ -65,6 +65,12 @@ _FACE = ("Tight portrait framing, the camera about one metre from the person: th
          "and the mouth clearly visible, the eyes looking straight into the camera. Legs, feet and the floor are outside the picture. ")
 
 
+def camera_for(kind: str, camera: str) -> str:
+    """A product shot is never an orbit, whoever asked for it (#88): the video model only has one picture, and it
+    invented the side and the back of the trousers."""
+    return "slow push-in" if kind == "broll" and camera == "slow orbit" else camera
+
+
 def framing_for(kind: str, framing: str) -> str:
     """A talking scene is never full body, whoever asked for it (#88): its face would be too small for the lips."""
     return "medium" if kind != "broll" and framing == "full" else framing
@@ -301,7 +307,8 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
         "before": _around(t["scenes"][j - 1]) if j > 0 else {},
         "after": _around(t["scenes"][j + 1]) if j + 1 < len(t["scenes"]) else {},
         "kind": s.get("kind", "broll"),
-        "framing": framing_for(s.get("kind", "broll"), (s.get("shot") or {}).get("framing", "")), "camera": (s.get("shot") or {}).get("camera", ""), "position": position,
+        "framing": framing_for(s.get("kind", "broll"), (s.get("shot") or {}).get("framing", "")),
+        "camera": camera_for(s.get("kind", "broll"), (s.get("shot") or {}).get("camera", "")), "position": position,
         "who": who, "wearing": actor.get("wearing", ""), "place": (pl.get("description") or "").strip(),
         "place_image": pl.get("image") or "", "place_from": pl.get("from_place"),   # described (place_look)
         "spot": place.get("spot", ""), "pose": act.get("pose", ""), "action": act.get("text", ""),
@@ -369,7 +376,8 @@ before and leads to the next. Then return ONLY a JSON object, in clear English:
   For "talking" (a lip-sync model that gets the photo and the voice; the lips follow the voice): 60-110 words of
   acting direction. Start with what the person says (its meaning, in English, in quotes) and the tone, then the
   expression and gestures beat by beat over the scene's seconds, timed to the words: when they smile, nod, lean
-  in, point, show or use the product. Eye contact with the camera, natural pace.
+  in, point, show or use the product. The eyes stay on the camera the WHOLE time, also while pointing: never
+  write that they look, glance or lower their eyes elsewhere. Natural pace.
   For "broll" (a video model, no sound): 30-70 words: one or two small, natural movements of the subject and one
   camera move, at a slow pace, the product staying exactly as it is.
 "person": "yes" if any part of a person is seen in "picture" (a hand or the legs count), else "no".
@@ -399,12 +407,16 @@ Rules:
   "picture" his hand is still at his side; in "video" he points at them, then smiles. For "talking" the face always stays clearly visible (at most three-quarter), for the lips.
 - A "talking" scene is "medium" or "close", NEVER "full": the face must be large, or the lips and eyes come out
   blurred. What is worn below the waist (trousers, shoes, a skirt) is then outside the frame: your "picture"
-  never mentions it, nor the legs, the feet or the floor, and in "video" the person may point down toward it, with a quick glance at most. In
-  "picture" the person always looks straight into the camera, with the expression of their first words. The "broll" scenes show
+  never mentions it, nor the legs, the feet or the floor, and in "video" the person may point down toward it while the eyes stay on the camera (no
+  looking down). In "picture" the person always looks straight into the camera, with the expression of their first words. The "broll" scenes show
   it whole: "full", or from the waist down for trousers and shoes.
 - The product keeps its exact shape. Hands never pull, stretch, lift, pinch, twist or bunch it, EVEN when the
   scenario says so: the video models deform it. Replace that gesture with pointing at it or a hand laid lightly on
   it, and keep the rest of the scenario.
+- Only the side of the product seen in "picture" exists for the video model: it invents any other side (a back
+  pocket, a seam, a label). So in "video" the camera never goes around the product and neither the product nor the
+  person wearing it turns to another side, EVEN when the scenario says "orbit", "around", "from every side" or
+  "turns": replace it with a slow push-in, or a slow slide along the same side.
 - The product is used the way it really is: never worn if it isn't (a perfume is sprayed or smelled, a phone held,
   a dish eaten).
 - "moves" are gestures the seller picked: they are added right after your "video". Never write them yourself: end
@@ -540,6 +552,8 @@ async def direct(pid: str, inputs: dict) -> dict:
                 keep.pop("camera")
             if keep.get("framing"):
                 keep["framing"] = framing_for(ask["kind"], keep["framing"])
+            if keep.get("camera"):
+                keep["camera"] = camera_for(ask["kind"], keep["camera"])
             for k in ("worn", "person"):
                 if keep.get(k) and keep[k].lower() not in ("yes", "no"):
                     keep.pop(k)
@@ -606,7 +620,8 @@ def talking_video(en: dict) -> str:
     return acting(_classic_of(en), en.get("position", "middle"), head, is_worn(en))
 
 
-_AVOID = " Avoid: text on screen, extra hands or fingers, hands pulling the product, the product changing shape or colour, fast spins."
+_AVOID = (" Avoid: text on screen, extra hands or fingers, hands pulling the product, the product changing shape or colour, "
+          "the camera going around, the product or the person turning to another side, fast spins.")
 
 
 def product_video(en: dict) -> str:
