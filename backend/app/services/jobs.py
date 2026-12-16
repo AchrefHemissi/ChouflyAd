@@ -455,8 +455,10 @@ def scene_image(pid, j, then=None):
             sc = projects.scene_of(p, sid)
             sc["st_image"], sc["err"] = s, e
 
-    def save(rels):
+    def save(rels, wrong):
         with projects.edit(pid) as p:
+            if wrong:                                  # what the inspector found, by picture (the newest 60)
+                p["checks"] = dict(list({**(p.get("checks") or {}), **wrong}.items())[-60:])
             scenes, k = p["script"]["scenes"], projects.at(p, sid)
             scenes[k].update(image=rels[0], options=rels if len(rels) > 1 else [], st_image="done", err="",
                              clip="", st_clip="idle", made_from=made_from(p, k), picture_hash=fp, video_hash=None)
@@ -469,7 +471,7 @@ def scene_image(pid, j, then=None):
 
     async def work():
         out = await generators.make_scene_image(pid, sid)
-        await _deliver(save, out)
+        await _deliver(save, out, await generators.inspect_pictures(pid, sid, out))
 
     _start(pid, f"scene image={sid}", st, work,
            (lambda: credits.hold(pid, f"scene {j + 1} image", price)) if price else None)
@@ -510,7 +512,15 @@ def _after_clip(pid: str, sid: str, and_next_clip: bool) -> None:
     if not (credits.follows_talking(scenes, k) and not scenes[k].get("image")
             and not is_running(pid, f"scene image={scenes[k]['id']}")):
         return
-    then = (lambda: scene_clip(pid, k)) if and_next_clip else None
+
+    def film():
+        """Its video follows by itself, but never from a picture the inspector found wrong: the seller decides."""
+        q = projects.load(pid)
+        if projects.wrong_picture(q, q["script"]["scenes"][k]):
+            log.info("video not started from a wrong picture ad=%s scene=%d", pid, k + 1)
+        else:
+            scene_clip(pid, k)
+    then = film if and_next_clip else None
     try:
         scene_image(pid, k, then=then)
     except Exception:  # noqa: BLE001  (e.g. no credit left: the scene shows its button, nothing is lost)

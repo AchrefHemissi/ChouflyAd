@@ -10,7 +10,7 @@ import { api, post, postJSON, postStream, quiet } from "../../lib/api";
 import { currentLang, t } from "../../lib/i18n";
 import { cr } from "../shared/format";
 import { batchCosts, clone, hasProduct, offerState, type Offer, type Project } from "./model";
-import { flashScenes, leaveTo, pickProductPhotos, needProduct, paid, render, saveScript, setOpen, setP, useAd } from "./store";
+import { flashScenes, leaveTo, pickProductPhotos, needProduct, okToFilm, paid, render, saveScript, setOpen, setP, useAd } from "./store";
 import { ActBtn, CopilotMark, useView } from "./ui";
 
 type Saved = { id: number; name: string; image: string };
@@ -113,7 +113,11 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   };
   const labelOf = (o: Offer) => "scene" in o ? t(o.action === "picture" ? "as_do_picture" : "as_do_clip", { n: o.scene })
     : t("as_do_" + o.action);
-  const run = (o: Offer, k: string) => paid(k, async () => {
+  const run = (o: Offer, k: string) => async () => {
+    if ((o.action === "clips" || o.action === "clip") && !(await okToFilm("scene" in o ? [o.scene - 1] : undefined))) return;
+    start(o, k)();
+  };
+  const start = (o: Offer, k: string) => paid(k, async () => {
     if (!needProduct()) return;
     if (o.action === "new_actor" || o.action === "new_place") {     // made as faces or places to choose from, in its card
       const what = o.action === "new_actor" ? "actor" : "place";

@@ -3,12 +3,12 @@
 // every missing picture, then every missing clip.
 import { post, quiet } from "../../../lib/api";
 import { ErrLine } from "../../../components/ErrLine";
-import { t } from "../../../lib/i18n";
+import { currentLang, t } from "../../../lib/i18n";
 import { confirmBox } from "../../confirm";
 import { cr } from "../../shared/format";
 import { batchCosts, picOutdated } from "../model";
 import { AdBar, ActBtn, Badge, CHECK_SM, useView } from "../ui";
-import { needProduct, paid, refresh, studioCur, useAd } from "../store";
+import { needProduct, okToFilm, paid, refresh, studioCur, useAd } from "../store";
 
 export function Scenes() {
   const { P, cfg, file } = useView();
@@ -23,7 +23,9 @@ export function Scenes() {
   // no picture before a product photo (the click opens the Product card)
   const makeImg = (j: number) => { const go = paid(`[data-img="${j}"]`, () => post(`/api/projects/${P.id}/scenes/${j}/image`)); return () => { if (needProduct()) go(); }; };
   const makeAll = () => { const go = paid("#allImg", () => post(`/api/projects/${P.id}/images/all`)); return () => { if (needProduct()) go(); }; };
-  const makeClip = (j: number) => paid(`[data-clip="${j}"]`, () => post(`/api/projects/${P.id}/scenes/${j}/clip`));
+  const makeClip = (j: number) => async () => { if (await okToFilm([j])) paid(`[data-clip="${j}"]`, () => post(`/api/projects/${P.id}/scenes/${j}/clip`))(); };
+  const makeClips = async () => { if (await okToFilm()) paid("#allClip", () => post(`/api/projects/${P.id}/clips/all`))(); };
+  const keep = (j: number) => quiet(async () => { await post(`/api/projects/${P.id}/scenes/${j}/keep`); await refresh(); });
   const pick = (j: number, k: number, on: boolean) => quiet(async () => {
     if (on) return;
     const s = P.script!.scenes[j];
@@ -55,6 +57,8 @@ export function Scenes() {
         <section className={`pipe-step ${st1}`}>
           <div className="pipe-head">{s.st_image === "error" ? fail : <span className="pn">{s.image ? CHECK_SM : "1"}</span>}<b>{t("pipe_pic")}</b>{s.st_image === "error" ? null : <Badge s={s.st_image} />}</div>
           {picOutdated(P, s) ? <p className="pipe-old">{t("pic_outdated")}</p> : null}
+          {s.check && !imgRun ? <div className="pipe-old pipe-check" role="alert" data-check={j}><b>{t("check_title")}</b><span dir="auto">{s.check[currentLang() as "fr" | "en" | "ar"]}</span>
+            <button type="button" className="chat-undo" data-keep={j} onClick={keep(j)}>{t("check_keep")}</button></div> : null}
           <p className="pipe-sub">{t(s.type === "talking" ? "pipe_pic_sub" : "pipe_pic_sub_broll")}</p>
           <div className="pipe-thumb" data-view="img">
             {s.image ? <img src={file(s.image)} alt={t("pipe_pic")} /> : <span>{imgRun ? t("working") + "…" : waits(j) ? t("waits_clip", { n: j }) : t("pipe_none")}</span>}</div>
@@ -84,7 +88,7 @@ export function Scenes() {
       {missingImg ? <div className={`phase ${phase === 1 ? "now" : ""}`}><span className="pn">1</span><span className="pt">{t("phase_images")}</span>
         <ActBtn k="#allImg" className={`pill ${phase === 1 ? "dark" : "ghost"} sm`} id="allImg" onClick={makeAll()}>{t("make_n_images", { n: missingImg })}<span className="btn-price">{cr(imgCost)}</span></ActBtn></div> : null}
       {missingClip ? <div className={`phase ${phase === 2 ? "now" : ""}`}><span className="pn">2</span><span className="pt">{t("phase_clips")}</span>
-        <ActBtn k="#allClip" className={`pill ${phase === 2 ? "dark" : "ghost"} sm`} id="allClip" onClick={paid("#allClip", () => post(`/api/projects/${P.id}/clips/all`))}>{t("make_n_clips", { n: missingClip })}<span className="btn-price">{cr(clipCost)}</span></ActBtn></div> : null}
+        <ActBtn k="#allClip" className={`pill ${phase === 2 ? "dark" : "ghost"} sm`} id="allClip" onClick={makeClips}>{t("make_n_clips", { n: missingClip })}<span className="btn-price">{cr(clipCost)}</span></ActBtn></div> : null}
     </div>
   ) : null;
 

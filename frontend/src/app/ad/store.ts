@@ -3,13 +3,14 @@
 // One ad is open at a time.
 import { flushSync } from "react-dom";
 import { create } from "zustand";
-import { api, putJSON, quiet } from "../../lib/api";
-import { t } from "../../lib/i18n";
+import { api, post, putJSON, quiet } from "../../lib/api";
+import { currentLang, t } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
+import { confirmBox } from "../confirm";
 import { adPath, go, href } from "../nav";
 import { refreshSide } from "../session";
 import { grace } from "../shared/grace";
-import { DRAFT_CARDS, clone, type CardKey, type Project, type Script } from "./model";
+import { DRAFT_CARDS, clone, wrongPictures, type CardKey, type Project, type Script } from "./model";
 
 type AdState = {
   P: Project | null;
@@ -146,6 +147,16 @@ export function pickProductPhotos(): Promise<void> {
 /** Opens the assistant's chat, ready to type (the chat is where the scenes are made). */
 export const openChat = () => window.dispatchEvent(new Event("ad:chat"));
 
+/** Before a video is paid: a picture where the product looks wrong asks first. `js`: these scenes, or all still to film. */
+export async function okToFilm(js?: number[]): Promise<boolean> {
+  const P = get().P;
+  const bad = P ? wrongPictures(P, js) : [];
+  if (!P || !bad.length) return true;
+  const what = bad.map((j) => `${t("scene_n", { n: j + 1 })} : ${P.script!.scenes[j].check![currentLang() as "fr" | "en" | "ar"]}`).join(" ");
+  if (!(await confirmBox(t("check_q"), what, t("check_ok")))) return false;
+  for (const j of bad) await post(`/api/projects/${P.id}/scenes/${j}/keep`);
+  return true;
+}
 export function needProduct() {
   const P = get().P;
   if (P && P.photos.length) return true;
