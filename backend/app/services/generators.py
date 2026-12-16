@@ -578,7 +578,7 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
     files = ([face] if face else []) + _product_photos(p, inputs) + ([place] if place else [])
     if not files:
         raise AppError("photos_first")
-    en = await prompts.english(pid, inputs)
+    en = await prompts.direct(pid, inputs)
     prompt = prompts.picture(en, has_actor=bool(face), has_place=bool(place), follows=bool(follow),
                              in_place=bool(chosen_place) and not follow)
     used = {"prompt": prompt, "refs": files}                 # kept in the usage log, never in the ad
@@ -665,7 +665,7 @@ async def make_scene_clip(pid: str, sid: str) -> str:
     n = await _t(_count, d / "clips", f"{sid}_*.mp4")
     out = d / "clips" / f"{sid}_{n}.mp4"
 
-    en = await prompts.english(pid, await _inputs(pid, sid))
+    en = await prompts.direct(pid, await _inputs(pid, sid))
     if scene["type"] == "talking":
         if not line or not line["converted"]:
             raise AppError("voice_first", n=(scene["line"] or 0) + 1)
