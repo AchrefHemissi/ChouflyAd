@@ -101,7 +101,7 @@ def test_a_short_line_is_sent_padded_to_the_models_minimum(client, user, monkeyp
         ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=720x1280:d=4.6", str(dst)], check=True) and dst))
     monkeypatch.setattr(generators.costs, "fal_call", lambda *a, **k: None)
     background.run(generators.make_scene_clip(pid, projects.sid_at(projects.load(pid), 0)))
-    assert 0 < len(sent["motion_prompt"]) <= 1200 and "prompt" not in sent          # HeyGen's own name for the direction
+    assert sent["prompt"] and "motion_prompt" not in sent          # the direction, under this model's own name
     assert sent["audio_url"] != "audio/v0.mp3"                     # a padded copy was sent…
     assert media.duration(d / sent["audio_url"]) >= 4.0            # …at least 4 s long
 

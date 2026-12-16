@@ -58,7 +58,7 @@ def test_fal_price_falls_back_to_config_when_fal_is_unreachable(live, monkeypatc
         raise ConnectionError("down")
 
     monkeypatch.setattr(costs.requests, "get", down)
-    assert costs.fal_price(config.FAL_LIPSYNC_MODEL) == (0.10, "second", "config")
+    assert costs.fal_price(config.FAL_LIPSYNC_MODEL) == (0.16, "second", "config")
 
 
 def test_each_call_is_recorded_for_the_ads_owner(client, user, admin, live, monkeypatch):
@@ -200,6 +200,7 @@ def test_heygen_is_sold_in_fals_own_units_and_still_counted_by_the_second(monkey
     """#78: fal lists "0.05 per units" (2 units a second at 1080p): a 4 s clip was written down as $0.05."""
     monkeypatch.setattr(config, "FAL_KEY", "k")
     monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setitem(config.FAL_FALLBACK_PRICES, "heygen/avatar-6/image-to-video", (config._lip_price("heygen/avatar-6/image-to-video"), "second"))
     costs._prices.clear()
 
     class Answer:
@@ -211,6 +212,6 @@ def test_heygen_is_sold_in_fals_own_units_and_still_counted_by_the_second(monkey
 
 
 def test_each_talking_model_gets_the_direction_under_its_own_name():
-    assert config.TIERS["hd"]["lipsync"] == config.TIERS["standard"]["lipsync"] == "heygen/avatar-6/image-to-video"
+    assert (config.TIERS["hd"]["lipsync"], config.TIERS["standard"]["lipsync"]) == ("fal-ai/bytedance/omnihuman/v1.5", "bytedance/omnihuman/v2")
     assert config.lipsync_prompt("heygen/avatar-6/image-to-video") == "motion_prompt"
     assert config.lipsync_prompt("bytedance/omnihuman/v2") == "prompt"

@@ -168,18 +168,18 @@ def _picture_model(model: str) -> dict:
     if "nano-banana-pro" in model:
         return {"extra": {"resolution": "1K"}, "usd": 0.15, "credits": 8}
     return {"extra": {}, "usd": 0.039, "credits": 2}          # Nano Banana and others: price per picture
-# image + audio (+ acting prompt) -> talking video. HeyGen Avatar 6 (#78): chosen by the user over OmniHuman and
-# Wan 2.7 on a Derja line (the best lips and acting); 1080p, $0.10 a second, the voice sets the length.
-# OmniHuman v1.5 ("fal-ai/bytedance/omnihuman/v1.5"): 1080p, takes lines of any length.
+# image + audio (+ acting prompt) -> talking video. OmniHuman v1.5: 1080p, takes lines of any length.
+# HeyGen Avatar 6 ("heygen/avatar-6/image-to-video", 1080p, $0.10 a second) was tried (#78): better lips, but the actor
+# moved strangely. It can be set here; OmniHuman stays until the pipeline is redone.
 # v2 ("bytedance/omnihuman/v2"): about a third cheaper, 720p (scaled to 1080p), lines under 4 s padded.
 # The resolution, the shortest line and the fallback price below follow whichever model is set.
-FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "heygen/avatar-6/image-to-video")
+FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman/v1.5")
 # The shortest voice the lip-sync model takes (v1.5: no minimum; v2: 4 s). A shorter line is sent padded with silence,
 # and the clip is cut back to the line's real length when the video is put together.
 FAL_LIPSYNC_MIN_SECS = float(os.getenv("FAL_LIPSYNC_MIN_SECS", "4" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0"))
 FAL_VIDEO_MODEL = os.getenv("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")  # image -> b-roll
 # Standard quality (720p): the cheaper sibling of each clip model. HD (1080p) uses the two models above.
-FAL_LIPSYNC_MODEL_STANDARD = os.getenv("FAL_LIPSYNC_MODEL_STANDARD", "heygen/avatar-6/image-to-video")
+FAL_LIPSYNC_MODEL_STANDARD = os.getenv("FAL_LIPSYNC_MODEL_STANDARD", "bytedance/omnihuman/v2")
 FAL_VIDEO_MODEL_STANDARD = os.getenv("FAL_VIDEO_MODEL_STANDARD", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video")
 # The quality a new ad starts with: "hd" or "standard" (QUALITY=standard is handy for tests).
 QUALITY = os.getenv("QUALITY", "hd") if os.getenv("QUALITY", "hd") in ("hd", "standard") else "hd"

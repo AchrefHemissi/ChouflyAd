@@ -198,7 +198,7 @@ def test_the_direction_fits_what_the_talking_model_takes_and_our_rules_stay_whol
     assert short == prompts.talking_video({**talk, "video": "He nods."}) and "never frozen" in short      # room enough
     long = prompts.talking_video({**talk, "video": "one two three " * 200}, 1200)
     assert len(long) <= 1200 and long.endswith(prompts._ACTING_SHORT)
-    assert config.lipsync_room(config.TIERS["hd"]["lipsync"]) == 1200
+    assert config.lipsync_room("heygen/avatar-6/image-to-video") == 1200 < config.lipsync_room(config.TIERS["hd"]["lipsync"])
 
 
 def test_a_product_shot_with_nobody_in_it_has_no_rules_about_a_person():
