@@ -5,8 +5,8 @@ import json
 
 from app.infrastructure import config
 from app.repositories import usage
-from app.services import assistant, llm, projects, prompts
-from tests.test_projects import new_ad
+from app.services import actors, assistant, credits, llm, places, projects, prompts
+from tests.test_projects import new_ad, png
 
 SCRIPT = {"actor_prompt": "", "lines": [{"text": "Chouf hedha"}, {"text": "Baggy b 49 DT"}],
           "scenes": [{"type": "talking", "line": 0, "motion_prompt": "he smiles"},
@@ -17,22 +17,35 @@ def ask(client, pid, message):
     return client.post(f"/api/projects/{pid}/assistant", json={"message": message, "lang": "en"})
 
 
-def test_from_scratch_it_asks_the_length_then_makes_the_scenes_and_undo_puts_back_nothing(client, user):
+def ready_ad(client) -> str:
+    """An ad whose two cards are complete (#80): Copilot goes straight to the scenes."""
+    pid = new_ad(client)["id"]
+    assert client.put(f"/api/projects/{pid}", json={"info": "a baggy jean", "format": "review", "length": 30}).status_code == 200
+    return pid
+
+
+def test_the_steps_cards_first_then_every_scene_and_undo_puts_back_one_step(client, user):
+    """#80: no photo, it asks for them; then the cards' fields one at a time, in order; then the scenes."""
     bare = client.post("/api/projects", json={}).json()["id"]
     r = ask(client, bare, "hello")
     assert r.status_code == 200 and "product photos" in r.json()["messages"][-1]["text"]
     pid = new_ad(client)["id"]
     m = ask(client, pid, "hello").json()["messages"][-1]
-    assert m["role"] == "ai" and "30 s" in m["chips"] and not m["done"]              # the length is missing
+    assert not m["done"] and "What do you sell" in m["text"]                        # what the ad is for, first
+    m = ask(client, pid, "a baggy jean for students").json()["messages"][-1]
+    assert m["done"] == ["about"] and "kind of ad" in m["text"]                     # no saved brand: not asked
+    m = ask(client, pid, "a review").json()["messages"][-1]
+    assert m["done"] == ["kind:review"] and "30 s" in m["chips"]
     speech = "Chouf hedha el baggy. Qmach mezyen w confort. Soumou 49 DT barka. Commandi tawa w ma tfawethech!"
     r = ask(client, pid, f"30 seconds please. {speech}").json()
+    assert r["messages"][-1]["done"] == ["length:30"] and not r["project"]["script"]   # the cards first, then scenes
+    r = ask(client, pid, speech).json()
     m, P = r["messages"][-1], r["project"]
-    assert m["done"] == ["length:30", "scenes:5"] and P["length"] == 30
-    assert [l["text"] for l in P["script"]["lines"]][1:] == ["Chouf hedha el baggy.", "Qmach mezyen w confort.",
-                                                          "Soumou 49 DT barka.", "Commandi tawa w ma tfawethech!"]
-    assert m["offer"] == {"action": "pictures"}                                      # pictures: asked, never made
+    assert m["done"] == ["scenes:4"] and P["info"] == "a baggy jean for students" and P["format"] == "review"
+    assert [l["text"] for l in P["script"]["lines"]] == speech.replace("! ", "!|").replace(". ", ".|").split("|")
+    assert m["offer"]["action"] == "new_actor"           # no saved actor: a new one before the pictures, never made
     r = client.post(f"/api/projects/{pid}/assistant/undo").json()
-    assert not r["project"]["script"]["scenes"] and "length" not in r["project"]       # back to nothing
+    assert not r["project"]["script"]["scenes"] and r["project"]["length"] == 30       # back one step
 
 
 def test_a_change_lands_at_once_and_can_be_undone(client, user):
@@ -114,8 +127,9 @@ def test_the_ai_answer_is_read_and_checked(client, user, monkeypatch):
     assert r["project"]["script"]["scenes"][0]["motion_prompt"] == "In a cafe, he smiles"
     state = json.loads(seen["text"].split("STATE OF THE AD:\n")[1].split("\n\nTHE CHAT")[0])
     assert state["scenes"][1] == {"n": 2, "kind": "broll", "words": "Baggy b 49 DT", "scenario": "close-up of the fabric",
-                                  "note": "", "has_picture": False, "has_clip": False}   # only what the seller sees
-    assert state["length_seconds"] is None
+                                  "note": "", "actor": None, "place": None,
+                                  "has_picture": False, "has_clip": False}   # only what the seller sees
+    assert state["video_settings"]["length_seconds"] is None and state["stage"] == "review"
     assert "image_prompt" not in seen["text"]
     assert any(u["step"] == "assistant" for u in usage.for_ad(pid))
     assert seen["schema"] is assistant.ANSWER                                   # the answer fills a strict form
@@ -170,7 +184,7 @@ def test_settings_show_the_chat_messages_today(client, user, monkeypatch):
 
 def test_new_scenes_add_up_to_the_length_and_end_with_the_pictures_button(client, user, monkeypatch):
     """Seen with the real AI: scenes kept 3 s each (21 s for a 30 s ad), and 'make the pictures' came as a chip."""
-    pid = new_ad(client)["id"]
+    pid = ready_ad(client)
     monkeypatch.setattr(config, "MOCK_MODE", False)
     words = "Chouf hedha el sac fi jlid asli w design mezyen barsha"            # 11 words: about 5 s to say
     scenes = [{"kind": "talking", "words": words, "scenario": "she shows the bag", "note": ""},
@@ -183,7 +197,7 @@ def test_new_scenes_add_up_to_the_length_and_end_with_the_pictures_button(client
     secs = [s["duration"] for s in r["project"]["script"]["scenes"]]
     assert 13 <= sum(secs) <= 15 and all(2 <= s <= 6 for s in secs)
     assert secs[0] >= len(words.split()) / 2.5                                   # time to say its words
-    assert r["messages"][-1]["offer"] == {"action": "pictures"}
+    assert r["messages"][-1]["offer"] == {"action": "new_actor", "description": ""}   # its button, never a chip
 
 
 def test_the_reply_streams_while_the_ai_writes_it(client, user):
@@ -191,7 +205,7 @@ def test_the_reply_streams_while_the_ai_writes_it(client, user):
     with client.stream("POST", f"/api/projects/{pid}/assistant/stream", json={"message": "hello", "lang": "en"}) as r:
         events = [json.loads(line) for line in r.iter_lines() if line]
     texts = [e["text"] for e in events if e["t"] == "text"]
-    assert len(texts) > 2 and texts[-1] == "How long should your ad be?"            # word by word
+    assert len(texts) > 2 and texts[-1] == "What do you sell, and how do people use it?"   # word by word
     assert events[-1]["t"] == "done" and events[-1]["messages"][-1]["text"] == texts[-1]
     assert events[-1]["project"]["id"] == pid
 
@@ -269,3 +283,69 @@ def test_too_many_scenes_from_the_ai_is_refused_not_a_crash(client, user, monkey
     r = ask(client, pid, "add a scene")
     assert r.status_code == 200 and not r.json()["messages"][-1]["done"]          # nothing added past the cap
     assert len(r.json()["project"]["script"]["scenes"]) == config.MAX_SCENES
+
+
+def _saved(pid: str, owner: int, kind: str, words: str) -> int:
+    """One of the seller's saved actors or places, as if made in an earlier ad."""
+    rel = f"images/lib_{kind}_{words.split()[0]}.png"
+    (projects.pdir(pid) / rel).write_bytes(png())
+    return (actors.keep(pid, rel, owner, words) if kind == "actor" else places.keep(pid, rel, owner, words))["id"]
+
+
+def _fake(monkeypatch, answer: dict) -> None:
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: (json.dumps({"chips": [], "offer": None, **answer}), {}, "r"))
+
+
+def test_one_message_fills_the_cards_and_the_scenes_wait_for_the_actors_and_places_question(client, user, monkeypatch):
+    """#80: the cards' fields the seller gave land at once; scenes are refused until the seller says which actors
+    and places; the question comes with their saved ones to pick, and Undo puts the cards back."""
+    pid = new_ad(client)["id"]
+    actor = _saved(pid, user["id"], "actor", "Photorealistic woman, 30, curly hair")
+    place = _saved(pid, user["id"], "place", "a small perfume shop in Sousse")
+    scene = {"kind": "talking", "words": "Chouf hedha el parfum", "scenario": "she smells it", "note": "",
+             "actor": str(actor), "place": str(place)}
+    _fake(monkeypatch, {"reply": "Lovely! Your actors or new ones?", "changes": [
+        {"op": "set_about", "text": "a perfume in a glass bottle"}, {"op": "set_kind_of_ad", "value": "review"},
+        {"op": "set_length", "value": "30"}, {"op": "set_quality", "value": "hd"},
+        {"op": "set_scenes", "scenes": [scene]}]})
+    r = ask(client, pid, "a perfume, a review, 30 s").json()
+    m, P = r["messages"][-1], r["project"]
+    assert m["done"] == ["about", "kind:review", "length:30", "quality:standard"]   # no pack: Standard, never HD
+    assert not P["script"] and P["info"] == "a perfume in a glass bottle"          # no scenes before the question
+    assert [a["id"] for a in m["pick"]["actors"]] == [actor] and m["pick"]["places"][0]["id"] == place
+    assert m["chips"] == [] and m["pick"]["actors"][0]["image"] == f"/api/actors/{actor}/image"
+    r = client.post(f"/api/projects/{pid}/assistant/undo").json()
+    assert r["project"]["info"] == "" and r["project"]["format"] == "auto"           # the cards back as they were
+
+
+def test_the_seller_picks_saved_actors_and_places_and_every_scene_gets_them(client, user):
+    pid = new_ad(client)["id"]
+    actor = _saved(pid, user["id"], "actor", "Photorealistic man, 25, short beard")
+    place = _saved(pid, user["id"], "place", "a street in Tunis")
+    assert client.put(f"/api/projects/{pid}", json={"info": "a hoodie", "format": "try_on", "length": 15}).status_code == 200
+    m = ask(client, pid, "go").json()["messages"][-1]
+    assert "pick" in m                                                    # cards chosen by hand: straight to the question
+    before = credits.status(user["id"])["balance"]
+    speech = "Chouf hedha el hoodie. Qmach mezyen w skhoun. Soumou 59 DT. Commandi tawa!"
+    r = client.post(f"/api/projects/{pid}/assistant", json={"message": f"Use them. {speech}", "lang": "en",
+                                                              "cast": {"actors": [actor], "places": [place]}}).json()
+    m, P = r["messages"][-1], r["project"]
+    assert m["done"] == ["scenes:5"] and "pick" not in m
+    assert P["actor"]["from_actor"] == actor                                 # the talking scenes: their actor
+    assert [pl["from_place"] for pl in P["places"]] == [place]               # every scene: their place
+    assert m["offer"] == {"action": "pictures"}                              # nothing new to make first
+    assert credits.status(user["id"])["balance"] == before                   # saved ones are free
+    bad = client.post(f"/api/projects/{pid}/assistant", json={"message": "x", "cast": {"actors": "everyone"}})
+    assert bad.status_code == 422
+
+
+def test_a_saved_actor_the_seller_may_not_use_is_never_put_on_a_scene(client, user, second_user, monkeypatch):
+    other = second_user()
+    theirs = new_ad(other)["id"]
+    stranger = _saved(theirs, other.get("/api/auth/me").json()["id"], "actor", "Photorealistic woman, 40")
+    pid = ready_ad(client)
+    assert client.put(f"/api/projects/{pid}/script", json=SCRIPT).status_code == 200
+    _fake(monkeypatch, {"reply": "Done.", "changes": [{"op": "set_actor", "scene": 1, "value": str(stranger)}]})
+    m = ask(client, pid, "use her in scene 1").json()["messages"][-1]
+    assert m["done"] == [] and not projects.load(pid)["actor"].get("from_actor")

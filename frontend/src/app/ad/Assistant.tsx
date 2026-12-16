@@ -1,19 +1,25 @@
-// The assistant's chat (#54): the seller talks, the AI learns the idea (or the speech) and the length, makes the
-// scenes and fills the cards (phase 1). Its changes land at once (the timeline and the cards follow), with one
-// Undo. Pictures and clips cost credits: the AI asks, as a button with its price, and they start when the seller
-// taps it. The chat is free, with a daily limit. A message can be about any scene, or the whole ad.
+// The assistant's chat (#54, #80): the seller talks; Copilot fills the Product and Video settings cards first
+// (asking for what's missing), then asks which saved actors and places to use (picked here, under its question),
+// then writes every scene complete. Its changes land at once (the timeline and the cards follow), with one Undo.
+// Paid things (pictures, clips, a new actor or place) are a button with its price, started only by a tap. The chat
+// is free, with a daily limit. A message can be about any scene, or the whole ad.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { buttonVariants } from "../../components/ui/button";
-import { api, post, postStream, quiet } from "../../lib/api";
+import { api, post, postJSON, postStream, quiet } from "../../lib/api";
 import { currentLang, t } from "../../lib/i18n";
 import { cr } from "../shared/format";
 import { batchCosts, clone, hasProduct, type Project } from "./model";
 import { flashScenes, leaveTo, pickProductPhotos, needProduct, paid, render, saveScript, setOpen, setP, useAd } from "./store";
 import { ActBtn, CopilotMark, useView } from "./ui";
 
-type Offer = { action: "pictures" | "clips" } | { action: "picture" | "clip"; scene: number };
-type Msg = { role: "user" | "ai"; text: string; chips?: string[]; offer?: Offer | null; done?: string[]; undone?: boolean; refused?: string; scene?: number | null };
+type Offer = { action: "pictures" | "clips" } | { action: "picture" | "clip"; scene: number }
+  | { action: "new_actor" | "new_place"; description?: string };
+type Saved = { id: number; name: string; image: string };
+type Pick = { actors?: Saved[]; places?: Saved[] };
+type Cast = { actors?: number[] | "new"; places?: number[] | "new" };
+type Msg = { role: "user" | "ai"; text: string; chips?: string[]; offer?: Offer | null; done?: string[]; undone?: boolean; refused?: string;
+  scene?: number | null; pick?: Pick };
 type Chat = { messages: Msg[]; can_undo: boolean; project?: Project };
 
 /** The ad as the server has it now: the timeline and every card follow (nothing is left unsaved). */
@@ -53,7 +59,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   };
   // 📎: product photos added from the chat, without leaving it
   const pick = () => { pickProductPhotos().then(() => input.current?.focus()); };
-  const send = (text: string) => quiet(async () => {
+  const send = (text: string, cast?: Cast) => quiet(async () => {
     text = text.trim();
     if (!text || busy) return;
     const s = useAd.getState();
@@ -64,7 +70,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
     setBusy(true);
     setLive("");
     try {
-      const c = await postStream<Chat>(`/api/projects/${P.id}/assistant/stream`, { message: text, lang: currentLang() },
+      const c = await postStream<Chat>(`/api/projects/${P.id}/assistant/stream`, { message: text, lang: currentLang(), cast },
         (line) => { if (line.t === "text") setLive(line.text); });
       land(c); glow(c);
     }
@@ -98,16 +104,25 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
 
   // what an offer costs: the same numbers as the Scenes card (model.ts: batchCosts, the server's rules)
   const priceOf = (o: Offer): number => {
+    if (o.action === "new_actor" || o.action === "new_place") {
+      const c = cfg.credits || {};
+      return ((c.price && c.price.image) || 0) * (c[o.action === "new_actor" ? "actor_options" : "place_options"] || 1);
+    }
     const b = batchCosts(P, cfg);
     if (o.action === "picture") return S[o.scene - 1] ? b.imgPrice(o.scene - 1) : 0;
     if (o.action === "clip") return S[o.scene - 1] ? b.cp(o.scene - 1) : 0;
     return o.action === "pictures" ? b.imgCost : b.clipCost;
   };
   const labelOf = (o: Offer) => "scene" in o ? t(o.action === "picture" ? "as_do_picture" : "as_do_clip", { n: o.scene })
-    : t(o.action === "pictures" ? "as_do_pictures" : "as_do_clips");
+    : t("as_do_" + o.action);
   const run = (o: Offer, k: string) => paid(k, async () => {
     if (!needProduct()) return;
-    if (!("scene" in o)) await post(`/api/projects/${P.id}/${o.action === "pictures" ? "images" : "clips"}/all`);
+    if (o.action === "new_actor" || o.action === "new_place") {     // made as faces or places to choose from, in its card
+      const what = o.action === "new_actor" ? "actor" : "place";
+      await postJSON(`/api/projects/${P.id}/${what}`, o.description ? { description: o.description } : {});
+      leaveTo(what);
+    }
+    else if (!("scene" in o)) await post(`/api/projects/${P.id}/${o.action === "pictures" ? "images" : "clips"}/all`);
     else { setOpen(o.scene - 1); await post(`/api/projects/${P.id}/scenes/${o.scene - 1}/${o.action === "picture" ? "image" : "clip"}`); }
   });
 
@@ -115,6 +130,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   const doneText = (d: string) => {
     const [what, n] = d.split(":");
     if (what === "kind" && isNaN(+n)) return t("as_done_kind_ad", { k: t("fmt_" + n) });
+    if (what === "quality") return t("as_done_quality", { q: n === "hd" ? "HD" : "Standard" });
     if (what === "length") return t("as_done_length", { n });
     return t("as_done_" + what, { n });
   };
@@ -122,7 +138,9 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   // a change the AI made: tapping it opens where it is (the scene's card, the scenes, the video settings)
   const openDone = (d: string) => {
     const [what, n] = d.split(":"), j = +n - 1;
-    if ((what === "kind" && isNaN(+n)) || what === "length") return leaveTo("settings");
+    if ((what === "kind" && isNaN(+n)) || what === "length" || what === "quality") return leaveTo("settings");
+    if (what === "about" || what === "brand") return leaveTo("product");
+    if (what === "actor" || what === "place") { setOpen(j); return leaveTo(what); }
     if (what === "delete") return;
     if (what === "scenes") { setOpen(0); return leaveTo("text"); }
     setOpen(Math.max(0, j));
@@ -184,6 +202,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
                 {m.refused ? <p className="warn small">{t("as_refused")}</p> : null}
                 {m.offer && i === msgs.length - 1 ? <ActBtn k="#chatOffer" id="chatOffer" className="pill dark sm chat-offer" onClick={run(m.offer, "#chatOffer")}>
                   {labelOf(m.offer)}{priceOf(m.offer) ? <span className="btn-price">{cr(priceOf(m.offer))}</span> : null}</ActBtn> : null}
+                {m.pick && i === msgs.length - 1 && !busy ? <CastPick pick={m.pick} onDone={send} /> : null}
                 {m.chips && m.chips.length && i === msgs.length - 1 ? <div className="chat-chips">{m.chips.map((c) => <button key={c} type="button" className="chip" onClick={() => send(c)}>{c}</button>)}</div> : null}
               </div></div>
             ))}
@@ -197,6 +216,45 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
     </aside>
   );
   return phone ? createPortal(box, document.body) : box;   // on a phone it covers the whole page, above the top bar
+}
+
+/** Under Copilot's question (#80): the seller's saved actors and places to pick (one or several), or new ones.
+ * Sent with a short message saying what was picked; the scenes are written from it. */
+function CastPick({ pick, onDone }: { pick: Pick; onDone: (text: string, cast: Cast) => void }) {
+  const groups = (["actors", "places"] as const).filter((k) => pick[k]);
+  const [sel, setSel] = useState<Cast>({});
+  const toggle = (k: "actors" | "places", id: number | "new") => setSel((c) => {
+    const now = c[k];
+    if (id === "new") return { ...c, [k]: now === "new" ? undefined : "new" };
+    const ids = Array.isArray(now) ? now : [];
+    const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+    return { ...c, [k]: next.length ? next : undefined };
+  });
+  const ready = groups.every((k) => sel[k]);
+  const say = () => groups.map((k) => {
+    const v = sel[k];
+    const names = v === "new" ? t("as_pick_new") : (v || []).map((id) => (pick[k] || []).find((x) => x.id === id)?.name || `#${id}`).join(", ");
+    return `${t(k === "actors" ? "as_pick_actors" : "as_pick_places")}: ${names}`;
+  }).join(" · ");
+  return (
+    <div className="chat-pick" id="chatPick">
+      {groups.map((k) => (
+        <div key={k} className="chat-pick-group" role="group" aria-label={t(k === "actors" ? "as_pick_actors" : "as_pick_places")}>
+          <b>{t(k === "actors" ? "as_pick_actors" : "as_pick_places")}</b>
+          <div className="chat-pick-row">
+            {(pick[k] || []).map((x) => {
+              const on = Array.isArray(sel[k]) && (sel[k] as number[]).includes(x.id);
+              return <button key={x.id} type="button" className={`chat-pick-tile ${on ? "on" : ""}`} data-pick={`${k}:${x.id}`} aria-pressed={on} onClick={() => toggle(k, x.id)}>
+                <img src={x.image} alt="" /><span>{x.name || `#${x.id}`}</span></button>;
+            })}
+            <button type="button" className={`chat-pick-tile new ${sel[k] === "new" ? "on" : ""}`} data-pick={`${k}:new`} aria-pressed={sel[k] === "new"} onClick={() => toggle(k, "new")}>
+              <span className="plus" aria-hidden="true">+</span><span>{t("as_pick_new")}</span></button>
+          </div>
+        </div>
+      ))}
+      <button type="button" className={buttonVariants({ size: "sm" })} id="chatPickGo" disabled={!ready} onClick={() => onDone(say(), sel)}>{t("as_pick_go")}</button>
+    </div>
+  );
 }
 
 const ICON_CLIP = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M20.5 11.5l-8.3 8.3a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9" /></svg>;
