@@ -34,7 +34,7 @@ export type PreviewInfo = {
 export type Project = {
   id: string; name: string; brand: string; brand_id?: number; info: string; created: number;
   story?: string;                          // the ad's story (a few sentences, the AI's or the seller's)
-  photos: string[]; voice_id: string; format?: string; quality?: string; length?: number; hd_ok?: boolean;
+  photos: string[]; voice_id: string; format?: string; quality?: string; length?: number; speech_lang?: string; hd_ok?: boolean;
   script: Script | null; script_st: St;
   actor: { image: string; st: St; err: Err; from_actor?: number | null };
   place?: { image: string; description?: string; from_place?: number | null };

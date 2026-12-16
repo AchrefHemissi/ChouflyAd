@@ -131,6 +131,7 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
     const [what, n] = d.split(":");
     if (what === "kind" && isNaN(+n)) return t("as_done_kind_ad", { k: t("fmt_" + n) });
     if (what === "quality") return t("as_done_quality", { q: n === "hd" ? "HD" : "Standard" });
+    if (what === "speech") return t("as_done_speech", { l: t("sp_" + n) });
     if (what === "length") return t("as_done_length", { n });
     return t("as_done_" + what, { n });
   };
@@ -138,7 +139,8 @@ export function Assistant({ folded, onToggle, phone, center }: { folded: boolean
   // a change the AI made: tapping it opens where it is (the scene's card, the scenes, the video settings)
   const openDone = (d: string) => {
     const [what, n] = d.split(":"), j = +n - 1;
-    if ((what === "kind" && isNaN(+n)) || what === "length" || what === "quality") return leaveTo("settings");
+    if ((what === "kind" && isNaN(+n)) || what === "length" || what === "quality" || what === "speech") return leaveTo("settings");
+    if (what === "approved") return leaveTo("text");
     if (what === "about" || what === "brand") return leaveTo("product");
     if (what === "actor" || what === "place") { setOpen(j); return leaveTo(what); }
     if (what === "delete") return;
