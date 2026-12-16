@@ -23,14 +23,14 @@ SCENE = {
 # How the actor acts in a talking scene (OmniHuman v1.5 follows a short English direction).
 # The face and lips already follow the voice; this gives the body something to do that fits the line.
 ACTING = {
-    "first": "He grabs attention: lifts his eyebrows, smiles, leans slightly toward the camera "
-             "and opens his hand as if telling a friend something new",
-    "middle": "He explains with natural hand gestures, points to the clothes he is wearing, "
-              "nods when he stresses a word",
-    "last": "He invites the viewer to buy: points at the camera with a confident smile, then a small nod",
+    "first": "The person grabs attention: lifts their eyebrows, smiles, leans slightly toward the camera "
+             "and opens a hand as if telling a friend something new",
+    "middle": "The person explains with natural hand gestures, points to the clothes they are wearing, "
+              "nods when stressing a word",
+    "last": "The person invites the viewer to buy: points at the camera with a confident smile, then a small nod",
 }
-ACTING_HELD = {**ACTING, "middle": "He explains with natural hand gestures, shows the product in his hand to the camera, "
-                                   "nods when he stresses a word"}
+ACTING_HELD = {**ACTING, "middle": "The person explains with natural hand gestures, shows the product in their hand to "
+                                   "the camera, nods when stressing a word"}
 
 MOTION = {
     "broll": "slow cinematic push-in on the product, the person moves slightly and naturally, "
@@ -63,7 +63,7 @@ CAMERAS = ("static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", 
 _SAME_PLACE = ("Keep the same place, light and time of day as the last reference image, filmed from the angle this "
                "shot needs (never that image pasted behind the person), and the person wears exactly the same "
                "clothes as in that image, so this shot belongs to the same video. ")
-_ACTING_STYLE = (". Expressive face that matches the tone of his voice, natural head and shoulder movement, "
+_ACTING_STYLE = (". Expressive face that matches the tone of their voice, natural head and shoulder movement, "
                  "never frozen, keeps eye contact with the camera, stable camera, realistic")
 
 
@@ -197,9 +197,11 @@ AMBIENCE = {
 # The prompt builder (#49): a scene's prompts are written from its own layers at the moment a picture or video
 # is made, and never stored (decision 009). Five steps:
 #   1. the scene's inputs, as the seller typed them (gather): chips are codes with a tested English sentence;
-#   2. a cheap text AI writes the English of each free-text slot (english); chips need no AI;
+#   2. a cheap text AI directs the scene (direct, #84): it reads the scene, the ad and the scenes around it, and
+#      writes the picture's first moment and what happens in the video, in English; chips need no AI;
 #   3. conflicts settled by fixed rules: the scene's own layers, then the ad's story, then our defaults;
-#   4. fixed slots per model, with our quality rules added by code whatever the AI wrote (picture, acting, motion);
+#   4. fixed slots per model, with our rules added by code whatever the AI wrote (picture, acting, motion): the
+#      scene's own actor and place, the product as in its photos, the seller's framing, camera and moves;
 #   5. each slot kept short enough for the models (MAX_SLOT), so the rules at the end are never cut.
 # =============================================================================================================
 import hashlib as _hashlib
@@ -218,13 +220,13 @@ CHIPS = {
     "smiles": "smiles warmly at the camera",
     "thumbs_up": "gives a confident thumbs up",
     "points_camera": "points at the camera with a confident smile",
-    "holds_up": "holds the product up next to his face",
+    "holds_up": "holds the product up next to their face",
 }
 
 # The longest each free-text slot may be in a prompt (characters). The models read long prompts badly, and our
 # rules come last: capping the slots keeps them whole. Nano Banana takes long prompts; OmniHuman and Kling less.
 MAX_SLOT = {"who": 200, "wearing": 250, "place": 250, "spot": 150, "light": 100, "pose": 500, "detail": 400,
-            "action": 400, "mood": 60, "said": 400, "story": 300, "product": 200}
+            "action": 400, "mood": 60, "said": 400, "story": 300, "product": 200, "picture": 1400, "video": 1100}
 _PLACE_LIGHT = {"outdoor": "natural daylight", "indoor": "soft indoor light"}
 _OUTSIDE = _re.compile(r"\b(street|road|beach|park|terrace|medina|market|garden|outside|outdoor|rue|plage|souk|"
                        r"شارع|بحر|سوق)\b", _re.I)
@@ -270,16 +272,30 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
         or ((cast.get("places") or [None])[0] if place.get("place") is None else None) or {}
     talking = [x["id"] for x in t["scenes"] if x.get("kind") == "talking"]
     position = "first" if len(talking) > 1 and sid == talking[0] else "last" if talking and sid == talking[-1] else "middle"
+    j = timeline.index(t, sid)
     return {
+        "ad_kind": (t.get("ad") or {}).get("format") or "auto", "scene": f"{j + 1} of {len(t['scenes'])}",
+        "seconds": s.get("secs") or 3,
+        "before": _around(t["scenes"][j - 1]) if j > 0 else {},
+        "after": _around(t["scenes"][j + 1]) if j + 1 < len(t["scenes"]) else {},
         "kind": s.get("kind", "broll"), "framing": (s.get("shot") or {}).get("framing", ""),
         "camera": (s.get("shot") or {}).get("camera", ""), "position": position,
         "who": who, "wearing": actor.get("wearing", ""), "place": (pl.get("description") or "").strip(),
+        "place_image": pl.get("image") or "", "place_from": pl.get("from_place"),   # described (place_look)
         "spot": place.get("spot", ""), "pose": act.get("pose", ""), "action": act.get("text", ""),
         "chips": [c for c in act.get("chips") or [] if c in CHIPS], "mood": act.get("mood", ""),
         "detail": prod.get("detail", ""), "photos": prod.get("photos") or [], "note": act.get("note", ""),
         "said": (L.get("speech") or {}).get("text", ""), "story": ((t.get("ad") or {}).get("story") or "").strip(),
         "product": ((t.get("ad") or {}).get("info") or "").strip(),       # "What is this ad for?" (#77)
     }
+
+
+def _around(s: dict) -> dict:
+    """A scene next to the one being directed, in short: so the AI makes them follow on (#84)."""
+    L = s.get("layers") or {}
+    out = {"kind": s.get("kind", "broll"), "said": _cut((L.get("speech") or {}).get("text"), 200),
+           "action": _cut((L.get("action") or {}).get("text"), 200)}
+    return {k: v for k, v in out.items() if v}
 
 
 # Things people wear or carry on them (#77): when the AI can't say, these words in the product's description do.
@@ -301,32 +317,70 @@ def is_worn(en: dict) -> bool:
 
 
 _FREE = ("who", "wearing", "place", "spot", "pose", "detail", "action", "mood", "said", "story", "note", "product")
-ENGLISH_ASK = """You prepare the inputs of AI image and video models that only read English, for one scene of a
-short vertical (9:16) video ad. You get a JSON object of what a seller typed for the scene, in any language
-(Tunisian Derja in Arabic or Latin letters, French, Arabic, English). "kind" is context only: "talking" (a person
-speaks to the camera) or "broll" (a shot of the product, a place or anything else); do not return it.
-Return ONLY the same JSON object (the same keys, plus the ones you are told to add below), every value in clear English:
-- "who", "wearing", "place", "said", "story", "mood", "product": translate faithfully and briefly, keep every
-  concrete detail (colours, cuts, numbers, places), add nothing. "said" is what the person says out loud: its
-  meaning in one short sentence. "product" is what the ad sells and how people use it.
-- When there is a "product", add "worn": "yes" if people wear or carry it on them (clothes, shoes, bags, jewellery,
-  glasses, watches), else "no". In "pose", "detail" and "action" the person holds, uses, shows, tastes, serves or
-  wears the product as fits what it is: they never wear what isn't worn (a perfume is sprayed, a phone held, a dish
-  eaten).
-- "pose", "detail", "spot" (what the scene's first picture shows) and "action" (what happens in its video): ALWAYS
-  improve them into a better direction for the model. Keep every idea and detail the seller gave and never
-  contradict it, then make it concrete and visual: the framing, what we see, what the hands, the person or the
-  product do, at a natural pace for about 4 seconds ("action": one or two movements at most). No text on screen,
-  no logos or other brands, no fast camera tricks. At most 60 words each.
-- "note" is what the seller asked for this scene beyond the other fields: follow it in every field it touches
-  (it wins over your own ideas, never over a fact the seller typed elsewhere); return it translated.
-- "action" is the scene's scenario: the picture is its first moment. So "pose" (a "talking" scene) or "detail"
-  (a "broll" scene) must fit it; when that field is missing, add it, written from the scenario.
-- The seller only fills the scenario: work out the rest from it and from "said", and add each one that is missing:
-  "mood" (the tone in 1-3 words), "spot" (where in the place, a few words, if the scenario says it), "framing" (one
-  of "medium" = waist up, "full" = head to shoes, "close" = face and shoulders or a product detail) and "camera"
-  (one of "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking").
-Also add "light": the light that fits the "place" (e.g. "warm afternoon sun", "soft shop lighting"), in 2-5 words."""
+_CONTEXT = ("ad_kind", "scene", "seconds", "position")          # the ad around the scene: always sent
+DIRECT_ASK = """You are the director of one scene of a short vertical (9:16) video ad that a Tunisian seller makes
+with AI image and video models, and you write the two prompts those models get for it. You get a JSON object: the
+scene as the seller filled its form, in any language (Tunisian Derja in Arabic or Latin letters, French, Arabic,
+English), and the ad around it:
+- "kind": "talking" (a person speaks to the camera; their voice and lips come from the seller's recording) or
+  "broll" (a shot of the product, a place or anything else; nobody speaks on screen).
+- "said": what the person says out loud. "action": the scene's scenario. "pose" (talking) or "detail" (broll): what
+  the seller wants the first moment to show. "spot": where in the place. "mood": the tone. "note": what the seller
+  asked for this scene beyond the rest: it wins over your own ideas, never over a fact typed elsewhere.
+- "who" (the scene's actor), "wearing", "place" (the scene's place, as the seller named it), "place_seen" (what
+  the place's photo really shows: trust it over "place"), "product" (what the ad sells and how people use it),
+  "story" (the ad's idea). "framing" and "camera", when given, were chosen by the seller: follow them.
+- "ad_kind" (try_on, review, unboxing, offer or auto), "scene" (e.g. "2 of 5"), "seconds" (its length),
+  "position" (first, middle or last talking scene), "before" and "after" (the scenes next to it, in short).
+
+First understand the scene: what is said and with what feeling (excited, convincing, calm, funny, surprised...),
+what it does in the ad (the first one grabs attention, the last one invites to buy), how it follows the scene
+before and leads to the next. Then return ONLY a JSON object, in clear English:
+
+"picture": the prompt of the image model, which makes the scene's first moment as a photo. It also gets reference
+  images: the scene's actor, the product photos and the scene's place. Write one flowing, concrete paragraph of
+  80-150 words, in this order: who (as "who" and "wearing" say, nothing more), where (the place and the spot),
+  what this first moment shows (the expression, the pose, what the hands and the product do; for "broll": the
+  product or detail that fills the frame, what is sharp), the framing and the camera's height and angle, the light
+  that fits the place, and the look: a candid, photorealistic vertical phone photo.
+"video": the prompt of the video model, which starts from that photo.
+  For "talking" (a lip-sync model that gets the photo and the voice; the lips follow the voice): 60-110 words of
+  acting direction. Start with what the person says (its meaning, in English, in quotes) and the tone, then the
+  expression and gestures beat by beat over the scene's seconds, timed to the words: when they smile, nod, lean
+  in, point, show or use the product. Eye contact with the camera, natural pace.
+  For "broll" (a video model, no sound): 30-70 words: one or two small, natural movements of the subject and one
+  camera move, at a slow pace, the product staying exactly as it is.
+"framing": one of "medium" (waist up), "full" (head to shoes), "close" (face and shoulders, or a product detail).
+"camera": one of "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking".
+When there is a "product": "worn": "yes" if people wear or carry it on them (clothes, shoes, bags, jewellery,
+  glasses, watches), else "no".
+
+Rules:
+- Everything the scenario ("action"), the "pose" or "detail" and the "note" ask for happens, in its order: if the
+  seller says she smells the perfume, she smells it. Keep every idea and detail the seller gave and never
+  contradict it; your own ideas only fill what they left open.
+- Describe the person only with what "who" and "wearing" say, never more: no other face, hair, age, body or
+  clothes; the place only with what "place_seen" and "place" say (its photo is given to the model). Never change who is in the
+  scene, what they wear or where it happens.
+- Every scene happens in its own "place", product shots too (a close shot shows only a small nearby part of it).
+  Words like "clean background", "studio" or "plain backdrop" mean a tidy, simple spot in that place, never a
+  studio or a backdrop somewhere else.
+- A product people wear (clothes, shoes, a bag, jewellery) is worn by the person in every scene, never held up in
+  front of them, unless the seller's scenario asks for it. With no "product", the product is the clothes in the
+  product photos, and the person wears them.
+- The framing always shows the product: a "talking" scene selling something worn below the waist (trousers,
+  shoes, a skirt, a full outfit) is "full", so it is seen from head to shoes; "medium" only when the product shows
+  above the waist or is held. A framing the seller chose wins, and then your "picture" never says what it hides.
+- The product is used the way it really is: never worn if it isn't (a perfume is sprayed or smelled, a phone held,
+  a dish eaten).
+- "moves" are gestures the seller picked: they are added right after your "video". Never write them yourself: end
+  your "video" just before them.
+- No text on screen, no logos or other brands, no fast camera tricks, no music or sounds."""
+PLACE_LOOK_ASK = """You describe a photo of a place for an AI image model that will film a video ad there. In clear
+English, 30-60 words, say only what is seen: the kind of place (a street, a courtyard, a shop, a room...), its
+architecture, walls, floor, doors and windows, colours and materials, the objects and plants, and the light. No
+people, no guesses about what is not in the photo. When the seller's words for the place are given, use their
+name for it if the photo agrees, but describe what the photo shows. Return only the description."""
 _cache: dict[str, dict] = {}
 _KEPT = 300          # prompt answers kept per ad (the newest)
 
@@ -359,60 +413,123 @@ def _keep(pid: str, key: str, answer: dict) -> None:
         _log.warning("prompt answer not kept ad=%s", pid, exc_info=True)
 
 
-async def english(pid: str, inputs: dict) -> dict:
-    """Step 2, the AI's second phase (#50): the scene's fields in English, written by a cheap text AI (about
-    $0.001 a call), which always improves them into directions for the picture and the video, the picture taken
-    from the scenario ("action") when it has none of its own; the same inputs give the same answer from memory. In test mode, or if the AI fails, the fields go as typed: a picture is never
-    refused because of the translation."""
+async def place_look(pid: str, image: str, from_place: int | None = None) -> str:
+    """What the scene's place picture shows, in words (#84): the seller's own name for a place is often vague
+    ("place in tunis"), so the director AI would guess. Asked once per place (about $0.001): a library place keeps
+    it (every ad that uses it reads it for free; its words are the AI's hint), a place of this ad only keeps it
+    with the ad. "" in test mode or if the AI fails (then the seller's words are all there is)."""
+    from ..infrastructure import config
+    from ..repositories import places as place_repo
+    from . import background, costs, llm, places, projects
+    lib = await background.to_thread(place_repo.get, from_place) if from_place else None
+    if lib and lib.get("seen"):
+        return lib["seen"]
+    f = places.LIBRARY / lib["file"] if lib and (places.LIBRARY / lib["file"]).is_file() else projects.pdir(pid) / image
+    if not (image or lib) or config.MOCK_MODE or not config.OPENROUTER_API_KEY or not f.is_file():
+        return ""
+    if lib:
+        try:
+            hint = f'The seller asked for: "{lib["description"]}".' if (lib.get("description") or "").strip() else ""
+            answer, usage, rid = await llm.achat(PLACE_LOOK_ASK, f"Describe this place. {hint}".strip(), [f],
+                                                 max_tokens=config.PROMPT_MAX_TOKENS, model=config.PROMPT_LLM_MODEL,
+                                                 reasoning=config.PROMPT_REASONING)
+            await background.to_thread(costs.llm_call, pid, "place", usage, rid, config.PROMPT_LLM_MODEL)
+            seen = _cut(answer, 600)
+            if len(seen) < 20:                          # a cut or empty answer: never kept, asked again
+                raise ValueError("the place could not be described")
+            await background.to_thread(place_repo.update, from_place, seen=seen)
+            return seen
+        except Exception:  # noqa: BLE001
+            _log.warning("library place not described ad=%s place=%s", pid, from_place, exc_info=True)
+            return ""
+    key = "place:" + _hashlib.sha1(await background.to_thread(f.read_bytes)).hexdigest()[:20]
+    if key not in _cache:
+        saved = (await background.to_thread(_saved, pid)).get(key)
+        if isinstance(saved, dict) and saved.get("seen"):
+            _cache[key] = saved
+    if key not in _cache:
+        try:
+            answer, usage, rid = await llm.achat(PLACE_LOOK_ASK, "Describe this place.", [f],
+                                                 max_tokens=config.PROMPT_MAX_TOKENS, model=config.PROMPT_LLM_MODEL,
+                                                 reasoning=config.PROMPT_REASONING)
+            await background.to_thread(costs.llm_call, pid, "place", usage, rid, config.PROMPT_LLM_MODEL)
+            seen = _cut(answer, 600)
+            if len(seen) < 20:                          # a cut or empty answer: never kept, asked again
+                raise ValueError("the place could not be described")
+            _cache[key] = {"seen": seen}
+            await background.to_thread(_keep, pid, key, _cache[key])
+        except Exception:  # noqa: BLE001
+            _log.warning("place photo not described ad=%s", pid, exc_info=True)
+            return ""
+    return _cache[key]["seen"]
+
+
+async def direct(pid: str, inputs: dict) -> dict:
+    """Step 2, the AI's second phase (#50, #84): a cheap text AI (about $0.002 a call) directs the scene: it reads
+    the scene, the ad and the scenes next to it, and writes the picture's first moment and what happens in the
+    video, in English. The same scene gives the same answer from memory: the AI runs again only when the scene or
+    the ad changes (not when a scene next to it does). In test mode, or if the AI fails, the fields go as typed: a
+    picture is never refused because of the AI."""
     from ..infrastructure import config
     from . import background, costs, llm
     todo = {k: inputs[k] for k in _FREE if (inputs.get(k) or "").strip()}
     out = {**inputs, "light": light_for(inputs.get("place", ""))}
     if not todo or config.MOCK_MODE or not config.OPENROUTER_API_KEY:
         return out
-    ask = {"kind": inputs.get("kind") or "broll", **todo}         # the kind of scene shapes the improved direction
-    key = _hashlib.sha1(_json.dumps(ask, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    moves = [CHIPS[c] for c in inputs.get("chips") or [] if c in CHIPS]
+    seen = await place_look(pid, inputs.get("place_image") or "", inputs.get("place_from"))
+    ask = {**({"place_seen": seen} if seen else {}),"kind": inputs.get("kind") or "broll", **todo, **{k: inputs[k] for k in _CONTEXT if inputs.get(k)},
+           **({"moves": moves} if moves else {}),
+           **{k: v for k in ("framing", "camera") if (v := inputs.get(k))}}        # chosen by hand: the AI fits them
+    # the instructions are in the key: when they change, the scene is directed again (not the old answer)
+    key = "d:" + _hashlib.sha1((DIRECT_ASK + _json.dumps(ask, sort_keys=True, ensure_ascii=False)).encode()).hexdigest()
+    ask.update({k: inputs[k] for k in ("before", "after") if inputs.get(k)})   # context only: not in the key
     if key not in _cache:                       # written before for these same fields (kept with the ad): not paid again
         saved = (await background.to_thread(_saved, pid)).get(key)
         if isinstance(saved, dict) and saved:            # an empty one was a cut answer, kept by mistake: asked again
             _cache[key] = saved
     if key not in _cache:
         try:
-            answer, usage, rid = await llm.achat(ENGLISH_ASK, _json.dumps(ask, ensure_ascii=False),
+            answer, usage, rid = await llm.achat(DIRECT_ASK, _json.dumps(ask, ensure_ascii=False),
                                                  max_tokens=config.PROMPT_MAX_TOKENS, model=config.PROMPT_LLM_MODEL,
                                                  reasoning=config.PROMPT_REASONING)
             await background.to_thread(costs.llm_call, pid, "prompt", usage, rid, config.PROMPT_LLM_MODEL)
             m = _re.search(r"\{.*\}", answer, _re.S)
             got = _json.loads(m.group(0)) if m else {}
-            first = "pose" if ask["kind"] == "talking" else "detail"     # the picture, written from the scenario
-            worked_out = {"light", first, "mood", "spot", "framing", "camera", "worn"}   # phase 2: from the scenario
+            worked_out = {"framing", "camera", "worn"}            # a value given by hand always wins
             keep = {k: str(v).strip() for k, v in got.items()
-                    if isinstance(v, (str, int, float)) and (k in todo or (k in worked_out and not inputs.get(k)))}
+                    if isinstance(v, (str, int, float)) and str(v).strip()
+                    and (k in ("picture", "video") or (k in worked_out and not inputs.get(k)))}
             if keep.get("framing") and keep["framing"] not in SHOT:
                 keep.pop("framing")
             if keep.get("camera") and keep["camera"] not in CAMERAS:
                 keep.pop("camera")
             if keep.get("worn") and keep["worn"].lower() not in ("yes", "no"):
                 keep.pop("worn")
-            if not keep:                                 # nothing readable (a cut answer): never kept, asked again
+            if not (keep.get("picture") and keep.get("video")):   # a cut answer: never kept, asked again
                 raise ValueError("the prompt AI's answer could not be read")
             _cache[key] = keep
             if len(_cache) > 1000:
                 _cache.pop(next(iter(_cache)))
             await background.to_thread(_keep, pid, key, keep)
         except Exception:  # noqa: BLE001
-            _log.warning("prompt inputs not put into English ad=%s: sent as typed", pid, exc_info=True)
+            _log.warning("scene not directed by the AI ad=%s: sent as typed", pid, exc_info=True)
             return out
     # a value worked out by the AI never replaces one given by hand (the cache is shared by both)
-    return {**out, **{k: v for k, v in _cache[key].items() if v.strip() and (k in todo or not inputs.get(k))}}
+    return {**out, **{k: v for k, v in _cache[key].items()
+                      if v.strip() and (k in ("picture", "video") or not inputs.get(k))}}
 
 
 def _classic_of(en: dict) -> dict:
     """The English inputs, in the slots the per-model writers below fill (step 3: the scene's layers first, then
     the ad's story, then our defaults)."""
-    acts = [en["action"]] if en.get("action") else []
-    acts += [CHIPS[c] for c in en.get("chips") or []]
-    action = ", then ".join(_cut(a, MAX_SLOT["action"]).rstrip(". ") for a in acts)
+    acts = [en.get("video") or en.get("action")] if (en.get("video") or en.get("action")) else []
+    acts += [CHIPS[c] for c in en.get("chips") or [] if c in CHIPS]        # the seller's moves: always, after it
+    action = ", then ".join(_cut(a, MAX_SLOT["video"]).rstrip(". ") for a in acts)
+    if _directed(en):            # the AI wrote the whole prompts (#84): who, where, what is said and how are in them
+        return {"type": en.get("kind"), "image_prompt": _cut(en["picture"], MAX_SLOT["picture"]),
+                "motion_prompt": action, "emotion": "", "meaning": "", "shot": en.get("framing", ""),
+                "camera": en.get("camera", ""), "setting": ""}
     if en.get("kind") == "broll":
         detail = _cut(en.get("detail"), MAX_SLOT["detail"]).rstrip(". ")
         what = (detail if _re.match(r"(?i)close-?up", detail) else f"Close-up of {detail}") if detail else ""
@@ -423,7 +540,13 @@ def _classic_of(en: dict) -> dict:
             "shot": en.get("framing", ""), "camera": en.get("camera", ""), "setting": _cut(en.get("spot"), MAX_SLOT["spot"])}
 
 
+def _directed(en: dict) -> bool:
+    return bool(en.get("picture") and en.get("video"))
+
+
 def scene_sheet(en: dict) -> str:
+    if _directed(en):            # the AI's prompts already say who, where and in which light
+        return ""
     return sheet(en.get("who") or ACTOR, en.get("wearing", ""), en.get("place", ""), en.get("light", ""),
                  en.get("product", ""))
 
@@ -436,7 +559,7 @@ def picture(en: dict, has_actor: bool, has_place: bool = False, follows: bool = 
 
 def talking_video(en: dict) -> str:
     """Step 4, the lip-sync model (OmniHuman): an acting direction: what is said and how, what he does."""
-    story = _cut(en.get("story"), MAX_SLOT["story"])
+    story = "" if _directed(en) else _cut(en.get("story"), MAX_SLOT["story"])
     head = scene_sheet(en) + (f"The ad: {story.rstrip('.')}. " if story else "")
     return acting(_classic_of(en), en.get("position", "middle"), head, is_worn(en))
 
@@ -489,7 +612,7 @@ def fingerprint(t: dict, sid: str, part: str, quality: str = "", classic: dict |
                 else credits.broll_seconds({"duration": s.get("secs", 3)},
                                            {"duration": voice.get("secs", 0), "converted": voice.get("file", "")}
                                            if voice.get("file") else None)]
-    if act.get("note"):                     # the note goes into both prompts (english): a new note, out of date.
+    if act.get("note"):                     # the note goes into both prompts (direct): a new note, out of date.
         what.append(act["note"])            # Added only when there is one: what was made before keeps its fingerprint
     if ((t.get("ad") or {}).get("info") or "").strip():     # what the ad sells (#77) is in every prompt's sheet
         what.append("product:" + t["ad"]["info"].strip())

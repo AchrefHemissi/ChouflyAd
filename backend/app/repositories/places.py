@@ -10,7 +10,7 @@ from ..infrastructure.models import Place
 def _to_dict(p: Place | None) -> dict | None:
     if p is None:
         return None
-    return {"id": p.id, "owner_id": p.owner_id, "description": p.description, "file": p.file, "created_at": p.created_at, "name": p.name, "tags": p.tags}
+    return {"id": p.id, "owner_id": p.owner_id, "description": p.description, "file": p.file, "created_at": p.created_at, "name": p.name, "tags": p.tags, "seen": p.seen}
 
 
 def insert(owner_id: int, description: str) -> dict:

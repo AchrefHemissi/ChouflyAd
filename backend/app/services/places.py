@@ -57,6 +57,7 @@ def replace_picture(pid: str, place_id: int, rel: str, owner_id: int, made_at: f
         return
     if _path(p).exists():
         shutil.copyfile(projects.pdir(pid) / rel, _path(p))
+        repo.update(place_id, seen="")                   # a new picture: described again when next used
 
 
 def use(pid: str, user_id: int, place_id: int) -> str:

@@ -2,6 +2,7 @@
 our quality rules are in every prompt whatever the AI writes, the prompt used goes to the usage log, and a scene
 whose layers changed since its picture or video was made is out of date."""
 import copy
+import json
 
 from app.infrastructure import config
 from app.repositories import usage
@@ -111,53 +112,142 @@ def test_each_scene_gets_its_own_sheet_and_its_choices_in_the_right_prompt():
     assert prompts.CHIPS["shows_fabric"] in prompts.talking_video(chips)          # a chip: its tested sentence
 
 
-def test_the_ai_writes_the_english_and_a_failure_sends_the_fields_as_typed(monkeypatch, client, user):
+def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_as_typed(monkeypatch, client, user):
+    """#84: the AI reads the scene, the ad and the scenes next to it, and writes the picture and the video; a hand
+    choice wins; the same scene is not paid twice, even when a scene next to it changes."""
     pid = new_ad(client)["id"]
     inputs = {"kind": "talking", "pose": "les mains sur les hanches", "said": "Asma3 hedhy", "place": "salle de sport",
-              "action": "", "chips": []}
-    assert background.run(prompts.english(pid, inputs))["pose"] == "les mains sur les hanches"   # test mode: as typed
+              "action": "", "chips": ["smiles"], "ad_kind": "review", "scene": "1 of 3", "seconds": 5,
+              "position": "first", "framing": "full", "camera": "", "after": {"kind": "broll", "action": "el qmach"}}
+    assert background.run(prompts.direct(pid, inputs))["pose"] == "les mains sur les hanches"   # test mode: as typed
     monkeypatch.setattr(config, "MOCK_MODE", False)
     monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
     asked = []
 
     async def fake(system, text, images=None, max_tokens=4000, model=None, **kw):
-        asked.append((model, text))
-        return '{"pose": "hands on hips", "said": "Listen to this", "place": "gym", "light": "bright gym light"}', \
-            {"prompt_tokens": 100, "completion_tokens": 30, "cost": 0.0001}, "r1"
+        asked.append((model, system, json.loads(text)))
+        return json.dumps({"picture": "The person, hands on hips, smiling, about to share news",
+                           "video": "Leans in, eyebrows up, a short nod on 'listen'", "framing": "close",
+                           "camera": "zoom like crazy", "worn": "yes", "who": "a cartoon robot"}), \
+            {"prompt_tokens": 100, "completion_tokens": 60, "cost": 0.0002}, "r1"
     monkeypatch.setattr(llm, "achat", fake)
     prompts._cache.clear()
-    en = background.run(prompts.english(pid, inputs))
-    assert en["pose"] == "hands on hips" and en["said"] == "Listen to this" and en["light"] == "bright gym light"
-    assert asked[0][0] == config.PROMPT_LLM_MODEL and "action" not in asked[0][1]     # only what was typed
-    assert '"kind": "talking"' in asked[0][1] and "ALWAYS" in prompts.ENGLISH_ASK      # #50: the seller's words are improved
-
-    async def from_scenario(system, text, images=None, max_tokens=4000, model=None, **kw):
-        return '{"action": "she smiles and turns", "pose": "standing, smiling at the camera"}', \
-            {"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.0001}, "r2"
-    monkeypatch.setattr(llm, "achat", from_scenario)
-    en = background.run(prompts.english(pid, {"kind": "talking", "action": "tdhak w tdour", "chips": []}))
-    assert en["pose"] == "standing, smiling at the camera"            # the picture, written from the scenario
-
-    async def worked_out(system, text, images=None, max_tokens=4000, model=None, **kw):
-        return ('{"action": "slow pan along the fabric", "detail": "the cotton fabric", "mood": "calm", '
-                '"framing": "close", "camera": "zoom like crazy"}'), {"prompt_tokens": 50, "completion_tokens": 20, "cost": 0.0}, "r3"
-    monkeypatch.setattr(llm, "achat", worked_out)
-    en = background.run(prompts.english(pid, {"kind": "broll", "action": "el qmach", "framing": "", "camera": "", "chips": []}))
-    assert en["mood"] == "calm" and en["framing"] == "close" and en["detail"] == "the cotton fabric"   # phase 2 works them out
-    assert en["camera"] == ""                                          # not a move the models know: dropped
-    en = background.run(prompts.english(pid, {"kind": "broll", "action": "el qmach", "framing": "full", "camera": "", "chips": []}))
-    assert en["framing"] == "full"                                     # one given by hand is kept
-    background.run(prompts.english(pid, inputs))
-    assert len(asked) == 1                                                          # the same inputs: from memory
+    en = background.run(prompts.direct(pid, inputs))
+    model, system, sent = asked[0]
+    assert model == config.PROMPT_LLM_MODEL and system == prompts.DIRECT_ASK and "director" in system
+    assert "never a\n  studio" in system                  # "clean background" in a form: a spot in the scene's place
+    assert "never held up in\n  front of them" in system   # clothes are worn, even when the speech says "look at these"
+    assert "below the waist" in system and '"full", so it is seen from head to shoes' in system   # trousers: shown
+    assert sent["said"] == "Asma3 hedhy" and sent["ad_kind"] == "review" and sent["scene"] == "1 of 3"   # all of it
+    assert sent["after"] == {"kind": "broll", "action": "el qmach"} and sent["moves"] == [prompts.CHIPS["smiles"]]
+    assert sent["framing"] == "full" and "action" not in sent                       # only what was typed or chosen
+    assert en["picture"].startswith("The person, hands on hips") and "nod" in en["video"]
+    assert en["framing"] == "full" and en["camera"] == "" and en["worn"] == "yes"   # the hand choice wins; a move
+    assert "who" not in en                                         # the models don't know is dropped; only our keys
+    background.run(prompts.direct(pid, {**inputs, "after": {"kind": "talking", "said": "Yezzi"}}))
+    assert len(asked) == 1                                         # a scene next to it changed: not paid again
     assert any(r["step"] == "prompt" for r in usage.for_ad(pid))
 
     async def down(*a, **k):
         raise RuntimeError("no network")
     monkeypatch.setattr(llm, "achat", down)
     prompts._cache.clear()                                                          # a restart
-    assert background.run(prompts.english(pid, inputs))["pose"] == "hands on hips"   # kept with the ad: not paid again
-    changed = {**inputs, "pose": "les bras croisés"}                                 # a field of the prompt changed
-    assert background.run(prompts.english(pid, changed))["pose"] == "les bras croisés"   # asked again (here: fails, as typed)
+    assert background.run(prompts.direct(pid, inputs))["picture"].startswith("The person")   # kept with the ad
+    monkeypatch.setattr(prompts, "DIRECT_ASK", prompts.DIRECT_ASK + " New rule.")
+    assert "picture" not in background.run(prompts.direct(pid, inputs))     # new instructions: asked again (fails)
+    monkeypatch.undo()
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
+    monkeypatch.setattr(llm, "achat", down)
+    changed = {**inputs, "pose": "les bras croisés"}                                # the scene changed
+    en = background.run(prompts.direct(pid, changed))
+    assert en["pose"] == "les bras croisés" and "picture" not in en                  # asked again (here: fails, as typed)
+
+
+def test_the_place_photo_is_described_once_and_the_director_gets_it(monkeypatch, client, user):
+    """#84: a seller's name for a place is often vague ("plcae in tunis"): the AI looks at the place's photo once,
+    and the director gets what it shows."""
+    pid = new_ad(client)["id"]
+    (projects.pdir(pid) / "images").mkdir(exist_ok=True)
+    (projects.pdir(pid) / "images" / "place_1.jpg").write_bytes(b"a courtyard photo")
+    inputs = {"kind": "talking", "action": "yahki", "place": "plcae in tunis", "place_image": "images/place_1.jpg",
+              "chips": []}
+    assert background.run(prompts.place_look(pid, "images/place_1.jpg")) == ""        # test mode: no AI
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
+    looked, directed = [], []
+
+    async def fake(system, text, images=None, max_tokens=4000, model=None, **kw):
+        if images:
+            looked.append(images)
+            return "A Tunisian courtyard with white arches, blue doors and olive trees in clay pots.", {}, "r"
+        directed.append(json.loads(text))
+        return '{"picture": "The person in the courtyard", "video": "Talks"}', {}, "r"
+    monkeypatch.setattr(llm, "achat", fake)
+    prompts._cache.clear()
+    background.run(prompts.direct(pid, inputs))
+    background.run(prompts.direct(pid, {**inputs, "action": "ychir"}))                 # another scene, same place
+    assert len(looked) == 1 and looked[0][0].name == "place_1.jpg"                    # described once
+    assert all(d["place_seen"].startswith("A Tunisian courtyard") for d in directed)
+    assert "trust it over" in prompts.DIRECT_ASK
+    prompts._cache.clear()                                                             # a restart: kept with the ad
+    background.run(prompts.direct(pid, {**inputs, "action": "yedhak"}))
+    assert len(looked) == 1
+    assert prompts.gather(T.upgrade(old_ad()), "s1")["place_image"].startswith("images/place_")   # the scene's own
+
+
+def test_a_library_place_is_described_once_for_every_ad_and_again_after_a_new_picture(monkeypatch, client, user):
+    """#84: the description is kept with the place in the library: any ad that uses it reads it for free; the
+    seller's words for the place are the AI's hint; a new picture of the place is described again."""
+    from app.repositories import places as place_repo
+    from app.services import places
+    a, b = new_ad(client)["id"], new_ad(client)["id"]
+    me = client.get("/api/auth/me").json()["id"]
+    lib = place_repo.insert(me, "plcae in tunis")
+    places.LIBRARY.mkdir(parents=True, exist_ok=True)
+    (places.LIBRARY / "place_t.jpg").write_bytes(b"a courtyard")
+    place_repo.set_file(lib["id"], "place_t.jpg")
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
+    asked = []
+
+    async def fake(system, text, images=None, max_tokens=4000, model=None, **kw):
+        asked.append((text, images))
+        return "A narrow courtyard with white arches and blue doors.", {}, "r"
+    monkeypatch.setattr(llm, "achat", fake)
+    assert background.run(prompts.place_look(a, "images/place_0.jpg", lib["id"])).startswith("A narrow courtyard")
+    assert background.run(prompts.place_look(b, "images/place_0.jpg", lib["id"])).startswith("A narrow courtyard")
+    assert len(asked) == 1 and '"plcae in tunis"' in asked[0][0] and asked[0][1][0].name == "place_t.jpg"
+    assert place_repo.get(lib["id"])["seen"].startswith("A narrow courtyard")        # kept in the library
+    (projects.pdir(a) / "images").mkdir(exist_ok=True)
+    (projects.pdir(a) / "images" / "new.jpg").write_bytes(b"a beach")
+    places.replace_picture(a, lib["id"], "images/new.jpg", me, lib["created_at"])
+    assert place_repo.get(lib["id"])["seen"] == ""                                   # a new picture: forgotten
+    background.run(prompts.place_look(a, "images/place_0.jpg", lib["id"]))
+    assert len(asked) == 2                                                           # …and described again
+
+
+def test_the_scenes_own_actor_place_and_moves_are_kept_whatever_the_ai_directs():
+    """#84: the AI writes the direction; the scene's own actor and place, the product rules, the framing chosen by
+    hand and the seller's moves are added by code."""
+    t = T.upgrade(old_ad())
+    s2 = prompts.gather(t, "s2", who_of=lambda a: "woman, about 40, short grey hair" if a["from_actor"] == 7 else "")
+    assert s2["scene"] == "2 of 3" and s2["before"]["kind"] == "talking" and s2["ad_kind"]   # the ad around it
+    ai = {"picture": "A woman, about 40, lifts the hoodie toward the window light", "video": "The fabric sways",
+          "camera": "slow push-in"}
+    pic, vid = prompts.picture({**s2, **ai}, True, True), prompts.product_video({**s2, **ai})
+    assert pic.startswith(ai["picture"]) and "Character:" not in pic        # the AI's whole prompt, no sheet glued on
+    assert prompts._SAME_PERSON in pic and prompts._PRODUCT_FRAME in pic and "by the window" not in pic   # our rules
+    assert vid.startswith("Camera: slow push-in. The fabric sways") and prompts._AVOID.strip() in vid
+    s1 = {**prompts.gather(t, "s1"), "chips": ["thumbs_up"], "framing": "full",
+          "picture": "The person grins", "video": "Talks fast, then leans in"}
+    pic, talk = prompts.picture(s1, True), prompts.talking_video(s1)
+    assert pic.startswith("The person grins") and prompts.SHOT["full"] in pic        # the framing chosen by hand
+    assert talk.startswith("Talks fast, then leans in, then " + prompts.CHIPS["thumbs_up"])   # the seller's move
+    assert "Tone:" not in talk and "never frozen" in talk and prompts._SAME_PRODUCT in pic    # our rules stay
+    assert prompts.picture({**s1, "video": ""}, True).startswith("Character:")    # half an answer: as before
+    for text in (prompts.talking_video(prompts.gather(t, "s1")), *prompts.ACTING.values()):
+        assert " he " not in f" {text.lower()} " and " his " not in f" {text.lower()} "   # any actor, not only a man
 
 
 # ---------------------------------------------------------------- in the app
@@ -266,15 +356,16 @@ def test_a_cut_answer_from_the_prompt_ai_is_never_kept_and_is_asked_again(monkey
     monkeypatch.setattr(config, "MOCK_MODE", False)
     monkeypatch.setattr(config, "OPENROUTER_API_KEY", "k")
     inputs = {"kind": "talking", "action": "tchem el parfum", "product": "parfum", "pose": "", "chips": []}
-    sent, answers = [], ['{"action": "She sniffs the perf', '{"action": "She sniffs the perfume", "worn": "no"}']
+    sent, answers = [], ['{"picture": "She holds the bottle", "video": "She sniffs the perf',
+                         '{"picture": "She holds the bottle", "video": "She sniffs the perfume", "worn": "no"}']
 
     async def fake(system, text, images=None, max_tokens=4000, model=None, **kw):
         sent.append({"max_tokens": max_tokens, **kw})
         return answers[len(sent) - 1], {"prompt_tokens": 10, "completion_tokens": 900}, "r"
     monkeypatch.setattr(llm, "achat", fake)
     prompts._cache.clear()
-    assert background.run(prompts.english(pid, inputs))["action"] == "tchem el parfum"     # cut: as typed, this time
+    assert "video" not in background.run(prompts.direct(pid, inputs))                     # cut: as typed, this time
     assert prompts._saved(pid) == {}                                                       # …and not kept
-    en = background.run(prompts.english(pid, inputs))
-    assert en["action"] == "She sniffs the perfume" and en["worn"] == "no"                 # asked again
+    en = background.run(prompts.direct(pid, inputs))
+    assert en["video"] == "She sniffs the perfume" and en["worn"] == "no"                  # asked again
     assert sent[0] == {"max_tokens": config.PROMPT_MAX_TOKENS, "reasoning": config.PROMPT_REASONING}

@@ -8,7 +8,7 @@ It is phase 1 of the AI (#50), in steps that code keeps (#80), so the AI never h
    list under the AI's reply), or new ones.
 3. "scenes": the AI writes every scene complete: words, kind, scenario, note, actor and place.
 4. "review": the seller changes what they want, by asking or by hand.
-It never writes prompts: the backend does that (phase 2, prompts.english) from the filled forms when a picture or
+It never writes prompts: the backend does that (phase 2, prompts.direct) from the filled forms when a picture or
 video is made, following each scene's note for what the forms don't say.
 
 Its changes land at once, with one step of Undo. Pictures and clips cost credits: the AI asks the seller, as a
