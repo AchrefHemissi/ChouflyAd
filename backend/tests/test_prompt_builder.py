@@ -137,6 +137,7 @@ def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_
     assert model == config.PROMPT_LLM_MODEL and system == prompts.DIRECT_ASK and "director" in system
     assert "never a\n  studio" in system                  # "clean background" in a form: a spot in the scene's place
     assert "never held up in\n  front of them" in system   # clothes are worn, even when the speech says "look at these"
+    assert "is still the person wearing them" in system and 'the instant BEFORE the scenario\'s action' in system   # #88
     assert "below the waist" in system and '"full", so it is seen from head to shoes' in system   # trousers: shown
     assert sent["said"] == "Asma3 hedhy" and sent["ad_kind"] == "review" and sent["scene"] == "1 of 3"   # all of it
     assert sent["after"] == {"kind": "broll", "action": "el qmach"} and sent["moves"] == [prompts.CHIPS["smiles"]]
@@ -162,6 +163,46 @@ def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_
     changed = {**inputs, "pose": "les bras croisés"}                                # the scene changed
     en = background.run(prompts.direct(pid, changed))
     assert en["pose"] == "les bras croisés" and "picture" not in en                  # asked again (here: fails, as typed)
+
+
+def test_a_product_shot_with_nobody_in_it_has_no_rules_about_a_person():
+    """#88: the AI wrote "no people in frame" and our code asked for "exactly the same person, same clothes"."""
+    t = T.upgrade(old_ad())
+    shot = {**prompts.gather(t, "s2"), "picture": "The bottle on the counter", "video": "The light moves"}
+    for how in ({"follows": True}, {"in_place": True}, {}):
+        alone = prompts.picture({**shot, "person": "no"}, has_actor=False, has_place=True, **how)
+        assert prompts._SAME_PERSON not in alone and "same person" not in alone and "the face is out" not in alone
+        assert "match the product reference images exactly" in alone and "true scale" in alone      # the rest stays
+        assert prompts._PRODUCT_FRAME in prompts.picture({**shot, "person": "yes"}, True, True, **how)
+    assert prompts.has_person(shot) and prompts.has_person({**shot, "kind": "talking", "person": "no"})
+    assert prompts.has_person({**shot, "video": "", "person": "no"})                  # not directed: as before
+
+
+def test_the_actors_photo_is_sent_only_when_someone_is_in_the_shot(monkeypatch, client, user):
+    """#88: with the face among the references, the picture model puts the person in anyway."""
+    from app.services import generators, media
+    pid = new_ad(client)["id"]
+    d = projects.pdir(pid)
+    (d / "images").mkdir(exist_ok=True)
+    for f in ("actor.jpg", "product.jpg", "first.jpg"):
+        media.placeholder_image(d / "images" / f, f, (9, 9, 9))
+    with projects.edit(pid) as p:
+        p["photos"], p["actor"]["image"] = ["images/product.jpg"], "images/actor.jpg"
+        p["script"] = old_ad()["script"]
+        for s in p["script"]["scenes"]:
+            s.update(image="", clip="", cast=None)
+        p["script"]["scenes"][0]["image"] = "images/first.jpg"
+    sid = projects.load_timeline(pid)["scenes"][1]["id"]
+    said = {}
+
+    async def directed(pid, inputs):
+        return {**inputs, "kind": "broll", "picture": "The product", "video": "It turns", **said}
+    monkeypatch.setattr(prompts, "direct", directed)
+    for who, sent in (("yes", True), ("no", False)):
+        said["person"] = who
+        background.run(generators.make_scene_image(pid, sid))
+        refs = [r["detail"]["refs"] for r in usage.for_ad(pid) if (r.get("detail") or {}).get("refs")][-1]
+        assert ("images/actor.jpg" in refs) is sent and "images/product.jpg" in refs
 
 
 def test_the_place_photo_is_described_once_and_the_director_gets_it(monkeypatch, client, user):

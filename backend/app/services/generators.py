@@ -579,6 +579,8 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
     if not files:
         raise AppError("photos_first")
     en = await prompts.direct(pid, inputs)
+    if face and len(files) > 1 and not prompts.has_person(en):      # nobody in this shot: no face to copy (#88)
+        files, face = files[1:], ""
     prompt = prompts.picture(en, has_actor=bool(face), has_place=bool(place), follows=bool(follow),
                              in_place=bool(chosen_place) and not follow)
     used = {"prompt": prompt, "refs": files}                 # kept in the usage log, never in the ad

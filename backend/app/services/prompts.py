@@ -122,6 +122,11 @@ _IN_PLACE = ("The last reference image only shows what the place looks like: fil
              "differ. Never use that image as a flat backdrop behind the person. ")
 _FOLLOWS = ("This shot comes right after the last reference image, a frame of the video: the same moment, the same "
             "person, clothes, place and light, now framed on the product. ")
+_FOLLOWS_ALONE = ("This shot comes right after the last reference image, a frame of the video: the same place and light, "
+                  "now framed on the product alone, with nobody in the frame. ")
+_CLOSE_ALONE = ("It is filmed for real in the place the last reference image shows (that image only shows what the place "
+                "looks like, never paste it behind the product): only a small, nearby part of that place shows around "
+                "the product, at its true scale, softly out of focus. Nobody is in the frame. ")
 # A product shot is taken close to the product. Told "the same background", the image models paste the whole wide
 # place behind a close-up and the person looks like a giant: say what a real camera this close would see instead.
 _PRODUCT_FRAME = "The product fills most of the frame and the face is out of the frame. "
@@ -135,9 +140,10 @@ _CLOSE_SCALE = ("The background is only the small part of the place a camera thi
 
 
 def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: str = "", follows: bool = False,
-                in_place: bool = False, worn: bool = True) -> str:
+                in_place: bool = False, worn: bool = True, person: bool = True) -> str:
     """Prompt for a scene still: the sheet + what we see + same person + same product (+ same place as scene 1).
-    worn=False: a product people don't wear (#77): held or used, never worn."""
+    worn=False: a product people don't wear (#77): held or used, never worn. person=False: a product shot with
+    nobody in it (#88): the rules about the person would contradict it."""
     talking = SCENE["talking"] if worn else SCENE["talking_held"]
     same_product = _SAME_PRODUCT if worn else _SAME_PRODUCT_HELD
     what = (scene.get("image_prompt") or "").strip() or (talking if scene.get("type") != "broll" else SCENE["broll"])
@@ -147,6 +153,9 @@ def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: st
     shot = SHOT.get(scene.get("shot") or "")
     if shot:
         what = f"{what.rstrip('. ')}, {shot}"
+    if scene.get("type") == "broll" and not person:
+        place = (_FOLLOWS_ALONE + _CLOSE_SCALE) if follows else _CLOSE_ALONE if (in_place or has_place) else _CLOSE_SCALE
+        return sheet + f"{what}. The product fills most of the frame. " + place + same_product
     if scene.get("type") == "broll":            # close to the product: the framing and the true scale of the place
         place = (_FOLLOWS + _CLOSE_SCALE) if follows else _CLOSE_PLACE if (in_place or has_place) else _CLOSE_SCALE
         return sheet + f"{what}. " + _PRODUCT_FRAME + (_SAME_PERSON if has_actor else "") + place + same_product
@@ -350,6 +359,7 @@ before and leads to the next. Then return ONLY a JSON object, in clear English:
   in, point, show or use the product. Eye contact with the camera, natural pace.
   For "broll" (a video model, no sound): 30-70 words: one or two small, natural movements of the subject and one
   camera move, at a slow pace, the product staying exactly as it is.
+"person": "yes" if any part of a person is seen in "picture" (a hand or the legs count), else "no".
 "framing": one of "medium" (waist up), "full" (head to shoes), "close" (face and shoulders, or a product detail).
 "camera": one of "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking".
 When there is a "product": "worn": "yes" if people wear or carry it on them (clothes, shoes, bags, jewellery,
@@ -367,7 +377,13 @@ Rules:
   studio or a backdrop somewhere else.
 - A product people wear (clothes, shoes, a bag, jewellery) is worn by the person in every scene, never held up in
   front of them, unless the seller's scenario asks for it. With no "product", the product is the clothes in the
-  product photos, and the person wears them.
+  product photos, and the person wears them. "broll" too: a close shot of it on their body, the face out of the
+  frame. It lies flat, hangs or is folded only when the scenario says so in words ("laid on the bed", "on a
+  hanger"): "the pants on a clean background" or "an orbit around the pants" is still the person wearing them.
+- "picture" is the instant BEFORE the scenario's action, "video" plays the action: every step of it, in its order,
+  none left out and none already finished in "picture". "He pulls the pants up, then turns to the camera": in
+  "picture" he stands a little turned aside, hands at the waistband; in "video" he pulls them up, then turns to
+  the camera. For "talking" the face always stays clearly visible (at most three-quarter), for the lips.
 - The framing always shows the product: a "talking" scene selling something worn below the waist (trousers,
   shoes, a skirt, a full outfit) is "full", so it is seen from head to shoes; "medium" only when the product shows
   above the waist or is held. A framing the seller chose wins, and then your "picture" never says what it hides.
@@ -496,7 +512,7 @@ async def direct(pid: str, inputs: dict) -> dict:
             await background.to_thread(costs.llm_call, pid, "prompt", usage, rid, config.PROMPT_LLM_MODEL)
             m = _re.search(r"\{.*\}", answer, _re.S)
             got = _json.loads(m.group(0)) if m else {}
-            worked_out = {"framing", "camera", "worn"}            # a value given by hand always wins
+            worked_out = {"framing", "camera", "worn", "person"}  # a value given by hand always wins
             keep = {k: str(v).strip() for k, v in got.items()
                     if isinstance(v, (str, int, float)) and str(v).strip()
                     and (k in ("picture", "video") or (k in worked_out and not inputs.get(k)))}
@@ -504,8 +520,9 @@ async def direct(pid: str, inputs: dict) -> dict:
                 keep.pop("framing")
             if keep.get("camera") and keep["camera"] not in CAMERAS:
                 keep.pop("camera")
-            if keep.get("worn") and keep["worn"].lower() not in ("yes", "no"):
-                keep.pop("worn")
+            for k in ("worn", "person"):
+                if keep.get(k) and keep[k].lower() not in ("yes", "no"):
+                    keep.pop(k)
             if not (keep.get("picture") and keep.get("video")):   # a cut answer: never kept, asked again
                 raise ValueError("the prompt AI's answer could not be read")
             _cache[key] = keep
@@ -551,10 +568,15 @@ def scene_sheet(en: dict) -> str:
                  en.get("product", ""))
 
 
+def has_person(en: dict) -> bool:
+    """Whether someone is seen in the scene's picture: always, but a product shot the AI directed without anyone."""
+    return en.get("kind") != "broll" or not _directed(en) or str(en.get("person") or "").lower() != "no"
+
+
 def picture(en: dict, has_actor: bool, has_place: bool = False, follows: bool = False, in_place: bool = False) -> str:
     """Step 4, the picture model: the scene's sheet, what we see (the starting pose, or the product's detail), the
     spot and the framing, then our rules (same person, exact product, true scale, same place)."""
-    return scene_image(_classic_of(en), has_actor, has_place, scene_sheet(en), follows, in_place, is_worn(en))
+    return scene_image(_classic_of(en), has_actor, has_place, scene_sheet(en), follows, in_place, is_worn(en), has_person(en))
 
 
 def talking_video(en: dict) -> str:
