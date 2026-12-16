@@ -211,6 +211,43 @@ def face_band(clip: Path, tmp: Path) -> tuple[float, float] | None:
     return max(0.0, min(tops) - 0.04), min(1.0, max(bottoms) + 0.01)
 
 
+# a talking scene's face, in the picture's width: about 200 px in a 720p video waist up, 140 from the knees up.
+# Sitting, the shoes toward the camera: never cropped, the shoes would be cut out.
+FACE_WIDTH = {"knees": 0.195, "seated": 0.0}
+FACE_WIDTH_USUAL = 0.28
+
+
+def closer_to_face(picture: Path, min_width: int = 720, framing: str = "") -> bool:
+    """Crops a talking scene's picture (same shape, in place) when the face is too small for the lip-sync model: the
+    picture model often films from the knees up whatever it is asked (#88). Never under `min_width` pixels wide (the
+    video's own size), so it stays sharp. Left as it is when no face is found. True if it was cropped."""
+    want = FACE_WIDTH.get(framing, FACE_WIDTH_USUAL)
+    model = _face_model() if want else None
+    if model is None:
+        return False
+    cv2, casc = model
+    img = cv2.imread(str(picture))
+    if img is None:
+        return False
+    h, w = img.shape[:2]
+    small = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (720, round(720 * h / w)))
+    found = casc.detectMultiScale(small, 1.08, 8, minSize=(45, 45))
+    if not len(found):
+        return False
+    x, y, fw, fh = (v * w / 720 for v in max(found, key=lambda f: f[2] * f[3]))
+    k = max(fw / w / want, min(1.0, min_width / w))           # the part of the picture kept
+    if k > 0.92:
+        return False                                          # already close enough
+    cw, ch = round(w * k), round(h * k)
+    left = min(max(0, round(x + fw / 2 - cw / 2)), w - cw)
+    top = min(max(0, round(y - 0.14 * ch)), h - ch)           # some air above the head
+    tmp = picture.with_name(f"{picture.stem}.crop.jpg")        # whole or not at all: the picture is already paid
+    if not cv2.imwrite(str(tmp), img[top:top + ch, left:left + cw], [cv2.IMWRITE_JPEG_QUALITY, 95]):
+        return False
+    tmp.replace(picture)
+    return True
+
+
 def to_mp3(src: Path, dst: Path) -> Path:
     run(["ffmpeg", "-y", "-i", str(src), "-ac", "1", "-ar", "44100", "-b:a", "128k", str(dst)])
     return dst

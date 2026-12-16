@@ -151,7 +151,7 @@ def test_one_sheet_goes_into_every_prompt():
     s0, s1 = sc["scenes"][0], sc["scenes"][1]
     for text in (prompts.scene_image(s0, True, sheet=sheet), prompts.acting(s0, "first", sheet),
                  prompts.scene_motion(s1, sheet)):
-        assert text.startswith(sheet)
+        assert text.removeprefix(prompts._FACE).startswith(sheet)      # a talking picture: its framing first (#88)
 
 
 def test_the_sheet_is_saved_with_the_script(client, user):

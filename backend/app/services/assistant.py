@@ -239,7 +239,12 @@ WHAT YOU FILL (only what the seller sees on the screen; nothing else exists for 
     behi, 9adech;
   - "kind": "talking" (a person says the words to the camera) or "broll" (a shot of the product, a place or
     anything, with the voice over it, or silent);
-  - "scenario": one or two short sentences in the language asked at the end: what we see and what happens. The
+  - "scenario": one or two short sentences in the language asked at the end: what we see and what happens. Clothes,
+    shoes and what people wear are shown worn, product shots too (a close shot of them on the person), unless the
+    seller asks to see them laid out or hung. Someone talking shows the product while they talk:
+    say what they do with their hands and which part of it they point at. Nobody pulls, lifts or stretches the
+    product (the video would deform it): they point at it, wear it, walk in it. In a product shot nothing
+    turns around and the camera never goes around it (the back would be invented): it comes slowly closer. The
     person holds, uses, shows, tastes or wears the product, as fits what it is: they only wear what is worn;
   - "note": only for what the seller wants and the other fields can't say (e.g. "the logo stays visible", "the
     red version of the bag"); usually empty;

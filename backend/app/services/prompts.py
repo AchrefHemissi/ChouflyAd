@@ -57,14 +57,51 @@ _MOTION_STYLE = (", photorealistic, smooth motion, keep the clothes and the prod
 # the framing a scenario block asks for, in the words the image model understands
 SHOT = {"medium": "medium shot from the waist up, hands visible",
         "full": "full body shot from head to shoes",
+        "knees": "shot from the knees up, the face and the trousers both clearly visible",
+        "seated": "the person sitting, the shoes toward the camera, the face and the shoes both clearly visible",
         "close": "close-up shot"}
+# The lip-sync models draw the mouth from the picture's pixels: seen full body, the face was 70 px wide and blurred
+# (it goes first: at the end of a long prompt the picture model ignored it and filmed from the knees up)
+_FACE = ("Tight portrait framing, the camera about one metre from the person: the picture is cropped at the waist, the "
+         "head is in the upper third and the face is large and sharp, about a third of the picture's width, both eyes "
+         "and the mouth clearly visible, the eyes looking straight into the camera. Legs, feet and the floor are "
+         "outside the picture. ")
+# trousers, a skirt, shoes: what is sold is seen while they talk, the face as big as that allows
+_FACE_KNEES = ("Framing from the knees up, the camera about two metres from the person, at the height of their chest: the "
+               "top of the head is close to the top edge and the knees are at the bottom edge, so the person fills the "
+               "whole height of the picture. The face is sharp, both eyes and the mouth clearly visible, the eyes "
+               "looking straight into the camera, and what they wear on the legs is clearly visible, well lit, nothing "
+               "in front of it. The feet are outside the picture. ")
+_FACE_SEATED = ("The person sits on a low step or ledge of the place, leaning toward the camera, one foot forward toward "
+                "it, so the face and the shoes are both large and sharp in the same picture: the camera is low and "
+                "close, the person fills the picture from the top edge to the bottom edge. Both eyes and the mouth are "
+                "clearly visible, the eyes looking straight into the camera. ")
+_FACES = {"knees": _FACE_KNEES, "seated": _FACE_SEATED}
+TALKING = ("close", "medium", "knees", "seated")        # how someone talking may be filmed
+
+
+def camera_for(kind: str, camera: str) -> str:
+    """A product shot is never an orbit, whoever asked for it (#88): the video model only has one picture, and it
+    invented the side and the back of the trousers."""
+    return "slow push-in" if kind == "broll" and camera == "slow orbit" else camera
+
+
+def framing_for(kind: str, framing: str) -> str:
+    """A talking scene is never full body, whoever asked for it (#88): its face would be too small for the lips. From
+    the knees up shows the clothes and keeps the face readable."""
+    if kind == "broll":
+        return "full" if framing in ("knees", "seated") else framing
+    return "knees" if framing == "full" else framing
+
+
 # camera moves the video models know well (Higgsfield's guides describe the shot the same way); phase 2 picks one
 CAMERAS = ("static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking")
 _SAME_PLACE = ("Keep the same place, light and time of day as the last reference image, filmed from the angle this "
                "shot needs (never that image pasted behind the person), and the person wears exactly the same "
                "clothes as in that image, so this shot belongs to the same video. ")
 _ACTING_STYLE = (". Expressive face that matches the tone of their voice, natural head and shoulder movement, "
-                 "never frozen, keeps eye contact with the camera, stable camera, realistic")
+                 "never frozen, keeps eye contact with the camera, stable camera, realistic. The hands never pull or "
+                 "stretch the clothes or the product: they keep exactly the shape they have in the image.")
 
 
 def sheet_text(script: dict, place: str = "") -> str:
@@ -117,11 +154,16 @@ def actor_image(script: dict) -> str:
 # shows what the place looks like, and the shot is filmed there for real.
 _IN_PLACE = ("The last reference image only shows what the place looks like: film the scene there for real, as a "
              "frame of a video shot on location. Rebuild the place around the person from this shot's own camera "
-             "height and angle, with real depth and perspective, the person standing in it (feet on the ground, their "
-             "shadow, the place's light on them). Keep its kind of place, style, colours and light; small details can "
+             "height and angle, with real depth and perspective, the person really in it (the "
+             "place's light and shadows on them). Keep its kind of place, style, colours and light; small details can "
              "differ. Never use that image as a flat backdrop behind the person. ")
 _FOLLOWS = ("This shot comes right after the last reference image, a frame of the video: the same moment, the same "
             "person, clothes, place and light, now framed on the product. ")
+_FOLLOWS_ALONE = ("This shot comes right after the last reference image, a frame of the video: the same place and light, "
+                  "now framed on the product alone, with nobody in the frame. ")
+_CLOSE_ALONE = ("It is filmed for real in the place the last reference image shows (that image only shows what the place "
+                "looks like, never paste it behind the product): only a small, nearby part of that place shows around "
+                "the product, at its true scale, softly out of focus. Nobody is in the frame. ")
 # A product shot is taken close to the product. Told "the same background", the image models paste the whole wide
 # place behind a close-up and the person looks like a giant: say what a real camera this close would see instead.
 _PRODUCT_FRAME = "The product fills most of the frame and the face is out of the frame. "
@@ -135,22 +177,26 @@ _CLOSE_SCALE = ("The background is only the small part of the place a camera thi
 
 
 def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: str = "", follows: bool = False,
-                in_place: bool = False, worn: bool = True) -> str:
+                in_place: bool = False, worn: bool = True, person: bool = True) -> str:
     """Prompt for a scene still: the sheet + what we see + same person + same product (+ same place as scene 1).
-    worn=False: a product people don't wear (#77): held or used, never worn."""
+    worn=False: a product people don't wear (#77): held or used, never worn. person=False: a product shot with
+    nobody in it (#88): the rules about the person would contradict it."""
     talking = SCENE["talking"] if worn else SCENE["talking_held"]
     same_product = _SAME_PRODUCT if worn else _SAME_PRODUCT_HELD
     what = (scene.get("image_prompt") or "").strip() or (talking if scene.get("type") != "broll" else SCENE["broll"])
     setting = (scene.get("setting") or "").strip().rstrip(".")
     if setting:
         what = f"{what.rstrip('. ')}, {setting}"
-    shot = SHOT.get(scene.get("shot") or "")
+    shot = SHOT.get(framing_for(scene.get("type") or "", scene.get("shot") or ""))
     if shot:
         what = f"{what.rstrip('. ')}, {shot}"
+    if scene.get("type") == "broll" and not person:
+        place = (_FOLLOWS_ALONE + _CLOSE_SCALE) if follows else _CLOSE_ALONE if (in_place or has_place) else _CLOSE_SCALE
+        return sheet + f"{what}. The product fills most of the frame. " + place + same_product
     if scene.get("type") == "broll":            # close to the product: the framing and the true scale of the place
         place = (_FOLLOWS + _CLOSE_SCALE) if follows else _CLOSE_PLACE if (in_place or has_place) else _CLOSE_SCALE
         return sheet + f"{what}. " + _PRODUCT_FRAME + (_SAME_PERSON if has_actor else "") + place + same_product
-    return (sheet + f"{what}. " + (_SAME_PERSON if has_actor else "")
+    return (_FACES.get(framing_for("talking", scene.get("shot") or ""), _FACE) + sheet + f"{what}. " + (_SAME_PERSON if has_actor else "")
             + (_FOLLOWS if follows else _IN_PLACE if in_place else _SAME_PLACE if has_place else "")
             + same_product)
 
@@ -213,7 +259,7 @@ _log = _logging.getLogger("choufly.prompts")
 
 # Action chips: a code in the ad, a tested English sentence here (no AI needed, the same words every time).
 CHIPS = {
-    "shows_fabric": "pinches the fabric between two fingers to show its texture",
+    "shows_fabric": "lightly runs a flat hand over the fabric to show its texture",
     "points_product": "points at the product",
     "turns_around": "turns slowly to show the whole outfit",
     "walks_to_camera": "walks a few steps toward the camera",
@@ -226,7 +272,7 @@ CHIPS = {
 # The longest each free-text slot may be in a prompt (characters). The models read long prompts badly, and our
 # rules come last: capping the slots keeps them whole. Nano Banana takes long prompts; OmniHuman and Kling less.
 MAX_SLOT = {"who": 200, "wearing": 250, "place": 250, "spot": 150, "light": 100, "pose": 500, "detail": 400,
-            "action": 400, "mood": 60, "said": 400, "story": 300, "product": 200, "picture": 1400, "video": 1100}
+            "action": 400, "mood": 60, "said": 400, "story": 300, "product": 200, "picture": 1400, "video": 1500}
 _PLACE_LIGHT = {"outdoor": "natural daylight", "indoor": "soft indoor light"}
 _OUTSIDE = _re.compile(r"\b(street|road|beach|park|terrace|medina|market|garden|outside|outdoor|rue|plage|souk|"
                        r"شارع|بحر|سوق)\b", _re.I)
@@ -278,8 +324,9 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
         "seconds": s.get("secs") or 3,
         "before": _around(t["scenes"][j - 1]) if j > 0 else {},
         "after": _around(t["scenes"][j + 1]) if j + 1 < len(t["scenes"]) else {},
-        "kind": s.get("kind", "broll"), "framing": (s.get("shot") or {}).get("framing", ""),
-        "camera": (s.get("shot") or {}).get("camera", ""), "position": position,
+        "kind": s.get("kind", "broll"),
+        "framing": framing_for(s.get("kind", "broll"), (s.get("shot") or {}).get("framing", "")),
+        "camera": camera_for(s.get("kind", "broll"), (s.get("shot") or {}).get("camera", "")), "position": position,
         "who": who, "wearing": actor.get("wearing", ""), "place": (pl.get("description") or "").strip(),
         "place_image": pl.get("image") or "", "place_from": pl.get("from_place"),   # described (place_look)
         "spot": place.get("spot", ""), "pose": act.get("pose", ""), "action": act.get("text", ""),
@@ -340,17 +387,35 @@ before and leads to the next. Then return ONLY a JSON object, in clear English:
 "picture": the prompt of the image model, which makes the scene's first moment as a photo. It also gets reference
   images: the scene's actor, the product photos and the scene's place. Write one flowing, concrete paragraph of
   80-150 words, in this order: who (as "who" and "wearing" say, nothing more), where (the place and the spot),
-  what this first moment shows (the expression, the pose, what the hands and the product do; for "broll": the
+  what this first moment shows (the expression, where the eyes look, the pose, where each hand is, the product; for "broll": the
   product or detail that fills the frame, what is sharp), the framing and the camera's height and angle, the light
   that fits the place, and the look: a candid, photorealistic vertical phone photo.
 "video": the prompt of the video model, which starts from that photo.
-  For "talking" (a lip-sync model that gets the photo and the voice; the lips follow the voice): 60-110 words of
-  acting direction. Start with what the person says (its meaning, in English, in quotes) and the tone, then the
-  expression and gestures beat by beat over the scene's seconds, timed to the words: when they smile, nod, lean
-  in, point, show or use the product. Eye contact with the camera, natural pace.
-  For "broll" (a video model, no sound): 30-70 words: one or two small, natural movements of the subject and one
-  camera move, at a slow pace, the product staying exactly as it is.
-"framing": one of "medium" (waist up), "full" (head to shoes), "close" (face and shoulders, or a product detail).
+  For "talking" (a lip-sync model that gets the photo and the voice; the lips follow the voice): 110-170 words of
+  precise acting direction, as a director tells an actor. Start with what the person says (its meaning, in English,
+  in quotes) and the tone. Then cut the sentence into 2 to 4 beats and direct each one, in order: 'On "look at
+  this bag": ...'. Every beat says, concretely:
+    - the eyes: on the camera, the WHOLE time, also while pointing (never write that they look or glance elsewhere);
+    - the hands: which hand does what, where it starts and exactly where it goes ("the right hand rises
+      from the hip and points at the buckle of the bag on the left shoulder"), and what the other hand does meanwhile;
+    - the body and head: a step, a lean, a tilt, a nod, on which word;
+    - the face: the eyebrows, the smile, the energy.
+  The gestures show what the words are about: a word about the product goes with a gesture toward that very part of
+  it. Gestures are BIG enough to be seen on a phone: the hand starts away from the product (in "picture" it hangs at
+  the side or is raised at chest height), makes a clear move of the whole forearm, and the pointing finger is well
+  visible. A hand that is already on the product, or only slides on it, looks like nothing happens. One gesture a
+  beat, finished before the next, at a natural pace. End on the last pose, held.
+  For "broll" (a video model, no sound): 50-90 words. ONE thing moves, as in a real film:
+    - either the camera moves ("slow push-in", "slow pan") and the person stands still, only breathing: the whole
+      picture comes closer together, the product and the background alike. The move is small: write that at the end
+      the WHOLE product is still in the frame, from its top to its bottom, never a tight shot of the fabric;
+    - or the camera is "static" and the person does one everyday action where they are (takes two steps toward the
+      camera, slides a hand in the pocket): the background doesn't move at all.
+  Say which one, what exactly moves, from where to where, and that the rest stays still. Never a person who turns or
+  slides on the spot like on a turntable.
+"person": "yes" if any part of a person is seen in "picture" (a hand or the legs count), else "no".
+"framing": for "talking": "medium" (waist up), "close" (face and shoulders), "knees" (from the knees up) or "seated"
+  (sitting, the shoes toward the camera). For "broll": "medium", "full" (head to shoes) or "close" (a detail).
 "camera": one of "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking".
 When there is a "product": "worn": "yes" if people wear or carry it on them (clothes, shoes, bags, jewellery,
   glasses, watches), else "no".
@@ -367,10 +432,28 @@ Rules:
   studio or a backdrop somewhere else.
 - A product people wear (clothes, shoes, a bag, jewellery) is worn by the person in every scene, never held up in
   front of them, unless the seller's scenario asks for it. With no "product", the product is the clothes in the
-  product photos, and the person wears them.
-- The framing always shows the product: a "talking" scene selling something worn below the waist (trousers,
-  shoes, a skirt, a full outfit) is "full", so it is seen from head to shoes; "medium" only when the product shows
-  above the waist or is held. A framing the seller chose wins, and then your "picture" never says what it hides.
+  product photos, and the person wears them. "broll" too: a close shot of it on their body, the face out of the
+  frame. It lies flat, hangs or is folded only when the scenario says so in words ("laid on the bed", "on a
+  hanger"): "the pants on a clean background" or "an orbit around the pants" is still the person wearing them.
+- "picture" is the instant BEFORE the scenario's action, "video" plays the action: every step of it, in its order,
+  none left out and none already finished in "picture". "He points at his shoes, then smiles": in
+  "picture" his hand is still at his side; in "video" he points at them, then smiles. For "talking" the face always stays clearly visible (at most three-quarter), for the lips.
+- A "talking" scene shows the face AND the product. The face must be readable (the lips are synced), so it is
+  NEVER "full". The framing follows what is sold, as the words, "product" or "action" tell you:
+    - trousers, jeans, a skirt, shorts, a dress, a whole outfit: "knees", the garment well visible, the hands free to
+      point at it;
+    - shoes, sneakers, sandals: "seated" on a low step of the place, a foot forward, a hand pointing at the shoe;
+    - worn above the waist, or held in the hands: "medium", the product held at chest height, near the face;
+    - glasses, earrings, make-up, a cap: "close".
+  Your "picture" only describes what that framing shows. In "picture" the person looks straight into the camera, with
+  the expression of their first words. The "broll" scenes show the product whole: "full", or from the waist down.
+- The product keeps its exact shape. Hands never pull, stretch, lift, pinch, twist or bunch it, EVEN when the
+  scenario says so: the video models deform it. Replace that gesture with pointing at it or a hand laid lightly on
+  it, and keep the rest of the scenario.
+- Only the side of the product seen in "picture" exists for the video model: it invents any other side (a back
+  pocket, a seam, a label). So in "video" the camera never goes around the product and neither the product nor the
+  person wearing it turns to another side, EVEN when the scenario says "orbit", "around", "from every side" or
+  "turns": replace it with a slow push-in, or a slow slide along the same side.
 - The product is used the way it really is: never worn if it isn't (a perfume is sprayed or smelled, a phone held,
   a dish eaten).
 - "moves" are gestures the seller picked: they are added right after your "video". Never write them yourself: end
@@ -496,7 +579,7 @@ async def direct(pid: str, inputs: dict) -> dict:
             await background.to_thread(costs.llm_call, pid, "prompt", usage, rid, config.PROMPT_LLM_MODEL)
             m = _re.search(r"\{.*\}", answer, _re.S)
             got = _json.loads(m.group(0)) if m else {}
-            worked_out = {"framing", "camera", "worn"}            # a value given by hand always wins
+            worked_out = {"framing", "camera", "worn", "person"}  # a value given by hand always wins
             keep = {k: str(v).strip() for k, v in got.items()
                     if isinstance(v, (str, int, float)) and str(v).strip()
                     and (k in ("picture", "video") or (k in worked_out and not inputs.get(k)))}
@@ -504,8 +587,13 @@ async def direct(pid: str, inputs: dict) -> dict:
                 keep.pop("framing")
             if keep.get("camera") and keep["camera"] not in CAMERAS:
                 keep.pop("camera")
-            if keep.get("worn") and keep["worn"].lower() not in ("yes", "no"):
-                keep.pop("worn")
+            if keep.get("framing"):
+                keep["framing"] = framing_for(ask["kind"], keep["framing"])
+            if keep.get("camera"):
+                keep["camera"] = camera_for(ask["kind"], keep["camera"])
+            for k in ("worn", "person"):
+                if keep.get(k) and keep[k].lower() not in ("yes", "no"):
+                    keep.pop(k)
             if not (keep.get("picture") and keep.get("video")):   # a cut answer: never kept, asked again
                 raise ValueError("the prompt AI's answer could not be read")
             _cache[key] = keep
@@ -551,10 +639,15 @@ def scene_sheet(en: dict) -> str:
                  en.get("product", ""))
 
 
+def has_person(en: dict) -> bool:
+    """Whether someone is seen in the scene's picture: always, but a product shot the AI directed without anyone."""
+    return en.get("kind") != "broll" or not _directed(en) or str(en.get("person") or "").lower() != "no"
+
+
 def picture(en: dict, has_actor: bool, has_place: bool = False, follows: bool = False, in_place: bool = False) -> str:
     """Step 4, the picture model: the scene's sheet, what we see (the starting pose, or the product's detail), the
     spot and the framing, then our rules (same person, exact product, true scale, same place)."""
-    return scene_image(_classic_of(en), has_actor, has_place, scene_sheet(en), follows, in_place, is_worn(en))
+    return scene_image(_classic_of(en), has_actor, has_place, scene_sheet(en), follows, in_place, is_worn(en), has_person(en))
 
 
 def talking_video(en: dict) -> str:
@@ -564,7 +657,8 @@ def talking_video(en: dict) -> str:
     return acting(_classic_of(en), en.get("position", "middle"), head, is_worn(en))
 
 
-_AVOID = " Avoid: text on screen, extra hands or fingers, the product changing shape or colour, fast spins."
+_AVOID = (" The camera move is small: at the end the whole product is still in the frame. Avoid: text on screen, extra hands or fingers, hands pulling the product, the product changing shape or colour, "
+          "the camera going around, the product or the person turning to another side, fast spins.")
 
 
 def product_video(en: dict) -> str:
