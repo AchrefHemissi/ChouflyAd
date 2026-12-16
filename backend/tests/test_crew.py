@@ -243,5 +243,6 @@ def test_each_role_is_told_its_own_job_only():
     assert "your\nshot list" in crew.DIRECTOR_ASK and "eyes stay on the camera the whole time" in crew.DIRECTOR_ASK
     assert "You add no idea" in crew.CAMERAMAN_ASK and "nothing new" in crew.CHECKER_ASK
     assert "Never the generic influencer body" in crew.DIRECTOR_ASK and "feet stay planted" in crew.DIRECTOR_ASK
+    assert "ONE for a line under 5 seconds" in crew.DIRECTOR_ASK and "the chin staying up" in crew.DIRECTOR_ASK
     for rule in ("never pull", "Nobody turns around", "ONE thing moves", "BIG enough", '"seated" on a low step'):
         assert rule in crew.DIRECTOR_ASK and rule not in crew.CAMERAMAN_ASK                     # decided in one place

@@ -93,6 +93,13 @@ TALKING SHOTS
 - The feet stay planted and the hips and shoulders face the camera from start to end: the person never turns, shifts
   onto one leg, or lifts or pushes a leg forward to show it (the product would be redrawn wrong). They point at it.
 - The eyes stay on the camera the whole time, also while pointing. The face is at most three-quarter.
+- FEW gestures, or it looks nervous: ONE for a line under 5 seconds, two at most for a longer one. The rest of the time
+  the hands are still at the sides and the face does the work. Never give a hand a vague move ("a small nod-like
+  motion"): each one is a gesture people really make (a point, a fist closing, a thumb up, an open hand offering), with
+  a firm straight wrist.
+- Pointing at something low (trousers, shoes) makes the model look down there and the lips are lost. So they point
+  with a quick short move and the hand drops back at once, on a word that doesn't matter, never on the hook or the
+  price; better, the hand opens beside the hip toward the product, the chin staying up.
 - Hands: say which hand, where it starts, where it goes, what it touches or points at, where it ends. Gestures are
   BIG enough for a phone screen: the hand starts away from the product and makes a clear move of the whole forearm. A
   hand that is already on the product looks like nothing happens. One gesture a beat.
