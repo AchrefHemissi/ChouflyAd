@@ -94,6 +94,7 @@ def test_a_short_line_is_sent_padded_to_the_models_minimum(client, user, monkeyp
     monkeypatch.setattr(config, "MOCK_MODE", False)
     for q in config.TIERS:
         monkeypatch.setitem(config.TIERS[q], "lipsync_min", 4.0)
+    monkeypatch.setattr(config, "FAL_LIPS_MODEL", "")              # only the first step here (the lips: test_lips.py)
     sent = {}
     monkeypatch.setattr(generators, "_fal_url", aio(lambda pid, rel: rel))
     monkeypatch.setattr(generators, "_fal", aio(lambda model, args, pid="", slot="": (sent.update(args) or {"video": {"url": "x"}}, "r1")))

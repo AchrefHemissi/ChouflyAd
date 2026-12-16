@@ -215,3 +215,18 @@ def test_each_talking_model_gets_the_direction_under_its_own_name():
     assert (config.TIERS["hd"]["lipsync"], config.TIERS["standard"]["lipsync"]) == ("fal-ai/bytedance/omnihuman/v1.5", "bytedance/omnihuman/v2")
     assert config.lipsync_prompt("heygen/avatar-6/image-to-video") == "motion_prompt"
     assert config.lipsync_prompt("bytedance/omnihuman/v2") == "prompt"
+
+
+def test_a_model_sold_by_the_minute_is_counted_by_the_second(monkeypatch):
+    """#95: Sync 3 is "8 per minutes"."""
+    monkeypatch.setattr(config, "FAL_KEY", "k")
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    costs._prices.clear()
+
+    class Answer:
+        def raise_for_status(self): ...
+        def json(self): return {"prices": [{"endpoint_id": "fal-ai/sync-lipsync/v3", "unit_price": 8, "unit": "minutes"}]}
+    monkeypatch.setattr(costs.requests, "get", lambda *a, **k: Answer())
+    price, unit, _ = costs.fal_price("fal-ai/sync-lipsync/v3")
+    assert (round(price, 4), unit) == (0.1333, "second")
+    costs._prices.clear()
