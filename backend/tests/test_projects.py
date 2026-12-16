@@ -134,3 +134,16 @@ def test_the_ad_card_saves_the_story(client, user):
     r = client.put(f"/api/projects/{ad['id']}", json={"story": "Hares wears the pack and shows the price."})
     assert r.status_code == 200 and r.json()["story"] == "Hares wears the pack and shows the price."
     assert client.put(f"/api/projects/{ad['id']}", json={"story": "x" * 2001}).status_code == 422
+
+
+def test_what_the_ad_is_for_is_saved_capped_and_names_an_untitled_ad(client, user):
+    """#77: the Product card's "What is this ad for?" is saved with the ad (its info), capped by config."""
+    from app.infrastructure import config
+    from app.services import projects
+    ad = new_ad(client, name=next(iter(projects.DEFAULT_NAMES)))
+    r = client.put(f"/api/projects/{ad['id']}", json={"info": "Parfum Yasmine, a perfume in a glass bottle"})
+    assert r.status_code == 200 and r.json()["info"] == "Parfum Yasmine, a perfume in a glass bottle"
+    assert r.json()["name"] not in projects.DEFAULT_NAMES                  # an untitled ad takes a name from it
+    too_long = "x" * (config.MAX_ABOUT_CHARS + 1)
+    assert client.put(f"/api/projects/{ad['id']}", json={"info": too_long}).status_code == 422
+    assert client.get("/api/config").json()["limits"]["about_chars"] == config.MAX_ABOUT_CHARS

@@ -123,6 +123,7 @@ MAX_SCENES = int(os.getenv("MAX_SCENES", "40"))                 # a safety net a
 MAX_WORDS_CHARS = int(os.getenv("MAX_WORDS_CHARS", "500"))      # a scene's words
 MAX_SCENARIO_CHARS = int(os.getenv("MAX_SCENARIO_CHARS", "1000"))   # a scene's scenario
 MAX_NOTE_CHARS = int(os.getenv("MAX_NOTE_CHARS", "500"))        # a scene's note
+MAX_ABOUT_CHARS = int(os.getenv("MAX_ABOUT_CHARS", "1000"))     # what the ad is for: the product, what it is and how it's used (#77)
 MAX_PASTE_CHARS = int(os.getenv("MAX_PASTE_CHARS", "6000"))     # a text pasted to be cut into scenes (free, no AI)
 MAX_CHAT_CHARS = int(os.getenv("MAX_CHAT_CHARS", "2000"))       # one message to Copilot (a 60 s speech fits)
 MAX_REPLY_CHARS = int(os.getenv("MAX_REPLY_CHARS", "600"))      # one reply from Copilot (1 to 3 sentences)
