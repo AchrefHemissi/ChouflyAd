@@ -358,7 +358,14 @@ Rules:
   seller says she smells the perfume, she smells it. Keep every idea and detail the seller gave and never
   contradict it; your own ideas only fill what they left open.
 - Describe the person only with what "who" and "wearing" say, never more: no other face, hair, age, body or
-  clothes. Never change who is in the scene, what they wear or where it happens.
+  clothes; the place only with what "place" says (its photo is given to the model). Never change who is in the
+  scene, what they wear or where it happens.
+- Every scene happens in its own "place", product shots too (a close shot shows only a small nearby part of it).
+  Words like "clean background", "studio" or "plain backdrop" mean a tidy, simple spot in that place, never a
+  studio or a backdrop somewhere else.
+- A product people wear (clothes, shoes, a bag, jewellery) is worn by the person in every scene, never held up in
+  front of them, unless the seller's scenario asks for it. With no "product", the product is the clothes in the
+  product photos, and the person wears them.
 - The product is used the way it really is: never worn if it isn't (a perfume is sprayed or smelled, a phone held,
   a dish eaten).
 - "moves" are gestures the seller picked: they are added right after your "video". Never write them yourself: end

@@ -135,6 +135,8 @@ def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_
     en = background.run(prompts.direct(pid, inputs))
     model, system, sent = asked[0]
     assert model == config.PROMPT_LLM_MODEL and system == prompts.DIRECT_ASK and "director" in system
+    assert "never a\n  studio" in system                  # "clean background" in a form: a spot in the scene's place
+    assert "never held up in\n  front of them" in system   # clothes are worn, even when the speech says "look at these"
     assert sent["said"] == "Asma3 hedhy" and sent["ad_kind"] == "review" and sent["scene"] == "1 of 3"   # all of it
     assert sent["after"] == {"kind": "broll", "action": "el qmach"} and sent["moves"] == [prompts.CHIPS["smiles"]]
     assert sent["framing"] == "full" and "action" not in sent                       # only what was typed or chosen
