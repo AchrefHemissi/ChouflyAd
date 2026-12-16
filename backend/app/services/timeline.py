@@ -32,7 +32,7 @@ _C_KEYS = {"brand", "brand_id", "info", "photos", "format", "offer", "story", "v
            "end_card", "ambience", "place_skip", "actor", "place", "places", "script", "script_st", "script_err",
            "take", "take_new", "take_secs", "music"}
 _AD = ("photos", "brand", "brand_id", "info", "offer", "format", "story")
-_SETTINGS = ("voice_id", "quality", "length", "captions", "end_card", "ambience", "place_skip")
+_SETTINGS = ("voice_id", "quality", "length", "speech_lang", "captions", "end_card", "ambience", "place_skip")
 
 # The fields of a classic scene and line that map to the timeline; others pass through on the scene.
 _C_SCENE = {"id", "type", "line", "image_prompt", "motion_prompt", "overlay", "cue", "duration", "emotion", "shot",

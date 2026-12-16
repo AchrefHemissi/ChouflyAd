@@ -99,6 +99,7 @@ class ProjectUpdate(BaseModel):
     place_skip: bool | None = None                # went on without choosing a place
     quality: Literal["hd", "standard"] | None = None   # the clips: HD 1080p or Standard 720p
     length: Literal[15, 30, 60] | None = None           # how long the ad should be, in seconds (the chat plans for it)
+    speech_lang: Literal["derja", "french", "arabic", "english"] | None = None   # the language the ad is spoken in
     story: str | None = Field(None, max_length=2000)   # the ad's story (#50): a few sentences, the AI's or the seller's
 
 

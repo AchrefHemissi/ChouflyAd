@@ -20,7 +20,8 @@ def ask(client, pid, message):
 def ready_ad(client) -> str:
     """An ad whose two cards are complete (#80): Copilot goes straight to the scenes."""
     pid = new_ad(client)["id"]
-    assert client.put(f"/api/projects/{pid}", json={"info": "a baggy jean", "format": "review", "length": 30}).status_code == 200
+    assert client.put(f"/api/projects/{pid}", json={"info": "a baggy jean", "format": "review", "length": 30,
+                                                       "speech_lang": "derja"}).status_code == 200
     return pid
 
 
@@ -39,6 +40,8 @@ def test_the_steps_cards_first_then_every_scene_and_undo_puts_back_one_step(clie
     speech = "Chouf hedha el baggy. Qmach mezyen w confort. Soumou 49 DT barka. Commandi tawa w ma tfawethech!"
     r = ask(client, pid, f"30 seconds please. {speech}").json()
     assert r["messages"][-1]["done"] == ["length:30"] and not r["project"]["script"]   # the cards first, then scenes
+    m = ask(client, pid, "in derja").json()["messages"][-1]
+    assert m["done"] == ["speech:derja"]                                             # the language the ad is spoken in
     r = ask(client, pid, speech).json()
     m, P = r["messages"][-1], r["project"]
     assert m["done"] == ["scenes:4"] and P["info"] == "a baggy jean for students" and P["format"] == "review"
@@ -192,7 +195,7 @@ def test_new_scenes_add_up_to_the_length_and_end_with_the_pictures_button(client
               {"kind": "talking", "words": "Soumou 89 DT barka, commandi tawa!", "scenario": "she smiles", "note": ""}]
     monkeypatch.setattr(llm, "chat", lambda *a, **k: (json.dumps({
         "reply": "Done!", "chips": [], "offer": None,
-        "changes": [{"op": "set_length", "value": "15"}, {"op": "set_scenes", "scenes": scenes}]}), {}, "r"))
+        "changes": [{"op": "set_length", "value": "15"}, {"op": "set_scenes", "value": "seller", "scenes": scenes}]}), {}, "r"))
     r = ask(client, pid, "15 seconds").json()
     secs = [s["duration"] for s in r["project"]["script"]["scenes"]]
     assert 13 <= sum(secs) <= 15 and all(2 <= s <= 6 for s in secs)
@@ -307,11 +310,12 @@ def test_one_message_fills_the_cards_and_the_scenes_wait_for_the_actors_and_plac
              "actor": str(actor), "place": str(place)}
     _fake(monkeypatch, {"reply": "Lovely! Your actors or new ones?", "changes": [
         {"op": "set_about", "text": "a perfume in a glass bottle"}, {"op": "set_kind_of_ad", "value": "review"},
-        {"op": "set_length", "value": "30"}, {"op": "set_quality", "value": "hd"},
+        {"op": "set_length", "value": "30"}, {"op": "set_speech_language", "value": "french"},
+        {"op": "set_quality", "value": "hd"},
         {"op": "set_scenes", "scenes": [scene]}]})
     r = ask(client, pid, "a perfume, a review, 30 s").json()
     m, P = r["messages"][-1], r["project"]
-    assert m["done"] == ["about", "kind:review", "length:30", "quality:standard"]   # no pack: Standard, never HD
+    assert m["done"] == ["about", "kind:review", "length:30", "speech:french", "quality:standard"]   # no pack: Standard
     assert not P["script"] and P["info"] == "a perfume in a glass bottle"          # no scenes before the question
     assert [a["id"] for a in m["pick"]["actors"]] == [actor] and m["pick"]["places"][0]["id"] == place
     assert m["chips"] == [] and m["pick"]["actors"][0]["image"] == f"/api/actors/{actor}/image"
@@ -323,7 +327,8 @@ def test_the_seller_picks_saved_actors_and_places_and_every_scene_gets_them(clie
     pid = new_ad(client)["id"]
     actor = _saved(pid, user["id"], "actor", "Photorealistic man, 25, short beard")
     place = _saved(pid, user["id"], "place", "a street in Tunis")
-    assert client.put(f"/api/projects/{pid}", json={"info": "a hoodie", "format": "try_on", "length": 15}).status_code == 200
+    assert client.put(f"/api/projects/{pid}", json={"info": "a hoodie", "format": "try_on", "length": 15,
+                                                       "speech_lang": "derja"}).status_code == 200
     m = ask(client, pid, "go").json()["messages"][-1]
     assert "pick" in m                                                    # cards chosen by hand: straight to the question
     before = credits.status(user["id"])["balance"]
@@ -349,3 +354,32 @@ def test_a_saved_actor_the_seller_may_not_use_is_never_put_on_a_scene(client, us
     _fake(monkeypatch, {"reply": "Done.", "changes": [{"op": "set_actor", "scene": 1, "value": str(stranger)}]})
     m = ask(client, pid, "use her in scene 1").json()["messages"][-1]
     assert m["done"] == [] and not projects.load(pid)["actor"].get("from_actor")
+
+
+def test_words_copilot_wrote_wait_for_the_sellers_yes_before_anything_paid(client, user):
+    """The seller's own words go straight on; words Copilot wrote are approved first, then the paid buttons come."""
+    pid = ready_ad(client)
+    m = ask(client, pid, "you write it").json()["messages"][-1]
+    assert m["done"][0].startswith("scenes:") and m["offer"] is None                  # no button before the yes
+    assert assistant.load(pid)["approve"]
+    m = ask(client, pid, "ok").json()["messages"][-1]
+    assert m["done"] == ["approved"] and m["offer"]["action"] == "new_actor"          # approved: the next paid step
+    assert not assistant.load(pid)["approve"]
+
+
+def test_the_forms_are_in_the_apps_language_and_the_reply_in_the_sellers(client, user, monkeypatch):
+    """The form fields are in the app's language, never Derja (Arabic: Modern Standard); the reply talks like the
+    seller; the scenes' words are in the language the ad is spoken in."""
+    pid = ready_ad(client)
+    seen = {}
+
+    def fake(system, text, *a, **k):
+        seen.update(system=system, text=text)
+        return json.dumps({"reply": "Behi!", "chips": [], "changes": [], "offer": None}), {}, "r"
+    monkeypatch.setattr(config, "MOCK_MODE", False)
+    monkeypatch.setattr(llm, "chat", fake)
+    client.post(f"/api/projects/{pid}/assistant", json={"message": "a3tini fikra", "lang": "ar"})
+    assert "The app's language: Modern Standard Arabic" in seen["text"] and "never Derja" in seen["text"]
+    assert "spoken language: Tunisian Derja" in seen["text"]
+    assert "ALWAYS in the app's" in seen["system"] and "style of their last message" in seen["system"]
+    assert "Derja" not in assistant.LANGUAGES["ar"]

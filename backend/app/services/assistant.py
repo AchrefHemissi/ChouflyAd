@@ -32,7 +32,10 @@ OFFERS = ("pictures", "picture", "clips", "clip", "new_actor", "new_place")
 LENGTHS = (15, 30, 60)
 QUALITIES = ("hd", "standard")
 PICKS = 12           # saved actors or places shown to pick from in the chat
-LANGUAGES = {"fr": "French", "en": "English", "ar": "Tunisian Arabic (Derja, in Arabic letters)"}
+# the app's language: every form field Copilot fills is written in it, never in Derja (Arabic: Modern Standard)
+LANGUAGES = {"fr": "French", "en": "English", "ar": "Modern Standard Arabic"}
+SPOKEN = {"derja": "Tunisian Derja (Latin letters, the way Tunisians write online, unless the seller writes it in "
+                   "Arabic letters)", "french": "French", "arabic": "Modern Standard Arabic", "english": "English"}
 
 
 # ---------------------------------------------------------------- the chat, kept per ad
@@ -47,7 +50,8 @@ def load(pid: str) -> dict:
     except ValueError:
         data = {}
     return {"messages": data.get("messages") or [], "undo": data.get("undo"),
-            "confirmed": data.get("confirmed") or [], "cast": data.get("cast") or {}, "wrote": bool(data.get("wrote"))}
+            "confirmed": data.get("confirmed") or [], "cast": data.get("cast") or {}, "wrote": bool(data.get("wrote")),
+            "approve": bool(data.get("approve"))}
 
 
 def _save(pid: str, data: dict) -> None:
@@ -75,7 +79,7 @@ def used_today(owner_id: int) -> int:
 # ---------------------------------------------------------------- the steps (#80): kept by code, not by the AI
 # The two cards' fields, in the order they are asked. A field with a default (the kind of ad, the quality, no brand)
 # counts once the seller or the AI has chosen it ("confirmed").
-CARD_FIELDS = ("photos", "about", "brand", "kind", "length", "quality")
+CARD_FIELDS = ("photos", "about", "brand", "kind", "length", "speech", "quality")
 
 
 def context(owner_id: int) -> dict:
@@ -101,6 +105,8 @@ def missing(p: dict, data: dict, ctx: dict) -> list[str]:
         out.append("kind")
     if p.get("length") not in LENGTHS:
         out.append("length")
+    if p.get("speech_lang") not in SPOKEN:
+        out.append("speech")                      # the language the ad is spoken in: the seller's script's, or asked
     if "quality" not in ok and ctx["hd"]:
         out.append("quality")                     # no pack: Standard is the only choice
     return out
@@ -203,6 +209,7 @@ def _state(p: dict, data: dict | None = None, ctx: dict | None = None) -> dict:
             "kind_of_ad": (p.get("format") or "auto") if "kind" in ok or (p.get("format") or "auto") != "auto" else None,
             "kinds_of_ad": {"auto": "none of these fits", **scenario.FORMATS},
             "length_seconds": p.get("length"),
+            "spoken_language": p.get("speech_lang"),
             "quality": p.get("quality") if "quality" in ok or not ctx["hd"] else None,
             "hd_possible": ctx["hd"],
         },
@@ -210,6 +217,7 @@ def _state(p: dict, data: dict | None = None, ctx: dict | None = None) -> dict:
                    "saved": len(ctx["actors"]), "new_actor_made": bool((p.get("actor") or {}).get("image"))},
         "places": {"chosen": [x for x in ctx["places"] if x["id"] in c["places"]] if isinstance(c["places"], list) else c["places"],
                    "saved": len(ctx["places"]), "ad_has_a_place": bool(p.get("places"))},
+        "words_waiting_for_approval": bool(data.get("approve")),
         "scenes": scene_list,
     }
 
@@ -220,15 +228,15 @@ filling forms: you fill the ad's cards and scenes, and they check and change wha
 it, the app writes the prompts and makes the pictures and clips from what you filled.
 
 WHAT YOU FILL (only what the seller sees on the screen; nothing else exists for you):
-- the Product card: "what_the_ad_is_for" (what the product is and how people use it, short, in the seller's own
-  words), the brand (one of "your_brands", or none);
+- the Product card: "what_the_ad_is_for" (what the product is and how people use it, short), the brand (one of
+  "your_brands", or none);
 - the Video settings card: the kind of ad (a key of "kinds_of_ad"; each says how that kind of ad goes: follow it
-  when you make the scenes; "auto" if none fits), the length (15, 30 or 60 s), the quality (HD: sharper; Standard:
-  cheaper);
+  when you make the scenes; "auto" if none fits), the length (15, 30 or 60 s), the spoken language (the language
+  the ad is spoken in: "derja", "french", "arabic" or "english"), the quality (HD: sharper; Standard: cheaper);
 - each scene:
-  - "words": what is said out loud, in the seller's Derja (Latin letters, the way Tunisians write online, unless
-    the seller writes in Arabic letters). TUNISIAN Derja only, never Moroccan or Algerian: barcha (not bzaf),
-    hedha / hedhi (not had), tawa (not daba), chnowa (not chno / wach), 3andek, mta3ek, yesser, behi, 9adech;
+  - "words": what is said out loud, in the spoken language. In Derja: TUNISIAN only, never Moroccan or Algerian:
+    barcha (not bzaf), hedha / hedhi (not had), tawa (not daba), chnowa (not chno / wach), 3andek, mta3ek, yesser,
+    behi, 9adech;
   - "kind": "talking" (a person says the words to the camera) or "broll" (a shot of the product, a place or
     anything, with the voice over it, or silent);
   - "scenario": one or two short sentences in the language asked at the end: what we see and what happens. The
@@ -248,7 +256,8 @@ in order. The app refuses scenes before step 4.
    out, lovely! For this a short ad works well: 15 or 30 seconds?". Offer 2 to 4 short answers to tap in "chips"
    (add "You choose" when you could decide). If the seller says "you choose", choose it yourself and set it.
    "about": ask what they sell and how people use it; "brand": one of their brands, or none; "kind": suggest the
-   kind that fits the product; "length"; "quality": HD sharper, Standard cheaper.
+   kind that fits the product; "length"; "speech": the language the ad is spoken in (if the seller gave their own
+   words, it is theirs: set it without asking); "quality": HD sharper, Standard cheaper.
 3. stage "cast": the cards are complete. Ask, in one or two warm sentences, whether they want to use actors and
    places they already have ("actors.saved", "places.saved"; the app shows them under your reply to pick) or new
    ones. No scenes yet, no chips.
@@ -256,16 +265,21 @@ in order. The app refuses scenes before step 4.
    place. Their speech: keep their words exactly, cut into scenes. Otherwise: a hook first, what makes the product
    good, the price or offer, a call to action last. Fit the length: about 2.5 spoken words a second (15 s: about
    30 words in all, 30 s: about 65, 60 s: about 130), a scene is 2 to 6 seconds (15 s: 3-5 scenes, 30 s: 5-9,
-   60 s: 9-16). Mix talking and broll scenes when it fits the kind of ad.
+   60 s: 9-16). Mix talking and broll scenes when it fits the kind of ad. Set "value" of "set_scenes" to "seller"
+   when the words are the seller's own, "copilot" when you wrote them.
    - "actor": the id of one of "actors.chosen" (spread several over the scenes as the story needs), "new" if
      "actors.chosen" is "new", or null for a scene with no person.
    - "place": the id of one of "places.chosen" (each scene where it happens), "new" if "places.chosen" is "new".
    NEVER invent a price: write [price] if you don't know it. Never promise what the seller didn't say (delivery, a
    discount, a gift, limited stock, a guarantee).
-   Then say in one sentence what you made, and that they can check the scenes and record their voice for the
-   talking scenes. If the actor is "new" and "new_actor_made" is false, offer "new_actor" with "description": the
-   person your scenes need, in one sentence (age, look, style). Else if the place is "new" and "ad_has_a_place" is
-   false, offer "new_place" with "description": the place, in one sentence. Else offer "pictures".
+   If YOU wrote the words: say in one sentence what you made and ask the seller to read the words on the timeline
+   and approve them or tell you what to change. Offer nothing paid until they approve ("words_waiting_for_approval"
+   is true until then). When they approve, add {"op": "approve_words"}; when they ask for changes, make them and
+   ask again.
+   Once the words are the seller's own or approved: tell them they can record their voice for the talking scenes.
+   If the actor is "new" and "new_actor_made" is false, offer "new_actor" with "description": the person your
+   scenes need, in one sentence (age, look, style). Else if the place is "new" and "ad_has_a_place" is false, offer
+   "new_place" with "description": the place, in one sentence. Else offer "pictures".
 5. stage "review": change only what the seller asks; a request can touch any scene or several; if it is not clear
    which scene, ask. Scenes are numbered from 1. "set_scenes" replaces every scene: use it only when the seller
    wants to start again and no scene has a picture or clip yet. Once every scene has its picture, offer "clips".
@@ -275,17 +289,22 @@ and the app starts them when the seller taps the button: "pictures" (every missi
 "scene"), "clips" (every missing clip, for scenes that have their picture), "clip" (one scene), "new_actor",
 "new_place". Never say they are being made, and never put them in "chips": the offer is its button.
 
-Write "reply" and "chips" in the language asked at the end, whatever language the seller writes in (only the
-scenes' words are in Derja), in 1 to 3 short, warm sentences; never repeat the scenes in your reply (the seller sees
-them). Tunisian context: Derja, local places, prices in DT.
+LANGUAGES. Talk like the seller: write "reply" and "chips" in the language and style of their last message (Derja
+in Latin letters if they write so, French, Arabic, English…; the app's language, named at the end, if you can't
+tell), in 1 to 3 short, warm sentences; never repeat the scenes in your reply (the seller sees them). The FORM
+fields ("what the ad is for", "scenario", "note", the new actor's or place's "description") are ALWAYS in the app's
+language named at the end, never in Derja, whatever language the seller writes in: translate what they said. Only
+the scenes' "words" are in the spoken language. Tunisian context: local places, prices in DT.
 
 CHANGES (applied at once; the seller can undo them):
 {"op": "set_about", "text": "a perfume in a glass bottle, for evenings out"}
 {"op": "set_brand", "value": "4"}   (an id of "your_brands", or "none")
 {"op": "set_kind_of_ad", "value": "review"}
 {"op": "set_length", "value": "30"}
+{"op": "set_speech_language", "value": "derja" | "french" | "arabic" | "english"}
 {"op": "set_quality", "value": "hd" | "standard"}
-{"op": "set_scenes", "scenes": [{"kind": "talking", "words": "...", "scenario": "...", "note": "", "actor": "3", "place": "7"}, ...]}
+{"op": "set_scenes", "value": "seller" | "copilot", "scenes": [{"kind": "talking", "words": "...", "scenario": "...", "note": "", "actor": "3", "place": "7"}, ...]}
+{"op": "approve_words"}   (the seller approved the words you wrote)
 {"op": "set_words", "scene": 2, "text": "..."}
 {"op": "set_scenario", "scene": 2, "text": "..."}
 {"op": "set_note", "scene": 2, "text": "..."}
@@ -302,8 +321,9 @@ Return ONLY valid JSON, no markdown (in a change, a field it doesn't use is null
 # The form the AI's answer must fill (structured output): the model can't return broken JSON, an unknown change or
 # a length of 45. Flat changes (every field there, unused ones null) work with every model that fills forms.
 # apply() still checks every value: the form is the first net, not the only one.
-OPS = ["set_about", "set_brand", "set_kind_of_ad", "set_length", "set_quality", "set_scenes", "set_words",
-       "set_scenario", "set_note", "set_kind", "set_actor", "set_place", "add_scene", "delete_scene"]
+OPS = ["set_about", "set_brand", "set_kind_of_ad", "set_length", "set_speech_language", "set_quality", "set_scenes",
+       "approve_words", "set_words", "set_scenario", "set_note", "set_kind", "set_actor", "set_place", "add_scene",
+       "delete_scene"]
 _TEXT, _INT = {"type": ["string", "null"]}, {"type": ["integer", "null"]}
 _KIND = {"type": ["string", "null"], "enum": ["talking", "broll", None]}
 
@@ -403,8 +423,9 @@ def _think(p: dict, data: dict, ctx: dict, lang: str, on_reply=None) -> dict:
         return got
     talk = _history(messages)
     text = (f"STATE OF THE AD:\n{json.dumps(_shorten(_state(p, data, ctx)), ensure_ascii=False)}\n\nTHE CHAT SO FAR:\n{talk}\n\n"
-            f"Write \"reply\", \"chips\" and the scenes' \"scenario\" and \"note\" in {LANGUAGES.get(lang, LANGUAGES['fr'])}, "
-            "even if the seller writes in another language (the scenes' words stay in Derja).")
+            f"The app's language: {LANGUAGES.get(lang, LANGUAGES['fr'])}. Write every form field in it (never Derja). "
+            "Write \"reply\" and \"chips\" in the language and style of the seller's last message. "
+            f"Write the scenes' words in the spoken language: {SPOKEN.get(p.get('speech_lang') or '', 'the one the seller uses')}.")
     photos = [projects.pdir(p["id"]) / ph for ph in (p.get("photos") or [])[:3]]
     seen = {"reply": ""}
 
@@ -430,6 +451,7 @@ _MOCK_ASK = {"about": ("What do you sell, and how do people use it?", []),
              "brand": ("Is it one of your brands?", ["No brand"]),
              "kind": ("What kind of ad?", ["review", "offer", "You choose"]),
              "length": ("How long should your ad be?", ["15 s", "30 s", "60 s", "You choose"]),
+             "speech": ("Which language is your ad spoken in?", ["Derja", "French", "Arabic", "English"]),
              "quality": ("HD or Standard?", ["hd", "standard"])}
 
 
@@ -451,11 +473,14 @@ def _mock(p: dict, data: dict, ctx: dict, said: str) -> dict:
         kind = next((k for k in scenario.FORMATS if k in low), None)
         if "kind" in left and (kind or "you choose" in low):
             changes.append({"op": "set_kind_of_ad", "value": kind or "review"})
+        spoken = next((k for k in SPOKEN if k in low), None)
+        if "speech" in left and spoken:
+            changes.append({"op": "set_speech_language", "value": spoken})
         q = next((x for x in QUALITIES if x in low), None)
         if "quality" in left and q:
             changes.append({"op": "set_quality", "value": q})
         filled = {"set_length": "length", "set_about": "about", "set_brand": "brand", "set_kind_of_ad": "kind",
-                  "set_quality": "quality"}
+                  "set_quality": "quality", "set_speech_language": "speech"}
         rest = [f for f in left if f not in {filled[c["op"]] for c in changes}]
         if rest:
             reply, chips = _MOCK_ASK[rest[0]]
@@ -471,8 +496,11 @@ def _mock(p: dict, data: dict, ctx: dict, said: str) -> dict:
         where = (lambda j: str(c["places"][j % len(c["places"])])) if isinstance(c["places"], list) else (lambda j: "new")
         new = [{"kind": "talking" if j % 2 == 0 else "broll", "words": w, "scenario": "the product on a table",
                 "actor": who(j) if j % 2 == 0 else None, "place": where(j)} for j, w in enumerate(parts)]
-        return {"reply": f"I made {len(new)} scenes. Check them and record your voice.",
-                "changes": [{"op": "set_scenes", "scenes": new}]}
+        theirs = len(said.split()) >= 12
+        return {"reply": f"I made {len(new)} scenes. " + ("Record your voice." if theirs else "Read the words: OK?"),
+                "changes": [{"op": "set_scenes", "value": "seller" if theirs else "copilot", "scenes": new}]}
+    if data.get("approve") and low.strip(" !.") in ("ok", "yes", "approve", "good"):
+        return {"reply": "Great, the words are approved. Record your voice.", "changes": [{"op": "approve_words"}]}
     return {"reply": "Done: scene 1 changed.",
             "changes": [{"op": "set_scenario", "scene": 1, "text": said}],
             "offer": {"action": "picture", "scene": 1}}
@@ -561,6 +589,14 @@ def apply(p: dict, changes: list, ctx: dict | None = None, ready=None) -> tuple[
                            else {"brand_id": int(value), "brand": ctx["brands"][int(value)]})
             done.append("brand")
             continue
+        if op == "set_speech_language" and value in SPOKEN:
+            details["speech_lang"] = value
+            done.append(f"speech:{value}")
+            continue
+        if op == "approve_words":
+            details["_words"] = "approved"
+            done.append("approved")
+            continue
         if op == "set_quality" and value in QUALITIES:
             details["quality"] = value if ctx["hd"] else "standard"     # HD comes with a pack
             done.append(f"quality:{details['quality']}")
@@ -591,6 +627,7 @@ def apply(p: dict, changes: list, ctx: dict | None = None, ready=None) -> tuple[
             cards = [card for _, card in new]
             cast = {j: {"actors": _saved_id(x.get("actor"), chosen["actors"]),
                         "places": _saved_id(x.get("place"), chosen["places"])} for j, (x, _) in enumerate(new)}
+            details["_words"] = "seller" if value == "seller" else "copilot"    # Copilot's own words: approved first
             done.append(f"scenes:{len(new)}")
         elif op == "set_words" and ok and text:
             cards[n - 1]["text"] = text[:config.MAX_WORDS_CHARS]
@@ -689,7 +726,7 @@ def check(pid: str, owner_id: int) -> dict:
     return p
 
 
-_DETAILS = ("format", "length", "info", "brand", "brand_id", "quality")
+_DETAILS = ("format", "length", "info", "brand", "brand_id", "quality", "speech_lang")
 
 
 def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_details, on_reply=None, cast=None) -> dict:
@@ -698,7 +735,8 @@ def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_deta
     p = check(pid, owner_id)
     ctx = context(owner_id)
     data = load(pid)
-    before_data = {"confirmed": list(data["confirmed"]), "cast": dict(data["cast"]), "wrote": data["wrote"]}
+    before_data = {"confirmed": list(data["confirmed"]), "cast": dict(data["cast"]), "wrote": data["wrote"],
+                   "approve": data["approve"]}
     record_cast(data, cast, ctx)
     data["messages"].append({"role": "user", "text": message.strip()[:config.MAX_CHAT_CHARS], "at": time.time()})
     got = _think(p, data, ctx, lang, on_reply)
@@ -707,7 +745,7 @@ def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_deta
         q = {**p, **{k: v for k, v in details.items() if not k.startswith("_")}, "script": None}
         return stage(q, {**data, "confirmed": _confirmed(data, done)}, ctx) == "scenes"
     new, details, done = apply(p, got.get("changes"), ctx, ready)
-    todo = details.pop("_cast", [])
+    todo, words = details.pop("_cast", []), details.pop("_words", None)
     before = ({"script": p.get("script"), **{k: p.get(k) for k in _DETAILS}, **before_data} if done else None)
     refused, saved = "", False
     try:
@@ -723,16 +761,20 @@ def ask(pid: str, owner_id: int, message: str, lang: str, save_script, save_deta
                 save_script(_from_cards(old, _cards(old)))
             except AppError:
                 pass
-        new, done, before, refused, todo = None, [], None, e.code, []
+        new, done, before, refused, todo, words = None, [], None, e.code, [], None
     if todo:
         _put_cast(pid, owner_id, todo)
     data["confirmed"] = _confirmed(data, done)
     data["wrote"] = data["wrote"] or any(d.startswith("scenes:") for d in done)
+    if words:                                   # words Copilot wrote wait for the seller's yes; theirs don't
+        data["approve"] = words == "copilot"
     p = projects.load(pid)
     n = len((p.get("script") or {}).get("scenes") or [])
     chips = [_clean(c, 60) for c in (got.get("chips") or []) if str(c).strip()][:5]
     offer = _offer(got.get("offer"), n)
     need = _next_paid(p, data, ctx)           # a new ad: the new actor, then the new place, then the pictures
+    if data["approve"]:                       # words Copilot wrote: nothing paid before the seller approves them
+        offer = need = None
     if need in ("new_actor", "new_place") and (offer or done) and (not offer or offer["action"] != need):
         offer = {"action": need, "description": ""}     # never pictures before the actor or place they show
     elif need == "pictures" and done and not offer:
@@ -766,9 +808,12 @@ def undo(pid: str, save_script, save_details) -> dict:
     back = {"format": before.get("format") or "auto", "length": before.get("length")}
     back.update(info=before.get("info") or "", brand=before.get("brand") or "", brand_id=before.get("brand_id") or 0,
                 quality=before.get("quality") or config.QUALITY)
+    if before.get("speech_lang"):
+        back["speech_lang"] = before["speech_lang"]
     save_details(back)
     data["confirmed"], data["cast"] = before.get("confirmed", data["confirmed"]), before.get("cast", data["cast"])
     data["wrote"] = before.get("wrote", data["wrote"])
+    data["approve"] = before.get("approve", data["approve"])
     for m in reversed(data["messages"]):
         if m.get("role") == "ai" and m.get("done"):
             m["undone"] = True
