@@ -172,6 +172,13 @@ def test_a_talking_picture_is_cropped_so_the_face_is_big_enough_for_the_lips(tmp
     assert framed([(0, 0, 120, 120)])[0] and framed([(600, 1150, 120, 120)])[0]       # at the edges: inside the picture
     assert framed([(250, 200, 200, 200)]) == (False, 1530) and framed([]) == (False, 1530)   # close enough; no face
     assert framed([(300, 300, 60, 60)], size=(1280, 720)) == (False, 720)             # nothing to spare
+    finder.faces = [(300, 300, 100, 100)]
+    cv2.imwrite(str(f), np.zeros((1280, 720, 3), np.uint8))
+    cut = tmp_path / "cut.jpg"
+    assert media.person_only(f, cut) and cv2.imread(str(cut)).shape == (1280, 350, 3)    # the person's column (#90)
+    finder.faces = []
+    assert not media.person_only(f, cut)
+    cut.unlink()
     did, w = framed([(300, 300, 100, 100)], framing="knees")                          # the trousers stay in the picture
     assert did and abs(w - 1530 * (100 / 720) / media.FACE_WIDTH["knees"]) < 3
     assert framed([(300, 300, 60, 60)], framing="seated") == (False, 1530)            # the shoes are never cut out
@@ -189,6 +196,59 @@ def test_a_product_shot_with_nobody_in_it_has_no_rules_about_a_person():
         assert prompts._PRODUCT_FRAME in prompts.picture({**shot, "person": "yes"}, True, True, **how)
     assert prompts.has_person(shot) and prompts.has_person({**shot, "kind": "talking", "person": "no"})
     assert prompts.has_person({**shot, "video": "", "person": "no"})                  # not directed: as before
+
+
+def test_the_place_is_built_in_words_never_copied_from_its_picture():
+    """#90: shown the place's picture, the model put that same view behind every shot: behind a close one the person was
+    a giant. Described, it is built around them; close to the product it is only a blur."""
+    t = T.upgrade(old_ad())
+    ai = {"picture": "He smiles", "video": "He talks", "place_seen": "a courtyard with blue doors"}
+    talk, shot = {**prompts.gather(t, "s1"), **ai}, {**prompts.gather(t, "s2"), **ai, "framing": "close"}
+    assert [prompts.ground(x) for x in (talk, shot, {**shot, "framing": "full"})] == ["built", "near", "built"]
+    assert prompts.ground({**shot, "framing": "full"}, follows=True) == ""          # a bit wider: the same view is right
+    assert prompts.ground({**talk, "place_seen": ""}) == prompts.ground({**talk, "video": ""}) == ""        # as before
+    pic = prompts.picture(talk, True, ground="built")
+    assert prompts._BUILT in pic and prompts._SAME_PERSON in pic and "last reference image" not in pic
+    near = prompts.picture(shot, False, ground="near", as_filmed=True)
+    assert prompts._NEAR in near and prompts._AS_FILMED in near and prompts._PRODUCT_FRAME in near and prompts._SAME_PERSON not in near
+    alone = prompts.picture({**shot, "person": "no"}, False, ground="near")
+    assert prompts._NEAR in alone and "face" not in alone.split(prompts._NEAR)[0] and prompts._AS_FILMED not in alone
+
+
+def test_a_close_product_shot_gets_the_person_cut_out_of_the_shot_before_and_no_place(monkeypatch, client, user):
+    """#90: the references of each shot, as they are sent."""
+    from app.services import crew, generators, media
+    pid = new_ad(client)["id"]
+    d = projects.pdir(pid)
+    (d / "images").mkdir(exist_ok=True)
+    for f in ("actor.jpg", "product.jpg", "first.jpg", "place_0.jpg"):
+        media.placeholder_image(d / "images" / f, f, (9, 9, 9))
+    with projects.edit(pid) as p:
+        p["photos"], p["actor"]["image"] = ["images/product.jpg"], "images/actor.jpg"
+        p["places"] = [{"image": "images/place_0.jpg", "description": "yard", "from_place": None, "name": ""}]
+        p["script"] = old_ad()["script"]
+        for s in p["script"]["scenes"]:
+            s.update(image="", clip="", cast=None, place=None)
+        p["script"]["scenes"][0]["image"] = "images/first.jpg"
+    one, two = (s["id"] for s in projects.load_timeline(pid)["scenes"][:2])
+    shot = {"picture": "P", "video": "V", "place_seen": "a yard", "framing": "close"}
+
+    async def directed(pid, sid, scenes):
+        return {**next(x for x in scenes if x["id"] == sid), **shot}
+    monkeypatch.setattr(crew, "direct", directed)
+    sent = lambda: [r["detail"]["refs"] for r in usage.for_ad(pid) if (r.get("detail") or {}).get("refs")][-1]  # noqa: E731
+    background.run(generators.make_scene_image(pid, one))
+    assert sent() == ["images/actor.jpg", "images/product.jpg"]                                   # no place to copy
+    monkeypatch.setattr(media, "person_only", lambda src, dst: bool(dst.write_bytes(src.read_bytes())))
+    background.run(generators.make_scene_image(pid, two))
+    assert sent() == ["images/product.jpg", "images/first_person.jpg"]                            # the clothes, no view
+    (d / "images" / "first_person.jpg").unlink()
+    monkeypatch.setattr(media, "person_only", lambda src, dst: False)
+    background.run(generators.make_scene_image(pid, two))
+    assert sent() == ["images/actor.jpg", "images/product.jpg"]                                   # nobody found: the actor
+    shot["place_seen"] = ""
+    background.run(generators.make_scene_image(pid, one))
+    assert sent() == ["images/actor.jpg", "images/product.jpg", "images/place_0.jpg"]             # not described: as before
 
 
 def test_the_actors_photo_is_sent_only_when_someone_is_in_the_shot(monkeypatch, client, user):

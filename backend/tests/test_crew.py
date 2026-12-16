@@ -82,6 +82,7 @@ def test_the_crew_makes_one_shot_list_for_the_whole_ad_and_pays_each_thing_once(
     pid, scenes = the_ad(client)
     en = direct(pid, scenes)
     assert en["picture"] == "Picture 1" and en["video"] == "Video 1" and en["framing"] == "medium"   # chosen by the seller
+    assert en["place_seen"].startswith("A Tunisian") and prompts.ground(en) == "built"      # its place is built in words
     seen = ai.asked["director"][0]
     assert [s["scene"] for s in seen["scenes"]] == [1, 2, 3] and seen["ad"]["ad_kind"] == "auto"      # the whole ad, at once
     assert seen["scenes"][0]["said"] == "Asma3 hedhy" and seen["scenes"][0]["place_seen"].startswith("A Tunisian")

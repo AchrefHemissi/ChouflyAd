@@ -176,11 +176,36 @@ _CLOSE_SCALE = ("The background is only the small part of the place a camera thi
                 "softly out of focus. ")
 
 
+# Shown a picture of the place, the image model copies it as a fixed backdrop whatever it is told (#90): the same view
+# behind a wide shot and behind a close one, so the person looks like a giant. Once the place is described in words
+# (place_look) no picture of it is sent: the model builds it around the person, with true depth and sizes.
+_BUILT = ("The place is built around the person in real depth, as a camera on location sees it: the person stands well "
+          "inside it, two metres in front of the nearest wall, with true perspective and true sizes (a door is a little "
+          "taller than the person), the same light and shadows on both, the background softly out of focus. ")
+_NEAR = ("The camera has come close, with an 85 mm lens: behind the product there is only the nearest bare wall and a "
+         "little floor, completely out of focus, a soft blur of their colours. No door, arch, window, plant or furniture "
+         "can be recognised. ")
+_AS_FILMED = ("The last reference image is the person as filmed a second ago: the same person, the same clothes and shoes, "
+              "the same light. It gives nothing else: not the framing, not what is behind them. ")
+
+
+def ground(en: dict, follows: bool = False) -> str:
+    """How the place gets into the picture: "built" (in words, in depth), "near" (a close product shot: a blur of the
+    nearest wall), or "" (from a picture of it, as before: not described yet, or the same view seen a bit wider)."""
+    if not _directed(en) or not en.get("place_seen"):
+        return ""
+    if en.get("kind") == "broll" and framing_for("broll", en.get("framing") or "") != "full":
+        return "near"
+    return "" if follows else "built"
+
+
 def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: str = "", follows: bool = False,
-                in_place: bool = False, worn: bool = True, person: bool = True) -> str:
+                in_place: bool = False, worn: bool = True, person: bool = True, ground: str = "",
+                as_filmed: bool = False) -> str:
     """Prompt for a scene still: the sheet + what we see + same person + same product (+ same place as scene 1).
     worn=False: a product people don't wear (#77): held or used, never worn. person=False: a product shot with
-    nobody in it (#88): the rules about the person would contradict it."""
+    nobody in it (#88): the rules about the person would contradict it. ground: see ground(); as_filmed: the last
+    reference is the person cut out of the shot before."""
     talking = SCENE["talking"] if worn else SCENE["talking_held"]
     same_product = _SAME_PRODUCT if worn else _SAME_PRODUCT_HELD
     what = (scene.get("image_prompt") or "").strip() or (talking if scene.get("type") != "broll" else SCENE["broll"])
@@ -190,6 +215,13 @@ def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: st
     shot = SHOT.get(framing_for(scene.get("type") or "", scene.get("shot") or ""))
     if shot:
         what = f"{what.rstrip('. ')}, {shot}"
+    if ground:
+        who = (_SAME_PERSON if has_actor else "") + (_AS_FILMED if as_filmed else "")
+        if scene.get("type") != "broll":
+            return _FACES.get(framing_for("talking", scene.get("shot") or ""), _FACE) + sheet + f"{what}. " + who + _BUILT + same_product
+        if ground == "near":
+            return sheet + f"{what}. " + (_PRODUCT_FRAME if person else "The product fills most of the frame. ") + who + _NEAR + same_product
+        return sheet + f"{what}. " + who + _BUILT + same_product
     if scene.get("type") == "broll" and not person:
         place = (_FOLLOWS_ALONE + _CLOSE_SCALE) if follows else _CLOSE_ALONE if (in_place or has_place) else _CLOSE_SCALE
         return sheet + f"{what}. The product fills most of the frame. " + place + same_product
@@ -492,10 +524,12 @@ def has_person(en: dict) -> bool:
     return en.get("kind") != "broll" or not _directed(en) or str(en.get("person") or "").lower() != "no"
 
 
-def picture(en: dict, has_actor: bool, has_place: bool = False, follows: bool = False, in_place: bool = False) -> str:
+def picture(en: dict, has_actor: bool, has_place: bool = False, follows: bool = False, in_place: bool = False,
+            ground: str = "", as_filmed: bool = False) -> str:
     """Step 4, the picture model: the scene's sheet, what we see (the starting pose, or the product's detail), the
     spot and the framing, then our rules (same person, exact product, true scale, same place)."""
-    return scene_image(_classic_of(en), has_actor, has_place, scene_sheet(en), follows, in_place, is_worn(en), has_person(en))
+    return scene_image(_classic_of(en), has_actor, has_place, scene_sheet(en), follows, in_place, is_worn(en), has_person(en),
+                       ground, as_filmed)
 
 
 def talking_video(en: dict) -> str:

@@ -248,6 +248,23 @@ def closer_to_face(picture: Path, min_width: int = 720, framing: str = "") -> bo
     return True
 
 
+def person_only(src: Path, dst: Path) -> bool:
+    """The column of a picture where the person stands (3.5 faces wide, full height). False if no face is found."""
+    model = _face_model()
+    img = model[0].imread(str(src)) if model else None
+    if img is None:
+        return False
+    cv2, casc = model
+    h, w = img.shape[:2]
+    small = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (720, round(720 * h / w)))
+    found = casc.detectMultiScale(small, 1.08, 8, minSize=(45, 45))
+    if not len(found):
+        return False
+    x, _, fw, _ = (v * w / 720 for v in max(found, key=lambda f: f[2] * f[3]))
+    left, right = max(0, round(x + fw / 2 - 1.75 * fw)), min(w, round(x + fw / 2 + 1.75 * fw))
+    return bool(cv2.imwrite(str(dst), img[:, left:right], [cv2.IMWRITE_JPEG_QUALITY, 95]))
+
+
 def to_mp3(src: Path, dst: Path) -> Path:
     run(["ffmpeg", "-y", "-i", str(src), "-ac", "1", "-ar", "44100", "-b:a", "128k", str(dst)])
     return dst

@@ -116,11 +116,15 @@ you turn it into the two prompts our AI models need, in clear English. You add n
 are the scene's actor, clothes, place and product: use them as they are and add nothing to them.
 
 "picture": for the image model, which makes the shot's first instant ("start") as a photo. It also gets reference
-  photos of the actor, the product and the place. One flowing paragraph of 80-150 words, in this order: who (only what
+  photos of the actor and the product. One flowing paragraph of 80-150 words, in this order: who (only what
   the facts say), where in the place, the start (the face, the eyes, each hand, the body), the product as "shows"
   says, the framing and the camera's height, the light, and the look: a candid, photorealistic vertical phone photo.
-  Describe only what that framing shows: no feet or floor from the knees up, no face when it is out of the frame.
-  Nothing from the beats: they haven't happened yet.
+  Describe only what that framing shows: no feet from the knees up, no face when it is out of the frame. No picture of
+  the place is sent, so your words make it: always name its walls, its floor and their exact colours and patterns as
+  "place_seen" says, the same in every shot, or the ad seems to jump from one place to another.
+  Nothing from the beats: they haven't happened yet. In a "close" or "medium" product shot the camera is close: of the
+  place you only see the nearest wall and floor, out of focus, with their colours and patterns. Never its doors,
+  arches, plants or depth there.
 "video": for the video model, which starts from that photo.
   For "talking" (it lip-syncs the photo on a voice): 110-170 words, the spoken words always by their English meaning. First what the person says ("meaning", in quotes)
   and the feeling. Then every beat, in order: 'On "...": ' and what the eyes, the hands, the body and the face do, as
@@ -335,7 +339,7 @@ async def direct(pid: str, sid: str, scenes: list[dict]) -> dict:
         log.warning("scene not directed by the crew ad=%s scene=%s: sent as typed", pid, sid, exc_info=True)
         return out
     worn = (scenes[j].get("product_seen") or {}).get("worn_on")
-    return {**out, **got, "framing": shot["framing"], "camera": shot["camera"],
+    return {**out, **got, "place_seen": scenes[j].get("place_seen") or "", "framing": shot["framing"], "camera": shot["camera"],
             "person": "yes" if shot["person"] else "no", **({"worn": "no" if worn == "not worn" else "yes"} if worn else {})}
 
 

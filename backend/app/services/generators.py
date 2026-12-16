@@ -582,8 +582,15 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
     en = await crew.direct(pid, sid, scenes_in)
     if face and len(files) > 1 and not prompts.has_person(en):      # nobody in this shot: no face to copy (#88)
         files, face = files[1:], ""
-    prompt = prompts.picture(en, has_actor=bool(face), has_place=bool(place), follows=bool(follow),
-                             in_place=bool(chosen_place) and not follow)
+    if ground := prompts.ground(en, follows=bool(follow)):          # the place in words: no picture of it to copy (#90)
+        before = follow or (scenes[a].get("image") if j != a and credits.actor_of(scene) == credits.actor_of(scenes[a]) else "")
+        filmed = await _t(_only_person, pid, before) if ground == "near" and face and before else ""
+        face = "" if filmed else face                               # the face is out of a close shot: the clothes matter
+        files = ([face] if face else []) + _product_photos(p, inputs) + ([filmed] if filmed else [])
+        prompt = prompts.picture(en, has_actor=bool(face), ground=ground, as_filmed=bool(filmed))
+    else:
+        prompt = prompts.picture(en, has_actor=bool(face), has_place=bool(place), follows=bool(follow),
+                                 in_place=bool(chosen_place) and not follow)
     used = {"prompt": prompt, "refs": files}                 # kept in the usage log, never in the ad
     if config.MOCK_MODE:
         def mock():
@@ -613,6 +620,18 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
         got.append(str(out.relative_to(d)))
     await _t(_collected, pid, slot)
     return got
+
+
+def _only_person(pid: str, picture: str) -> str:
+    """The person of a picture or a frame, cut out of what is around them: what they wear, without a view to copy. "" if
+    no face is found."""
+    d = projects.pdir(pid)
+    out = d / "images" / f"{Path(picture).stem}_person.jpg"
+    try:
+        return str(out.relative_to(d)) if out.is_file() or media.person_only(d / picture, out) else ""
+    except Exception:  # noqa: BLE001  (the actor's own picture is used instead)
+        log.warning("person not cut out ad=%s", pid, exc_info=True)
+        return ""
 
 
 def _last_frame_before(pid: str, p: dict, j: int) -> str:
