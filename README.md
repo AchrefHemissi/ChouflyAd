@@ -400,9 +400,9 @@ Prices and packs are in `backend/app/services/credits.py`.
 `python -m app.cli compare-lipsync --list you@example.com` lists your ads and their ids. Then
 `python -m app.cli compare-lipsync --ad <id>` takes the first talking scene of that ad (its picture and 4–8 s
 of its voice), sends it to OmniHuman v1.5 (1080p and 720p), OmniHuman v2, HeyGen Avatar 6, Kling Avatar v2
-Pro and the open-source InfiniteTalk (720p) at the same time, and builds `compare/side_by_side.mp4` in the ad's
-folder with each model's name and price. It shows the cost and asks before sending anything (about $7 for all
-six; InfiniteTalk costs more on fal than at other hosts, about $0.06/s, which the video also shows).
+Pro, Wan 2.7 and the open-source InfiniteTalk (720p) at the same time, and builds `compare/side_by_side.mp4` in the ad's
+folder with each model's name and price. It shows the cost and asks before sending anything (about $8 for all
+seven; InfiniteTalk costs more on fal than at other hosts, about $0.06/s, which the video also shows).
 `--models v2,heygen` tries only some. To switch model afterwards, set `FAL_LIPSYNC_MODEL` (and
 `FAL_LIPSYNC_EXTRA`) in `.env`.
 

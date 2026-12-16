@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from ..infrastructure import config
-from . import background, costs, credits, generators, media, projects, prompts
+from . import background, costs, credits, crew, generators, media, projects, prompts
 from .errors import AppError
 
 log = logging.getLogger("choufly.compare")
@@ -44,6 +44,10 @@ MODELS = {
     "OmniHuman v2": ("bytedance/omnihuman/v2", lambda s, a, t: _omni(s, a), 0.105),
     "HeyGen Avatar 6": ("heygen/avatar-6/image-to-video", lambda s, a, t: {"resolution": "1080p", "motion_prompt": a}, 0.10),
     "Kling Avatar v2 Pro": ("fal-ai/kling-video/ai-avatar/v2/pro", lambda s, a, t: {"prompt": a}, 0.115),
+    # films the whole scene from the picture, driven by the voice; whole seconds only. Our direction as it is: its own
+    # rewriting of the prompt is off
+    "Wan 2.7": ("fal-ai/wan/v2.7/image-to-video", lambda s, a, t: {
+        "prompt": a, "resolution": "720p", "duration": max(2, min(15, math.ceil(t))), "enable_prompt_expansion": False}, 0.10),
     # open source (Apache 2.0). On fal it costs more than elsewhere (about $0.03-0.06/s at other hosts):
     # this is only to judge the model; if we keep it, it runs on a cheaper host.
     "InfiniteTalk · 720p (open source)": ("fal-ai/infinitalk", lambda s, a, t: {
@@ -106,6 +110,11 @@ def estimate(secs: float, names: list[str]) -> list[tuple[str, float]]:
     return out
 
 
+async def _direction(pid: str, sid: str) -> str:
+    """The very direction the app would send for this scene (the crew's, #90): each model is judged on real work."""
+    return prompts.talking_video(await crew.direct(pid, sid, await generators._inputs(pid)))
+
+
 def run(pid: str, n: int | None = None, names: list[str] | None = None) -> dict:
     """Runs the comparison. Returns {"folder", "video", "results": [(name, file or None, error or None)]}."""
     if config.MOCK_MODE or not config.FAL_KEY:
@@ -119,7 +128,7 @@ def run(pid: str, n: int | None = None, names: list[str] | None = None) -> dict:
     scene = p["script"]["scenes"][j]
     audio_rel = "compare/voice.mp3"
     secs = test_audio(p, j, d / audio_rel)
-    acting = prompts.acting(scene, "first")
+    acting = background.run(_direction(pid, scene["id"])) if scene.get("id") else prompts.acting(scene, "first")
 
     async def one(name: str, image_url: str, audio_url: str):
         model, extra, _ = MODELS[name]
