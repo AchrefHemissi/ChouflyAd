@@ -138,7 +138,8 @@ def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_
     assert "never a\n  studio" in system                  # "clean background" in a form: a spot in the scene's place
     assert "never held up in\n  front of them" in system   # clothes are worn, even when the speech says "look at these"
     assert "is still the person wearing them" in system and 'the instant BEFORE the scenario\'s action' in system   # #88
-    assert '"medium" or "close", NEVER "full"' in system and "Hands never pull" in system
+    assert 'NEVER "full"' in system and "Hands never pull" in system and "ONE thing moves" in system
+    assert "which hand does what" in system and '"seated" on a low step' in system     # step by step; the shoes seen
     assert sent["said"] == "Asma3 hedhy" and sent["ad_kind"] == "review" and sent["scene"] == "1 of 3"   # all of it
     assert sent["after"] == {"kind": "broll", "action": "el qmach"} and sent["moves"] == [prompts.CHIPS["smiles"]]
     assert sent["framing"] == "close" and "action" not in sent                       # only what was typed or chosen
@@ -167,14 +168,18 @@ def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_
 
 def test_someone_talking_is_never_filmed_full_body_and_hands_never_pull_the_product(monkeypatch, client, user):
     """#88: seen on the Baggy ad: full body, the face was 70 px wide and the lips blurred; his hands stretched the
-    trousers. Whoever asks for "full" (the AI, or an older ad's own choice), a talking scene is waist up."""
+    trousers. Whoever asks for "full" (the AI, or an older ad's own choice), it is filmed from the knees up: the
+    face readable, the clothes still seen."""
     t = T.upgrade(old_ad())
     for s in t["scenes"]:
         s["shot"] = {**(s.get("shot") or {}), "framing": "full"}
     talk, shot = prompts.gather(t, "s1"), prompts.gather(t, "s2")
-    assert talk["framing"] == "medium" and shot["framing"] == "full"                  # the product shot shows it whole
+    assert talk["framing"] == "knees" and shot["framing"] == "full"                  # the product shot shows it whole
     pic = prompts.picture({**talk, "framing": "full", "picture": "He smiles", "video": "He talks"}, True, True)
-    assert prompts.SHOT["full"] not in pic and prompts.SHOT["medium"] in pic and pic.startswith(prompts._FACE)
+    assert prompts.SHOT["full"] not in pic and prompts.SHOT["knees"] in pic and pic.startswith(prompts._FACE_KNEES)
+    shoes = prompts.picture({**talk, "framing": "seated", "picture": "He smiles", "video": "He talks"}, True, True)
+    assert shoes.startswith(prompts._FACE_SEATED) and "the shoes" in shoes
+    assert prompts.framing_for("broll", "knees") == "full" and prompts.framing_for("talking", "close") == "close"
     assert prompts._FACE not in prompts.picture(shot, True, True)
     assert "never pull or stretch" in prompts.talking_video(talk) and "hands pulling" in prompts.product_video(shot)
     assert not any(w in c for c in prompts.CHIPS.values() for w in ("pinch", "pull", "stretch"))
@@ -186,7 +191,7 @@ def test_someone_talking_is_never_filmed_full_body_and_hands_never_pull_the_prod
         return '{"picture": "He stands", "video": "He talks", "framing": "full"}', {}, "r"
     monkeypatch.setattr(llm, "achat", fake)
     prompts._cache.clear()
-    for kind, framing in (("talking", "medium"), ("broll", "full")):
+    for kind, framing in (("talking", "knees"), ("broll", "full")):
         assert background.run(prompts.direct(pid, {"kind": kind, "action": "yahki", "chips": []}))["framing"] == framing
 
 
@@ -227,20 +232,23 @@ def test_a_talking_picture_is_cropped_so_the_face_is_big_enough_for_the_lips(tmp
     finder, f = Finder(), tmp_path / "s1_0.jpg"
     monkeypatch.setattr(media, "_face_model", lambda: (cv2, finder))
 
-    def framed(faces, min_width=720, size=(2720, 1530)):
+    def framed(faces, min_width=720, size=(2720, 1530), framing=""):
         finder.faces = faces
         cv2.imwrite(str(f), np.zeros((*size, 3), np.uint8))
-        did = media.closer_to_face(f, min_width)
+        did = media.closer_to_face(f, min_width, framing)
         h, w = cv2.imread(str(f)).shape[:2]
         assert abs(h / w - size[0] / size[1]) < 0.01                                  # still the video's shape
         return did, w
     did, w = framed([(300, 300, 120, 120), (20, 900, 50, 50)])                         # waist up from the knees
-    assert did and abs(w - 1530 * (120 / 720) / media.FACE_WIDTH) < 3 and seen[0] == (1280, 720)
+    assert did and abs(w - 1530 * (120 / 720) / media.FACE_WIDTH_USUAL) < 3 and seen[0] == (1280, 720)
     assert framed([(300, 300, 60, 60)]) == (True, 720)                                # never under the video's size
     assert framed([(300, 300, 60, 60)], 1080) == (True, 1080)
     assert framed([(0, 0, 120, 120)])[0] and framed([(600, 1150, 120, 120)])[0]       # at the edges: inside the picture
     assert framed([(250, 200, 200, 200)]) == (False, 1530) and framed([]) == (False, 1530)   # close enough; no face
     assert framed([(300, 300, 60, 60)], size=(1280, 720)) == (False, 720)             # nothing to spare
+    did, w = framed([(300, 300, 100, 100)], framing="knees")                          # the trousers stay in the picture
+    assert did and abs(w - 1530 * (100 / 720) / media.FACE_WIDTH["knees"]) < 3
+    assert framed([(300, 300, 60, 60)], framing="seated") == (False, 1530)            # the shoes are never cut out
     assert [x.name for x in tmp_path.iterdir()] == ["s1_0.jpg"]
 
 

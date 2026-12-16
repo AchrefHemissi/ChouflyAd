@@ -57,12 +57,27 @@ _MOTION_STYLE = (", photorealistic, smooth motion, keep the clothes and the prod
 # the framing a scenario block asks for, in the words the image model understands
 SHOT = {"medium": "medium shot from the waist up, hands visible",
         "full": "full body shot from head to shoes",
+        "knees": "shot from the knees up, the face and the trousers both clearly visible",
+        "seated": "the person sitting, the shoes toward the camera, the face and the shoes both clearly visible",
         "close": "close-up shot"}
 # The lip-sync models draw the mouth from the picture's pixels: seen full body, the face was 70 px wide and blurred
 # (it goes first: at the end of a long prompt the picture model ignored it and filmed from the knees up)
 _FACE = ("Tight portrait framing, the camera about one metre from the person: the picture is cropped at the waist, the "
          "head is in the upper third and the face is large and sharp, about a third of the picture's width, both eyes "
-         "and the mouth clearly visible, the eyes looking straight into the camera. Legs, feet and the floor are outside the picture. ")
+         "and the mouth clearly visible, the eyes looking straight into the camera. Legs, feet and the floor are "
+         "outside the picture. ")
+# trousers, a skirt, shoes: what is sold is seen while they talk, the face as big as that allows
+_FACE_KNEES = ("Framing from the knees up, the camera about two metres from the person, at the height of their chest: the "
+               "top of the head is close to the top edge and the knees are at the bottom edge, so the person fills the "
+               "whole height of the picture. The face is sharp, both eyes and the mouth clearly visible, the eyes "
+               "looking straight into the camera, and what they wear on the legs is clearly visible, well lit, nothing "
+               "in front of it. The feet are outside the picture. ")
+_FACE_SEATED = ("The person sits on a low step or ledge of the place, leaning toward the camera, one foot forward toward "
+                "it, so the face and the shoes are both large and sharp in the same picture: the camera is low and "
+                "close, the person fills the picture from the top edge to the bottom edge. Both eyes and the mouth are "
+                "clearly visible, the eyes looking straight into the camera. ")
+_FACES = {"knees": _FACE_KNEES, "seated": _FACE_SEATED}
+TALKING = ("close", "medium", "knees", "seated")        # how someone talking may be filmed
 
 
 def camera_for(kind: str, camera: str) -> str:
@@ -72,8 +87,11 @@ def camera_for(kind: str, camera: str) -> str:
 
 
 def framing_for(kind: str, framing: str) -> str:
-    """A talking scene is never full body, whoever asked for it (#88): its face would be too small for the lips."""
-    return "medium" if kind != "broll" and framing == "full" else framing
+    """A talking scene is never full body, whoever asked for it (#88): its face would be too small for the lips. From
+    the knees up shows the clothes and keeps the face readable."""
+    if kind == "broll":
+        return "full" if framing in ("knees", "seated") else framing
+    return "knees" if framing == "full" else framing
 
 
 # camera moves the video models know well (Higgsfield's guides describe the shot the same way); phase 2 picks one
@@ -178,7 +196,7 @@ def scene_image(scene: dict, has_actor: bool, has_place: bool = False, sheet: st
     if scene.get("type") == "broll":            # close to the product: the framing and the true scale of the place
         place = (_FOLLOWS + _CLOSE_SCALE) if follows else _CLOSE_PLACE if (in_place or has_place) else _CLOSE_SCALE
         return sheet + f"{what}. " + _PRODUCT_FRAME + (_SAME_PERSON if has_actor else "") + place + same_product
-    return (_FACE + sheet + f"{what}. " + (_SAME_PERSON if has_actor else "")
+    return (_FACES.get(framing_for("talking", scene.get("shot") or ""), _FACE) + sheet + f"{what}. " + (_SAME_PERSON if has_actor else "")
             + (_FOLLOWS if follows else _IN_PLACE if in_place else _SAME_PLACE if has_place else "")
             + same_product)
 
@@ -254,7 +272,7 @@ CHIPS = {
 # The longest each free-text slot may be in a prompt (characters). The models read long prompts badly, and our
 # rules come last: capping the slots keeps them whole. Nano Banana takes long prompts; OmniHuman and Kling less.
 MAX_SLOT = {"who": 200, "wearing": 250, "place": 250, "spot": 150, "light": 100, "pose": 500, "detail": 400,
-            "action": 400, "mood": 60, "said": 400, "story": 300, "product": 200, "picture": 1400, "video": 1100}
+            "action": 400, "mood": 60, "said": 400, "story": 300, "product": 200, "picture": 1400, "video": 1500}
 _PLACE_LIGHT = {"outdoor": "natural daylight", "indoor": "soft indoor light"}
 _OUTSIDE = _re.compile(r"\b(street|road|beach|park|terrace|medina|market|garden|outside|outdoor|rue|plage|souk|"
                        r"شارع|بحر|سوق)\b", _re.I)
@@ -369,20 +387,31 @@ before and leads to the next. Then return ONLY a JSON object, in clear English:
 "picture": the prompt of the image model, which makes the scene's first moment as a photo. It also gets reference
   images: the scene's actor, the product photos and the scene's place. Write one flowing, concrete paragraph of
   80-150 words, in this order: who (as "who" and "wearing" say, nothing more), where (the place and the spot),
-  what this first moment shows (the expression, the pose, what the hands and the product do; for "broll": the
+  what this first moment shows (the expression, where the eyes look, the pose, where each hand is, the product; for "broll": the
   product or detail that fills the frame, what is sharp), the framing and the camera's height and angle, the light
   that fits the place, and the look: a candid, photorealistic vertical phone photo.
 "video": the prompt of the video model, which starts from that photo.
-  For "talking" (a lip-sync model that gets the photo and the voice; the lips follow the voice): 60-110 words of
-  acting direction. Start with what the person says (its meaning, in English, in quotes) and the tone, then the
-  expression and gestures beat by beat over the scene's seconds, timed to the words: when they smile, nod, lean
-  in, point, show or use the product. The eyes stay on the camera the WHOLE time, also while pointing: never
-  write that they look, glance or lower their eyes elsewhere. Natural pace.
-  For "broll" (a video model, no sound): 30-70 words: one or two small, natural movements of the subject and one
-  camera move, at a slow pace, the product staying exactly as it is.
+  For "talking" (a lip-sync model that gets the photo and the voice; the lips follow the voice): 110-170 words of
+  precise acting direction, as a director tells an actor. Start with what the person says (its meaning, in English,
+  in quotes) and the tone. Then cut the sentence into 2 to 4 beats and direct each one, in order: 'On "look at
+  this bag": ...'. Every beat says, concretely:
+    - the eyes: on the camera, the WHOLE time, also while pointing (never write that they look or glance elsewhere);
+    - the hands: which hand does what, where it starts and exactly where it goes ("the right hand rises
+      from the hip and points at the buckle of the bag on the left shoulder"), and what the other hand does meanwhile;
+    - the body and head: a step, a lean, a tilt, a nod, on which word;
+    - the face: the eyebrows, the smile, the energy.
+  The gestures show what the words are about: a word about the product goes with a gesture toward that very part of
+  it. One gesture a beat, finished before the next, at a natural pace. End on the last pose, held.
+  For "broll" (a video model, no sound): 50-90 words. ONE thing moves, as in a real film:
+    - either the camera moves ("slow push-in", "slow pan") and the person stands still, only breathing: the whole
+      picture comes closer together, the product and the background alike;
+    - or the camera is "static" and the person does one everyday action where they are (takes two steps toward the
+      camera, slides a hand in the pocket): the background doesn't move at all.
+  Say which one, what exactly moves, from where to where, and that the rest stays still. Never a person who turns or
+  slides on the spot like on a turntable.
 "person": "yes" if any part of a person is seen in "picture" (a hand or the legs count), else "no".
-"framing": one of "medium" (waist up), "close" (face and shoulders, or a product detail) or, for "broll" only,
-  "full" (head to shoes).
+"framing": for "talking": "medium" (waist up), "close" (face and shoulders), "knees" (from the knees up) or "seated"
+  (sitting, the shoes toward the camera). For "broll": "medium", "full" (head to shoes) or "close" (a detail).
 "camera": one of "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking".
 When there is a "product": "worn": "yes" if people wear or carry it on them (clothes, shoes, bags, jewellery,
   glasses, watches), else "no".
@@ -405,11 +434,15 @@ Rules:
 - "picture" is the instant BEFORE the scenario's action, "video" plays the action: every step of it, in its order,
   none left out and none already finished in "picture". "He points at his shoes, then smiles": in
   "picture" his hand is still at his side; in "video" he points at them, then smiles. For "talking" the face always stays clearly visible (at most three-quarter), for the lips.
-- A "talking" scene is "medium" or "close", NEVER "full": the face must be large, or the lips and eyes come out
-  blurred. What is worn below the waist (trousers, shoes, a skirt) is then outside the frame: your "picture"
-  never mentions it, nor the legs, the feet or the floor, and in "video" the person may point down toward it while the eyes stay on the camera (no
-  looking down). In "picture" the person always looks straight into the camera, with the expression of their first words. The "broll" scenes show
-  it whole: "full", or from the waist down for trousers and shoes.
+- A "talking" scene shows the face AND the product. The face must be readable (the lips are synced), so it is
+  NEVER "full". The framing follows what is sold, as the words, "product" or "action" tell you:
+    - trousers, jeans, a skirt, shorts, a dress, a whole outfit: "knees", the garment well visible, the hands free to
+      point at it;
+    - shoes, sneakers, sandals: "seated" on a low step of the place, a foot forward, a hand pointing at the shoe;
+    - worn above the waist, or held in the hands: "medium", the product held at chest height, near the face;
+    - glasses, earrings, make-up, a cap: "close".
+  Your "picture" only describes what that framing shows. In "picture" the person looks straight into the camera, with
+  the expression of their first words. The "broll" scenes show the product whole: "full", or from the waist down.
 - The product keeps its exact shape. Hands never pull, stretch, lift, pinch, twist or bunch it, EVEN when the
   scenario says so: the video models deform it. Replace that gesture with pointing at it or a hand laid lightly on
   it, and keep the rest of the scenario.
