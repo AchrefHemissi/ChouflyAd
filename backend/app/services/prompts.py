@@ -226,7 +226,7 @@ CHIPS = {
 # The longest each free-text slot may be in a prompt (characters). The models read long prompts badly, and our
 # rules come last: capping the slots keeps them whole. Nano Banana takes long prompts; OmniHuman and Kling less.
 MAX_SLOT = {"who": 200, "wearing": 250, "place": 250, "spot": 150, "light": 100, "pose": 500, "detail": 400,
-            "action": 400, "mood": 60, "said": 400, "story": 300, "product": 200, "picture": 700, "video": 700}
+            "action": 400, "mood": 60, "said": 400, "story": 300, "product": 200, "picture": 1400, "video": 1100}
 _PLACE_LIGHT = {"outdoor": "natural daylight", "indoor": "soft indoor light"}
 _OUTSIDE = _re.compile(r"\b(street|road|beach|park|terrace|medina|market|garden|outside|outdoor|rue|plage|souk|"
                        r"شارع|بحر|سوق)\b", _re.I)
@@ -317,47 +317,53 @@ def is_worn(en: dict) -> bool:
 
 _FREE = ("who", "wearing", "place", "spot", "pose", "detail", "action", "mood", "said", "story", "note", "product")
 _CONTEXT = ("ad_kind", "scene", "seconds", "position")          # the ad around the scene: always sent
-_TRANSLATED = ("who", "wearing", "place", "product", "said", "story")     # given back in English, as they are
 DIRECT_ASK = """You are the director of one scene of a short vertical (9:16) video ad that a Tunisian seller makes
-with AI image and video models. You get a JSON object: the scene as the seller filled its form, in any language
-(Tunisian Derja in Arabic or Latin letters, French, Arabic, English), and the ad around it:
-- "kind": "talking" (a person speaks to the camera; their voice and lips are added from the seller's recording) or
+with AI image and video models, and you write the two prompts those models get for it. You get a JSON object: the
+scene as the seller filled its form, in any language (Tunisian Derja in Arabic or Latin letters, French, Arabic,
+English), and the ad around it:
+- "kind": "talking" (a person speaks to the camera; their voice and lips come from the seller's recording) or
   "broll" (a shot of the product, a place or anything else; nobody speaks on screen).
 - "said": what the person says out loud. "action": the scene's scenario. "pose" (talking) or "detail" (broll): what
   the seller wants the first moment to show. "spot": where in the place. "mood": the tone. "note": what the seller
   asked for this scene beyond the rest: it wins over your own ideas, never over a fact typed elsewhere.
 - "who" (the scene's actor), "wearing", "place" (the scene's place), "product" (what the ad sells and how people
-  use it), "story" (the ad's idea).
+  use it), "story" (the ad's idea). "framing" and "camera", when given, were chosen by the seller: follow them.
 - "ad_kind" (try_on, review, unboxing, offer or auto), "scene" (e.g. "2 of 5"), "seconds" (its length),
   "position" (first, middle or last talking scene), "before" and "after" (the scenes next to it, in short).
 
-Your job is to read all of it, understand the scene and write its direction for the models. First understand
-what is said and with what feeling (excited, convincing, calm, funny, surprised...), what this scene does in the
-ad (the first one grabs attention, the last one invites to buy) and how it follows the scene before and leads to
-the next. Then return ONLY a JSON object, every value in clear English:
-- "picture": the scene's first moment, as a photo: what we see, the person's expression and pose, what the hands
-  and the product do, the spot and the framing. At most 70 words.
-- "video": what happens during the scene's seconds. For "talking": the expression and gestures that fit the words
-  and the feeling, when they nod, point or show the product, at a natural pace, keeping eye contact. For "broll":
-  one or two small movements of the subject and the camera move. At most 70 words.
-- "mood": the feeling in 1-3 words. "light": the light that fits the place, in 2-5 words.
-- "framing": one of "medium" (waist up), "full" (head to shoes), "close" (face and shoulders, or a product detail).
-- "camera": one of "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking".
-- When there is a "product": "worn": "yes" if people wear or carry it on them (clothes, shoes, bags, jewellery,
+First understand the scene: what is said and with what feeling (excited, convincing, calm, funny, surprised...),
+what it does in the ad (the first one grabs attention, the last one invites to buy), how it follows the scene
+before and leads to the next. Then return ONLY a JSON object, in clear English:
+
+"picture": the prompt of the image model, which makes the scene's first moment as a photo. It also gets reference
+  images: the scene's actor, the product photos and the scene's place. Write one flowing, concrete paragraph of
+  80-150 words, in this order: who (as "who" and "wearing" say, nothing more), where (the place and the spot),
+  what this first moment shows (the expression, the pose, what the hands and the product do; for "broll": the
+  product or detail that fills the frame, what is sharp), the framing and the camera's height and angle, the light
+  that fits the place, and the look: a candid, photorealistic vertical phone photo.
+"video": the prompt of the video model, which starts from that photo.
+  For "talking" (a lip-sync model that gets the photo and the voice; the lips follow the voice): 60-110 words of
+  acting direction. Start with what the person says (its meaning, in English, in quotes) and the tone, then the
+  expression and gestures beat by beat over the scene's seconds, timed to the words: when they smile, nod, lean
+  in, point, show or use the product. Eye contact with the camera, natural pace.
+  For "broll" (a video model, no sound): 30-70 words: one or two small, natural movements of the subject and one
+  camera move, at a slow pace, the product staying exactly as it is.
+"framing": one of "medium" (waist up), "full" (head to shoes), "close" (face and shoulders, or a product detail).
+"camera": one of "static", "slow push-in", "slow pull-out", "slow orbit", "slow pan", "handheld", "tracking".
+When there is a "product": "worn": "yes" if people wear or carry it on them (clothes, shoes, bags, jewellery,
   glasses, watches), else "no".
-- Each of "who", "wearing", "place", "product", "said", "story" you were given: translated faithfully and briefly,
-  every concrete detail kept, nothing added ("said": its meaning in one short sentence).
+
 Rules:
 - Everything the scenario ("action"), the "pose" or "detail" and the "note" ask for happens, in its order: if the
   seller says she smells the perfume, she smells it. Keep every idea and detail the seller gave and never
   contradict it; your own ideas only fill what they left open.
-- Never change who is in the scene, what they wear or where it happens. Call them "the person" and never describe
-  their face, hair, age, body or clothes: the scene's actor and place are given to the models separately.
+- Describe the person only with what "who" and "wearing" say, never more: no other face, hair, age, body or
+  clothes. Never change who is in the scene, what they wear or where it happens.
 - The product is used the way it really is: never worn if it isn't (a perfume is sprayed or smelled, a phone held,
   a dish eaten).
-- "moves" are gestures the seller picked: code adds them right after your "video". Never write them yourself: end
+- "moves" are gestures the seller picked: they are added right after your "video". Never write them yourself: end
   your "video" just before them.
-- No text on screen, no logos or other brands, no fast camera tricks."""
+- No text on screen, no logos or other brands, no fast camera tricks, no music or sounds."""
 _cache: dict[str, dict] = {}
 _KEPT = 300          # prompt answers kept per ad (the newest)
 
@@ -420,11 +426,10 @@ async def direct(pid: str, inputs: dict) -> dict:
             await background.to_thread(costs.llm_call, pid, "prompt", usage, rid, config.PROMPT_LLM_MODEL)
             m = _re.search(r"\{.*\}", answer, _re.S)
             got = _json.loads(m.group(0)) if m else {}
-            worked_out = {"light", "mood", "framing", "camera", "worn"}      # a value given by hand always wins
+            worked_out = {"framing", "camera", "worn"}            # a value given by hand always wins
             keep = {k: str(v).strip() for k, v in got.items()
                     if isinstance(v, (str, int, float)) and str(v).strip()
-                    and (k in ("picture", "video") or (k in _TRANSLATED and k in todo)
-                         or (k in worked_out and not inputs.get(k)))}
+                    and (k in ("picture", "video") or (k in worked_out and not inputs.get(k)))}
             if keep.get("framing") and keep["framing"] not in SHOT:
                 keep.pop("framing")
             if keep.get("camera") and keep["camera"] not in CAMERAS:
@@ -442,7 +447,7 @@ async def direct(pid: str, inputs: dict) -> dict:
             return out
     # a value worked out by the AI never replaces one given by hand (the cache is shared by both)
     return {**out, **{k: v for k, v in _cache[key].items()
-                      if v.strip() and (k in ("picture", "video") or k in todo or not inputs.get(k))}}
+                      if v.strip() and (k in ("picture", "video") or not inputs.get(k))}}
 
 
 def _classic_of(en: dict) -> dict:
@@ -451,10 +456,9 @@ def _classic_of(en: dict) -> dict:
     acts = [en.get("video") or en.get("action")] if (en.get("video") or en.get("action")) else []
     acts += [CHIPS[c] for c in en.get("chips") or [] if c in CHIPS]        # the seller's moves: always, after it
     action = ", then ".join(_cut(a, MAX_SLOT["video"]).rstrip(". ") for a in acts)
-    if en.get("picture"):                                   # the AI's first moment (#84): the spot is in it
+    if _directed(en):            # the AI wrote the whole prompts (#84): who, where, what is said and how are in them
         return {"type": en.get("kind"), "image_prompt": _cut(en["picture"], MAX_SLOT["picture"]),
-                "motion_prompt": action, "emotion": _cut(en.get("mood"), MAX_SLOT["mood"]),
-                "meaning": _cut(en.get("said"), MAX_SLOT["said"]), "shot": en.get("framing", ""),
+                "motion_prompt": action, "emotion": "", "meaning": "", "shot": en.get("framing", ""),
                 "camera": en.get("camera", ""), "setting": ""}
     if en.get("kind") == "broll":
         detail = _cut(en.get("detail"), MAX_SLOT["detail"]).rstrip(". ")
@@ -466,7 +470,13 @@ def _classic_of(en: dict) -> dict:
             "shot": en.get("framing", ""), "camera": en.get("camera", ""), "setting": _cut(en.get("spot"), MAX_SLOT["spot"])}
 
 
+def _directed(en: dict) -> bool:
+    return bool(en.get("picture") and en.get("video"))
+
+
 def scene_sheet(en: dict) -> str:
+    if _directed(en):            # the AI's prompts already say who, where and in which light
+        return ""
     return sheet(en.get("who") or ACTOR, en.get("wearing", ""), en.get("place", ""), en.get("light", ""),
                  en.get("product", ""))
 
@@ -479,7 +489,7 @@ def picture(en: dict, has_actor: bool, has_place: bool = False, follows: bool = 
 
 def talking_video(en: dict) -> str:
     """Step 4, the lip-sync model (OmniHuman): an acting direction: what is said and how, what he does."""
-    story = _cut(en.get("story"), MAX_SLOT["story"])
+    story = "" if _directed(en) else _cut(en.get("story"), MAX_SLOT["story"])
     head = scene_sheet(en) + (f"The ad: {story.rstrip('.')}. " if story else "")
     return acting(_classic_of(en), en.get("position", "middle"), head, is_worn(en))
 

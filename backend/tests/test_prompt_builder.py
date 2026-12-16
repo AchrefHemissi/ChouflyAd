@@ -127,9 +127,8 @@ def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_
     async def fake(system, text, images=None, max_tokens=4000, model=None, **kw):
         asked.append((model, system, json.loads(text)))
         return json.dumps({"picture": "The person, hands on hips, smiling, about to share news",
-                           "video": "Leans in, eyebrows up, a short nod on 'listen'", "said": "Listen to this",
-                           "place": "gym", "mood": "excited", "light": "bright gym light", "framing": "close",
-                           "camera": "zoom like crazy", "who": "a cartoon robot"}), \
+                           "video": "Leans in, eyebrows up, a short nod on 'listen'", "framing": "close",
+                           "camera": "zoom like crazy", "worn": "yes", "who": "a cartoon robot"}), \
             {"prompt_tokens": 100, "completion_tokens": 60, "cost": 0.0002}, "r1"
     monkeypatch.setattr(llm, "achat", fake)
     prompts._cache.clear()
@@ -140,9 +139,8 @@ def test_the_ai_directs_the_scene_from_all_of_it_and_a_failure_sends_the_fields_
     assert sent["after"] == {"kind": "broll", "action": "el qmach"} and sent["moves"] == [prompts.CHIPS["smiles"]]
     assert sent["framing"] == "full" and "action" not in sent                       # only what was typed or chosen
     assert en["picture"].startswith("The person, hands on hips") and "nod" in en["video"]
-    assert en["said"] == "Listen to this" and en["mood"] == "excited" and en["light"] == "bright gym light"
-    assert en["framing"] == "full" and en["camera"] == ""          # the hand choice wins; a move the models don't know
-    assert "who" not in en                                         # never who the scene's actor is: not typed here
+    assert en["framing"] == "full" and en["camera"] == "" and en["worn"] == "yes"   # the hand choice wins; a move
+    assert "who" not in en                                         # the models don't know is dropped; only our keys
     background.run(prompts.direct(pid, {**inputs, "after": {"kind": "talking", "said": "Yezzi"}}))
     assert len(asked) == 1                                         # a scene next to it changed: not paid again
     assert any(r["step"] == "prompt" for r in usage.for_ad(pid))
@@ -163,17 +161,19 @@ def test_the_scenes_own_actor_place_and_moves_are_kept_whatever_the_ai_directs()
     t = T.upgrade(old_ad())
     s2 = prompts.gather(t, "s2", who_of=lambda a: "woman, about 40, short grey hair" if a["from_actor"] == 7 else "")
     assert s2["scene"] == "2 of 3" and s2["before"]["kind"] == "talking" and s2["ad_kind"]   # the ad around it
-    ai = {"picture": "A woman's hands lift the hoodie toward the light", "video": "The fabric sways, slow push-in"}
+    ai = {"picture": "A woman, about 40, lifts the hoodie toward the window light", "video": "The fabric sways",
+          "camera": "slow push-in"}
     pic, vid = prompts.picture({**s2, **ai}, True, True), prompts.product_video({**s2, **ai})
-    assert pic.startswith("Character: woman, about 40, short grey hair") and prompts._SAME_PERSON in pic
-    assert ai["picture"] in pic and prompts._PRODUCT_FRAME in pic and "by the window" not in pic   # the spot: in it
-    assert ai["video"] in vid and prompts._AVOID.strip() in vid
+    assert pic.startswith(ai["picture"]) and "Character:" not in pic        # the AI's whole prompt, no sheet glued on
+    assert prompts._SAME_PERSON in pic and prompts._PRODUCT_FRAME in pic and "by the window" not in pic   # our rules
+    assert vid.startswith("Camera: slow push-in. The fabric sways") and prompts._AVOID.strip() in vid
     s1 = {**prompts.gather(t, "s1"), "chips": ["thumbs_up"], "framing": "full",
           "picture": "The person grins", "video": "Talks fast, then leans in"}
     pic, talk = prompts.picture(s1, True), prompts.talking_video(s1)
-    assert pic.startswith("Character: young man, 25. Wearing: black tee. Place: Tunisian gym.")
-    assert prompts.SHOT["full"] in pic                                               # the framing chosen by hand
-    assert "Talks fast, then leans in, then " + prompts.CHIPS["thumbs_up"] in talk   # the seller's move, after it
+    assert pic.startswith("The person grins") and prompts.SHOT["full"] in pic        # the framing chosen by hand
+    assert talk.startswith("Talks fast, then leans in, then " + prompts.CHIPS["thumbs_up"])   # the seller's move
+    assert "Tone:" not in talk and "never frozen" in talk and prompts._SAME_PRODUCT in pic    # our rules stay
+    assert prompts.picture({**s1, "video": ""}, True).startswith("Character:")    # half an answer: as before
     for text in (prompts.talking_video(prompts.gather(t, "s1")), *prompts.ACTING.values()):
         assert " he " not in f" {text.lower()} " and " his " not in f" {text.lower()} "   # any actor, not only a man
 
