@@ -50,6 +50,9 @@ def test_every_model_gets_the_same_picture_and_voice(ready_ad, monkeypatch):
     assert 4.0 <= r["secs"] <= 8.0                         # the two short lines together
     assert ("fal-ai/bytedance/omnihuman/v1.5", "720p") in [(m, a.get("resolution")) for m, a in sent]
     assert any("motion_prompt" in a for _, a in sent)        # HeyGen's own name for the acting direction
+    wan = next(a for m, a in sent if "wan" in m)
+    assert wan["duration"] >= r["secs"] and wan["enable_prompt_expansion"] is False     # the whole voice, our words
+    assert len({a.get("prompt") or a.get("motion_prompt") for _, a in sent}) == 1         # the same direction for all
     assert len(billed) == len(compare.MODELS) and r["video"].exists()
 
 

@@ -27,6 +27,7 @@ class Crew:
         self.shots, self.found, self.written = {}, [], []
         self.look = {"what": "black baggy trousers", "worn_on": "legs", "details": "grey piping", "sides": "front only"}
         self.down: set[str] = set()
+        self.character = "planted, square shoulders, a small sure smile"
 
     def who(self, system: str) -> str:
         return {crew.PRODUCT_LOOK_ASK: "product", crew.DIRECTOR_ASK: "director", crew.CAMERAMAN_ASK: "cameraman",
@@ -44,7 +45,7 @@ class Crew:
             return json.dumps(self.look), {}, "r"
         if role == "director":
             scenes = json.loads(text)["scenes"]
-            return json.dumps({"line": "From curious to convinced",
+            return json.dumps({"line": "From curious to convinced", "character": self.character,
                                "shots": [self.shots.get(s["scene"], a_shot(s["scene"])) for s in scenes]}), {}, "r"
         if role == "cameraman":
             n = len(self.asked["cameraman"])
@@ -106,6 +107,32 @@ def test_a_changed_scene_is_directed_again_alone_the_others_are_locked(client, u
     assert "locked" not in asked[0] and asked[1]["locked"]["feeling"] == asked[2]["locked"]["feeling"] == "excited"
     assert ai.asked["cameraman"][-1]["shot"]["feeling"] == "calm"                         # the new shot…
     assert direct(pid, changed, "s3") == before                                           # …and the third is as it was
+
+
+def test_the_director_casts_one_character_for_the_product_and_every_shot_plays_it(client, user, ai):
+    """Seen on a bodybuilding brand: told to be "warm, like telling a secret", the actor stood on one hip with an open
+    palm. Who he plays comes from the product, who buys it and the brand, and stays the same in the whole ad."""
+    pid, scenes = the_ad(client)
+    scenes = [{**s, "brand": "Hares: for men who train"} for s in scenes]
+    direct(pid, scenes); direct(pid, scenes, "s2")
+    assert ai.asked["director"][0]["ad"]["brand"] == "Hares: for men who train"
+    assert [c["shot"]["character"] for c in ai.asked["cameraman"]] == [ai.character] * 2
+    ai.character = "someone else"
+    direct(pid, [{**s, "action": "he nods"} if s["id"] == "s1" else s for s in scenes])              # one scene changes
+    assert ai.asked["director"][1]["ad"]["character"] == ai.asked["cameraman"][-1]["shot"]["character"] != "someone else"
+
+
+def test_the_brand_tells_the_director_what_it_is(client, user, monkeypatch):
+    from app.repositories import brands
+    pid = new_ad(client)["id"]
+    me = client.get("/api/auth/me").json()["id"]
+    b = brands.insert(me, "Hares", "Gym wear for men who train")
+    t = T.upgrade(old_ad())
+    t["ad"]["brand_id"] = b["id"]
+    monkeypatch.setattr(projects, "load_timeline", lambda p: t)
+    assert {s["brand"] for s in background.run(crew.scenes_of(pid))} == {"Hares: Gym wear for men who train"}
+    t["ad"]["brand_id"] = 0
+    assert {s["brand"] for s in background.run(crew.scenes_of(pid))} == {"Hares"}
 
 
 def test_scenes_made_at_the_same_time_wait_for_the_same_shot_list(client, user, ai):
@@ -215,5 +242,7 @@ def test_scenes_that_share_a_picture_start_the_same_and_a_product_shot_follows()
 def test_each_role_is_told_its_own_job_only():
     assert "your\nshot list" in crew.DIRECTOR_ASK and "eyes stay on the camera the whole time" in crew.DIRECTOR_ASK
     assert "You add no idea" in crew.CAMERAMAN_ASK and "nothing new" in crew.CHECKER_ASK
+    assert "Never the generic influencer body" in crew.DIRECTOR_ASK and "feet stay planted" in crew.DIRECTOR_ASK
+    assert "ONE for a line under 5 seconds" in crew.DIRECTOR_ASK and "the chin staying up" in crew.DIRECTOR_ASK
     for rule in ("never pull", "Nobody turns around", "ONE thing moves", "BIG enough", '"seated" on a low step'):
         assert rule in crew.DIRECTOR_ASK and rule not in crew.CAMERAMAN_ASK                     # decided in one place

@@ -169,6 +169,8 @@ def _picture_model(model: str) -> dict:
         return {"extra": {"resolution": "1K"}, "usd": 0.15, "credits": 8}
     return {"extra": {}, "usd": 0.039, "credits": 2}          # Nano Banana and others: price per picture
 # image + audio (+ acting prompt) -> talking video. OmniHuman v1.5: 1080p, takes lines of any length.
+# HeyGen Avatar 6 ("heygen/avatar-6/image-to-video", 1080p, $0.10 a second) was tried (#78): better lips, but the actor
+# moved strangely. It can be set here; OmniHuman stays until the pipeline is redone.
 # v2 ("bytedance/omnihuman/v2"): about a third cheaper, 720p (scaled to 1080p), lines under 4 s padded.
 # The resolution, the shortest line and the fallback price below follow whichever model is set.
 FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman/v1.5")
@@ -223,6 +225,21 @@ AI_ROUTES = {**AI_ROUTES, **_json_env("AI_ROUTES", {})}
 FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distort, low quality, extra fingers, deformed clothes, text, logo"})
 
 
+def lipsync_prompt(model: str) -> str:
+    """The name each talking model gives to our acting direction."""
+    return "motion_prompt" if model.startswith("heygen/") else "prompt"
+
+
+def lipsync_room(model: str) -> int:
+    """The longest direction a talking model takes, in characters: HeyGen refuses the whole request past 1200."""
+    return 1200 if model.startswith("heygen/") else 2500
+
+
+def _lip_price(model: str) -> float:
+    """What a second of talking video costs (USD)."""
+    return 0.105 if "omnihuman/v2" in model else 0.10 if model.startswith("heygen/") else 0.16
+
+
 def _lip_min(model: str) -> float:
     return 4.0 if "omnihuman/v2" in model else 0.0
 
@@ -259,13 +276,13 @@ JOB_HELPER_THREADS = max(4, int(os.getenv("JOB_HELPER_THREADS", "16")))
 # fal.ai: the live price comes from fal's pricing API. These are only used if that API can't be
 # reached, and in test mode, to show what a step would have cost.
 FAL_FALLBACK_PRICES = {
+    FAL_LIPSYNC_MODEL_STANDARD: (_lip_price(FAL_LIPSYNC_MODEL_STANDARD), "second"),       # first: the HD model's own price wins
     # pictures: Nano Banana 3 ≈ $0.08 at 2K (billed by tokens: the real cost is read from fal's answer),
     # Nano Banana Pro $0.15 (1K or 2K), Nano Banana $0.039
     FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", str(_picture_model(FAL_IMAGE_MODEL)["usd"]))), "image"),
     FAL_EDIT_MODEL: (float(os.getenv("COST_SCENE_IMAGE", str(_picture_model(FAL_EDIT_MODEL)["usd"]))), "image"),
-    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.105" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0.16")), "second"),
+    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", str(_lip_price(FAL_LIPSYNC_MODEL)))), "second"),
     FAL_VIDEO_MODEL: (float(os.getenv("COST_VIDEO_PER_SEC", "0.07")), "second"),
-    FAL_LIPSYNC_MODEL_STANDARD: (0.105 if "omnihuman/v2" in FAL_LIPSYNC_MODEL_STANDARD else 0.16, "second"),
     FAL_VIDEO_MODEL_STANDARD: (float(os.getenv("COST_VIDEO_STANDARD_PER_SEC", "0.042")), "second"),
 }
 FAL_PRICE_TTL = 6 * 3600          # ask fal for its prices again after 6 hours

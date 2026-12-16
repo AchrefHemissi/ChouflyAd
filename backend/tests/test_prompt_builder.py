@@ -185,6 +185,22 @@ def test_a_talking_picture_is_cropped_so_the_face_is_big_enough_for_the_lips(tmp
     assert [x.name for x in tmp_path.iterdir()] == ["s1_0.jpg"]
 
 
+def test_the_direction_fits_what_the_talking_model_takes_and_our_rules_stay_whole():
+    """Seen live: HeyGen refused a direction of 1300 characters, so the clip was never made."""
+    talk = {**prompts.gather(T.upgrade(old_ad()), "s1"), "picture": "P", "chips": [], "camera": "static"}
+    for n in (1, 20, 60):
+        for cam in ("static", "slow push-in"):
+            said = " ".join(f'On "word {k}": his right hand points at the piping.' for k in range(n))
+            got = prompts.talking_video({**talk, "video": said, "camera": cam}, 1200)
+            assert len(got) <= 1200 and got.startswith('On "word 0"') and "exact" in got and got.endswith(".")
+            assert got.count("piping.") >= min(n, 15)
+    short = prompts.talking_video({**talk, "video": "He nods."}, 1200)
+    assert short == prompts.talking_video({**talk, "video": "He nods."}) and "never frozen" in short      # room enough
+    long = prompts.talking_video({**talk, "video": "one two three " * 200}, 1200)
+    assert len(long) <= 1200 and long.endswith(prompts._ACTING_SHORT)
+    assert config.lipsync_room("heygen/avatar-6/image-to-video") == 1200 < config.lipsync_room(config.TIERS["hd"]["lipsync"])
+
+
 def test_a_product_shot_with_nobody_in_it_has_no_rules_about_a_person():
     """#88: the AI wrote "no people in frame" and our code asked for "exactly the same person, same clothes"."""
     t = T.upgrade(old_ad())

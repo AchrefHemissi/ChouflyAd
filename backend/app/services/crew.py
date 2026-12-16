@@ -51,7 +51,7 @@ DIRECTOR_ASK = """You are the director of a short vertical (9:16) video ad for a
 and cut: you decide how they are PLAYED and FILMED, all of them together, as one ad. AI models will film it from your
 shot list, so every line must be concrete enough for an actor who can't ask you a question.
 
-You get a JSON object, in any language (Tunisian Derja, French, Arabic, English). "ad": its kind and idea. "scenes", in
+You get a JSON object, in any language (Tunisian Derja, French, Arabic, English). "ad": its kind, idea and brand. "scenes", in
 order, each with: "kind" ("talking": a person speaks to the camera, lips synced on the seller's voice; "broll": nobody
 speaks on screen, a voice may go over it), "said" (the words), "action" (the scenario), "pose"/"detail"/"spot"/"mood"/
 "note" (what the seller asked for), "who" (the actor), "wearing", "place" and "place_seen" (what the place's photo
@@ -62,17 +62,26 @@ return it unchanged and make the others fit it.
 
 HOW TO THINK
 1. Read the whole ad first. "line": in one sentence, what the viewer feels from the hook to the call to action.
-2. Give each shot one purpose: stop the thumb, show the product, prove it, give the price, invite to buy. The energy
+2. Cast the "character": who this actor plays, so that the people who buy THIS product recognise one of their own.
+   Deduce it from the product, who it is for, the brand, the words and the actor's own look. 30-60 words on how they
+   carry themselves: posture, how they stand, energy, how they move their hands, how they smile. Someone selling gym
+   or street wear to men who train stands planted and square, chest open, shoulders back; few gestures, short and
+   firm; a small sure smile, calm, a deep steady look. A mother, a chef, a make-up artist or a craftsman each carry
+   themselves differently. EVERY shot plays this one character. When "character" is given, it is already filmed: keep
+   it word for word.
+   Never the generic influencer body unless the character is really like that: weight on one hip, hand on the hip,
+   tilted head, loose wrists, an open palm held to the camera, a secret or surprised smile.
+3. Give each shot one purpose: stop the thumb, show the product, prove it, give the price, invite to buy. The energy
    goes somewhere: never the same expression or the same gesture twice in a row.
-3. Play it like a good Tunisian creator talking to a friend with a phone: warm, quick, expressive, never a statue and
-   never a theatre actor. Every gesture has a reason in the words.
+4. Play it like real people talk on a phone video: alive, as that character is, never a statue and never a theatre
+   actor. Every gesture has a reason in the words, and is one that this character would make.
 
 FOR EACH SHOT RETURN
 - "scene": its number. "purpose": in a few words. "feeling": 1-3 words. "meaning": what "said" means, in natural
   English, one sentence ("" if nothing is said). Words like "send a message now" are said TO the viewer.
 - "start": the very first instant, BEFORE the action: "eyes", "right_hand", "left_hand", "body" (where they stand or
-  sit in the place, the angle), "face". The face is already alive, with the feeling of the first words (eyebrows up,
-  about to laugh, about to tell a secret): never neutral, it is the first image people see. With "starts_from", it is
+  sit in the place, the angle), "face". The face is already alive, with the feeling of the first words, as this
+  character shows it: never empty, it is the first image people see. With "starts_from", it is
   exactly that scene's start.
 - "beats": 1 to 4 moments, in order, that play every step of the scenario. "on": the words it happens on,
   ALWAYS translated into English (never the seller's language), or the moment ("first second") when nobody speaks. "eyes", "hands", "body", "face": what each does then.
@@ -81,7 +90,16 @@ FOR EACH SHOT RETURN
 - "link": how it follows the shot before and leads to the next.
 
 TALKING SHOTS
+- The feet stay planted and the hips and shoulders face the camera from start to end: the person never turns, shifts
+  onto one leg, or lifts or pushes a leg forward to show it (the product would be redrawn wrong). They point at it.
 - The eyes stay on the camera the whole time, also while pointing. The face is at most three-quarter.
+- FEW gestures, or it looks nervous: ONE for a line under 5 seconds, two at most for a longer one. The rest of the time
+  the hands are still at the sides and the face does the work. Never give a hand a vague move ("a small nod-like
+  motion"): each one is a gesture people really make (a point, a fist closing, a thumb up, an open hand offering), with
+  a firm straight wrist.
+- Pointing at something low (trousers, shoes) makes the model look down there and the lips are lost. So they point
+  with a quick short move and the hand drops back at once, on a word that doesn't matter, never on the hook or the
+  price; better, the hand opens beside the hip toward the product, the chin staying up.
 - Hands: say which hand, where it starts, where it goes, what it touches or points at, where it ends. Gestures are
   BIG enough for a phone screen: the hand starts away from the product and makes a clear move of the whole forearm. A
   hand that is already on the product looks like nothing happens. One gesture a beat.
@@ -107,7 +125,7 @@ _SHOT = _obj({
     "beats": {"type": "array", "items": _obj({"on": _STR, "eyes": _STR, "hands": _STR, "body": _STR, "face": _STR})},
     "shows": _STR, "framing": {"type": "string", "enum": ["close", "medium", "knees", "seated", "full"]},
     "camera": {"type": "string", "enum": list(MOVES)}, "light": _STR, "person": {"type": "boolean"}, "link": _STR})
-_SHOTS = _obj({"line": _STR, "shots": {"type": "array", "items": _SHOT}})
+_SHOTS = _obj({"line": _STR, "character": _STR, "shots": {"type": "array", "items": _SHOT}})
 
 
 # ---------------------------------------------------------------- the cameraman
@@ -126,8 +144,9 @@ are the scene's actor, clothes, place and product: use them as they are and add 
   place you only see the nearest wall and floor, out of focus, with their colours and patterns. Never its doors,
   arches, plants or depth there.
 "video": for the video model, which starts from that photo.
-  For "talking" (it lip-syncs the photo on a voice): 110-170 words, the spoken words always by their English meaning. First what the person says ("meaning", in quotes)
-  and the feeling. Then every beat, in order: 'On "...": ' and what the eyes, the hands, the body and the face do, as
+  For "talking" (it lip-syncs the photo on a voice): 90-140 words and NEVER more than 1000 characters (the model
+  refuses more): short plain sentences, only what is seen. The spoken words always by their English meaning. First what the person says ("meaning", in quotes)
+  and the feeling, and how the shot's "character" carries himself or herself: posture, energy, hands. Then every beat, in order: 'On "...": ' and what the eyes, the hands, the body and the face do, as
   precisely as the director wrote it. End on the last pose, held.
   For "broll": 50-90 words: what moves, from where to where, how slowly, and that everything else stays still. If the
   camera moves, it is a small move, the product and the background come closer together, and what the shot shows is
@@ -218,7 +237,7 @@ async def product_look(pid: str, photos: list[str]) -> dict:
 
 
 _BRIEF = ("kind", "said", "action", "pose", "detail", "spot", "mood", "note", "who", "wearing", "place", "product",
-          "seconds", "position", "framing", "camera", "starts_from")
+          "seconds", "position", "framing", "camera", "starts_from", "brand")
 
 
 def _brief(s: dict) -> dict:
@@ -264,14 +283,16 @@ async def shot_list(pid: str, scenes: list[dict]) -> list[dict | None]:
         keys = [_key("shot", DIRECTOR_ASK, _brief(s)) for s in scenes]
         shots = [await _known(pid, k) for k in keys]
         if not all(shots):
-            ad = {k: scenes[0][k] for k in ("ad_kind", "story") if scenes and scenes[0].get(k)}
+            ad = {k: scenes[0][k] for k in ("ad_kind", "story", "brand") if scenes and scenes[0].get(k)}
+            kept = next((x["character"] for x in shots if x and x.get("character")), "")        # one character an ad
+            ad.update({"character": kept} if kept else {})
             ask = {"ad": ad, "scenes": [{"scene": j + 1, **_brief(s), **({"follows": j} if s.get("follows") else {}),
                                          **({"locked": shots[j]} if shots[j] else {})} for j, s in enumerate(scenes)]}
             got = await _ask(pid, "director", DIRECTOR_ASK, ask, _SHOTS)
             made = {x.get("scene"): x for x in got.get("shots") or [] if isinstance(x, dict)}
             for j, s in enumerate(scenes):
                 if not shots[j] and (shot := _clean_shot(s, made.get(j + 1) or {})):
-                    shots[j] = shot
+                    shots[j] = shot = {"character": kept or str(got.get("character") or "").strip(), **shot}
                     await _remember(pid, keys[j], shot)
     return shots
 
@@ -343,13 +364,21 @@ async def direct(pid: str, sid: str, scenes: list[dict]) -> dict:
             "person": "yes" if shot["person"] else "no", **({"worn": "no" if worn == "not worn" else "yes"} if worn else {})}
 
 
+async def scenes_of(pid: str) -> list[dict]:
+    """What every scene's layers say, read from the timeline as it is now, with what the brand says of itself."""
+    from ..repositories import brands
+    from . import actors
+    t = await background.to_thread(projects.load_timeline, pid)
+    card = await background.to_thread(brands.get, t["ad"]["brand_id"]) if (t.get("ad") or {}).get("brand_id") else None
+    return await background.to_thread(prompts.gather_all, t, actors.describe, (card or {}).get("description") or "")
+
+
 async def prepare(pid: str) -> None:
     """The crew's work ahead of the first picture, while the seller reads Copilot's answer: the whole shot list, and
     the first picture's prompts. The picture then starts at once."""
-    from . import actors, credits
+    from . import credits
     try:
-        t = await background.to_thread(projects.load_timeline, pid)
-        scenes = await background.to_thread(prompts.gather_all, t, actors.describe)
+        scenes = await scenes_of(pid)
         if scenes:
             first = credits.anchor((await background.to_thread(projects.load, pid))["script"]["scenes"])
             await direct(pid, scenes[first]["id"], scenes)

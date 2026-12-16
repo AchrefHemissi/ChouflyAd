@@ -366,11 +366,13 @@ def gather(t: dict, sid: str, who_of=None) -> dict:
         or photos[:3], "note": act.get("note", ""),
         "said": (L.get("speech") or {}).get("text", ""), "story": ((t.get("ad") or {}).get("story") or "").strip(),
         "product": ((t.get("ad") or {}).get("info") or "").strip(),       # "What is this ad for?" (#77)
+        "brand": ((t.get("ad") or {}).get("brand") or "").strip(),       # its name; gather_all adds what it says of itself
     }
 
 
-def gather_all(t: dict, who_of=None) -> list[dict]:
-    """Every scene's inputs, in order, for the crew (services/crew.py, #90): the director plans the whole ad."""
+def gather_all(t: dict, who_of=None, brand: str = "") -> list[dict]:
+    """Every scene's inputs, in order, for the crew (services/crew.py, #90): the director plans the whole ad. `brand`:
+    the brand's own description (what it sells, its tone), from its card."""
     from . import credits, timeline
     scenes = timeline.classic(t)["script"]["scenes"]
     out = []
@@ -378,6 +380,8 @@ def gather_all(t: dict, who_of=None) -> list[dict]:
         shares = credits.shares_anchor(scenes, j)                    # filmed from the anchor scene's own picture
         out.append({**gather(t, s["id"], who_of), "follows": credits.follows_talking(scenes, j),
                     "starts_from": credits.anchor(scenes) + 1 if shares else None})
+        if out[-1]["brand"] and brand.strip():
+            out[-1]["brand"] += ": " + _cut(brand, 300)
     return out
 
 
@@ -532,11 +536,26 @@ def picture(en: dict, has_actor: bool, has_place: bool = False, follows: bool = 
                        ground, as_filmed)
 
 
-def talking_video(en: dict) -> str:
+# the same rules in short, for a model that takes little text
+_ACTING_SHORT = (" Alive and natural, eyes on the camera, static camera. The hands never pull the clothes or the product: "
+                 "they keep their exact shape.")
+
+
+def talking_video(en: dict, room: int = 0) -> str:
     """Step 4, the lip-sync model (OmniHuman): an acting direction: what is said and how, what he does."""
     story = "" if _directed(en) else _cut(en.get("story"), MAX_SLOT["story"])
     head = scene_sheet(en) + (f"The ad: {story.rstrip('.')}. " if story else "")
-    return acting(_classic_of(en), en.get("position", "middle"), head, is_worn(en))
+    text = acting(_classic_of(en), en.get("position", "middle"), head, is_worn(en))
+    if not room or len(text) <= room:
+        return text
+    what = text.removesuffix(_ACTING_STYLE).strip()                 # too long: our rules in short, kept whole…
+    cam = (en.get("camera") or "").strip()
+    if cam and cam != "static":
+        what = what.removesuffix(_ACTING_STYLE.replace("stable camera", f"camera: {cam}")).strip()
+    if len(what) + len(_ACTING_SHORT) + 1 > room:                   # …and the direction ends on a whole sentence
+        what = what[:room - len(_ACTING_SHORT) - 1]
+        what = what[:max(what.rfind(". "), what.rfind("! "), what.rfind('." '), 0) + 1] or what.rsplit(" ", 1)[0]
+    return what.rstrip(". ") + "." + _ACTING_SHORT
 
 
 _AVOID = (" The camera move is small: what is seen of the product at the start is still in the frame at the end. "

@@ -574,7 +574,7 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
     # the references follow the scene's layers: its actor's face, its product photos, its place
     face = (scene.get("cast") or {}).get("image") or p["actor"]["image"]     # this scene's actor, else the ad's
     place = follow or chosen_place or _place_reference(p, j)  # else every scene in the same street as the first one
-    scenes_in = await _inputs(pid)
+    scenes_in = await crew.scenes_of(pid)
     inputs = next(x for x in scenes_in if x["id"] == sid)
     files = ([face] if face else []) + _product_photos(p, inputs) + ([place] if place else [])
     if not files:
@@ -648,13 +648,6 @@ def _last_frame_before(pid: str, p: dict, j: int) -> str:
     return str(out.relative_to(d))
 
 
-async def _inputs(pid: str) -> list[dict]:
-    """What every scene's layers say (prompts.gather_all), read from the timeline as it is now."""
-    from . import actors
-    t = await _t(projects.load_timeline, pid)
-    return await _t(prompts.gather_all, t, actors.describe)
-
-
 def _product_photos(p: dict, inputs: dict) -> list[str]:
     """The product photos the scene's Product layer picked, else the first three (older ads pick none)."""
     photos = p.get("photos") or []
@@ -693,7 +686,7 @@ async def make_scene_clip(pid: str, sid: str) -> str:
     n = await _t(_count, d / "clips", f"{sid}_*.mp4")
     out = d / "clips" / f"{sid}_{n}.mp4"
 
-    en = await crew.direct(pid, sid, await _inputs(pid))
+    en = await crew.direct(pid, sid, await crew.scenes_of(pid))
     if scene["type"] == "talking":
         if not line or not line["converted"]:
             raise AppError("voice_first", n=(scene["line"] or 0) + 1)
@@ -701,7 +694,7 @@ async def make_scene_clip(pid: str, sid: str) -> str:
         if secs > 29.5:
             raise AppError("line_too_long", n=scene["line"] + 1, max=30)
         rid = None
-        used = {"prompt": prompts.talking_video(en), "refs": [scene["image"], line["converted"]]}
+        used = {"prompt": prompts.talking_video(en, config.lipsync_room(tier["lipsync"])), "refs": [scene["image"], line["converted"]]}
         if config.MOCK_MODE:
             def mock():
                 media.placeholder_clip(d / scene["image"], out, secs, d / line["converted"])
@@ -719,7 +712,7 @@ async def make_scene_clip(pid: str, sid: str) -> str:
             res, rid = await _fal(tier["lipsync"], {
                 "image_url": await _fal_url(pid, scene["image"]),
                 "audio_url": await _fal_url(pid, voice),
-                "prompt": used["prompt"],
+                config.lipsync_prompt(tier["lipsync"]): used["prompt"],
                 **tier["lipsync_extra"],
             }, pid, slot)
             try:

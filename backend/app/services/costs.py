@@ -52,6 +52,9 @@ def fal_price(endpoint: str) -> tuple[float, str, str]:
             r.raise_for_status()
             row = next(p for p in r.json().get("prices", []) if p.get("endpoint_id") == endpoint)
             price, unit = float(row["unit_price"]), _unit(row.get("unit", ""))
+            ours = config.FAL_FALLBACK_PRICES.get(endpoint)
+            if unit == "units" and ours:             # fal's own units (HeyGen: 2 a second at 1080p): only the model's
+                price, unit = ours                   # page says what a second costs, so our set price is used (#78)
             with _lock:
                 old = _prices.get(endpoint)
                 _prices[endpoint] = (price, unit, time.time())
