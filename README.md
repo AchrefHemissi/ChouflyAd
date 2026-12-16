@@ -351,15 +351,15 @@ In a terminal: `python -m app.cli costs --days 30`.
 ### Credits: what users spend
 
 Users never see our provider costs. They see **credits**. One credit is worth about $0.02 of what the providers
-charge us. Packs are sized on a **25-second ad** (5 lines of 5 s: 3 talking scenes, 2 product shots), which uses 158
-credits on the first try: so one ad = 160 credits.
+charge us. Packs are sized on a **25-second ad** (5 lines of 5 s: 3 talking scenes, 2 product shots), which uses 219
+credits on the first try in Standard and 278 in HD: so one ad = 220 credits.
 
 | Action | Credits |
 |---|---|
 | Voice conversion, per started 10 s of recording (max 30 s a line, 2 min a whole take) | 1 |
-| One image (actor or scene) | 2 |
-| Talking clip | 7 per second of voice |
-| Product shot | 18 (5 s) / 35 (10 s) |
+| One image (actor, place or scene) | 4 |
+| Talking clip, its lips redone | 12 per second of voice (HD: 15) |
+| Product shot | 11 (5 s) / 21 (10 s) (HD: 18 / 35) |
 | Putting the video together | free |
 
 - **Each step sets its credits aside before it starts.** It keeps them if it succeeds and **gives them back if it
@@ -368,7 +368,7 @@ credits on the first try: so one ad = 160 credits.
 - If the balance is too low, the step doesn't start, and the user sees how many credits they need and have.
   "Make all images" and "make all clips" check the total first: all or nothing.
 - **Packs** last 12 months. The ones that expire first are spent first. Every new account gets the **trial**
-  (`TRIAL_CREDITS`, 160 by default, one 25-second ad), and an ad made with trial credits gets the **chouflyAd
+  (`TRIAL_CREDITS`, 160 by default, one 15-second ad), and an ad made with trial credits gets the **chouflyAd
   watermark** on its video.
 
 | Pack | Credits | ≈ 25 s ads | Price | Our cost (worst case) | Margin |
