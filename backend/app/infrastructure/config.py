@@ -192,7 +192,8 @@ if FAL_LIPS_MODEL.lower() in ("", "off", "0", "none"):
 FAL_VIDEO_MODEL = os.getenv("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")  # image -> b-roll
 # Standard quality (720p): the cheaper sibling of each clip model. HD (1080p) uses the two models above.
 FAL_LIPSYNC_MODEL_STANDARD = os.getenv("FAL_LIPSYNC_MODEL_STANDARD", "bytedance/omnihuman/v2")
-FAL_VIDEO_MODEL_STANDARD = os.getenv("FAL_VIDEO_MODEL_STANDARD", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video")
+# Product shots use the same model in both: only Kling's "pro" films between a first and a last image (#100).
+FAL_VIDEO_MODEL_STANDARD = os.getenv("FAL_VIDEO_MODEL_STANDARD", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")
 # The quality a new ad starts with: "hd" or "standard" (QUALITY=standard is handy for tests).
 QUALITY = os.getenv("QUALITY", "hd") if os.getenv("QUALITY", "hd") in ("hd", "standard") else "hd"
 
@@ -252,6 +253,17 @@ def _lip_price(model: str) -> float:
     return 0.105 if "omnihuman/v2" in model else 0.10 if model.startswith("heygen/") else 0.16
 
 
+def first_image(model: str) -> str:
+    """The name a video model gives to its first image, and (last_image) to its last one: "" if it takes none."""
+    return "start_image_url" if any(v in model for v in ("/v2.6/", "/v3/")) else "image_url"
+
+
+def last_image(model: str) -> str:
+    if any(v in model for v in ("/v2.6/", "/v3/")):
+        return "end_image_url"
+    return "tail_image_url" if "/v2.5-turbo/pro/" in model else ""
+
+
 def _lip_min(model: str) -> float:
     return 4.0 if "omnihuman/v2" in model else 0.0
 
@@ -289,6 +301,7 @@ JOB_HELPER_THREADS = max(4, int(os.getenv("JOB_HELPER_THREADS", "16")))
 # reached, and in test mode, to show what a step would have cost.
 FAL_FALLBACK_PRICES = {
     "fal-ai/sync-lipsync/v3": (8 / 60, "second"),
+    FAL_VIDEO_MODEL_STANDARD: (float(os.getenv("COST_VIDEO_STANDARD_PER_SEC", "0.042" if "/standard/" in FAL_VIDEO_MODEL_STANDARD else "0.07")), "second"),
     FAL_LIPSYNC_MODEL_STANDARD: (_lip_price(FAL_LIPSYNC_MODEL_STANDARD), "second"),       # first: the HD model's own price wins
     # pictures: Nano Banana 3 ≈ $0.08 at 2K (billed by tokens: the real cost is read from fal's answer),
     # Nano Banana Pro $0.15 (1K or 2K), Nano Banana $0.039
@@ -296,7 +309,6 @@ FAL_FALLBACK_PRICES = {
     FAL_EDIT_MODEL: (float(os.getenv("COST_SCENE_IMAGE", str(_picture_model(FAL_EDIT_MODEL)["usd"]))), "image"),
     FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", str(_lip_price(FAL_LIPSYNC_MODEL)))), "second"),
     FAL_VIDEO_MODEL: (float(os.getenv("COST_VIDEO_PER_SEC", "0.07")), "second"),
-    FAL_VIDEO_MODEL_STANDARD: (float(os.getenv("COST_VIDEO_STANDARD_PER_SEC", "0.042")), "second"),
 }
 FAL_PRICE_TTL = 6 * 3600          # ask fal for its prices again after 6 hours
 # ElevenLabs has no price API: its published Voice Changer rate, the same on every plan.

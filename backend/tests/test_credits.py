@@ -124,10 +124,10 @@ def test_clip_prices_follow_the_voice_length_and_the_quality():
     assert credits.clip_price(script, 0, "hd") == 39          # 2.6 s × 15
     assert credits.clip_price(script, 1, "hd") == 35          # 7 s of voice: a 10-second shot (never slowed down)
     assert credits.clip_price(script, 2, "hd") == 18          # a silent 3-second shot: 5 seconds
-    # Standard (720p): OmniHuman v2 bills at least 4 s, 12 credits a second; Kling Turbo Standard 11 / 21
+    # Standard (720p): OmniHuman v2 bills at least 4 s, 12 credits a second; the same product shots
     assert credits.clip_price(script, 0, "standard") == 48    # 2.6 s is billed as 4 × 12
-    assert credits.clip_price(script, 1, "standard") == 21
-    assert credits.clip_price(script, 2, "standard") == 11
+    assert credits.clip_price(script, 1, "standard") == 35
+    assert credits.clip_price(script, 2, "standard") == 18
 
 
 def test_each_quality_makes_its_clips_with_its_own_models(client, user):

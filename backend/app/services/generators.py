@@ -685,6 +685,25 @@ def _position(scenes: list[dict], j: int) -> str:
 
 
 # ---------------------------------------------------------------- video clips
+async def _two_ends(pid: str, en: dict, picture: str) -> tuple[str, str] | None:
+    """The first and the last image of a product shot that glides (#100): pieces of its own picture, already checked, so
+    the camera ends exactly where we want and nothing is invented on the way. None: an ordinary shot."""
+    if en.get("move") not in crew.GLIDES or not (spot := await crew.find_detail(pid, picture, en.get("detail") or {})):
+        return None
+    d, stem = projects.pdir(pid), Path(picture).stem
+    (bx, by), (ex, ey) = spot["begin"], spot["end"]
+
+    async def cut(name: str, x: float, y: float) -> str:
+        rel = f"images/cut_{stem}_{name}_{round(x * 1000)}_{round(y * 1000)}.jpg"      # the same place, the same file
+        if not (d / rel).is_file():
+            await _t(media.close_up, d / picture, d / rel, x, y)
+        return rel
+    if en["move"] == "follow" and abs(bx - ex) + abs(by - ey) > 0.12:                  # shorter: nothing to follow
+        return await cut("begin", bx, by), await cut("end", ex, ey)
+    close = await cut("middle", (bx + ex) / 2, (by + ey) / 2)
+    return (picture, close) if en["move"] == "approach" else (close, picture)
+
+
 async def _redo_lips(pid: str, sid: str, j: int, filmed: str, clip: Path, voice: str) -> None:
     """The talking clip with its lips redrawn on the seller's voice (#95), in place of the one on disk. `filmed`: its
     address at the provider, the same when it is collected again, so this step isn't paid twice either. The clip is
@@ -776,9 +795,19 @@ async def make_scene_clip(pid: str, sid: str) -> str:
             await _t(mock)
         else:
             slot = f"{sid}:video"
+            first, last = scene["image"], config.last_image(tier["video"])
+            ends = None
+            if last:
+                try:
+                    ends = await _two_ends(pid, en, scene["image"])
+                except Exception:  # noqa: BLE001  (an ordinary product shot is still a product shot)
+                    log.warning("product shot without its glide ad=%s scene=%s", pid, sid, exc_info=True)
+            if ends:
+                first, prompt = ends[0], prompts.product_glide(en)
+                used = {"prompt": prompt, "refs": list(ends)}
             res, rid = await _fal(tier["video"], {
-                "prompt": prompt, "image_url": await _fal_url(pid, scene["image"]),
-                "duration": str(gen_secs), **config.FAL_VIDEO_EXTRA,
+                "prompt": prompt, config.first_image(tier["video"]): await _fal_url(pid, first),
+                "duration": str(gen_secs), **config.FAL_VIDEO_EXTRA, **({last: await _fal_url(pid, ends[1])} if ends else {}),
             }, pid, slot)
             await _t(_cost_once, pid, slot, f"scene {j + 1} b-roll", tier["video"], rid, seconds=float(gen_secs),
                      detail=used)

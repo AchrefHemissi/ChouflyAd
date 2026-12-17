@@ -16,31 +16,35 @@ def a_shot(n: int, **more) -> dict:
     beat = {"on": "look", "eyes": "on the camera", "hands": "the right hand points", "body": "leans in", "face": "grins"}
     return {"scene": n, "purpose": "stop the thumb", "feeling": "excited", "meaning": f"Line {n}", "start": five,
             "beats": [beat], "shows": "the piping", "framing": "knees", "camera": "static", "light": "soft daylight",
-            "person": True, "link": "then the product", **more}
+            "person": True, "link": "then the product", "move": "none", "detail": {"what": "", "begins": "", "ends": ""}, **more}
 
 
 class Crew:
     """The AIs, played by the test: what each role was asked, and what it answers."""
 
     def __init__(self):
-        self.asked: dict[str, list] = {"product": [], "director": [], "cameraman": [], "checker": [], "place": []}
+        self.asked: dict[str, list] = {"product": [], "director": [], "cameraman": [], "checker": [], "place": [], "detail": []}
+        self.spot = {"seen": True, "begin_x": 0.2, "begin_y": 0.5, "end_x": 0.36, "end_y": 0.87}
         self.shots, self.found, self.written = {}, [], []
-        self.look = {"what": "black baggy trousers", "worn_on": "legs", "details": "grey piping", "sides": "front only"}
+        self.look = {"what": "black baggy trousers", "worn_on": "legs", "details": "grey piping", "sides": "front only",
+                     "strengths": [{"what": "the grey line", "begins": "the thigh", "ends": "the hem"}]}
         self.down: set[str] = set()
         self.character = "planted, square shoulders, a small sure smile"
 
     def who(self, system: str) -> str:
         return {crew.PRODUCT_LOOK_ASK: "product", crew.DIRECTOR_ASK: "director", crew.CAMERAMAN_ASK: "cameraman",
-                crew.CHECKER_ASK: "checker", prompts.PLACE_LOOK_ASK: "place"}[system]
+                crew.CHECKER_ASK: "checker", prompts.PLACE_LOOK_ASK: "place", crew.FIND_ASK: "detail"}[system]
 
     async def __call__(self, system, text, images=None, max_tokens=4000, model=None, schema=None, reasoning=None, **kw):
         role = self.who(system)
         self.asked[role].append({"images": images, "model": model, "schema": schema, "room": max_tokens, "text": text}
-                                if role in ("product", "place") else json.loads(text))
+                                if role in ("product", "place", "detail") else json.loads(text))
         if role in self.down:
             raise RuntimeError("no network")
         if role == "place":
             return "A Tunisian courtyard with white arches, blue doors and olive trees.", {}, "r"
+        if role == "detail":
+            return json.dumps(self.spot), {}, "r"
         if role == "product":
             return json.dumps(self.look), {}, "r"
         if role == "director":
@@ -65,7 +69,11 @@ def ai(monkeypatch):
 
 def the_ad(client) -> tuple[str, list[dict]]:
     """An ad of 3 scenes with its product's photo and its places: its id, and what its scenes say."""
-    pid = new_ad(client)["id"]
+    real, config.MOCK_MODE = config.MOCK_MODE, True              # its first photo isn't looked at: the test counts the calls
+    try:
+        pid = new_ad(client)["id"]
+    finally:
+        config.MOCK_MODE = real
     for f in ("uploads/a.jpeg", "uploads/b.jpeg", "images/place_13.jpg", "images/place_18.jpg"):
         (projects.pdir(pid) / f).parent.mkdir(exist_ok=True)
         (projects.pdir(pid) / f).write_bytes(f.encode())
