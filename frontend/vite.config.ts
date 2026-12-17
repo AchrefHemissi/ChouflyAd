@@ -47,6 +47,9 @@ const toBackend = { target: BACKEND, changeOrigin: false };
 export default defineConfig({
   plugins: [react(), tailwindcss(), pageUrls()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  // Remotion is only loaded when the live preview opens (React.lazy). Bundled with React from the start, so
+  // the dev server never finds it late and serves a second copy of React (the "useContext of null" crash).
+  optimizeDeps: { include: ["remotion", "@remotion/player"] },
   server: {
     port: 5173,
     strictPort: true,

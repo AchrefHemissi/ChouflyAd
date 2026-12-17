@@ -92,14 +92,17 @@ def test_a_short_line_is_sent_padded_to_the_models_minimum(client, user, monkeyp
         p["script"]["lines"][0].update(converted="audio/v0.mp3", duration=2.0, st="done")
         p["script"]["scenes"][0]["image"] = "images/a.jpg"
     monkeypatch.setattr(config, "MOCK_MODE", False)
-    monkeypatch.setitem(config.TIERS[config.QUALITY], "lipsync_min", 4.0)
+    for q in config.TIERS:
+        monkeypatch.setitem(config.TIERS[q], "lipsync_min", 4.0)
+    monkeypatch.setattr(config, "FAL_LIPS_MODEL", "")              # only the first step here (the lips: test_lips.py)
     sent = {}
     monkeypatch.setattr(generators, "_fal_url", aio(lambda pid, rel: rel))
     monkeypatch.setattr(generators, "_fal", aio(lambda model, args, pid="", slot="": (sent.update(args) or {"video": {"url": "x"}}, "r1")))
     monkeypatch.setattr(generators, "_download", aio(lambda url, dst, tries=3: subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=red:s=720x1280:d=4.6", str(dst)], check=True) and dst))
     monkeypatch.setattr(generators.costs, "fal_call", lambda *a, **k: None)
-    background.run(generators.make_scene_clip(pid, 0))
+    background.run(generators.make_scene_clip(pid, projects.sid_at(projects.load(pid), 0)))
+    assert sent["prompt"] and "motion_prompt" not in sent          # the direction, under this model's own name
     assert sent["audio_url"] != "audio/v0.mp3"                     # a padded copy was sent…
     assert media.duration(d / sent["audio_url"]) >= 4.0            # …at least 4 s long
 

@@ -29,6 +29,7 @@ docs/
   decisions/       one file per decision: the problem, what we chose, what we rejected
   concepts/        technical ideas explained from zero (threads, async, nginx, Docker…)
   security/        security audits: what was checked, what was found, what is still open
+  vision/          where the product goes: the AI video editor for ads, with mock-ups
   deployment-checklist.md   what to set up on the server itself: SSH, firewall, Caddy, fail2ban, updates
   email-forwarding.md       receiving email at @chouflyad.com for free, forwarded to your own inbox
   assets/          the brand: logo, colors, font, the README banners
@@ -46,6 +47,8 @@ docs/
 | [006](decisions/006-scaling-order.md) | Scaling order: async → more processes (Redis) → more servers (R2) | Agreed |
 | [007](decisions/007-small-rules.md) | Small rules: container user `sbou3i`, no cache files in git, old data folders | Done |
 | [008](decisions/008-keep-the-ad-in-one-record.md) | Keep each ad in one record: the save line is 1 ms, fal is 90 s | Agreed |
+| [009](decisions/009-the-ad-as-a-timeline.md) | Store the ad as a timeline: scenes with ids, each with its own layers and what was made | Accepted |
+| [010](decisions/010-remotion-for-the-preview.md) | Remotion for the live preview; ffmpeg keeps making the final video | Proposed |
 
 ## Concepts
 

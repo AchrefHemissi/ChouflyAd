@@ -1,9 +1,7 @@
 """The AI scenario: the person's text planned into talking blocks and product shots."""
-import pytest
 
 from app.infrastructure import config
-from app.services import assemble, jobs, media, prompts, scenario
-from app.services.errors import AppError
+from app.services import assemble, media, prompts, scenario
 from tests.test_projects import new_ad
 from tests.waiting import wait_until
 
@@ -17,12 +15,9 @@ def _blocks():
     b = ws.index("Baggy")
     t = ws.index("Touche")
     return ws, [
-        {"first": 0, "last": b - 1, "type": "talking", "meaning": "Listen to this", "emotion": "excited",
-         "action": "points at the camera, then opens his arms", "pose": "leaning toward the camera", "shot": "medium"},
-        {"first": b, "last": t - 1, "type": "broll", "meaning": "The baggy alone is 49 dinars", "action": "slow pan",
-         "pose": "close-up of the baggy pants", "shot": "close", "overlay": "BAGGY 49 DT", "cue": "49"},
-        {"first": t, "last": len(ws) - 1, "type": "talking", "meaning": "Hares's touch", "emotion": "proud",
-         "action": "turns slightly to show the cut", "shot": "medium"},
+        {"first": 0, "last": b - 1, "type": "talking", "scenario": "points at the camera, then opens his arms"},
+        {"first": b, "last": t - 1, "type": "broll", "scenario": "close-up of the baggy pants, slow pan"},
+        {"first": t, "last": len(ws) - 1, "type": "talking", "scenario": "turns slightly to show the cut"},
     ]
 
 
@@ -32,9 +27,8 @@ def test_blocks_keep_the_persons_own_words_in_order():
     assert " ".join(l["text"] for l in sc["lines"]).split() == ws
     assert [s["type"] for s in sc["scenes"]] == ["talking", "broll", "talking"]
     assert [s["line"] for s in sc["scenes"]] == [0, 1, 2]
-    s1 = sc["scenes"][1]
-    assert s1["overlay"] == "BAGGY 49 DT" and s1["cue"] == "49" and s1["image_prompt"] == "close-up of the baggy pants"
-    assert sc["scenes"][0]["meaning"] == "Listen to this" and sc["scenes"][0]["emotion"] == "excited"
+    assert sc["scenes"][1]["motion_prompt"] == "close-up of the baggy pants, slow pan"     # the scenario
+    assert all(not s["overlay"] and not s["image_prompt"] and not s["emotion"] for s in sc["scenes"])   # nothing hidden
 
 
 def test_gaps_and_overlaps_are_closed():
@@ -53,9 +47,7 @@ def test_talking_blocks_in_a_row_become_one_clip():
     assert [s["type"] for s in sc["scenes"]] == ["talking", "talking"]
     first = sc["scenes"][0]
     assert sc["lines"][0]["text"].startswith("Asma3") and "kalima" in sc["lines"][0]["text"]
-    assert first["motion_prompt"] == "points at the camera, then opens his arms, then slow pan"
-    assert first["overlay"] == "BAGGY 49 DT" and first["cue"] == "49"     # the label came along
-    assert sc["scenes"][0]["shot"] != sc["scenes"][1]["shot"]            # still two framings for two clips
+    assert first["motion_prompt"] == "points at the camera, then opens his arms, then close-up of the baggy pants, slow pan"
 
 
 def test_talking_blocks_too_long_together_stay_apart():
@@ -82,12 +74,12 @@ def test_hook_and_call_to_action_are_said_to_the_camera():
 
 
 def test_the_prompts_say_in_english_what_is_said_and_how():
-    ws, blocks = _blocks()
-    s = scenario.to_script(ws, blocks)["scenes"]
-    act = prompts.acting(s[0], "first")
+    talk = {"type": "talking", "meaning": "Listen to this", "emotion": "excited", "motion_prompt": "opens his arms"}
+    act = prompts.acting(talk, "first")
     assert 'says to the camera: "Listen to this"' in act and "Tone: excited" in act and "opens his arms" in act
-    assert "close-up shot" in prompts.scene_image(s[1], has_actor=True)
-    assert "nobody talks" in prompts.scene_motion(s[1])
+    shot = {"type": "broll", "image_prompt": "close-up of the baggy pants", "shot": "close", "motion_prompt": "slow pan"}
+    assert "close-up shot" in prompts.scene_image(shot, has_actor=True)
+    assert "nobody talks" in prompts.scene_motion(shot)
     assert "says to the camera" not in prompts.acting({"type": "talking"}, "first")   # no scenario: as before
 
 
@@ -108,32 +100,6 @@ def test_recordings_are_brought_to_the_same_loudness():
     assert media.gain_to(None) == 0.0 and media.gain_to(-45.0) == 20.0
 
 
-def test_plan_route_returns_a_scenario_that_saves_and_costs_its_credits(client, user):
-    ad = new_ad(client)
-    before = client.get("/api/account/credits").json()["balance"]
-    r = client.post(f"/api/projects/{ad['id']}/script/plan", json={"text": HARES})
-    assert r.status_code == 200, r.text
-    sc = r.json()
-    assert sc["lines"] and sc["scenes"][0]["type"] == "talking" and sc["scenes"][0]["shot"]
-    assert client.get("/api/account/credits").json()["balance"] == before - 2
-    body = {k: sc[k] for k in ("actor_prompt", "lines", "scenes")}
-    saved = client.put(f"/api/projects/{ad['id']}/script", json=body)
-    assert saved.status_code == 200, saved.text
-    assert saved.json()["script"]["scenes"][0]["shot"] == sc["scenes"][0]["shot"]
-
-
-def test_a_second_plan_while_one_runs_is_refused(client, user):
-    ad = new_ad(client)
-    with jobs._lock:
-        jobs._running.add((ad["id"], "plan"))
-    try:
-        with pytest.raises(AppError) as e:
-            jobs.plan(ad["id"], HARES)
-        assert e.value.code == "already_running"
-    finally:
-        jobs._running.discard((ad["id"], "plan"))
-
-
 def test_mock_mode_is_on_for_tests():
     assert config.MOCK_MODE
 
@@ -151,11 +117,11 @@ def _wait(client, pid, done):
 
 
 def test_a_planned_ad_recorded_block_by_block_builds(client, user, tmp_path):
-    """The whole new flow in test mode: plan, record each block on its own, generate, put together."""
+    """The whole new flow in test mode: blocks, record each block on its own, generate, put together."""
     import subprocess
     pid = new_ad(client)["id"]
     client.post("/api/account/consent", json={"kind": "voice"})
-    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    sc = scenario.to_script(*_blocks())
     client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
     for i, vol in enumerate([0.1, 0.8, 0.3][:len(sc["lines"])] + [0.5] * max(0, len(sc["lines"]) - 3)):
         wav = tmp_path / f"b{i}.wav"
@@ -178,57 +144,38 @@ def test_a_planned_ad_recorded_block_by_block_builds(client, user, tmp_path):
 
 def test_one_sheet_goes_into_every_prompt():
     ws, blocks = _blocks()
-    sc = scenario.to_script(ws, blocks, {"wardrobe": "black compression tee, baggy pants", "place": "La Marsa street",
-                                         "light": "warm sun", "junk": "x"})
-    assert sc["sheet"] == {"wardrobe": "black compression tee, baggy pants", "place": "La Marsa street", "light": "warm sun",
-                           "ambience": ""}
+    sc = scenario.to_script(ws, blocks)
+    sc["sheet"] = {"wardrobe": "black compression tee, baggy pants", "place": "La Marsa street", "light": "warm sun"}
     sheet = prompts.sheet_text(sc)
     assert sheet.startswith("Character: ") and "Wearing: black compression tee" in sheet and "Place: La Marsa street" in sheet
     s0, s1 = sc["scenes"][0], sc["scenes"][1]
     for text in (prompts.scene_image(s0, True, sheet=sheet), prompts.acting(s0, "first", sheet),
                  prompts.scene_motion(s1, sheet)):
-        assert text.startswith(sheet)
+        assert text.removeprefix(prompts._FACE).startswith(sheet)      # a talking picture: its framing first (#88)
 
 
 def test_the_sheet_is_saved_with_the_script(client, user):
     pid = new_ad(client)["id"]
-    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    sc = scenario.to_script(*_blocks())
     body = {k: sc[k] for k in ("actor_prompt", "lines", "scenes")}
     body["sheet"] = {"wardrobe": "black tee", "place": "Tunis medina", "light": "soft"}
     saved = client.put(f"/api/projects/{pid}/script", json=body).json()
     assert saved["script"]["sheet"]["place"] == "Tunis medina"
 
 
-def test_each_scene_gets_its_camera_move_and_spot():
-    ws, blocks = _blocks()
-    blocks[1].update(camera="slow orbit", setting="by the shop window")
-    blocks[0].update(camera="handheld")
-    blocks[2].update(camera="zoom like crazy")            # not a move we know: dropped
-    s = scenario.to_script(ws, blocks)["scenes"]
-    assert s[1]["camera"] == "slow orbit" and s[2]["camera"] == ""
+def test_a_camera_move_and_a_spot_go_into_the_prompts():
+    s = [{"type": "talking", "camera": "handheld"}, {"type": "broll", "camera": "slow orbit", "setting": "by the shop window"},
+         {"type": "talking"}]
     assert prompts.scene_motion(s[1]).startswith("Camera: slow orbit.")
     assert "by the shop window" in prompts.scene_image(s[1], True)
     assert "camera: handheld" in prompts.acting(s[0], "first") and "stable camera" not in prompts.acting(s[0], "first")
     assert "stable camera" in prompts.acting(s[2], "last")
 
 
-def test_the_ad_format_guides_the_plan(client, user, monkeypatch):
-    pid = new_ad(client)["id"]
-    assert client.put(f"/api/projects/{pid}", json={"format": "try_on"}).json()["format"] == "try_on"
-    assert client.put(f"/api/projects/{pid}", json={"format": "nope"}).status_code == 422
-    seen = {}
-    monkeypatch.setattr(config, "MOCK_MODE", False)
-    monkeypatch.setattr(scenario.llm, "chat", lambda system, text, *a, **k: (
-        seen.update(text=text) or '{"blocks": [{"first": 0, "last": 99, "type": "talking"}]}', {}, "g"))
-    monkeypatch.setattr(scenario.costs, "llm_call", lambda *a, **k: None)
-    jobs.plan(pid, HARES)
-    assert seen["text"].startswith("Ad format to follow: TRY-ON")
-
-
 def test_each_scene_gets_pictures_to_choose_from(client, user, monkeypatch):
     monkeypatch.setattr(config, "SCENE_IMAGE_OPTIONS", 3)            # one by default; up to 4 if wanted
     pid = new_ad(client)["id"]
-    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    sc = scenario.to_script(*_blocks())
     client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
     client.post(f"/api/projects/{pid}/actor")
     _wait(client, pid, lambda v: v["actor"]["image"])
@@ -252,11 +199,6 @@ def test_the_sound_of_the_place_is_made_once_and_mixed_under_the_voice(client, u
     cmd = assemble.join_command(segs, [2.0], tmp_path / "o.mp4", None, None, None, a)
     graph = cmd[cmd.index("-filter_complex") + 1]
     assert "amix=inputs=2" in graph and str(a) in cmd
-
-
-def test_sheet_keeps_only_known_places():
-    assert scenario.clean_sheet({"ambience": "Cafe"})["ambience"] == "cafe"
-    assert scenario.clean_sheet({"ambience": "spaceship"})["ambience"] == ""
 
 
 def test_a_product_shot_after_a_talking_scene_starts_from_the_end_of_its_video(client, user, tmp_path):
@@ -284,27 +226,12 @@ def test_a_product_shot_after_a_talking_scene_starts_from_the_end_of_its_video(c
     client.post(f"/api/projects/{pid}/clips/all")
     v = _wait(client, pid, lambda v: all(s["clip"] for s in v["script"]["scenes"]))
     from app.services import projects as pj
-    assert list((pj.pdir(pid) / "images").glob("scene1_from_scene0_*.jpg"))        # the last frame it started from
-
-
-def test_the_screen_stays_clean():
-    ws = ("a b c. " * 18).split()
-    n = len(ws)
-    blocks = [{"first": k * 9, "last": k * 9 + 8, "type": "talking" if k % 2 == 0 else "broll",
-               "overlay": o, "subtitles": k != 1} for k, o in
-              enumerate(["HOOK", "49 DT", "39 DT", "COOL", "99 DT", "Commandi tawa"])]
-    blocks[-1]["last"] = n - 1
-    sc = scenario.to_script(ws, blocks)
-    shown = [s["overlay"] for s in sc["scenes"]]
-    assert sum(bool(o) for o in shown) <= scenario.MAX_LABELS
-    assert not any(shown[j] and shown[j + 1] for j in range(len(shown) - 1))      # never two in a row
-    assert "49 DT" in shown and "99 DT" in shown                                     # prices come first
-    assert sc["scenes"][1]["subtitles"] is False and sc["scenes"][0]["subtitles"] is True
+    assert list((pj.pdir(pid) / "images").glob("s2_from_s1_*.jpg"))        # the last frame it started from (files named by scene id)
 
 
 def test_one_picture_per_scene_by_default(client, user):
     pid = new_ad(client)["id"]
-    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    sc = scenario.to_script(*_blocks())
     client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
     client.post(f"/api/projects/{pid}/actor")
     _wait(client, pid, lambda v: v["actor"]["image"])
@@ -316,7 +243,7 @@ def test_one_picture_per_scene_by_default(client, user):
 def test_the_place_is_picked_once_and_every_scene_is_made_in_it(client, user):
     from app.services import generators
     pid = new_ad(client)["id"]
-    sc = client.post(f"/api/projects/{pid}/script/plan", json={"text": HARES}).json()
+    sc = scenario.to_script(*_blocks())
     client.put(f"/api/projects/{pid}/script", json={k: sc[k] for k in ("actor_prompt", "lines", "scenes")})
     before = client.get("/api/account/credits").json()["balance"]
     assert client.post(f"/api/projects/{pid}/place", json={"description": "a café terrace in Sidi Bou Said"}).status_code == 202
@@ -327,4 +254,7 @@ def test_the_place_is_picked_once_and_every_scene_is_made_in_it(client, user):
     r = client.post(f"/api/projects/{pid}/place/pick/1")
     assert r.json()["place"]["image"] == v["place"]["options"][1]
     assert "café terrace in Sidi Bou Said" in prompts.place_image({}, "a café terrace in Sidi Bou Said")
-    assert "the place shown in the last reference image" in prompts.scene_image({"type": "talking"}, True, True, in_place=True)
+    p = prompts.scene_image({"type": "talking"}, True, True, in_place=True)
+    assert "only shows what the place looks like" in p and "Never use that image as a flat backdrop" in p
+
+

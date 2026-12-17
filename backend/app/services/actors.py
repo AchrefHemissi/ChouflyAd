@@ -49,6 +49,22 @@ def file_for(user_id: int, actor_id: int) -> Path:
     return _path(a)
 
 
+PHOTO_LABEL = "Real person from a photo (consent confirmed)"
+
+
+def describe(cast_actor: dict) -> str:
+    """How a library actor looks, for the prompts' "Character" line: the sentence written when it was named, else
+    the description it was made from, else its gender and tags (an actor made from a photo has no description)."""
+    a = repo.get(cast_actor.get("from_actor")) if cast_actor.get("from_actor") else None
+    if not a:
+        return ""
+    if (a.get("description") or "").strip():
+        return a["description"].strip()
+    if (a.get("prompt") or "").strip() and a["prompt"].strip() != PHOTO_LABEL:
+        return a["prompt"].strip()
+    return ", ".join(x for x in [a.get("gender") or "person", *naming.tags_list(a.get("tags", ""))] if x)
+
+
 def is_default_prompt(prompt: str) -> bool:
     return prompt.strip() == prompts.ACTOR.strip()
 

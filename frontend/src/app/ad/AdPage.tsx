@@ -1,119 +1,198 @@
-// An ad, step by step (web/js/app.js: route, openAd, renderAd, renderFoot, drawLayout, fitTopLine).
-// #<ad>/<n> opens step n; a step opens once the steps before it are done. The top bar shows the ad's name,
-// the steps and, in the studio, the whole ad's actions and the layout buttons.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { putJSON, quiet, store } from "../../lib/api";
+// An ad, in one editor (#50, mock-ups 1, 2 and 6 in docs/vision). No steps: the layer clicked on the timeline
+// chooses the card in the Inspector (left), the live preview plays in the middle, the assistant's chat is on
+// the right (its content comes with #54), the timeline is below. In Arabic the sides swap (the grid follows
+// the page's direction). On a phone: the preview, the timeline, a tool bar; a card slides up.
+// /app/ads/<ad>/<card> opens a card: ad, text, action, voice, actor, place, video, music.
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { buttonVariants } from "../../components/ui/button";
+import { fileOf, putJSON, quiet, store } from "../../lib/api";
 import { t } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 import { useLang } from "../../lib/useLang";
-import { BarMid, useMain, useMainClass } from "../slots";
-import { LAST_STEP, STEP_KEYS, STEP_TINT, progress, reachable, type Project } from "./model";
-import { closeAd, goHome, goStep, leaveTo, openAd, render, saveScript, setP, stopRecorder, useAd } from "./store";
-import { Stage, Timeline } from "./Studio";
-import { Actor, Place } from "./steps/Cast";
+import { BarMid, useMainClass } from "../slots";
+import { CARD_TEXT, DRAFT_CARDS, hasProduct, isCard, type CardKey, type Project } from "./model";
+import { closeAd, goHome, leaveTo, mustSave, openAd, render, saveScript, setP, stopRecorder, studioCur, studioGo, studioScenes, useAd } from "./store";
+import { Assistant } from "./Assistant";
+import { Timeline, scriptInsert } from "./Studio";
+import { Action } from "./steps/Action";
 import { Product } from "./steps/Product";
+import { Settings } from "./steps/Settings";
+import { Actor, Place } from "./steps/Cast";
 import { Scenes } from "./steps/Scenes";
 import { Script } from "./steps/Script";
-import { Video } from "./steps/Video";
+import { ExportButton, Music } from "./steps/Video";
 import { Voice } from "./steps/Voice";
-import { AdBarSlot, LAY_ICONS, useView } from "./ui";
+import { AdBarSlot, ICON_ACTION, ICON_FILM, ICON_MIC, ICON_PIN, ICON_PLUS, ICON_COPILOT, ICON_TAG, ICON_GEAR, ICON_TEXT, ICON_USER, useView } from "./ui";
 
-export function AdPage({ id, n }: { id: string; n: number | null }) {
-  // the address changed: the same ad (another step, if it can open), or another ad
+// The whole ad playing live (Remotion, decision 010), loaded with the editor only.
+import { previewWidth } from "./preview/fit";
+const LivePreview = lazy(() => import("./preview/LivePreview"));
+
+export function AdPage({ id, card }: { id: string; card: string | null }) {
+  // the address changed: the same ad (another card), or another ad
   useEffect(() => {
     const s = useAd.getState();
     if (s.P && s.P.id === id) {
-      const want = n !== null ? n : s.step;
-      if (want !== s.step && reachable(s.P, want)) { useAd.setState({ step: want }); render(); return; }
-      if (want === s.step) { render(); return; }
+      const want: CardKey = isCard(card) ? card : s.card;
+      quiet(async () => {
+        if (want !== s.card && mustSave(s.card, want)) await saveScript();   // back/forward from the Text card: keep its changes
+        useAd.setState({ card: want }); render();
+      })();
+      return;
     }
-    quiet(openAd)(id, n);
-  }, [id, n]);
+    quiet(openAd)(id, isCard(card) ? card : null);
+  }, [id, card]);
   useEffect(() => () => closeAd(), []);
 
   const ready = useAd((s) => !!s.P && s.P.id === id);
-  return ready ? <Ad /> : null;
+  return ready ? <Editor /> : null;
 }
 
-function layHidden(): { insp?: boolean; tl?: boolean } { try { return JSON.parse(store.get("studio_hide") || "{}"); } catch (_) { return {}; } }
+const BODY: Record<CardKey, () => React.ReactNode> = {
+  product: Product, settings: Settings, text: Script, action: Action, voice: Voice, actor: Actor, place: Place, video: Scenes, music: Music,
+};
+// the cards about one scene wait for the ad to have one
+const SCENE_CARDS: CardKey[] = ["action", "voice", "actor", "place", "video"];
 
-function Ad() {
+/** The chat folds to an icon on a small laptop, so the preview keeps its room; the person's choice is kept. */
+const chatWanted = () => { const v = store.get("chat_open"); return v === null ? innerWidth >= 1360 : v === "1"; };
+
+function Editor() {
   const lang = useLang((s) => s.lang);
-  const { P, step, key, studio } = useView();
-  const rev = useAd((s) => s.rev);
-  useMainClass(studio ? "ad studio-on" : "ad");
-  const [hide, setHide] = useState(layHidden);
-  const [adbar, setAdbar] = useState<HTMLElement | null>(null);
-
-  // a new frame (another ad, another step, the studio turning on or off) starts at the top
-  const frame = `${P.id}|${step}|${studio}`;
-  useEffect(() => { stopRecorder(); window.scrollTo({ top: 0 }); }, [frame]);
-  // a new language draws everything again (the step from the draft as it is now); the top bar too, where
-  // "Make the video" waits for the studio to draw it
-  const first = useRef(true);
-  useLayoutEffect(() => { if (first.current) { first.current = false; return; } useAd.setState({ finalCta: false }); render(); }, [lang]);
-
-  // The ad's top line (name, steps, actions): when all the step names don't fit, the steps show their number
-  // only (their name on hover) and the current one its name, in the room of the widest name. Decided from the
-  // bar's width and a fixed room for each side, never from the step on screen: the steps don't move.
-  useLayoutEffect(() => {
-    const fit = () => {
-      const bar = document.getElementById("barMid"), steps = document.getElementById("steps");
-      if (!bar || !steps) return;
-      bar.classList.remove("tight");
-      bar.classList.add("measuring");
-      const widest = Math.max(0, ...[...steps.querySelectorAll<HTMLElement>(".st .l")].map((l) => l.getBoundingClientRect().width));
-      const full = steps.scrollWidth;
-      bar.classList.remove("measuring");
-      steps.style.setProperty("--l-w", `${Math.ceil(widest)}px`);
-      const css = getComputedStyle(bar);
-      // the full names only when they still fit in the middle of the bar
-      const side = Math.max(parseFloat(css.getPropertyValue("--title-w") || "0"), parseFloat(css.getPropertyValue("--right-w") || "0"));
-      const room = bar.clientWidth - 2 * side - 2 * (parseFloat(css.columnGap) || 0);
-      const over = innerWidth > 900 && full > room;
-      if (over) bar.classList.add("tight");
-      if (useMain.getState().tight !== over) useMain.setState({ tight: over });
+  const { P, card: asked, draft, narrow } = useView();
+  const sheet = useAd((s) => s.sheet);
+  const shut = useAd((s) => s.shut) && !narrow;
+  const rev = useAd((s) => s.rev);   // the Product card is drawn again from the ad (what is typed comes from it)
+  const dirty = useAd((s) => s.dirty);
+  useMainClass("ad editor-on");
+  const [chat, setChat] = useState(chatWanted);
+  const [ask, setAsk] = useState(false);             // the phone: the chat over the editor
+  // no scenes yet (on a computer): the chat takes the middle, where the preview will be
+  const center = !narrow && !((draft || P.script)?.scenes.length);
+  const wasCenter = useRef(center);
+  useEffect(() => {        // the chat just made the scenes: it stays open beside them
+    if (wasCenter.current && !center) { store.set("chat_open", "1"); setChat(true); }
+    wasCenter.current = center;
+  }, [center]);
+  const [tools, setTools] = useState<HTMLElement | null>(null);
+  const toggleChat = () => { const v = !chat; store.set("chat_open", v ? "1" : "0"); setChat(v); };
+  // "tell the assistant" (an empty ad): the chat opens, ready to type
+  useEffect(() => {
+    const go = () => {
+      if (narrow) setAsk(true); else { store.set("chat_open", "1"); setChat(true); }
+      setTimeout(() => (document.querySelector(".chat-input input") as HTMLInputElement | null)?.focus(), 60);
     };
-    const soon = () => requestAnimationFrame(fit);
-    soon();
-    addEventListener("resize", soon); addEventListener("fit-top-line", fit);
-    return () => { removeEventListener("resize", soon); removeEventListener("fit-top-line", fit); };
-  });
-  useEffect(() => () => useMain.setState({ tight: false }), []);
+    window.addEventListener("ad:chat", go);
+    return () => window.removeEventListener("ad:chat", go);
+  }, [narrow]);
 
-  const toggleLay = (k: "insp" | "tl") => { const now = layHidden(); now[k] = !now[k]; store.set("studio_hide", JSON.stringify(now)); setHide(now); };
-  const Body = [Product, Script, Voice, Actor, Place, Scenes, Video][step];
-  // Product is drawn again from scratch like the old page (what is typed comes from the ad again)
-  const body = <Body key={key === "product" ? `p${rev}` : key} />;
+  // a new ad (another one opened) starts at the top
+  useEffect(() => { stopRecorder(); window.scrollTo({ top: 0 }); }, [P.id]);
+  // a new language draws everything again
+  const first = useRef(true);
+  useLayoutEffect(() => { if (first.current) { first.current = false; return; } render(); }, [lang]);
+
+  const scenes = (DRAFT_CARDS.includes(asked) && draft ? draft : P.script)?.scenes || [];
+  const card: CardKey = (!hasProduct(P) && asked !== "settings") || (SCENE_CARDS.includes(asked) && !scenes.length) ? "product" : asked;   // no product photo: only the Product card opens
+  const Body = BODY[card];
+  const words = CARD_TEXT[card];
 
   return (
-    <AdBarSlot.Provider value={adbar}>
+    <AdBarSlot.Provider value={tools}>
       <BarMid>
         <div className="ad-title"><button className="pill ghost sm" id="backHome" onClick={goHome}>{t("my_ads")}</button>
-          <AdName P={P} /></div>
-        <Steps />
-        <div className="bar-right"><div className="adbar" id="adbar" role="toolbar" aria-label={t("whole_ad")} ref={setAdbar} /><FinalCta />
-          <div className="lay" id="lay" role="group" aria-label={t("lay_title")}>{studio ? (["insp", "tl"] as const).map((k) => {
-            const label = t(hide[k] ? "lay_show_" + k : "lay_hide_" + k);
-            return <button key={k} className={`lay-btn ${hide[k] ? "" : "on"}`} data-lay={k} aria-pressed={!hide[k]} title={label} aria-label={label} onClick={() => toggleLay(k)}>{LAY_ICONS[k]}</button>;
-          }) : null}</div></div>
+          <AdName P={P} />
+          <div className="ad-actions">
+          <button className={`ad-open ${card === "product" ? "now" : ""}`} id="openAdCard" aria-pressed={card === "product"} title={t("open_ad_card")} onClick={() => leaveTo("product")}>
+            {P.photos[0] ? <img src={fileOf(P.id, P.photos[0])} alt="" /> : ICON_TAG}<span>{t("tk_product")}</span></button>
+          <button className={`ad-open ${card === "settings" ? "now" : ""}`} id="openSettings" aria-pressed={card === "settings"} onClick={() => leaveTo("settings")}>{ICON_GEAR}<span>{t("tk_settings")}</span></button>
+</div></div>
+        <div className="bar-right"><ExportButton /></div>
       </BarMid>
-      {studio ? (
-        <div className={"studio" + (hide.insp ? " no-insp" : "") + (hide.tl ? " no-tl" : "")}>
-          <section className="stage" id="stage" aria-live="polite"><Stage /></section>
-          <aside className="insp" id="card"><div className="insp-head"><h1>{t("title_" + key)}</h1><p>{t("intro_" + key)}</p></div>
-            <div className="insp-body" id="body">{body}</div><div className="insp-foot card-foot" id="foot" /></aside>
-          <div className="tlbar" id="tlbar"><div id="tlwrap"><Timeline edit={key === "script"} /></div></div>
-        </div>
-      ) : (
-        <section className={`card tint-${STEP_TINT[step]}`} id="card">
-          <div className="card-head">
-            <h1>{t("title_" + key)}</h1><p>{t("intro_" + key)}</p></div>
-          <div className="card-body" id="body">{body}</div>
-          <div className="card-foot" id="foot"><Foot /></div>
-        </section>
-      )}
+      <div className={`editor ${center ? "chat-center" : chat ? "chat-open" : "chat-shut"} ${narrow ? "phone" : ""} ${sheet ? "sheet-up" : ""} ${shut ? "insp-shut" : ""}`}>
+        <aside className="insp" id="card" aria-label={t("title_" + words)}>
+          {narrow ? <button className="sheet-grip" aria-label={t("close")} onClick={() => useAd.setState({ sheet: false })}><span /></button> : null}
+          <button className="icon-btn insp-close" id="closeCard" aria-label={t("close")} title={t("close")} onClick={() => useAd.setState(narrow ? { sheet: false } : { shut: true })}>✕</button>
+          <Path card={card} />
+          <div className="insp-head"><h1>{t("title_" + words)}</h1><p>{t("intro_" + words)}</p></div>
+          <div className="adbar" role="toolbar" aria-label={t("whole_ad")} ref={setTools} />
+          <div className="insp-body" id="body"><Body key={card === "product" ? `p${rev}` : card} /></div>
+          {DRAFT_CARDS.includes(card) && dirty ? (
+            <div className="insp-foot"><span className="muted small">{t("unsaved")}</span>
+              <button className={buttonVariants({ size: "sm" })} id="saveScenes" onClick={quiet(saveScript)}>{t("save_changes")}</button></div>
+          ) : null}
+        </aside>
+        {narrow && sheet ? <div className="sheet-scrim" onClick={() => useAd.setState({ sheet: false })} /> : null}
+        {center ? null : <section className="preview" id="stage" aria-label={t("preview")}><Preview /></section>}
+        {narrow ? (ask ? <Assistant folded={false} phone onToggle={() => setAsk(false)} /> : null)
+          : <Assistant folded={!center && !chat} center={center} onToggle={toggleChat} />}
+        <div className="tlbar" id="tlbar"><div id="tlwrap"><Timeline center={center} /></div></div>
+        {narrow ? <PhoneTools onAsk={() => setAsk(true)} /> : null}
+      </div>
     </AdBarSlot.Provider>
+  );
+}
+
+// "Scene 3 › Actor" on a scene's card; the arrows choose the scene before or after.
+function Path({ card }: { card: CardKey }) {
+  const { P, draft } = useView();
+  useAd((s) => s.open);
+  const S = studioScenes({ P, draft, card }).scenes;
+  const j = studioCur(S.length);
+  if (card === "product" || card === "settings" || card === "music" || !S.length) return (     // a card about the whole ad
+    <nav className="path" aria-label={t("path")}><span>{t("whole_ad")}</span><span className="path-sep" aria-hidden="true">›</span><b aria-current="page">{t("tk_" + card)}</b></nav>
+  );
+  return (
+    <nav className="path" aria-label={t("path")}>
+      <span className="path-scene">{t("scene_n", { n: j + 1 })}</span>
+      <span className="path-sep" aria-hidden="true">›</span><b aria-current="page">{t("tk_" + card)}</b>
+      <span className="path-arrows">
+        <button className="path-go" aria-label={t("prev_scene")} title={t("prev_scene")} disabled={j === 0} onClick={() => studioGo(j - 1)}>‹</button>
+        <button className="path-go" aria-label={t("next_scene")} title={t("next_scene")} disabled={j === S.length - 1} onClick={() => studioGo(j + 1)}>›</button></span>
+    </nav>
+  );
+}
+
+// The live preview, as big as its room allows (9:16), stopped at the chosen scene's start when it changes.
+function Preview() {
+  const { P, cfg, file } = useView();
+  useAd((s) => s.open);
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return;
+    const fit = () => setW(previewWidth(el));
+    fit();
+    const ro = new ResizeObserver(fit); ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const has = !!(P.script && P.script.scenes.length);
+  const at = has ? studioCur(P.script!.scenes.length) : 0;
+  // the video itself is laid out left to right, in every language
+  return (
+    <div className="preview-box" ref={box} dir="ltr">
+      {!has ? <div className="preview-empty" style={{ width: w || undefined }}><span>{ICON_FILM}</span><p>{t("preview_empty")}</p></div>
+        : w ? <Suspense fallback={<div className="frame tall" style={{ width: w }}><span>…</span></div>}>
+          <LivePreview P={P} file={file} subtitles={!!cfg.subtitles} width={w} at={at} /></Suspense> : null}
+    </div>
+  );
+}
+
+// The phone's tool bar: a new scene, then the chosen scene's layers, then the whole ad.
+function PhoneTools({ onAsk }: { onAsk: () => void }) {
+  const { P, draft, card } = useView();
+  const S = studioScenes({ P, draft, card }).scenes;
+  const items: [CardKey, React.ReactNode, string][] = [["text", ICON_TEXT, "tk_text"], ["action", ICON_ACTION, "tk_action"], ["actor", ICON_USER, "tk_actor"],
+    ["place", ICON_PIN, "tk_place"], ["voice", ICON_MIC, "tk_voice"], ["video", ICON_FILM, "tk_video"], ["product", ICON_TAG, "tk_product"], ["settings", ICON_GEAR, "tk_settings"]];
+  return (
+    <nav className="phone-tools" aria-label={t("tools")}>
+      <button className="pt-btn add" onClick={() => scriptInsert(S.length, "talking")}>{ICON_PLUS}<span>{t("pt_scene")}</span></button>
+      {items.map(([k, ico, label]) => (
+        <button key={k} className={`pt-btn ${card === k ? "on" : ""}`} data-card={k} disabled={k !== "product" && k !== "settings" && (!hasProduct(P) || (k !== "text" && !S.length))}
+          aria-pressed={card === k} onClick={() => leaveTo(k)}>{ico}<span>{t(label)}</span></button>
+      ))}
+      <button className="pt-btn" id="phoneAsk" onClick={onAsk}>{ICON_COPILOT}<span>{t("pt_ask")}</span></button>
+    </nav>
   );
 }
 
@@ -128,42 +207,4 @@ function AdName({ P }: { P: Project }) {
     return () => el.removeEventListener("change", onChange);
   }, []);
   return <input id="adName" className="ad-name" aria-label={t("ad_name")} ref={ref} />;
-}
-
-function Steps() {
-  const { P, step } = useView();
-  const { done, busy } = progress(P);
-  return (
-    <nav className="steps" id="steps" aria-label={t("steps")}>{STEP_KEYS.map((k, i) => (
-      <button key={k} className={`st ${done[i] ? "done" : ""} ${i === step ? "now" : ""} ${busy[i] ? "busy" : ""} ${k === "video" && !done[i] && i !== step && reachable(P, i) ? "ready" : ""}`}
-        data-go={i} disabled={!reachable(P, i)} title={t("step_" + k)} onClick={() => leaveTo(i)}>
-        <span className="n">{done[i] ? "✓" : i + 1}</span><span className="l">{t("step_" + k)}</span></button>
-    ))}</nav>
-  );
-}
-
-function FinalCta() {
-  const on = useAd((s) => s.finalCta);
-  return <div id="finalCta">{on ? <button className="pill dark sm final-go" id="finalGo" onClick={() => leaveTo(STEP_KEYS.indexOf("video"))}>{t("final_go")}</button> : null}</div>;
-}
-
-function Foot() {
-  const { P, step, key, draft } = useView();
-  const dirty = useAd((s) => s.dirty);
-  const { done } = progress(P);
-  const isScript = step === 1;
-  const canNext = isScript ? !!(draft && draft.scenes.length) : done[step];
-  const last = step === LAST_STEP;
-  const next = quiet(async () => {
-    if (isScript && dirty && !(await saveScript())) return;
-    goStep(step + 1);
-  });
-  return (
-    <>
-      {step > 0 ? <button className="pill ghost" id="prev" onClick={() => leaveTo(step - 1)}>{t("back")}</button> : <span></span>}
-      <span className="foot-hint">{!canNext && !last ? t("hint_" + key) : ""}</span>
-      {last ? <button className="pill ghost" id="toHome" onClick={goHome}>{t("my_ads")}</button>
-        : <button className="pill dark" id="next" disabled={!canNext} onClick={next}>{isScript && dirty ? t("save_continue") : t("continue")}</button>}
-    </>
-  );
 }

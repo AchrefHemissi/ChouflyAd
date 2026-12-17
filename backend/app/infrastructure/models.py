@@ -121,6 +121,7 @@ class Actor(Base):
     name: Mapped[str] = mapped_column(String(80), default="")              # "Amine": shown to the person
     tags: Mapped[str] = mapped_column(String(300), default="")             # "about 30, casual, smiling"
     gender: Mapped[str] = mapped_column(String(10), default="")            # "man" / "woman" (for the filters)
+    description: Mapped[str] = mapped_column(String(300), default="")      # how they look, in English (prompts)
     created_at: Mapped[float] = mapped_column(Float, default=time.time)
 
 
@@ -144,4 +145,5 @@ class Place(Base):
     file: Mapped[str] = mapped_column(String(200))                          # under MEDIA_DIR/places
     name: Mapped[str] = mapped_column(String(80), default="")               # "La Marsa street"
     tags: Mapped[str] = mapped_column(String(300), default="")              # "outdoor, street, sunny"
+    seen: Mapped[str] = mapped_column(String(600), default="")              # what its picture shows (prompts)
     created_at: Mapped[float] = mapped_column(Float, default=time.time)

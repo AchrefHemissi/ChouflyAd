@@ -52,6 +52,11 @@ def fal_price(endpoint: str) -> tuple[float, str, str]:
             r.raise_for_status()
             row = next(p for p in r.json().get("prices", []) if p.get("endpoint_id") == endpoint)
             price, unit = float(row["unit_price"]), _unit(row.get("unit", ""))
+            if unit.startswith("minute"):            # sold by the minute (Sync 3): counted like the other videos
+                price, unit = price / 60, "second"
+            ours = config.FAL_FALLBACK_PRICES.get(endpoint)
+            if unit == "units" and ours:             # fal's own units (HeyGen: 2 a second at 1080p): only the model's
+                price, unit = ours                   # page says what a second costs, so our set price is used (#78)
             with _lock:
                 old = _prices.get(endpoint)
                 _prices[endpoint] = (price, unit, time.time())
@@ -80,29 +85,31 @@ def _record(pid: str, step: str, provider: str, model: str, quantity: float, uni
 
 
 def ai_call(pid: str, step: str, model: str, request_id: str | None, *, pmodel: str | None = None,
-            images: int = 0, seconds: float = 0.0, billed: float | None = None) -> dict:
+            images: int = 0, seconds: float = 0.0, billed: float | None = None, detail: dict | None = None) -> dict:
     """A finished model request, billed by the provider that ran it (its name is in the task id).
     `billed`: the cost the provider reported in its answer, when it gives one (fal does for models billed by
     tokens, such as Nano Banana 3): it is recorded as is."""
     from . import providers
     name, task = providers.split_task(request_id)
     if name == "fal":
-        return fal_call(pid, step, pmodel or model, request_id, images=images, seconds=seconds, billed=billed)
+        return fal_call(pid, step, pmodel or model, request_id, images=images, seconds=seconds, billed=billed,
+                        detail=detail)
     prov = providers.get(name)
     price, unit = (prov.price(pmodel or model) if prov else None) or (0.0, "second")
     qty = (images or 1) if unit == "image" else seconds if unit == "second" else 1
     return _record(pid, step, name, pmodel or model, qty, unit, price, task,
-                   {"price_source": "config", "images": images, "seconds": round(seconds, 3)})
+                   {"price_source": "config", "images": images, "seconds": round(seconds, 3), **(detail or {})})
 
 
 def fal_call(pid: str, step: str, endpoint: str, request_id: str | None, *, images: int = 0, seconds: float = 0.0,
-             billed: float | None = None) -> dict:
+             billed: float | None = None, detail: dict | None = None) -> dict:
     """A finished fal request: `images` returned, or `seconds` of video returned. With `billed` (the cost fal put in
     its answer), that cost is recorded: a price "per token" read from fal's price list can't be multiplied by images."""
     if billed is not None and billed >= 0 and not config.MOCK_MODE:
         qty = images or 1
         return _record(pid, step, "fal", endpoint, qty, "image" if images else "request", billed / qty, request_id,
-                       {"price_source": "fal-answer", "images": images, "seconds": round(seconds, 3)}, cost=billed)
+                       {"price_source": "fal-answer", "images": images, "seconds": round(seconds, 3), **(detail or {})},
+                       cost=billed)
     price, unit, source = fal_price(endpoint)
     if unit == "image":
         qty = images or 1
@@ -111,7 +118,7 @@ def fal_call(pid: str, step: str, endpoint: str, request_id: str | None, *, imag
     else:                      # billed per request/video: one per call
         qty = 1
     return _record(pid, step, "fal", endpoint, qty, unit, price, request_id,
-                   {"price_source": source, "images": images, "seconds": round(seconds, 3)})
+                   {"price_source": source, "images": images, "seconds": round(seconds, 3), **(detail or {})})
 
 
 def elevenlabs_call(pid: str, step: str, audio_seconds: float, credits: float | None = None,
@@ -127,7 +134,7 @@ def elevenlabs_call(pid: str, step: str, audio_seconds: float, credits: float | 
                    request_id, {**detail, "price_source": "audio-length"})
 
 
-def llm_call(pid: str, step: str, usage: dict, request_id: str | None = None) -> dict:
+def llm_call(pid: str, step: str, usage: dict, request_id: str | None = None, model: str | None = None) -> dict:
     """A finished text-AI call (OpenRouter): the cost OpenRouter reports, else the tokens at our set price."""
     tin = usage.get("prompt_tokens", usage.get("input_tokens", 0)) or 0
     tout = usage.get("completion_tokens", usage.get("output_tokens", 0)) or 0
@@ -137,7 +144,7 @@ def llm_call(pid: str, step: str, usage: dict, request_id: str | None = None) ->
     if not isinstance(cost, (int, float)):
         cost = tin * config.LLM_USD_PER_MTOK_IN / 1e6 + tout * config.LLM_USD_PER_MTOK_OUT / 1e6
         source = "tokens"
-    return _record(pid, step, "openrouter", config.LLM_MODEL, qty, "token", cost / qty if qty else 0.0,
+    return _record(pid, step, "openrouter", model or config.LLM_MODEL, qty, "token", cost / qty if qty else 0.0,
                    request_id, {"input_tokens": tin, "output_tokens": tout, "price_source": source}, cost=cost)
 
 

@@ -175,52 +175,33 @@ def script(pid):
     _start(pid, "script", st, work, lambda: credits.hold(pid, "script", credits.PRICE["script"]))
 
 
-# ---- scenario (the person's text planned into blocks): quick, so it runs in the request itself
-def plan(pid: str, text: str) -> dict:
-    """Once at a time per ad (a second click waits for the first), paid only if it works."""
-    with _lock:
-        if _clashes(pid, "plan"):
-            raise AppError("already_running")
-        _running.add((pid, "plan"))
-    try:
-        held = credits.hold(pid, "plan", credits.PRICE["plan"])
-        try:
-            p = projects.load(pid)
-            kit = brands.for_ad(p)
-            brand = f"{kit['name']}. About the brand: {kit['description']}" if kit and kit["description"] else p.get("brand", "")
-            out = scenario.plan(text, brand, p.get("info", ""), _photos(pid), pid, p.get("format", "auto"))
-        except Exception:
-            credits.release(held)
-            raise
-        credits.capture(held)
-        return out
-    finally:
-        with _lock:
-            _running.discard((pid, "plan"))
-
-
 # ---- voice
 def voice(pid, i):
+    """Line i's voice. Found by its scene's id while it is made, so a scene that moves meanwhile keeps it."""
+    p0 = projects.load(pid)
+    sid = projects.sid_of_line(p0, i)
+
     def st(s, e):
         with projects.edit(pid) as p:
-            p["script"]["lines"][i]["st"], p["script"]["lines"][i]["err"] = s, e
+            line = projects.line_of(p, sid)
+            line["st"], line["err"] = s, e
 
     def save(rel, secs):
         with projects.edit(pid) as p:
-            p["script"]["lines"][i].update(converted=rel, duration=secs, st="done", err="")
-            for sc in p["script"]["scenes"]:  # new voice -> old lip-sync clip no longer matches
-                if sc["type"] == "talking" and sc["line"] == i and sc["clip"]:
-                    sc.update(clip="", st_clip="idle", err=status("voice_changed"))
+            projects.line_of(p, sid).update(converted=rel, duration=secs, st="done", err="")
+            sc = projects.scene_of(p, sid)    # new voice -> old lip-sync clip no longer matches
+            if sc["type"] == "talking" and sc["clip"]:
+                sc.update(clip="", st_clip="idle", err=status("voice_changed"))
 
     async def work():
         voice_id = (await background.to_thread(projects.load, pid)).get("voice_id", "")
-        out = await generators.convert_voice(pid, i, voice_id)
+        out = await generators.convert_voice(pid, sid, voice_id)
         await _deliver(save, *out)
 
-    secs = projects.load(pid)["script"]["lines"][i].get("rec_secs") or 0
+    secs = projects.line_of(p0, sid).get("rec_secs") or 0
     if secs > credits.MAX_LINE_SECS:
         raise AppError("recording_too_long", max=credits.MAX_LINE_SECS)
-    _start(pid, f"voice line={i + 1}", st, work, lambda: credits.hold(pid, f"voice line {i + 1}", credits.voice_price(secs)))
+    _start(pid, f"voice line={sid}", st, work, lambda: credits.hold(pid, f"voice line {i + 1}", credits.voice_price(secs)))
 
 
 # ---- the whole script in one take
@@ -237,9 +218,9 @@ def take(pid):
     def save(pieces):
         with projects.edit(pid) as p:
             p["take_new"] = False
-            for i, (rec, rel, secs) in enumerate(pieces):
-                p["script"]["lines"][i].update(recording=rec, rec_secs=round(secs, 2), converted=rel,
-                                               duration=secs, st="done", err="")
+            for sid, rec, rel, secs in pieces:            # each piece goes to the scene that says it
+                projects.line_of(p, sid).update(recording=rec, rec_secs=round(secs, 2), converted=rel,
+                                                duration=secs, st="done", err="")
             for sc in p["script"]["scenes"]:   # new voice -> old lip-sync clips no longer match
                 if sc["type"] == "talking" and sc["clip"]:
                     sc.update(clip="", st_clip="idle", err=status("voice_changed"))
@@ -381,7 +362,7 @@ def actor_from_photo(pid: str, user_id: int, src_rel: str, improve: bool) -> Non
     p = projects.load(pid)
     consent = {"at": time.time(), "user": user_id}
     log.info("actor from a real person's photo ad=%s user=%s improve=%s (consent confirmed)", pid, user_id, improve)
-    label = "Real person from a photo (consent confirmed)"
+    label = actors.PHOTO_LABEL
 
     def done(rel):
         try:
@@ -430,14 +411,17 @@ def _follow_anchor(scenes: list[dict], j: int) -> None:
     rel = scenes[j]["image"]
     for k, sc in enumerate(scenes):
         if credits.shares_anchor(scenes, k) and sc.get("image") and sc["image"] != rel:
-            sc.update(image=rel, clip="", st_clip="idle", err=status("image_changed"), made_from=scenes[j].get("made_from"))
+            sc.update(image=rel, clip="", st_clip="idle", err=status("image_changed"), made_from=scenes[j].get("made_from"),
+                      picture_hash=None)              # it follows the anchor: the anchor's own status covers it
 
 
 def pick_image(pid: str, j: int, k: int) -> None:
     """The person picks one of the scene's starting pictures (free). Its video, if any, no longer matches."""
-    if is_running(pid, f"scene image={j + 1}") or is_running(pid, f"scene clip={j + 1}"):
+    sid = projects.sid_at(projects.load(pid), j)
+    if is_running(pid, f"scene image={sid}") or is_running(pid, f"scene clip={sid}"):
         raise AppError("already_running")
     with projects.edit(pid) as p:
+        j = projects.at(p, sid)
         scenes = p["script"]["scenes"]
         opts = scenes[j].get("options") or []
         if not 0 <= k < len(opts):
@@ -447,23 +431,38 @@ def pick_image(pid: str, j: int, k: int) -> None:
             _follow_anchor(scenes, j)
 
 
+def need_product(p: dict) -> None:
+    """#50: no scene picture before a product photo (refused before any credit). An actor is not needed: a scene
+    may show only the product, a place, nature..."""
+    if not p.get("photos"):
+        raise AppError("product_first")
+
+
 def scene_image(pid, j, then=None):
-    script = projects.load(pid)["script"]
+    """Scene j's starting pictures. The scene is found by its id while they are made."""
+    p0 = projects.load(pid)
+    script = p0["script"]
+    sid = projects.sid_at(p0, j)
+    need_product(p0)
     a = credits.anchor(script["scenes"])
     if j != a and not script["scenes"][a].get("image"):
         raise AppError("anchor_first", n=a + 1)        # refused before anything is set aside
     price = credits.image_price(script, j)
+    fp = prompts.fingerprint(projects.load_timeline(pid), sid, "picture")     # what it is made from, at the start
 
     def st(s, e):
         with projects.edit(pid) as p:
-            p["script"]["scenes"][j]["st_image"], p["script"]["scenes"][j]["err"] = s, e
+            sc = projects.scene_of(p, sid)
+            sc["st_image"], sc["err"] = s, e
 
-    def save(rels):
+    def save(rels, wrong):
         with projects.edit(pid) as p:
-            scenes = p["script"]["scenes"]
-            scenes[j].update(image=rels[0], options=rels if len(rels) > 1 else [], st_image="done", err="",
-                             clip="", st_clip="idle", made_from=made_from(p, j))
-            _follow_anchor(scenes, j)
+            if wrong:                                  # what the inspector found, by picture (the newest 60)
+                p["checks"] = dict(list({**(p.get("checks") or {}), **wrong}.items())[-60:])
+            scenes, k = p["script"]["scenes"], projects.at(p, sid)
+            scenes[k].update(image=rels[0], options=rels if len(rels) > 1 else [], st_image="done", err="",
+                             clip="", st_clip="idle", made_from=made_from(p, k), picture_hash=fp, video_hash=None)
+            _follow_anchor(scenes, k)
         if then:
             try:
                 then()          # e.g. start the other scenes: its failure must not undo this image
@@ -471,48 +470,61 @@ def scene_image(pid, j, then=None):
                 log.exception("follow-up after scene image failed ad=%s", pid)
 
     async def work():
-        out = await generators.make_scene_image(pid, j)
-        await _deliver(save, out)
+        out = await generators.make_scene_image(pid, sid)
+        await _deliver(save, out, await generators.inspect_pictures(pid, sid, out))
 
-    _start(pid, f"scene image={j + 1}", st, work,
+    _start(pid, f"scene image={sid}", st, work,
            (lambda: credits.hold(pid, f"scene {j + 1} image", price)) if price else None)
 
 
 def scene_clip(pid, j, and_next_clip: bool = False):
     """One scene's video. A product shot right after it that waits for it gets its picture then
     (from this clip's last frame), and its video too when all the videos were asked for."""
+    q = projects.load(pid)
+    sid = projects.sid_at(q, j)
+    fp = prompts.fingerprint(projects.load_timeline(pid), sid, "video", credits.quality_of(q))
+
     def st(s, e):
         with projects.edit(pid) as p:
-            p["script"]["scenes"][j]["st_clip"], p["script"]["scenes"][j]["err"] = s, e
+            sc = projects.scene_of(p, sid)
+            sc["st_clip"], sc["err"] = s, e
 
     def save(rel):
         with projects.edit(pid) as p:
-            p["script"]["scenes"][j].update(clip=rel, st_clip="done", err="")
+            projects.scene_of(p, sid).update(clip=rel, st_clip="done", err="", video_hash=fp)
         try:
-            _after_clip(pid, j, and_next_clip)   # the clip is saved: a failure here must not undo (or refund) it
+            _after_clip(pid, sid, and_next_clip)   # the clip is saved: a failure here must not undo (or refund) it
         except Exception:  # noqa: BLE001
             log.exception("follow-up after scene clip failed ad=%s", pid)
 
     async def work():
-        out = await generators.make_scene_clip(pid, j)
+        out = await generators.make_scene_clip(pid, sid)
         await _deliver(save, out)
 
-    q = projects.load(pid)
     price = credits.clip_price(q["script"], j, credits.quality_of(q))
-    _start(pid, f"scene clip={j + 1}", st, work, lambda: credits.hold(pid, f"scene {j + 1} clip", price))
+    _start(pid, f"scene clip={sid}", st, work, lambda: credits.hold(pid, f"scene {j + 1} clip", price))
 
 
-def _after_clip(pid: str, j: int, and_next_clip: bool) -> None:
-    scenes = projects.load(pid)["script"]["scenes"]
-    k = j + 1
+def _after_clip(pid: str, sid: str, and_next_clip: bool) -> None:
+    p = projects.load(pid)
+    scenes = p["script"]["scenes"]
+    k = projects.at(p, sid) + 1
     if not (credits.follows_talking(scenes, k) and not scenes[k].get("image")
-            and not is_running(pid, f"scene image={k + 1}")):
+            and not is_running(pid, f"scene image={scenes[k]['id']}")):
         return
-    then = (lambda: scene_clip(pid, k)) if and_next_clip else None
+
+    def film():
+        """Its video follows by itself, but never from a picture the inspector found wrong: the seller decides."""
+        q = projects.load(pid)
+        if projects.wrong_picture(q, q["script"]["scenes"][k]):
+            log.info("video not started from a wrong picture ad=%s scene=%d", pid, k + 1)
+        else:
+            scene_clip(pid, k)
+    then = film if and_next_clip else None
     try:
         scene_image(pid, k, then=then)
     except Exception:  # noqa: BLE001  (e.g. no credit left: the scene shows its button, nothing is lost)
-        log.warning("product shot after scene %d not started ad=%s", j + 1, pid, exc_info=True)
+        log.warning("product shot after scene %s not started ad=%s", sid, pid, exc_info=True)
 
 
 # ---- final video
@@ -521,13 +533,16 @@ def final(pid):
         with projects.edit(pid) as p:
             p["final"]["st"], p["final"]["err"] = s, e
 
+    made_of = {}
+
     def save(amb):
         rel = assemble.build(pid, amb)
         with projects.edit(pid) as p:
-            p["final"].update(video=rel, st="done", err="")
+            p["final"].update(video=rel, st="done", err="", of=made_of.get("of", ""))
 
     async def work():
         p = await background.to_thread(projects.load, pid)
+        made_of["of"] = projects.final_inputs(p)      # what it is built from, read when the build starts
         amb = None
         if p.get("ambience", True):
             amb = await generators.ambience(pid, ((p.get("script") or {}).get("sheet") or {}).get("ambience", ""))
@@ -538,11 +553,13 @@ def final(pid):
 
 def all_missing_images(pid):
     """The anchor scene first (it sets the place and the clothes), then all the others from it."""
-    script = projects.load(pid)["script"] or {}
+    p = projects.load(pid)
+    script = p["script"] or {}
     scenes = script.get("scenes", [])
     todo = [j for j, s in enumerate(scenes)
-            if not s["image"] and s["st_image"] != "running" and not is_running(pid, f"scene image={j + 1}")
+            if not s["image"] and s["st_image"] != "running" and not is_running(pid, f"scene image={s['id']}")
             and not credits.waits_for_clip(scenes, j)]     # made from the end of the video before it, later
+    need_product(p)
     credits.ensure(pid, sum(credits.image_price(script, j) for j in todo))   # all or nothing
     a = credits.anchor(scenes)
     if not scenes[a].get("image"):
@@ -550,7 +567,7 @@ def all_missing_images(pid):
             scene_image(pid, a, then=lambda: all_missing_images(pid))
         return                      # the anchor is on its way: the others start when it is done
     for j in todo:
-        if not is_running(pid, f"scene image={j + 1}"):   # a second "make all" while the first one runs
+        if not is_running(pid, f"scene image={scenes[j]['id']}"):   # a second "make all" while the first one runs
             scene_image(pid, j)
 
 
@@ -558,11 +575,11 @@ def all_missing_clips(pid):
     script = projects.load(pid)["script"] or {}
     scenes = script.get("scenes", [])
     todo = [j for j, s in enumerate(scenes)
-            if s["image"] and not s["clip"] and s["st_clip"] != "running" and not is_running(pid, f"scene clip={j + 1}")]
+            if s["image"] and not s["clip"] and s["st_clip"] != "running" and not is_running(pid, f"scene clip={s['id']}")]
     later = [k for k in range(len(scenes)) if credits.waits_for_clip(scenes, k)]   # picture + video once their turn comes
     quality = credits.quality_of(projects.load(pid))
     credits.ensure(pid, sum(credits.clip_price(script, j, quality) for j in todo)
                    + sum(credits.image_price(script, k) + credits.clip_price(script, k, quality) for k in later))
     for j in todo:
-        if not is_running(pid, f"scene clip={j + 1}"):
+        if not is_running(pid, f"scene clip={scenes[j]['id']}"):
             scene_clip(pid, j, and_next_clip=True)

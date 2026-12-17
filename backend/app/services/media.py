@@ -188,11 +188,13 @@ def face_band(clip: Path, tmp: Path) -> tuple[float, float] | None:
         return None
     cv2, casc = model
     W, H = config.WIDTH // 2, config.HEIGHT // 2
-    secs = duration(clip) or 1.0
+    still = clip.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")     # a picture: one look is enough
+    secs = 0.0 if still else (duration(clip) or 1.0)
     tops, bottoms = [], []
-    for k, at in enumerate((0.1, 0.5, 0.9)):
+    for k, at in enumerate((0.0,) if still else (0.1, 0.5, 0.9)):
         png = tmp / f"face_{clip.stem}_{k}.png"
-        r = _sub(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{secs * at:.2f}", "-i", str(clip), "-frames:v", "1",
+        seek = [] if still else ["-ss", f"{secs * at:.2f}"]
+        r = _sub(["ffmpeg", "-y", "-loglevel", "error", *seek, "-i", str(clip), "-frames:v", "1",
                             "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", str(png)],
                            capture_output=True)
         if r.returncode or not png.exists():
@@ -207,6 +209,71 @@ def face_band(clip: Path, tmp: Path) -> tuple[float, float] | None:
         return None
     # the face box stops at the chin: the hair above it counts too
     return max(0.0, min(tops) - 0.04), min(1.0, max(bottoms) + 0.01)
+
+
+# a talking scene's face, in the picture's width: about 200 px in a 720p video waist up, 140 from the knees up.
+# Sitting, the shoes toward the camera: never cropped, the shoes would be cut out.
+FACE_WIDTH = {"knees": 0.195, "seated": 0.0}
+FACE_WIDTH_USUAL = 0.28
+
+
+def closer_to_face(picture: Path, min_width: int = 720, framing: str = "") -> bool:
+    """Crops a talking scene's picture (same shape, in place) when the face is too small for the lip-sync model: the
+    picture model often films from the knees up whatever it is asked (#88). Never under `min_width` pixels wide (the
+    video's own size), so it stays sharp. Left as it is when no face is found. True if it was cropped."""
+    want = FACE_WIDTH.get(framing, FACE_WIDTH_USUAL)
+    model = _face_model() if want else None
+    if model is None:
+        return False
+    cv2, casc = model
+    img = cv2.imread(str(picture))
+    if img is None:
+        return False
+    h, w = img.shape[:2]
+    small = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (720, round(720 * h / w)))
+    found = casc.detectMultiScale(small, 1.08, 8, minSize=(45, 45))
+    if not len(found):
+        return False
+    x, y, fw, fh = (v * w / 720 for v in max(found, key=lambda f: f[2] * f[3]))
+    k = max(fw / w / want, min(1.0, min_width / w))           # the part of the picture kept
+    if k > 0.92:
+        return False                                          # already close enough
+    cw, ch = round(w * k), round(h * k)
+    left = min(max(0, round(x + fw / 2 - cw / 2)), w - cw)
+    top = min(max(0, round(y - 0.14 * ch)), h - ch)           # some air above the head
+    tmp = picture.with_name(f"{picture.stem}.crop.jpg")        # whole or not at all: the picture is already paid
+    if not cv2.imwrite(str(tmp), img[top:top + ch, left:left + cw], [cv2.IMWRITE_JPEG_QUALITY, 95]):
+        return False
+    tmp.replace(picture)
+    return True
+
+
+def close_up(src: Path, dst: Path, x: float, y: float, part: float = 0.5) -> bool:
+    """A piece of a picture, same shape, `part` of its width, centred on (x, y) (fractions) and kept inside it."""
+    with Image.open(src) as im:
+        w, h = im.size
+        cw, ch = round(w * part), round(h * part)
+        left, top = (min(max(0, round(v * full - size / 2)), full - size) for v, full, size in ((x, w, cw), (y, h, ch)))
+        im.convert("RGB").crop((left, top, left + cw, top + ch)).resize((1080, round(1080 * h / w)), Image.Resampling.LANCZOS) \
+            .save(dst, quality=95)
+    return dst.is_file()
+
+
+def person_only(src: Path, dst: Path) -> bool:
+    """The column of a picture where the person stands (3.5 faces wide, full height). False if no face is found."""
+    model = _face_model()
+    img = model[0].imread(str(src)) if model else None
+    if img is None:
+        return False
+    cv2, casc = model
+    h, w = img.shape[:2]
+    small = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (720, round(720 * h / w)))
+    found = casc.detectMultiScale(small, 1.08, 8, minSize=(45, 45))
+    if not len(found):
+        return False
+    x, _, fw, _ = (v * w / 720 for v in max(found, key=lambda f: f[2] * f[3]))
+    left, right = max(0, round(x + fw / 2 - 1.75 * fw)), min(w, round(x + fw / 2 + 1.75 * fw))
+    return bool(cv2.imwrite(str(dst), img[:, left:right], [cv2.IMWRITE_JPEG_QUALITY, 95]))
 
 
 def to_mp3(src: Path, dst: Path) -> Path:

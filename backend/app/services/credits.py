@@ -21,31 +21,32 @@ VALID_DAYS = 365
 
 # Prepaid packs (price in TND, VAT included). The trial is given once, at sign-up.
 PACKS = {
-    "essai": {"credits": 160, "price_tnd": 0},        # 1 ad
-    "starter": {"credits": 480, "price_tnd": 59},     # 3 ads
-    "pro": {"credits": 1280, "price_tnd": 129},       # 8 ads
-    "agence": {"credits": 3200, "price_tnd": 299},    # 20 ads
+    "essai": {"credits": 160, "price_tnd": 0},        # 1 short ad (15 s)
+    "starter": {"credits": 480, "price_tnd": 59},     # 2 ads
+    "pro": {"credits": 1280, "price_tnd": 129},       # 5 ads
+    "agence": {"credits": 3200, "price_tnd": 299},    # 13 ads
 }
 
-# Credits per action (≈ our provider cost ÷ $0.02, rounded up). Putting the video together is free.
+# The clips by quality: HD (OmniHuman 1.5 $0.16/s) and Standard, 720p (OmniHuman v2 $0.105/s). Product shots are Kling
+# Turbo Pro in both, $0.35 per 5 s: only it films from one image to another (#100). A talking clip's lips are then redone by Sync 3, $0.133/s (#95).
+# The rule: our provider cost / $0.02, rounded up.
+_LIPS = bool(config.FAL_LIPS_MODEL)
+CLIP_PRICE = {
+    "hd": {"talking_per_sec": 15 if _LIPS else 8, "broll_5": 18, "broll_10": 35},
+    "standard": {"talking_per_sec": 12 if _LIPS else 6, "broll_5": 18, "broll_10": 35},
+}
+# Credits per action, by the same rule. Putting the video together is free.
 PRICE = {
     "script": 2,             # Claude writes the script
-    "plan": 2,               # Claude plans the person's own text into blocks (the scenario)
     "voice_line": 1,         # voice conversion, per started 10 seconds of recording (at least 1)
     "image": config.CREDITS_PER_ACTOR_IMAGE,    # a new actor's face (scene pictures: config.CREDITS_PER_SCENE_IMAGE)
-    "talking_per_sec": 8,    # talking clip (lip sync), per second of voice (HD; Standard below)
-    "broll_5": 18,           # 5-second product shot
-    "broll_10": 35,          # 10-second product shot
+    **CLIP_PRICE["hd"],      # talking clip per second of voice, 5 and 10-second product shots (HD; Standard above)
 }
-# The clips by quality: HD (OmniHuman 1.5 $0.16/s, Kling Turbo Pro $0.35 per 5 s) and Standard, 720p
-# (OmniHuman v2 $0.105/s, Kling Turbo Standard $0.21 per 5 s). Same rule: our cost / $0.02, rounded up.
-CLIP_PRICE = {
-    "hd": {"talking_per_sec": 8, "broll_5": 18, "broll_10": 35},
-    "standard": {"talking_per_sec": 6, "broll_5": 11, "broll_10": 21},
-}
-# A 25-second ad (5 lines of 5 s: 3 talking scenes, 2 product shots) is 158 credits on the first try.
-# Packs are sized on it: 160 credits per ad, used to show "≈ 3 ads".
-CREDITS_PER_AD = 160
+# What an ad uses on the first try, shown as "≈ 2 ads": 25 seconds in Standard (5 lines of 5 s: 3 talking scenes, 2
+# product shots) is 233 credits, 278 in HD. A short one of 15 seconds (2 talking scenes, 1 product shot) is 149: what
+# the free trial is for.
+CREDITS_PER_AD = 235
+CREDITS_PER_SHORT_AD = 150
 
 
 # ---------------------------------------------------------------- prices
@@ -242,6 +243,7 @@ def status(user_id: int) -> dict:
     bal = repo.balance(user_id, now)
     grants = [{**g, "expired": g["expires_at"] <= now} for g in repo.grants(user_id)]
     return {"balance": bal, "held": repo.held(user_id), "ads_left": bal // CREDITS_PER_AD,
+            "short_ad": bal >= CREDITS_PER_SHORT_AD,
             "per_ad": CREDITS_PER_AD, "grants": grants}
 
 

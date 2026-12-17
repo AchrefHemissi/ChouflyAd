@@ -384,7 +384,6 @@ main.settings{max-width:860px}
 
 /* ---------------------------------------------------------------- script step: the scene cards */
 .paste.first textarea{width:100%;margin:0 0 12px;font-size:16px;line-height:1.6;resize:vertical}
-.new-script{display:flex;justify-content:flex-end;margin:-6px 0 12px}
 .scene-list{display:flex;flex-direction:column;gap:14px}
 .scene-card{background:rgb(var(--glass) / .75);border-radius:var(--r-box);padding:14px 16px;border-inline-start:4px solid var(--ink)}
 .scene-card.broll{border-inline-start-color:var(--line-strong)}
@@ -500,7 +499,7 @@ main.settings{max-width:860px}
 textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 0 0 3px rgb(180 53 42 / .12)}
 
 /* ---------------------------------------------------------------- the picture viewer */
-.viewer{border:0;padding:0;width:min(1200px,96vw);height:min(92vh,980px);max-width:none;max-height:none;border-radius:24px;overflow:hidden;
+.viewer{border:0;padding:0;width:min(1200px,96vw);height:min(calc(92vh / var(--z)),980px);max-width:none;max-height:none;border-radius:24px;overflow:hidden;
   display:none;grid-template-columns:1fr 320px;grid-template-rows:100%;background:var(--paper);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.35)}
 .viewer[open]{display:grid}
 .viewer::backdrop{background:rgba(18,16,14,.72);backdrop-filter:blur(3px)}
@@ -511,7 +510,8 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .vw-actions{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .vw-nav{margin-top:auto;display:flex;align-items:center;gap:10px}
 .vw-stage{order:1;background:#0B0C0A;position:relative;min-height:0;min-width:0}
-.vw-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}   /* the whole picture, as it is */
+.vw-stage>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}   /* the whole picture, as it is */
+.vw-node{position:absolute;inset:0;display:grid;place-items:center}
 @media (max-width:760px){.viewer{grid-template-columns:1fr;grid-template-rows:1fr auto;height:94vh}.vw-side{border:0;padding:18px}.vw-nav{margin-top:0}}
 
 /* the libraries: a gallery of big pictures */
@@ -626,7 +626,8 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
 .reel:hover{box-shadow:0 0 0 1px var(--ink-2),0 16px 40px rgba(18,20,16,.2);transform:translateY(-2px)}
 .reel:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .reel-media{position:absolute;inset:0;display:grid;place-items:center}
-.reel-media video,.reel-media img{width:100%;height:100%;object-fit:cover;display:block}
+.reel-live{position:absolute;inset:0}
+.reel-media>video,.reel-media>img{width:100%;height:100%;object-fit:cover;display:block}
 .reel-none{color:#A9ADB0;font-size:14px}
 /* the name sits on a dark fade at the bottom, always readable over any picture */
 .reel::after{content:"";position:absolute;inset:auto 0 0 0;height:42%;background:linear-gradient(to top,rgba(8,9,7,.86),rgba(8,9,7,.5) 45%,rgba(8,9,7,0));pointer-events:none}
@@ -655,12 +656,12 @@ textarea.bad,input.bad,.drop.bad{border-color:var(--bad)!important;box-shadow:0 
   background:rgba(255,255,255,.88);color:#0F1011;pointer-events:none;transition:opacity .2s,transform .2s}
 .reel.playing .reel-play{opacity:0;transform:scale(.9)}
 .reel:hover .reel-play{opacity:1;transform:none}
-.vw-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
-.vw-stage img[hidden],.vw-stage video[hidden]{display:none}
+.vw-stage>video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.vw-stage>img[hidden],.vw-stage>video[hidden]{display:none}
 /* My ads and the libraries: the title and the tiles sit in the middle of the screen, the same space above and
    below; a longer list simply starts at the top and scrolls */
 @media (min-width:901px){
-  body.pro main.home{min-height:calc(100vh - 12px);display:flex;flex-direction:column;justify-content:center;padding-block:26px 38px}
+  body.pro main.home{min-height:calc(100vh / var(--z) - 12px);display:flex;flex-direction:column;justify-content:center;padding-block:26px 38px}
   body.pro main.home>section{width:100%}
 }
 /* every list page keeps the room of one row of tiles, so the title and the button sit at the same place
@@ -734,28 +735,142 @@ body.pro .drop{background:var(--field)}
 html[data-motion=off] .tl-run{animation:none}
 .scene.open .sc-top{justify-content:flex-start}
 
-/* ---------------------------------------------------------------- the studio (Script to Scenes on one screen)
-   rail | stage | settings, the timeline under the stage and the settings. Fills the window; only the settings
-   panel scrolls. Below 760 px wide the steps go back to plain pages. */
-main.ad.studio-on{max-width:none;padding:0 18px 14px}
-.studio{display:grid;grid-template-columns:minmax(280px,1fr) minmax(360px,440px);grid-template-rows:minmax(0,1fr) auto;
-  grid-template-areas:"stage insp" "tl insp";gap:14px;height:calc(100vh - 64px);min-height:560px}
-.rail{grid-area:rail;display:flex;flex-direction:column;gap:4px;padding:8px 6px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-card);overflow-y:auto}
-.rail-btn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px 8px;border:0;border-radius:var(--r-btn);background:transparent;color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer;line-height:1.15;text-align:center}
-.rail-btn:hover:not(:disabled){background:var(--hover);color:var(--ink)}
-.rail-btn.now{background:var(--field);color:var(--ink)}
-.rail-btn.now .rail-ico{color:var(--acc)}
-.rail-btn:disabled{opacity:.35;cursor:not-allowed}
-.rail-ico{position:relative;display:grid;place-items:center;width:34px;height:30px}
-.rail-done{position:absolute;bottom:-1px;inset-inline-end:-3px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--on-ink)}
-.rail-done svg{width:10px;height:10px}
-.rail-btn.busy .rail-ico::after{content:"";position:absolute;top:0;inset-inline-end:-2px;width:8px;height:8px;border-radius:50%;background:var(--acc);animation:pulse 1.2s infinite}
-.rail-btn:nth-child(1){margin-bottom:6px;padding-bottom:12px;border-bottom:1px solid var(--line-2);border-radius:var(--r-btn) var(--r-btn) 0 0}
-.rail-btn:last-child{margin-top:auto}
+/* ---------------------------------------------------------------- the editor (#50)
+   Inspector | live preview | assistant, the timeline below. Fills the window; only the Inspector scrolls. The
+   grid follows the page's direction: in Arabic the Inspector is on the right and the chat on the left.
+   Under 760 px wide: the phone layout at the end of this part. */
+main.ad.editor-on{max-width:none;padding:0 14px 12px}
+.editor{display:grid;grid-template-columns:minmax(330px,400px) minmax(0,1fr) minmax(280px,320px);grid-template-rows:minmax(0,1fr) auto;
+  grid-template-areas:"insp preview chat" "tl tl tl";gap:12px;height:calc(100vh / var(--z) - 84px);min-height:600px}
+.editor.chat-shut{grid-template-columns:minmax(330px,400px) minmax(0,1fr) 46px}
+.editor.insp-shut{grid-template-columns:minmax(0,1fr) minmax(280px,320px);grid-template-areas:"preview chat" "tl tl"}
+.editor.insp-shut.chat-shut{grid-template-columns:minmax(0,1fr) 46px}
+.editor.insp-shut .insp{display:none}
+.editor .insp{position:relative}
+.insp-close{position:absolute;top:10px;inset-inline-end:10px;z-index:2;width:30px;height:30px;font-size:14px}
+.editor .path{padding-inline-end:52px}
+.preview{grid-area:preview;min-height:0;min-width:0;display:flex;flex-direction:column;gap:10px;padding:6px}
+.preview-box{flex:1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center}
+.preview-empty{aspect-ratio:9/16;max-height:100%;border:1.5px dashed var(--dash);border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--muted);text-align:center;padding:24px;font-size:14px}
+.preview-empty svg{width:30px;height:30px}
+.chat{grid-area:chat;display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-card);overflow:hidden}
+.chat.folded{align-items:center;padding-top:6px;background:none;border:0;overflow:visible}
+.chat-fab{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--paper);color:var(--acc-line);display:grid;place-items:center;cursor:pointer}
+.chat-fab:hover{border-color:var(--acc-line)}
+.chat-head{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 16px;color:var(--acc-line)}
+.chat-head b{color:var(--ink);font-size:15px;font-weight:500}
+.chat-fold{margin-inline-start:auto;font-size:20px;line-height:1}
+.chat-body{flex:1;min-height:0;overflow-y:auto;padding:6px 16px 14px}
+.chat-thread{display:flex;flex-direction:column;gap:16px}
+.chat-msg{display:flex;gap:10px;align-items:flex-start}
+.chat-msg.user{justify-content:flex-end}
+.chat-av{flex:none;width:26px;height:26px;display:grid;place-items:center;margin-top:1px}
+.chat-ai{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.chat-text{margin:0;font-size:14.5px;line-height:1.55;color:var(--ink);white-space:pre-wrap;padding-top:3px}
+.chat-bubble{margin:0;padding:9px 14px;border-radius:18px;border-end-end-radius:6px;font-size:14.5px;line-height:1.5;max-width:85%;white-space:pre-wrap;background:var(--field);color:var(--ink)}
+.chat-changes{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chat-change{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}
+.chat-change:hover:not(:disabled){border-color:var(--acc-line);color:var(--acc-line)}
+.chat-change:disabled{cursor:default}
+.chat-check{color:var(--acc-line);font-weight:600}
+.chat-changes.undone .chat-change{text-decoration:line-through;opacity:.55}
+.chat-undo{border:0;background:none;font:inherit;font-size:12.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0 4px}
+.chat-undo:hover{color:var(--ink)}
+.chat-chips{display:flex;flex-wrap:wrap;gap:6px}
+/* #80: the seller's saved actors and places to pick under Copilot's question */
+.chat-pick{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.chat-pick-group{display:flex;flex-direction:column;gap:6px;width:100%}
+.chat-pick-group b{font-size:13px;font-weight:500;color:var(--ink-2)}
+.chat-pick-row{display:flex;flex-wrap:wrap;gap:8px}
+.chat-pick-tile{width:76px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink-2);font:inherit;font-size:12px;cursor:pointer}
+.chat-pick-tile img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px}
+.chat-pick-tile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-pick-tile.new .plus{width:100%;aspect-ratio:3/4;display:grid;place-items:center;border:1.5px dashed var(--dash);border-radius:8px;font-size:22px}
+.chat-pick-tile:hover{border-color:var(--acc-line)}
+.chat-pick-tile.on{border-color:var(--acc-line);box-shadow:0 0 0 2px var(--acc-line) inset;color:var(--ink)}
+.chat-offer{align-self:flex-start;max-width:100%;height:auto;min-height:36px;white-space:normal;text-align:start}
+.chat-thinking{margin:0;padding-top:4px;font-size:14px;color:var(--muted)}
+.copilot-mark{flex:none;display:block}
+.copilot-mark .copilot-pupil{transition:transform .3s}
+.copilot-mark.thinking .copilot-pupil{animation:copilot-look 1.8s ease-in-out infinite}
+@keyframes copilot-look{0%,100%{transform:translate(0,0)}25%{transform:translate(-5px,1px)}50%{transform:translate(-3px,4px)}75%{transform:translate(0,3px)}}
+.copilot-mark .copilot-spark{transform-origin:20px 4.8px;transform-box:view-box}
+.copilot-mark.thinking .copilot-spark{animation:copilot-twinkle 1.2s ease-in-out infinite}
+@keyframes copilot-twinkle{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.55);opacity:.6}}
+[data-motion=off] .copilot-mark.thinking .copilot-pupil,[data-motion=off] .copilot-mark.thinking .copilot-spark{animation:none}
+.chat-fab{color:inherit}
+.chat.chat-phone{position:fixed;inset:0;z-index:60;border-radius:0;border:0}
+.chat-foot{padding:4px 12px 12px}
+.chat-input{display:flex;align-items:flex-end;gap:6px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:18px;background:var(--canvas);transition:border-color .15s}
+.chat-input:focus-within{border-color:var(--acc-line)}
+.chat .chat-input textarea,.chat .chat-input textarea:focus{flex:1;min-width:0;margin:0;padding:6px 0;border:0;background:none;resize:none;font:inherit;font-size:14.5px;line-height:1.45;color:var(--ink);outline:none;box-shadow:none;max-height:168px}
+.chat-attach{flex:none;width:34px;height:34px;border-radius:50%;border:0;display:grid;place-items:center;background:none;color:var(--muted);cursor:pointer;margin-inline-start:-6px}
+.chat-attach:hover{color:var(--ink);background:var(--hover)}
+.chat-send{flex:none;width:34px;height:34px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--acc);color:var(--on-acc);cursor:pointer}
+.chat-send:disabled{opacity:.45;cursor:default}
+/* an ad with no scenes yet: the chat in the middle, where the preview will be */
+.editor.chat-center{grid-template-columns:minmax(330px,400px) minmax(0,1fr);grid-template-areas:"insp chat" "tl tl"}
+.editor.chat-center.insp-shut{grid-template-columns:minmax(0,1fr);grid-template-areas:"chat" "tl"}
+.chat.chat-center{background:none;border:0}
+.chat-center .chat-body{padding:12px 16px 14px}
+.chat-center .chat-thread,.chat-center .chat-foot{width:100%;max-width:720px;margin-inline:auto}
+.chat-center .chat-foot{padding:4px 16px 16px}
+.chat-hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
+.chat-hero-mark{display:grid;place-items:center}
+.chat-hero h2{margin:6px 0 0;font-size:28px;font-weight:500;letter-spacing:-.01em}
+.chat-hero p{margin:0 0 14px;color:var(--muted);font-size:15px;max-width:520px}
+.chat-hero .chat-input{width:100%;max-width:640px;padding:10px 10px 10px 18px;border-radius:22px;text-align:start}
+.chat-hero .chat-input textarea{font-size:15.5px;min-height:52px}
+.editor .insp{grid-area:insp}
+.editor .tlbar{grid-area:tl;min-width:0}
+.path{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:12px 16px 0;font-size:13px;color:var(--muted)}
+.path button{border:0;background:none;font:inherit;color:inherit;cursor:pointer;padding:2px 6px;border-radius:6px}
+.path-go:hover:not(:disabled){color:var(--ink);background:var(--hover)}
+.path b{color:var(--ink);font-weight:500}
+#barMid .ad-open{flex:none;display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px 0 4px;border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
+#barMid .ad-open:hover{border-color:var(--acc-line);color:var(--acc-line)}
+#barMid .ad-open.now{border-color:var(--acc-line);background:var(--run-bg);color:var(--ink)}
+#barMid .ad-open img{width:26px;height:26px;border-radius:50%;object-fit:cover}
+#barMid .ad-open svg{margin-inline-start:8px}
+.path-arrows{margin-inline-start:auto;display:inline-flex;gap:4px}
+.path .path-go{width:26px;height:26px;padding:0;font-size:17px;line-height:1;border:1px solid var(--line);display:grid;place-items:center}
+.editor .insp .adbar .phases{flex-wrap:wrap}
+.path-go:disabled{opacity:.3;cursor:default}
+.editor .insp-head{padding-top:6px}
+.editor .insp .adbar{margin:0 20px 4px;padding:0 0 10px}
+.insp-foot{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 20px;border-top:1px solid var(--line-2)}
+.export{display:flex;align-items:center;gap:10px}
+.export-note{white-space:nowrap}
+.tl-start{display:flex;align-items:center;justify-content:center;gap:12px;padding:28px 12px;flex-wrap:wrap}
+.action-card{display:flex;flex-direction:column;gap:18px}
+@media (max-width:1180px){
+  .editor{grid-template-columns:minmax(300px,360px) minmax(0,1fr) minmax(260px,280px)}
+  .editor.chat-shut{grid-template-columns:minmax(300px,360px) minmax(0,1fr) 46px}
+}
+@media (max-width:759px){
+  main.ad.editor-on{padding:0 10px 84px}
+  .editor{display:flex;flex-direction:column;height:auto;min-height:0;gap:10px}
+  .editor .preview{height:56vh;padding:0}
+  .editor .insp{position:fixed;inset-inline:0;bottom:0;z-index:40;max-height:80vh;border-radius:20px 20px 0 0;transform:translateY(105%);visibility:hidden;
+    transition:transform .25s ease,visibility 0s .25s;box-shadow:0 -12px 40px rgba(0,0,0,.25)}
+  .editor.sheet-up .insp{transform:none;visibility:visible;transition:transform .25s ease}
+  .sheet-scrim{position:fixed;inset:0;z-index:39;background:rgb(var(--ink-rgb) / .3)}
+  .sheet-grip{display:block;width:100%;border:0;background:none;padding:10px 0 2px;cursor:pointer}
+  .sheet-grip span{display:block;margin:0 auto;width:40px;height:5px;border-radius:3px;background:var(--line-strong)}
+  .phone-tools{position:fixed;bottom:0;inset-inline:0;z-index:35;display:flex;gap:2px;overflow-x:auto;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--line)}
+  .pt-btn{flex:1 0 54px;display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:none;color:var(--muted);font:inherit;font-size:11px;padding:6px 2px;border-radius:10px;cursor:pointer}
+  .pt-btn svg{width:18px;height:18px}
+  .pt-btn.on{color:var(--ink);background:var(--field)}
+  .pt-btn.add{color:var(--acc-line)}
+  .pt-btn:disabled{opacity:.35;cursor:default}
+  #barMid .bar-right .export-note{display:none}
+  #barMid.with-ad{display:flex;align-items:flex-start;gap:8px;min-width:0}
+  #barMid .ad-title{flex-wrap:wrap;flex:1 1 0;min-width:0}
+  #barMid .bar-right{flex:none}
+  #barMid .ad-actions{order:3;flex:1 1 100%;overflow-x:auto;padding-bottom:2px}
+}
+[data-motion=off] .editor .insp{transition:none}
 
-.stage{grid-area:stage;display:flex;flex-direction:column;gap:10px;min-height:0;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-card);padding:14px 16px}
-.stage-head{display:flex;align-items:center;gap:10px}
-.stage-head .icon-btn{width:34px;height:34px;font-size:20px;line-height:1}
 .phone{position:relative;flex:1;min-height:0;aspect-ratio:9/16;max-width:100%;margin:0 auto;height:100%;border-radius:18px;overflow:hidden;background:#0B0C0D;box-shadow:0 0 0 1px var(--line-strong)}
 .phone video,.phone img{width:100%;height:100%;object-fit:cover;display:block}
 .phone img.hint{opacity:.45;filter:grayscale(.3)}
@@ -789,16 +904,10 @@ main.ad.studio-on{max-width:none;padding:0 18px 14px}
 .insp .scene.open .media{grid-template-columns:repeat(2,minmax(0,1fr))}
 .insp .phases{grid-template-columns:1fr}
 .insp .scene-card{border:0;padding:0;background:none}
-.insp .new-script{justify-content:flex-start}
 .insp .prompt{margin:0}
 .insp details.rec-tips summary{cursor:pointer;font-weight:500}
 .insp .formats{flex-wrap:wrap}
-@media (max-width:1100px){
-  .studio{grid-template-columns:minmax(0,1fr) minmax(320px,380px)}
-}
 .insp .scene.open .media{display:none}
-.studio{height:calc(100vh - 140px)}
-main.ad.studio-on .steps{margin:4px 0 14px}
 .insp .say{font-size:19px;line-height:1.55}
 .insp .scene-card .sc-top{flex-wrap:wrap;row-gap:10px}
 .insp .scene-card .sc-top .seg{order:9;flex:1 1 100%}
@@ -821,8 +930,7 @@ main.ad.studio-on .steps{margin:4px 0 14px}
 .adbar .phase .pt{flex:none;font-size:13px}
 .adbar-hint{font-size:12.5px;margin-inline-start:auto}
 .adbar-pic{width:26px;height:36px;object-fit:cover;border-radius:5px;box-shadow:0 0 0 1px var(--line)}
-.studio .tlbar{display:flex;flex-direction:column}
-.sheet{width:min(920px,94vw);max-height:88vh;padding:0;display:none;flex-direction:column}
+.sheet{width:min(920px,94vw);max-height:calc(88vh / var(--z));padding:0;display:none;flex-direction:column}
 .sheet[open]{display:flex}
 .sheet:not(.wide){width:min(520px,94vw)}
 .sheet-head{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line-2)}
@@ -868,7 +976,6 @@ main.ad.studio-on .steps{margin:4px 0 14px}
 .pipe-step>.muted.small{grid-column:2}
 .pipe-step .pick-row{grid-area:pick}
 .pipe-arrow{display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--muted);font-size:12.5px}
-.stage-head .seg button:disabled{opacity:.4;cursor:not-allowed}
 .pipe-btn{max-width:100%;white-space:normal;text-align:start;line-height:1.3}
 
 /* ---------------------------------------------------------------- Script on the timeline: + between scenes, drag to move */
@@ -949,7 +1056,7 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
   #barMid.with-ad{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(var(--bar-right,600px),1fr);gap:16px;align-items:center}
   #barMid.with-ad > .ad-title{grid-column:1;justify-self:start}
   #barMid.with-ad > .steps{grid-column:2}
-  #barMid.with-ad > .bar-right{grid-column:3;justify-self:end}
+  #barMid.with-ad > .bar-right{grid-column:2;justify-self:end}
 }
 #barMid .adbar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:0;margin:0;border:0;min-width:0}
 #barMid .adbar:empty{display:none}
@@ -965,19 +1072,9 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 .tips-pop[hidden]{display:none}
 
 /* ---------------------------------------------------------------- the stage: the 9:16 frame, no outline, arrows at its sides */
-.stage .phone{box-shadow:none}
-.stage-view{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(12px,3vw,40px)}
-.stage-view .phone{margin:0;flex:none}
-.stage-arrow{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink);font-size:26px;line-height:1;display:grid;place-items:center;cursor:pointer;padding:0 0 3px}
-.stage-arrow:hover:not(:disabled){border-color:var(--acc-line);color:var(--acc)}
-.stage-arrow:disabled{opacity:.25;cursor:default}
-[dir=rtl] .stage-arrow{transform:scaleX(-1)}
-.stage-view .phone{height:100%;width:auto;max-height:100%}
 
-.stage{background:transparent;border-color:transparent}      /* the picture or clip on the page itself, same room around it */
 
 /* ---------------------------------------------------------------- the timeline as an editor's tracks */
-.studio{grid-template-areas:"stage insp" "tl tl"}
 .tl.tk{scroll-snap-type:none;padding:2px 2px 4px}
 .tk-grid{display:grid;grid-template-rows:20px 26px 46px 28px 28px 28px 20px;column-gap:4px;row-gap:5px;width:100%;position:relative}
 .tk-h{display:flex;align-items:center;gap:7px;padding:0 6px 0 2px;border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;cursor:pointer;text-align:start;position:sticky;inset-inline-start:0;z-index:3;background:var(--paper)}
@@ -1008,6 +1105,15 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 .tk .tl-seg .tl-n{top:5px;inset-inline-start:5px;height:18px;min-width:18px;font-size:11px}
 .tk-kind{position:absolute;top:5px;inset-inline-end:5px;z-index:1;color:#F4F5F2;background:rgba(15,16,17,.6);border-radius:5px;width:20px;height:18px;display:grid;place-items:center}
 .tk-kind svg{width:12px;height:12px}
+.tk-del{position:relative;flex:none;width:18px;height:18px;margin-inline:4px auto;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--muted);cursor:pointer}   /* right after the time: the same on every scene, whatever its length */
+.tk-del::after{content:"";position:absolute;inset:-5px}
+.tk-del:hover,.tk-del:focus-visible{background:#B4352A;color:#fff}
+.tk-del + em{margin-inline-start:4px}
+.chat-made{display:flex;align-items:center;gap:6px;margin:0;color:var(--muted)}
+.tk-flash{border-radius:6px;margin:-2px;pointer-events:none;z-index:4;animation:tk-flash 2.4s ease-out forwards}
+@keyframes tk-flash{0%{background:color-mix(in srgb,var(--acc) 0%,transparent);box-shadow:inset 0 0 0 2px transparent}12%{background:color-mix(in srgb,var(--acc) 22%,transparent);box-shadow:inset 0 0 0 2px var(--acc)}70%{background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 2px var(--acc)}100%{background:transparent;box-shadow:inset 0 0 0 2px transparent}}
+[data-motion=off] .tk-flash{animation:none;background:color-mix(in srgb,var(--acc) 14%,transparent);box-shadow:inset 0 0 0 2px var(--acc)}
+.tk-col.danger{background:rgb(180 53 42 / .16);box-shadow:inset 0 0 0 2px #B4352A;z-index:5}
 .tk-clip{position:absolute;bottom:5px;inset-inline-end:5px;z-index:1;color:#F4F5F2;background:rgba(15,16,17,.6);border-radius:50%;width:18px;height:18px;display:grid;place-items:center}
 .tk .tl-run{position:absolute;bottom:7px;inset-inline-end:7px;z-index:1}
 .tk-voice .tl-run{position:static}
@@ -1023,6 +1129,7 @@ html[data-motion=off] .tl-seg.playing::before{animation:none}
 html[data-motion=off] .tk-play i{animation:none}
 .tk .tl-seg.tk-video.old{border:1px solid #BA7517;box-shadow:inset 0 0 0 999px rgba(58,42,16,.45)}
 .tk-old{position:absolute;bottom:5px;inset-inline-end:5px;z-index:1;width:18px;height:18px;border-radius:50%;background:#EF9F27;color:#2A1A04;font-weight:700;font-size:12px;display:grid;place-items:center}
+.pipe-check{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .pipe-old{grid-column:1 / -1;margin:0;font-size:12.5px;color:#FAC775;background:rgba(239,159,39,.1);border:1px solid rgba(239,159,39,.35);border-radius:8px;padding:6px 10px}
 
 /* ---------------------------------------------------------------- one top line for an ad: name, steps, actions */
@@ -1030,7 +1137,6 @@ html[data-motion=off] .tk-play i{animation:none}
 #barMid .ad-title .ad-name{text-align:start;flex:1 1 auto;min-width:80px;max-width:300px;padding-inline:10px}
 #barMid .steps{margin:0;flex-wrap:nowrap;gap:2px}
 #barMid .steps .st{padding-block:5px}
-.studio{height:calc(100vh - 92px)}
 @media (max-width:900px){#barMid .steps{order:2;flex-basis:100%;overflow-x:auto;justify-content:flex-start}}
 #barMid.tight .steps .st:not(.now) .l{display:none}
 #barMid.tight .steps .st:not(.now){padding-inline:5px}
@@ -1039,18 +1145,6 @@ html[data-motion=off] .tk-play i{animation:none}
 /* ---------------------------------------------------------------- the ad view uses the full width; layout buttons */
 body.pro header.bar:has(#barMid.with-ad){max-width:none;padding-inline:24px}
 #barMid .bar-right{display:flex;align-items:center;gap:12px;min-width:0}
-.lay{display:flex;gap:2px;padding-inline-start:10px;border-inline-start:1px solid var(--line)}
-.lay:empty{display:none}
-.lay-btn{width:32px;height:32px;border-radius:8px;border:0;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
-.lay-btn svg{width:18px;height:18px}
-.lay-btn:hover{background:var(--hover);color:var(--ink)}
-.lay-btn.on{color:var(--ink)}
-.studio.no-insp{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "tl"}
-.studio.no-insp .insp{display:none}
-.studio.no-tl{grid-template-rows:minmax(0,1fr);grid-template-areas:"stage insp"}
-.studio.no-tl .tlbar{display:none}
-.studio.no-insp.no-tl{grid-template-areas:"stage"}
-.stage-head:not(:has(.seg)){display:none}
 .tk .tl-ins{height:auto;align-self:stretch;z-index:2}
 .insp-foot:empty{display:none}
 
@@ -1082,10 +1176,10 @@ body.pro header.bar:has(#barMid.with-ad){max-width:none;padding-inline:24px}
    Both sides get a fixed room (--title-w for the name, --right-w for the widest actions of any step), never the
    width of what the step on screen shows. In the short form, the current step's name gets the room of the
    widest name (--l-w, set by AdPage). */
-#barMid.with-ad{--title-w:200px;--right-w:460px}
+#barMid.with-ad{--title-w:200px;--right-w:200px}
 @media (min-width:901px){
-  #barMid.with-ad{grid-template-columns:minmax(var(--title-w),1fr) auto minmax(var(--right-w),1fr)}
-  #barMid.with-ad > .ad-title{width:var(--title-w)}
+  #barMid.with-ad{grid-template-columns:minmax(var(--title-w),1fr) minmax(var(--right-w),auto)}
+  #barMid.with-ad > .ad-title{width:auto;min-width:var(--title-w)}
 }
 #barMid .ad-title .ad-name{text-overflow:ellipsis}
 #barMid .steps .st{gap:6px;padding:5px 11px 5px 7px;border:0;border-radius:999px;background:none;box-shadow:none;color:var(--muted);font-size:13.5px;font-weight:500}
@@ -1139,3 +1233,28 @@ html[data-motion=off] .sk{animation:none}
 .sk-l2{height:10px;width:45%}
 .sk-lines{display:flex;flex-direction:column;gap:10px;width:100%}
 .sk-line{height:44px}
+.tk-b.tk-actor,.tk-b.tk-place,.tk-b.tk-music{z-index:3}   /* a block over several scenes stays clickable over the + between them */
+#barMid .ad-title .ad-name{field-sizing:content;min-width:120px}   /* as wide as the name, up to its max-width */
+.link.danger{color:var(--bad)}
+.editor .insp-head{padding-inline-end:52px}
+#barMid .ad-actions{display:flex;align-items:center;gap:8px;min-width:0}
+/* the whole ad's cards (Product, planning the scenes) in the scene cards' shape: sections, 2-column tiles */
+.insp .photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.insp .photo,.insp .add-photo{width:auto;height:auto;aspect-ratio:1}
+.insp .photos .add-photo:only-child{grid-column:1/-1;aspect-ratio:auto;min-height:160px}
+.insp .brand-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.insp .brand-logo{width:100%;height:auto;aspect-ratio:1}
+.insp .choices.quality{grid-template-columns:repeat(2,minmax(0,1fr))}
+.plan-form textarea{margin:0;font-size:15.5px;line-height:1.6;resize:vertical}
+.tk-h span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* the chat, live (#54): the reply as it is written, the mic */
+.chat-live::after{content:"";display:inline-block;width:7px;height:1em;margin-inline-start:2px;vertical-align:-2px;background:var(--acc);border-radius:2px;animation:chat-caret 1s steps(2) infinite}
+@keyframes chat-caret{50%{opacity:0}}
+html[data-motion=off] .chat-live::after{animation:none}
+.chat-mic{flex:none;width:34px;height:34px;border-radius:50%;border:0;display:grid;place-items:center;background:none;color:var(--muted);cursor:pointer}
+.chat-mic:hover{color:var(--ink);background:var(--hover)}
+.chat-mic:disabled{opacity:.45;cursor:default}
+.chat-mic.on{color:var(--on-acc);background:var(--bad);animation:chat-hear 1.4s ease-in-out infinite}
+@keyframes chat-hear{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--bad) 25%,transparent)}}
+html[data-motion=off] .chat-mic.on{animation:none}

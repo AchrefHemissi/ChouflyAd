@@ -1,15 +1,22 @@
 """Everything about one user's ads: create, edit, generate, delete."""
+import contextvars
+import json
+import logging
+import queue
+import threading
 import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi.responses import StreamingResponse
+from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from ..deps import current_user, owned_project
-from ..schemas import ActorIn, PlaceIn, PlanIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
+from ..schemas import AskIn, ActorIn, PlaceIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
 from ...infrastructure import config
-from ...services import actors, brands, credits, jobs, limits, places, projects, script_writer
-from ...services.errors import AppError
+from ...services import actors, assistant, background, brands, credits, crew, jobs, limits, places, projects, script_writer
+from ...services.errors import AppError, for_client
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
@@ -75,12 +82,20 @@ def list_projects(user: dict = Depends(current_user)):
     return projects.summaries_for(user["id"])
 
 
+def _look_at_photos(pid: str) -> None:
+    """What the photos show and what is worth showing (#100), known by the time Copilot writes the scenes."""
+    photos = projects.load(pid)["photos"]
+    if photos and not config.MOCK_MODE:
+        background.start(crew.strengths(pid, photos))
+
+
 @router.post("", status_code=201)
 async def create_project(name: str = Form(""), brand: str = Form(""), info: str = Form(""),
                          photos: list[UploadFile] = File(default=[]), user: dict = Depends(current_user)):
     check_photo_count(photos)                   # before the ad is made, so a refusal leaves nothing behind
     p = projects.new_project(name[:120], brand[:120], info[:5000], owner_id=user["id"])
     projects.add_photos(p["id"], await save_photos(p["id"], photos))
+    _look_at_photos(p["id"])
     return projects.view(p["id"])
 
 
@@ -97,6 +112,7 @@ def update_project(body: ProjectUpdate, p: dict = Depends(owned_project), user: 
     if fields.get("brand_id"):                     # one of the person's own brands: the ad takes its name
         fields["brand"] = brands.get_for(user["id"], fields["brand_id"])["name"]
     projects.update_details(p["id"], fields)
+    assistant.confirm(p["id"], fields)              # chosen by hand: Copilot won't ask it (#80)
     return projects.view(p["id"])
 
 
@@ -112,6 +128,7 @@ def delete_project(p: dict = Depends(owned_project)):
 @router.post("/{pid}/photos")
 async def add_photos(photos: list[UploadFile] = File(...), p: dict = Depends(owned_project)):
     projects.add_photos(p["id"], await save_photos(p["id"], photos))
+    _look_at_photos(p["id"])
     return projects.view(p["id"])
 
 
@@ -137,18 +154,83 @@ def split_script(body: TextIn, p: dict = Depends(owned_project)):
     return script_writer.split_text(body.text, body.size)
 
 
-@router.post("/{pid}/script/plan")
-def plan_script(body: PlanIn, p: dict = Depends(owned_project)):
-    """The person's text -> AI scenario (blocks, actions, framing), for the person to check before saving."""
-    return jobs.plan(p["id"], body.text)
-
-
 @router.put("/{pid}/script")
 def save_script(body: ScriptIn, p: dict = Depends(owned_project)):
     script = body.model_dump()
     script_writer.validate(script)   # raises AppError("line_empty", n=2) and so on
     projects.set_script(p["id"], script, refuse_busy=True)
     return projects.view(p["id"])
+
+
+# ---------------------------------------------------------------- the assistant (#54)
+def _assistant_savers(pid: str):
+    """How the assistant's changes are saved: the same checks as the person's own edits."""
+    def save_script(script: dict) -> None:
+        try:
+            script = ScriptIn(**script).model_dump()
+        except ValidationError as e:                  # too many scenes, a field too long: refused, never a crash
+            raise AppError("invalid_input") from e
+        if script["scenes"]:
+            script_writer.validate(script)
+        projects.set_script(pid, script, refuse_busy=True)
+
+    def save_details(fields: dict) -> None:
+        projects.update_details(pid, fields)
+    return save_script, save_details
+
+
+def _cast(body: AskIn) -> dict | None:
+    return body.cast.model_dump() if body.cast else None
+
+
+def _chat(pid: str, data: dict) -> dict:
+    return {"messages": data["messages"], "can_undo": bool(data.get("undo")), "project": projects.view(pid)}
+
+
+@router.get("/{pid}/assistant")
+def assistant_chat(p: dict = Depends(owned_project)):
+    return _chat(p["id"], assistant.load(p["id"]))
+
+
+@router.post("/{pid}/assistant")
+def assistant_ask(body: AskIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
+    """The seller's message -> the AI's answer; its changes are applied at once (free, a daily limit)."""
+    return _chat(p["id"], assistant.ask(p["id"], user["id"], body.message, body.lang,
+                                        *_assistant_savers(p["id"]), cast=_cast(body)))
+
+
+@router.post("/{pid}/assistant/stream")
+def assistant_stream(body: AskIn, p: dict = Depends(owned_project), user: dict = Depends(current_user)):
+    """The same, with the reply sent while the AI writes it: one JSON line per piece ({"t": "text", "text": the
+    reply so far}), then {"t": "done", ...the chat} or {"t": "error", "detail": code, "params": {}}."""
+    assistant.check(p["id"], user["id"])               # the day's limit, a busy ad: a plain error, before the stream
+    pid, out = p["id"], queue.Queue()
+
+    def work():
+        try:
+            data = assistant.ask(pid, user["id"], body.message, body.lang, *_assistant_savers(pid),
+                                 on_reply=lambda text: out.put({"t": "text", "text": text}), cast=_cast(body))
+            out.put({"t": "done", **_chat(pid, data)})
+        except AppError as e:
+            shown = for_client({"code": e.code, "params": e.params})
+            out.put({"t": "error", "detail": shown["code"], "params": shown.get("params") or {}})
+        except Exception:  # noqa: BLE001  (logged with the request's id, shown as "try again")
+            logging.getLogger("choufly.assistant").exception("assistant stream failed pid=%s", pid)
+            out.put({"t": "error", "detail": "try_again", "params": {}})
+    threading.Thread(target=contextvars.copy_context().run, args=(work,), daemon=True).start()
+
+    def lines():
+        while True:
+            ev = out.get()
+            yield json.dumps(ev) + "\n"           # escaped: a stray half-emoji can never break the stream
+            if ev["t"] != "text":
+                return
+    return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"X-Accel-Buffering": "no"})
+
+
+@router.post("/{pid}/assistant/undo")
+def assistant_undo(p: dict = Depends(owned_project)):
+    return _chat(p["id"], assistant.undo(p["id"], *_assistant_savers(p["id"])))
 
 
 # ---------------------------------------------------------------- voice
@@ -158,7 +240,8 @@ async def upload_recording(i: int, audio: UploadFile = File(...), p: dict = Depe
     if not user["voice_consent"]:
         raise AppError("voice_consent_required")
     check_index(need_script(p)["lines"], i, "Line")
-    dst, rel = projects.new_media_file(p["id"], "audio", audio_ext(audio, ".webm"), stem=f"line{i}_rec")
+    sid = projects.sid_of_line(p, i)                   # named by its scene's id, as every new file
+    dst, rel = projects.new_media_file(p["id"], "audio", audio_ext(audio, ".webm"), stem=f"{sid}_rec")
     await save_upload(audio, dst, MAX_AUDIO)
     await run_in_threadpool(projects.attach_recording, p["id"], i, rel)   # ffmpeg: off the event loop
     # not converted yet: the person listens first, and pays only for the take they keep
@@ -202,6 +285,7 @@ def make_actor(body: ActorIn | None = None, p: dict = Depends(owned_project)):
     then kept in the account's actor library."""
     need_script(p)
     jobs.actor(p["id"], body.description if body and body.description is not None else None)
+    assistant.offer_used(p["id"], "new_actor")
     return {"ok": True}
 
 
@@ -209,6 +293,7 @@ def make_actor(body: ActorIn | None = None, p: dict = Depends(owned_project)):
 def make_place(body: PlaceIn | None = None, p: dict = Depends(owned_project)):
     """The place of the ad, as pictures to choose from. Every scene picture is then made in it."""
     jobs.place(p["id"], body.description if body else None)
+    assistant.offer_used(p["id"], "new_place")
     return {"ok": True}
 
 
@@ -287,6 +372,7 @@ def use_actor(body: UseActorIn, p: dict = Depends(owned_project), user: dict = D
 def make_scene_image(j: int, p: dict = Depends(owned_project)):
     check_index(need_script(p)["scenes"], j, "Scene")
     jobs.scene_image(p["id"], j)
+    assistant.offer_used(p["id"], "picture", j + 1)
     return {"ok": True}
 
 
@@ -298,10 +384,19 @@ def pick_scene_image(j: int, k: int, p: dict = Depends(owned_project)):
     return projects.view(p["id"])
 
 
+@router.post("/{pid}/scenes/{j}/keep")
+def keep_scene_image(j: int, p: dict = Depends(owned_project)):
+    """The picture has a warning (the product doesn't look the same): keep it as it is."""
+    check_index(need_script(p)["scenes"], j, "Scene")
+    projects.keep_picture(p["id"], j)
+    return projects.view(p["id"])
+
+
 @router.post("/{pid}/scenes/{j}/clip", status_code=202)
 def make_scene_clip(j: int, p: dict = Depends(owned_project)):
     check_index(need_script(p)["scenes"], j, "Scene")
     jobs.scene_clip(p["id"], j)
+    assistant.offer_used(p["id"], "clip", j + 1)
     return {"ok": True}
 
 
@@ -309,6 +404,7 @@ def make_scene_clip(j: int, p: dict = Depends(owned_project)):
 def make_all_images(p: dict = Depends(owned_project)):
     need_script(p)
     jobs.all_missing_images(p["id"])
+    assistant.offer_used(p["id"], "pictures")
     return {"ok": True}
 
 
@@ -316,6 +412,7 @@ def make_all_images(p: dict = Depends(owned_project)):
 def make_all_clips(p: dict = Depends(owned_project)):
     need_script(p)
     jobs.all_missing_clips(p["id"])
+    assistant.offer_used(p["id"], "clips")
     return {"ok": True}
 
 
@@ -331,6 +428,15 @@ async def add_music(audio: UploadFile = File(...), p: dict = Depends(owned_proje
 @router.delete("/{pid}/music")
 def remove_music(p: dict = Depends(owned_project)):
     projects.set_music(p["id"], "")
+    return projects.view(p["id"])
+
+
+@router.post("/{pid}/preview")
+def prepare_preview(p: dict = Depends(owned_project)):
+    """Measures what the live preview still lacks (faces, voice loudness, the place's sound). Free.
+    It runs on the job loop: the place's sound uses that loop's provider limits and HTTP client."""
+    from ...services import background, preview
+    background.run(preview.prepare(p["id"]))
     return projects.view(p["id"])
 
 

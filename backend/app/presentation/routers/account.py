@@ -7,7 +7,7 @@ from starlette.background import BackgroundTask
 
 from ..deps import current_user
 from ..schemas import ConsentIn, DeleteAccountIn
-from ...services import accounts, credits
+from ...services import accounts, assistant, credits
 from ...services.errors import AppError
 
 router = APIRouter(prefix="/api/account", tags=["account"])
@@ -49,5 +49,5 @@ def my_credits(user: dict = Depends(current_user)):
 
 @router.get("/usage")
 def my_usage(user: dict = Depends(current_user)):
-    """Settings › Usage: balance, plan, credits used this month and per ad."""
-    return credits.usage(user["id"])
+    """Settings › Usage: balance, plan, credits used this month and per ad, and the assistant's messages today."""
+    return {**credits.usage(user["id"]), "assistant": assistant.usage(user["id"])}

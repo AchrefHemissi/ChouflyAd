@@ -25,7 +25,7 @@ const LIB_ONE: Record<LibKind, string> = { actors: "actor", places: "place", bra
 const LIB_TINT: Record<LibKind, string> = { actors: "mint", places: "sky", brands: "sand" };
 const STEP_TINT = ["sand", "lavender", "peach", "mint", "sky", "lavender", "rose"];
 
-type Back = { kind: LibKind; pid: string; step: number };
+type Back = { kind: LibKind; pid: string; card: string };
 const libBack = (): Back | null => { try { return JSON.parse(sessionStorage.getItem("libReturn") || "null"); } catch (_) { return null; } };
 const session = {
   get: (k: string) => { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
@@ -34,8 +34,8 @@ const session = {
 };
 
 /** From an ad: open the library's creation page, and come back to the ad when it's made. */
-export function libCreateFromAd(kind: LibKind, pid: string, step: number) {
-  session.set("libReturn", JSON.stringify({ kind, pid, step: step + 1 }));
+export function libCreateFromAd(kind: LibKind, pid: string, card: string) {
+  session.set("libReturn", JSON.stringify({ kind, pid, card }));
   go(`${kind}/new`);
 }
 
@@ -52,7 +52,7 @@ async function libFinish(kind: LibKind, id: number | string | null | undefined) 
       if (kind === "brands") await putJSON(`/api/projects/${back.pid}`, { brand_id: id });
       toast(t("libp_used_in_ad"));
     }
-    go(adPath(back.pid, back.step - 1));
+    go(adPath(back.pid, back.card || null));
     return;
   }
   go(kind);
@@ -157,7 +157,7 @@ function LibPage({ kind, sub }: { kind: LibKind; sub: string }) {
   const fromAd = !!back && back.kind === kind;
   const cancel = () => {
     session.del("libNew_" + kind); if (fromAd) session.del("libReturn");
-    go(fromAd ? adPath(back!.pid, back!.step - 1) : kind);
+    go(fromAd ? adPath(back!.pid, back!.card || null) : kind);
   };
   const cancelBtn = <button className="pill ghost" id="libCancel" onClick={cancel}>{t(fromAd ? "libp_back_ad" : "back")}</button>;
   return (

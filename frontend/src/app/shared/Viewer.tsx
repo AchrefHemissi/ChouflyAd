@@ -1,6 +1,6 @@
 // A picture (or a finished video) full screen at its own quality, its details and actions on the left,
 // ← → (or the arrow keys) between items. Same as openViewer() in web/js/app.js.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { t } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
@@ -9,6 +9,8 @@ import { useLang } from "../../lib/useLang";
 export type ViewerItem = {
   src?: string;
   video?: string;
+  /** something else to show big, e.g. an ad's live preview */
+  node?: ReactNode;
   title?: string;
   lines?: (string | null | undefined)[];
   /** a name the person may change, with what saves it */
@@ -88,7 +90,8 @@ export function Viewer() {
           <button className="pill ghost sm" id="vwNext" type="button" hidden={!many} onClick={() => step(1)}>→</button></div>
       </div>
       <div className="vw-stage">
-        <img id="vwImg" alt={it && !it.video ? it.title || "" : ""} src={it && !it.video ? it.src : undefined} hidden={!!it?.video} />
+        {it?.node ? <div className="vw-node">{it.node}</div> : null}
+        <img id="vwImg" alt={it && !it.video ? it.title || "" : ""} src={it && !it.video && !it.node ? it.src : undefined} hidden={!!it?.video || !!it?.node} />
         <video ref={vid} id="vwVid" controls playsInline hidden={!it?.video} src={it?.video || undefined} />
       </div>
     </dialog>

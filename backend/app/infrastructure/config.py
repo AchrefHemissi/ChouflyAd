@@ -108,6 +108,50 @@ if FAL_KEY:
 # Any model OpenRouter lists, e.g. anthropic/claude-sonnet-5, google/gemini-2.5-pro, openai/gpt-5.
 # It must read images (the product photos are sent with the text).
 LLM_MODEL = os.getenv("LLM_MODEL", "anthropic/claude-sonnet-5")
+# The cheap model that puts a scene's fields into English for the picture and video models (#49): one short call
+# per picture or video, about $0.001.
+PROMPT_LLM_MODEL = os.getenv("PROMPT_LLM_MODEL", "anthropic/claude-haiku-5.5")
+# how long the prompt AI thinks first ("off", "low", "medium", "high"). Haiku 5.5 thinks by default: with no room
+# left its answer was cut and the prompts went as typed, untranslated. Its answer gets PROMPT_MAX_TOKENS in all.
+PROMPT_REASONING = os.getenv("PROMPT_REASONING", "low")
+PROMPT_MAX_TOKENS = int(os.getenv("PROMPT_MAX_TOKENS", "3000"))
+# The crew's director (services/crew.py, #90) plans the whole ad in one answer, so it needs more room than
+# the cameraman and the checker (PROMPT_*): about $0.04 an ad. Sonnet, chosen by the user: it plays the
+# scenes more naturally than Haiku ($0.003), and an ad's videos cost dollars.
+DIRECTOR_MODEL = os.getenv("DIRECTOR_MODEL", "anthropic/claude-sonnet-5.5")
+DIRECTOR_REASONING = os.getenv("DIRECTOR_REASONING", "low")
+DIRECTOR_MAX_TOKENS = int(os.getenv("DIRECTOR_MAX_TOKENS", "16000"))
+# The crew's inspector compares each scene picture with the product's photos, before the video is paid: about $0.02 a
+# picture. On 7 known pictures Sonnet found the piping drawn up to the waistband and gave no false alarm; Haiku saw it
+# but called it small. "off": pictures aren't checked.
+INSPECTOR_MODEL = os.getenv("INSPECTOR_MODEL", "anthropic/claude-sonnet-5.5")
+if INSPECTOR_MODEL.lower() in ("", "off", "0", "none"):
+    INSPECTOR_MODEL = ""
+# the assistant's chat (#54) is free: this many messages a day per account (its AI costs about $0.001-0.002 each)
+ASSISTANT_DAILY = int(os.getenv("ASSISTANT_DAILY", "50"))
+# ---- Size caps (#72): what goes into a prompt. Two kinds, kept together here:
+# - each form field: it goes into the picture and video prompts, and those models work worse with long text;
+# - what the free chat sends to its AI, which we pay for (not the seller): the message, the reply, the history and
+#   the ad's scenes, re-sent with every message.
+# How many scenes or words an ad has is not capped beyond a safety net: the seller pays for what they make.
+# Every check reads them here; the frontend gets the field caps from /api/config.
+MAX_SCENES = int(os.getenv("MAX_SCENES", "40"))                 # a safety net against abuse, far above a 60 s ad
+MAX_WORDS_CHARS = int(os.getenv("MAX_WORDS_CHARS", "500"))      # a scene's words
+MAX_SCENARIO_CHARS = int(os.getenv("MAX_SCENARIO_CHARS", "1000"))   # a scene's scenario
+MAX_NOTE_CHARS = int(os.getenv("MAX_NOTE_CHARS", "500"))        # a scene's note
+MAX_ABOUT_CHARS = int(os.getenv("MAX_ABOUT_CHARS", "1000"))     # what the ad is for: the product, what it is and how it's used (#77)
+MAX_PASTE_CHARS = int(os.getenv("MAX_PASTE_CHARS", "6000"))     # a text pasted to be cut into scenes (free, no AI)
+MAX_CHAT_CHARS = int(os.getenv("MAX_CHAT_CHARS", "2000"))       # one message to Copilot (a 60 s speech fits)
+MAX_REPLY_CHARS = int(os.getenv("MAX_REPLY_CHARS", "600"))      # one reply from Copilot (1 to 3 sentences)
+MAX_HISTORY_CHARS = int(os.getenv("MAX_HISTORY_CHARS", "6000")) # the chat Copilot's AI reads back with each message
+MAX_STATE_CHARS = int(os.getenv("MAX_STATE_CHARS", "12000"))    # the ad's scenes as Copilot's AI reads them
+
+# the chat's model. Haiku 5.5 was compared with Sonnet 5 on the same messages: as good at making the scenes (it
+# follows the rules more reliably, Derja about the same), faster and about 20 times cheaper.
+ASSISTANT_MODEL = os.getenv("ASSISTANT_MODEL", "anthropic/claude-haiku-5.5")
+# how long the chat's AI thinks before it answers: low (the default), medium, high, or off. Measured on Sonnet 5:
+# its own default thinks about 15 s before the first word; low answers in about 4 s, with scenes as good.
+ASSISTANT_REASONING = os.getenv("ASSISTANT_REASONING", "low")
 
 # --- Voice (ElevenLabs speech-to-speech) ----------------------------------
 ELEVENLABS_VOICE_ID = os.getenv("ELEVENLABS_VOICE_ID", "")
@@ -132,16 +176,24 @@ def _picture_model(model: str) -> dict:
         return {"extra": {"resolution": "1K"}, "usd": 0.15, "credits": 8}
     return {"extra": {}, "usd": 0.039, "credits": 2}          # Nano Banana and others: price per picture
 # image + audio (+ acting prompt) -> talking video. OmniHuman v1.5: 1080p, takes lines of any length.
+# HeyGen Avatar 6 ("heygen/avatar-6/image-to-video", 1080p, $0.10 a second) was tried (#78): better lips, but the actor
+# moved strangely. It can be set here; OmniHuman stays until the pipeline is redone.
 # v2 ("bytedance/omnihuman/v2"): about a third cheaper, 720p (scaled to 1080p), lines under 4 s padded.
 # The resolution, the shortest line and the fallback price below follow whichever model is set.
 FAL_LIPSYNC_MODEL = os.getenv("FAL_LIPSYNC_MODEL", "fal-ai/bytedance/omnihuman/v1.5")
 # The shortest voice the lip-sync model takes (v1.5: no minimum; v2: 4 s). A shorter line is sent padded with silence,
 # and the clip is cut back to the line's real length when the video is put together.
 FAL_LIPSYNC_MIN_SECS = float(os.getenv("FAL_LIPSYNC_MIN_SECS", "4" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0"))
+# The lips of every talking clip are then redrawn on the seller's voice by a second model (#95): chosen by the user on a
+# Derja line, OmniHuman for the acting and Sync 3 for the lips. $8 a minute. FAL_LIPS_MODEL=off: OmniHuman's own lips.
+FAL_LIPS_MODEL = os.getenv("FAL_LIPS_MODEL", "fal-ai/sync-lipsync/v3")
+if FAL_LIPS_MODEL.lower() in ("", "off", "0", "none"):
+    FAL_LIPS_MODEL = ""
 FAL_VIDEO_MODEL = os.getenv("FAL_VIDEO_MODEL", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")  # image -> b-roll
 # Standard quality (720p): the cheaper sibling of each clip model. HD (1080p) uses the two models above.
 FAL_LIPSYNC_MODEL_STANDARD = os.getenv("FAL_LIPSYNC_MODEL_STANDARD", "bytedance/omnihuman/v2")
-FAL_VIDEO_MODEL_STANDARD = os.getenv("FAL_VIDEO_MODEL_STANDARD", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video")
+# Product shots use the same model in both: only Kling's "pro" films between a first and a last image (#100).
+FAL_VIDEO_MODEL_STANDARD = os.getenv("FAL_VIDEO_MODEL_STANDARD", "fal-ai/kling-video/v2.5-turbo/pro/image-to-video")
 # The quality a new ad starts with: "hd" or "standard" (QUALITY=standard is handy for tests).
 QUALITY = os.getenv("QUALITY", "hd") if os.getenv("QUALITY", "hd") in ("hd", "standard") else "hd"
 
@@ -186,6 +238,32 @@ AI_ROUTES = {**AI_ROUTES, **_json_env("AI_ROUTES", {})}
 FAL_VIDEO_EXTRA = _json_env("FAL_VIDEO_EXTRA", {"negative_prompt": "blur, distort, low quality, extra fingers, deformed clothes, text, logo"})
 
 
+def lipsync_prompt(model: str) -> str:
+    """The name each talking model gives to our acting direction."""
+    return "motion_prompt" if model.startswith("heygen/") else "prompt"
+
+
+def lipsync_room(model: str) -> int:
+    """The longest direction a talking model takes, in characters: HeyGen refuses the whole request past 1200."""
+    return 1200 if model.startswith("heygen/") else 2500
+
+
+def _lip_price(model: str) -> float:
+    """What a second of talking video costs (USD)."""
+    return 0.105 if "omnihuman/v2" in model else 0.10 if model.startswith("heygen/") else 0.16
+
+
+def first_image(model: str) -> str:
+    """The name a video model gives to its first image, and (last_image) to its last one: "" if it takes none."""
+    return "start_image_url" if any(v in model for v in ("/v2.6/", "/v3/")) else "image_url"
+
+
+def last_image(model: str) -> str:
+    if any(v in model for v in ("/v2.6/", "/v3/")):
+        return "end_image_url"
+    return "tail_image_url" if "/v2.5-turbo/pro/" in model else ""
+
+
 def _lip_min(model: str) -> float:
     return 4.0 if "omnihuman/v2" in model else 0.0
 
@@ -222,14 +300,15 @@ JOB_HELPER_THREADS = max(4, int(os.getenv("JOB_HELPER_THREADS", "16")))
 # fal.ai: the live price comes from fal's pricing API. These are only used if that API can't be
 # reached, and in test mode, to show what a step would have cost.
 FAL_FALLBACK_PRICES = {
+    "fal-ai/sync-lipsync/v3": (8 / 60, "second"),
+    FAL_VIDEO_MODEL_STANDARD: (float(os.getenv("COST_VIDEO_STANDARD_PER_SEC", "0.042" if "/standard/" in FAL_VIDEO_MODEL_STANDARD else "0.07")), "second"),
+    FAL_LIPSYNC_MODEL_STANDARD: (_lip_price(FAL_LIPSYNC_MODEL_STANDARD), "second"),       # first: the HD model's own price wins
     # pictures: Nano Banana 3 ≈ $0.08 at 2K (billed by tokens: the real cost is read from fal's answer),
     # Nano Banana Pro $0.15 (1K or 2K), Nano Banana $0.039
     FAL_IMAGE_MODEL: (float(os.getenv("COST_IMAGE", str(_picture_model(FAL_IMAGE_MODEL)["usd"]))), "image"),
     FAL_EDIT_MODEL: (float(os.getenv("COST_SCENE_IMAGE", str(_picture_model(FAL_EDIT_MODEL)["usd"]))), "image"),
-    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", "0.105" if "omnihuman/v2" in FAL_LIPSYNC_MODEL else "0.16")), "second"),
+    FAL_LIPSYNC_MODEL: (float(os.getenv("COST_LIPSYNC_PER_SEC", str(_lip_price(FAL_LIPSYNC_MODEL)))), "second"),
     FAL_VIDEO_MODEL: (float(os.getenv("COST_VIDEO_PER_SEC", "0.07")), "second"),
-    FAL_LIPSYNC_MODEL_STANDARD: (0.105 if "omnihuman/v2" in FAL_LIPSYNC_MODEL_STANDARD else 0.16, "second"),
-    FAL_VIDEO_MODEL_STANDARD: (float(os.getenv("COST_VIDEO_STANDARD_PER_SEC", "0.042")), "second"),
 }
 FAL_PRICE_TTL = 6 * 3600          # ask fal for its prices again after 6 hours
 # ElevenLabs has no price API: its published Voice Changer rate, the same on every plan.
@@ -305,8 +384,11 @@ END_CARD_SECS = float(os.getenv("END_CARD_SECS", "1.0"))
 # 2027-03-01. v3 can't loop by itself, so the app makes the loop seamless (the end fades into the start).
 AMBIENCE_MODEL = os.getenv("AMBIENCE_MODEL", "eleven_text_to_sound_v3")
 FONT_PATH = os.getenv("FONT_PATH", "")
+# The ad's font, kept with the app so the live preview and the final video use the same file (assets/fonts).
+AD_FONT = ROOT / "assets" / "fonts" / "DejaVuSans-Bold.ttf"
 FONT_CANDIDATES = [
     FONT_PATH,
+    str(AD_FONT),
     "C:/Windows/Fonts/arialbd.ttf",
     "C:/Windows/Fonts/tahomabd.ttf",
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",

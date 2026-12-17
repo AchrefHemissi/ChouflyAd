@@ -1,0 +1,68 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="tl.js"></script>
+<style>
+body { width: 1600px; height: 1076px; }
+.main { display: grid; grid-template-columns: 360px 1fr 380px; gap: 16px; padding: 16px; height: 590px; }
+.tlwrap { margin: 0 16px 16px; padding: 14px 20px 18px; }
+.me { align-self: flex-end; background: var(--ink); color: #fff; border-radius: 14px 14px 4px 14px; padding: 9px 13px; font-size: 14px; max-width: 85%; }
+.ai { background: #F3F4EF; border-radius: 14px 14px 14px 4px; padding: 11px 13px; font-size: 14px; line-height: 1.45; }
+.input { border: 1px solid var(--line); border-radius: 999px; padding: 9px 12px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.mic { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; margin-left: auto; font-size: 14px; }
+</style></head><body>
+<div id="h"></div>
+<div class="main">
+  <div class="card" style="padding:18px 20px;display:flex;flex-direction:column">
+    <div class="crumb">Ad &nbsp;›&nbsp; Scene 3 &nbsp;›&nbsp; <b>Actor</b></div>
+    <div class="insp-h">Actor</div>
+    <div class="insp-p">Who plays this scene. Picked from your actors: free.</div>
+    <div class="sec" style="margin-top:12px">
+      <h3>Who plays scene 3</h3>
+      <div class="tiles" id="tiles"></div>
+    </div>
+    <div style="flex:1"></div>
+    <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;gap:8px;align-items:center">
+      <span class="btn ghost" style="font-size:13px;padding:7px 14px;white-space:nowrap">Every scene</span>
+      <span class="muted" style="font-size:12.5px">Scene 3's picture will need redoing · 4 cr</span>
+    </div>
+  </div>
+  <div class="preview">
+    <div class="frame" style="width:220px;height:390px;background:var(--green)">
+      <div class="garment" style="position:absolute;left:28px;top:38px;width:164px;height:320px;border-radius:70px 70px 20px 20px"></div>
+      <div style="position:absolute;left:92px;top:184px;width:68px;height:68px;border-radius:50%;background:var(--skin)"></div>
+      <div style="position:absolute;left:72px;top:222px;width:44px;height:54px;border-radius:12px;background:var(--skin)"></div>
+    </div>
+    <div class="play">▶ &nbsp;0:08 / 0:19</div>
+    <div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#A9ADB0">Text, music, sounds and transitions play here live, before anything is paid for</div>
+  </div>
+  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+    <div class="b" style="font-size:15px;border-bottom:1px solid var(--line);padding-bottom:10px">🤖 Assistant</div>
+    <div class="me">fi scene 3 khallih yhezzou w yetbassem lel camera</div>
+    <div class="ai"><b>Action</b>, scene 3: + holds it up and smiles to the camera<br><span class="muted">1 picture needs redoing · 4 cr</span>
+      <div style="margin-top:8px;display:flex;gap:6px"><span class="btn teal" style="font-size:12.5px;padding:6px 12px">Apply</span><span class="btn ghost" style="font-size:12.5px;padding:6px 12px">Cancel</span></div></div>
+    <div class="muted" style="font-size:12px;text-align:center">Applied · <span class="deep">Undo</span></div>
+    <div style="flex:1"></div>
+    <div><span class="chip" style="font-size:13px">a stronger first second</span><span class="chip" style="font-size:13px">a whoosh on the price</span></div>
+    <div class="input">📎 <span>Ask anything, in your words</span><div class="mic">🎤</div></div>
+  </div>
+</div>
+<div class="card tlwrap"><div id="bar"></div><div id="tl"></div></div>
+<script>
+document.getElementById("h").outerHTML = header();
+const tile = (tint, skin, name, on) => `<div class="tile${on ? " on" : ""}"><div class="actor" style="height:108px;background:var(--${tint})"><div class="h" style="width:42px;height:42px;top:12px;background:${skin}"></div><div class="bd" style="width:80px;height:56px;top:58px"></div></div><div style="font-size:13px;text-align:center;margin-top:4px">${name}</div></div>`;
+document.getElementById("tiles").innerHTML = tile("blue", "var(--skin)", "Amine", true) + tile("sand", "var(--skin2)", "Sarra") + tile("green", "#9C6F55", "Youssef") + `<div class="tile add">+</div>`;
+document.getElementById("bar").innerHTML = layerBar("Actor");
+timeline(document.getElementById("tl"), {
+  scenes: [{label: "talking", secs: 4, tint: "blue", actor: true}, {label: "product", secs: 3, tint: "sand", product: true},
+           {label: "product", secs: 4, tint: "green", product: true, sel: true}, {label: "talking", secs: 3, tint: "pink", actor: true},
+           {label: "talking", secs: 3, tint: "lav", actor: true}],
+  trans: [null, {icon: "⇢", name: "continues"}, null, {icon: "◐", name: "fade"}], head: {at: 2, off: 0.55},
+  tracks: [
+    {label: "Text", h: 26, items: [{at: 1, off: 0.15, w: 0.7, cls: "txt", text: "BAGGY 49 DT"}, {at: 4, off: 0.1, w: 0.85, cls: "txt", text: "Commandi tawa"}]},
+    {label: "Actor", items: [{from: 0, to: 4, cls: "actorc sel", text: "Amine"}]},
+    {label: "Place", items: [{from: 0, to: 2, cls: "placec", text: "Courtyard, La Marsa"}, {from: 3, to: 4, cls: "placec", text: "Shop window"}]},
+    {label: "Action", items: [{from: 0, to: 0, cls: "actc", text: "leans in, opens his hand"}, {from: 1, to: 1, cls: "actc", text: "a hand pinches the cotton"}, {from: 2, to: 2, cls: "actc", text: "holds it up, smiles"}, {from: 3, to: 4, cls: "actc", text: "points at the camera, smiles"}]},
+    {label: "Video", video: true},
+    {label: "Speech", items: [{wave: [0, 0]}, {plus: 1}, {wave: [2, 4]}]},
+    {label: "Sound", items: [{from: 0, to: 2, cls: "sound", text: "courtyard ambience"}, {at: 3, off: 0.0, w: 0.35, cls: "sound", text: "whoosh"}]},
+    {label: "Music", items: [{from: 0, to: 4, cls: "music", text: "upbeat"}]},
+  ]});
+</script></body></html>

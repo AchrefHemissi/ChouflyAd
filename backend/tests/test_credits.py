@@ -18,7 +18,7 @@ def balance(client):
 
 def test_new_accounts_get_the_trial(client, user):
     st = client.get("/api/account/credits").json()
-    assert st["balance"] == config.TRIAL_CREDITS and st["ads_left"] == 1
+    assert st["balance"] == config.TRIAL_CREDITS and st["ads_left"] == 0 and st["short_ad"]    # one of 15 s
     assert st["grants"][0]["pack"] == "essai" and st["grants"][0]["expires_at"] > time.time() + 360 * 86400
 
 
@@ -71,9 +71,9 @@ def test_not_enough_credits_blocks_the_step_and_says_how_many(client, user):
             sc["image"] = "images/x.jpg"
         for line in p["script"]["lines"]:
             line.update(converted="audio/x.mp3", duration=30.0)
-    r = client.post(f"/api/projects/{ad['id']}/clips/all")   # 30 s talking (240) + 10 s shot (35) > the trial
+    r = client.post(f"/api/projects/{ad['id']}/clips/all")   # 30 s talking (450) + 10 s shot (35) > the trial
     assert r.status_code == 402 and r.json()["detail"] == "not_enough_credits"
-    assert r.json()["params"]["have"] == T and r.json()["params"]["need"] == 275
+    assert r.json()["params"]["have"] == T and r.json()["params"]["need"] == 485
     assert balance(client) == T
 
 
@@ -120,14 +120,14 @@ def test_clip_prices_follow_the_voice_length_and_the_quality():
                         {"duration": 7.5, "converted": "c.mp3"}],
               "scenes": [{"type": "talking", "line": 0}, {"type": "broll", "line": 1}, {"type": "broll", "line": None, "duration": 3},
                          {"type": "broll", "line": 2}]}
-    # HD: OmniHuman 1.5 takes any length, 8 credits a second; Kling Turbo Pro 18 / 35
-    assert credits.clip_price(script, 0, "hd") == 21          # 2.6 s × 8, rounded up
+    # HD: OmniHuman 1.5 takes any length, 15 credits a second with the lips redone (#95); Kling Turbo Pro 18 / 35
+    assert credits.clip_price(script, 0, "hd") == 39          # 2.6 s × 15
     assert credits.clip_price(script, 1, "hd") == 35          # 7 s of voice: a 10-second shot (never slowed down)
     assert credits.clip_price(script, 2, "hd") == 18          # a silent 3-second shot: 5 seconds
-    # Standard (720p): OmniHuman v2 bills at least 4 s, 6 credits a second; Kling Turbo Standard 11 / 21
-    assert credits.clip_price(script, 0, "standard") == 24    # 2.6 s is billed as 4 × 6
-    assert credits.clip_price(script, 1, "standard") == 21
-    assert credits.clip_price(script, 2, "standard") == 11
+    # Standard (720p): OmniHuman v2 bills at least 4 s, 12 credits a second; the same product shots
+    assert credits.clip_price(script, 0, "standard") == 48    # 2.6 s is billed as 4 × 12
+    assert credits.clip_price(script, 1, "standard") == 35
+    assert credits.clip_price(script, 2, "standard") == 18
 
 
 def test_each_quality_makes_its_clips_with_its_own_models(client, user):
@@ -148,7 +148,7 @@ def test_each_quality_makes_its_clips_with_its_own_models(client, user):
                 p["script"]["scenes"][0]["image"] = "images/x.jpg"
             from app.services import generators, media
             media.placeholder_image(projects.pdir(ad["id"]) / "images" / "x.jpg", "x", (30, 30, 30))
-            background.run(generators.make_scene_clip(ad["id"], 0))
+            background.run(generators.make_scene_clip(ad["id"], projects.sid_at(projects.load(ad["id"]), 0)))
     finally:
         costs.fal_call = orig
     assert config.TIERS["standard"]["video"] in seen and config.TIERS["hd"]["video"] in seen
@@ -167,6 +167,29 @@ def test_give_pack_command(client, user, capsys):
     assert cli.main(["give-pack", "--email", user["email"], "--pack", "agence"]) == 0
     assert "3200 credits" in capsys.readouterr().out
     assert balance(client) == T + 3200
+
+
+def test_every_clip_is_priced_by_the_rule_and_the_site_promises_what_a_pack_really_makes():
+    """Our cost / $0.02, rounded up; and "≈ N ads" on the home page is what the pack's credits can make."""
+    import math
+    import re
+    from pathlib import Path
+    lips = config.FAL_FALLBACK_PRICES["fal-ai/sync-lipsync/v3"][0]
+    for q, film in (("standard", 0.105), ("hd", 0.16)):
+        assert credits.CLIP_PRICE[q]["talking_per_sec"] == math.ceil((film + lips) / 0.02)
+
+    def ad(q, talking, shots):
+        script = {"lines": [{"duration": 5, "converted": "x"}] * (talking + shots),
+                  "scenes": [{"type": "talking" if k < talking else "broll", "line": k} for k in range(talking + shots)]}
+        return (sum(credits.clip_price(script, j, q) for j in range(talking + shots)) + talking + shots
+                + config.CREDITS_PER_SCENE_IMAGE * (1 + shots))                        # voices; one picture shared by the talking scenes
+    assert ad("standard", 3, 2) <= credits.CREDITS_PER_AD < ad("hd", 3, 2) <= 280
+    assert ad("standard", 2, 1) <= credits.CREDITS_PER_SHORT_AD <= config.TRIAL_CREDITS      # the trial makes a whole one
+    texts = (Path(__file__).resolve().parents[2] / "frontend/src/lib/texts.ts").read_text(encoding="utf-8")
+    for pack in ("starter", "pro", "agence"):
+        n = credits.PACKS[pack]["credits"] // credits.CREDITS_PER_AD
+        said = re.findall(rf'lp_ads_{pack}: "≈ ([^"]+)"', texts)
+        assert len(said) == 3 and all(x.startswith(f"{n} ") or (n == 2 and x.startswith("إعلانان")) for x in said), (pack, n, said)
 
 
 def test_homepage_prices_match_the_packs():

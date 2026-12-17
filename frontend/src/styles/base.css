@@ -37,12 +37,14 @@ html[data-theme=dark]{
 .logo-d{display:none}
 html[data-theme=dark] .logo-l{display:none}
 html[data-theme=dark] .logo-d{display:inline-block}
-html[data-size=l]{zoom:1.12}
-html[data-size=xl]{zoom:1.25}
+/* --z is the page's zoom: a height in vh is divided by it, or the zoomed page would be taller than the window */
+:root{--z:1}
+html[data-size=l]{zoom:1.12;--z:1.12}
+html[data-size=xl]{zoom:1.25;--z:1.25}
 html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation:none!important;transition:none!important}
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font:400 15.5px/1.55 var(--font);background:var(--canvas);color:var(--ink);min-height:100vh;-webkit-font-smoothing:antialiased}
+body{font:400 15.5px/1.55 var(--font);background:var(--canvas);color:var(--ink);min-height:calc(100vh / var(--z));-webkit-font-smoothing:antialiased}
 [dir=rtl] body{font-size:16.5px}
 h1,h2{margin:0;font-weight:500;letter-spacing:-.025em;line-height:1.12}
 h3{margin:0;font-weight:500;letter-spacing:-.01em;line-height:1.25}
@@ -138,3 +140,11 @@ header,main,dialog,.toasts{position:relative;z-index:1}
 html[data-theme=dark] .pill.dark{background:var(--acc);border-color:var(--acc);color:var(--on-acc)}
 html[data-theme=dark] .pill.dark:hover{background:#5FCDBE;border-color:#5FCDBE}
 html[data-theme=dark] .pill.dark .dot{background:var(--on-acc)}
+
+/* a password field and its eye (components/PasswordInput.tsx) */
+.pw{position:relative;display:block;width:100%}
+.pw .pw-in{width:100%;padding-inline-end:46px}
+.pw-in::-ms-reveal{display:none}
+.pw-eye{position:absolute;top:50%;right:5px;transform:translateY(-50%);width:36px;height:36px;padding:0;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer}
+.pw-eye:hover{color:var(--ink)}
+.pw-eye:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}

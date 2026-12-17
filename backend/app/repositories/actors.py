@@ -11,7 +11,7 @@ def _to_dict(a: Actor | None) -> dict | None:
     if a is None:
         return None
     return {"id": a.id, "owner_id": a.owner_id, "shared": bool(a.shared), "prompt": a.prompt, "file": a.file,
-            "created_at": a.created_at, "name": a.name, "tags": a.tags, "gender": a.gender}
+            "created_at": a.created_at, "name": a.name, "tags": a.tags, "gender": a.gender, "description": a.description}
 
 
 def insert(file: str, prompt: str, owner_id: int | None, shared: bool) -> dict:

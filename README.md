@@ -189,7 +189,8 @@ default for new ads is `QUALITY` in `.env`. Change any model in `.env` if fal.ai
 |---|---|---|---|
 | Actor and scene pictures | `google/nano-banana-3` at 2K (scenes: `…/edit`) | the same | ~$0.08 / image (billed by tokens) |
 | Talking clip (lip sync + acting) | `fal-ai/bytedance/omnihuman/v1.5` (1080p, any line length) | `bytedance/omnihuman/v2` | ~$0.16 / s (HD), ~$0.105 / s (Standard); on BytePlus when its keys are set: ~$0.12 and ~$0.07 |
-| Product shot | `fal-ai/kling-video/v2.5-turbo/pro/image-to-video` | `…/v2.5-turbo/standard/image-to-video` | ~$0.07 / s (HD), ~$0.042 / s (Standard); 5 s or 10 s |
+| Its lips, redrawn on the voice | `fal-ai/sync-lipsync/v3` | the same | ~$0.13 / s |
+| Product shot | `fal-ai/kling-video/v2.5-turbo/pro/image-to-video` (filmed between two images) | the same | ~$0.07 / s; 5 s or 10 s |
 | Voice | ElevenLabs speech-to-speech | the same | ~$0.12 / min, from your plan's credits |
 | Scene planning | OpenRouter, `LLM_MODEL` | the same | reported by OpenRouter for each call |
 
@@ -350,14 +351,14 @@ In a terminal: `python -m app.cli costs --days 30`.
 ### Credits: what users spend
 
 Users never see our provider costs. They see **credits**. One credit is worth about $0.02 of what the providers
-charge us. Packs are sized on a **25-second ad** (5 lines of 5 s: 3 talking scenes, 2 product shots), which uses 158
-credits on the first try: so one ad = 160 credits.
+charge us. Packs are sized on a **25-second ad** (5 lines of 5 s: 3 talking scenes, 2 product shots), which uses 233
+credits on the first try in Standard and 278 in HD: so one ad = 235 credits.
 
 | Action | Credits |
 |---|---|
 | Voice conversion, per started 10 s of recording (max 30 s a line, 2 min a whole take) | 1 |
-| One image (actor or scene) | 2 |
-| Talking clip | 7 per second of voice |
+| One image (actor, place or scene) | 4 |
+| Talking clip, its lips redone | 12 per second of voice (HD: 15) |
 | Product shot | 18 (5 s) / 35 (10 s) |
 | Putting the video together | free |
 
@@ -367,7 +368,7 @@ credits on the first try: so one ad = 160 credits.
 - If the balance is too low, the step doesn't start, and the user sees how many credits they need and have.
   "Make all images" and "make all clips" check the total first: all or nothing.
 - **Packs** last 12 months. The ones that expire first are spent first. Every new account gets the **trial**
-  (`TRIAL_CREDITS`, 160 by default, one 25-second ad), and an ad made with trial credits gets the **chouflyAd
+  (`TRIAL_CREDITS`, 160 by default, one 15-second ad), and an ad made with trial credits gets the **chouflyAd
   watermark** on its video.
 
 | Pack | Credits | ≈ 25 s ads | Price | Our cost (worst case) | Margin |
@@ -400,9 +401,9 @@ Prices and packs are in `backend/app/services/credits.py`.
 `python -m app.cli compare-lipsync --list you@example.com` lists your ads and their ids. Then
 `python -m app.cli compare-lipsync --ad <id>` takes the first talking scene of that ad (its picture and 4–8 s
 of its voice), sends it to OmniHuman v1.5 (1080p and 720p), OmniHuman v2, HeyGen Avatar 6, Kling Avatar v2
-Pro and the open-source InfiniteTalk (720p) at the same time, and builds `compare/side_by_side.mp4` in the ad's
-folder with each model's name and price. It shows the cost and asks before sending anything (about $7 for all
-six; InfiniteTalk costs more on fal than at other hosts, about $0.06/s, which the video also shows).
+Pro, Wan 2.7 and the open-source InfiniteTalk (720p) at the same time, and builds `compare/side_by_side.mp4` in the ad's
+folder with each model's name and price. It shows the cost and asks before sending anything (about $8 for all
+seven; InfiniteTalk costs more on fal than at other hosts, about $0.06/s, which the video also shows).
 `--models v2,heygen` tries only some. To switch model afterwards, set `FAL_LIPSYNC_MODEL` (and
 `FAL_LIPSYNC_EXTRA`) in `.env`.
 

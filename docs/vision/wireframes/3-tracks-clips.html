@@ -1,0 +1,67 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><script src="tl.js"></script>
+<style>
+body { width: 1600px; height: 870px; padding: 40px; }
+.wrap { display: grid; grid-template-columns: 1fr 400px; gap: 24px; margin-top: 26px; }
+.legend { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+.legend .card { padding: 16px 18px; font-size: 14px; line-height: 1.5; }
+.el { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-bottom: 1px solid #F0F1EC; font-size: 14px; }
+.ic { width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 17px; background: #F3F4EF; }
+.note { position: absolute; font-size: 13px; color: var(--deep); font-weight: 600; background: var(--bg); padding: 2px 6px; border-radius: 6px; }
+</style></head><body>
+<h1>Scenes, tracks and clips</h1>
+<div class="sub">A scene is a clip on the Video track. Each layer is a clip on its own track, over the scenes it applies to: add it from the bar on top, stretch it, delete it.</div>
+<div class="wrap">
+  <div>
+    <div class="card" style="padding:16px 20px 22px;position:relative">
+      <div id="bar"></div><div id="tl"></div>
+      <div class="note" style="left:880px;top:144px">← stretch: snaps to cuts</div>
+      <div class="note" style="left:870px;top:360px">← at 0:10.2: anywhere in time</div>
+      <div class="note" style="left:250px;top:73px">on the price word →</div>
+    </div>
+    <div class="legend">
+      <div class="card" style="border-color:#E9C46A">
+        <div class="b" style="margin-bottom:6px">Tracks that make the picture <span class="tag paid">redo, priced</span></div>
+        Actor · Action · Place · Product · Shot…<br>
+        Their clips <b>snap to scene cuts</b>: a picture is made per scene, so a place can't change halfway through a scene. Change one and <b>only the scenes under it</b> are marked out of date, with the price to redo them.
+      </div>
+      <div class="card" style="border-color:var(--teal)">
+        <div class="b" style="margin-bottom:6px">Tracks added when the video is put together <span class="tag free">free</span></div>
+        Speech · Text · Sound · Sound effects · Music · Transition effects<br>
+        Their clips are <b>free in time</b>: a whoosh at 0:10.2, a label on the price word. Changing them redoes nothing, and the preview shows it at once.
+      </div>
+    </div>
+    <div class="muted" style="font-size:14px;margin-top:16px">A track appears with its first clip and goes with its last. <b style="color:var(--ink)">Speech sets a scene's length</b>; a scene without speech has the length you drag. Transitions are the vertical layer between scenes.</div>
+  </div>
+  <div class="card" style="padding:18px">
+    <h2>The layer bar</h2>
+    <div class="muted" style="font-size:13px;margin:4px 0 8px">Select a scene (or several), tap a layer: it's added there and its card opens in the Inspector, in today's style.</div>
+    <div class="el"><div class="ic">💬</div><div><b>Speech</b> · <span class="muted">the words, the voice</span></div><span class="tag paid">voice, lip-sync</span></div>
+    <div class="el"><div class="ic">🧍</div><div><b>Actor</b> · <span class="muted">who, the outfit</span></div><span class="tag paid">picture</span></div>
+    <div class="el" style="background:#FAF5FC"><div class="ic">🎬</div><div><b>Action</b> · <span class="muted">what he does, the mood</span></div><span class="tag paid">picture, video</span></div>
+    <div class="el"><div class="ic">🏠</div><div><b>Place</b> · <span class="muted">where, the spot</span></div><span class="tag paid">picture</span></div>
+    <div class="el"><div class="ic">👕</div><div><b>Product</b> · <span class="muted">which one, which detail</span></div><span class="tag paid">picture</span></div>
+    <div class="el"><div class="ic">🔤</div><div><b>Text</b> · <span class="muted">labels, subtitles</span></div><span class="tag free">free</span></div>
+    <div class="el" style="background:#F5FCFA"><div class="ic">🔊</div><div><b>Sound</b> · <span class="muted">ambience, effects</span> <span class="deep" style="font-size:12px">effects new</span></div><span class="tag free">free</span></div>
+    <div class="el"><div class="ic">🎵</div><div><b>Music</b></div><span class="tag free">free</span></div>
+    <div class="el"><div class="ic">⇄</div><div><b>Transition</b> · <span class="muted">between two scenes</span> <span class="muted" style="font-size:12px">later</span></div><span class="tag free">mostly free</span></div>
+    <div class="muted" style="font-size:12px;margin-top:10px;line-height:1.5">The shot (framing, camera move) is in the scene's own card. Later: props, colour grade, second person, style from a picture. <b style="color:var(--ink)">An idea for later:</b> layers sellers define themselves.</div>
+  </div>
+
+</div>
+<script>
+document.getElementById("bar").innerHTML = layerBar("Place").replace('<span class="muted" style="font-size:13px;margin-right:4px">Add to the selected scene:</span>', "");
+timeline(document.getElementById("tl"), {
+  trans: [null, {icon: "⇢"}, null],
+  scenes: [{label: "talking", secs: 4, tint: "blue", actor: true}, {label: "product", secs: 3, tint: "sand", product: true},
+           {label: "product", secs: 4, tint: "green", product: true}, {label: "talking", secs: 3, tint: "pink", actor: true}],
+  tracks: [
+    {label: "Text", h: 26, items: [{at: 1, off: 0.2, w: 0.65, cls: "txt", text: "BAGGY 49 DT"}]},
+    {label: "Actor", items: [{from: 0, to: 3, cls: "actorc", text: "Amine"}]},
+    {label: "Place", items: [{from: 0, to: 2, cls: "placec sel", text: "Courtyard, La Marsa ⟷", style: {outline: "2.5px solid #E9C46A"}}]},
+    {label: "Action", items: [{from: 0, to: 0, cls: "actc", text: "leans in"}, {from: 1, to: 1, cls: "actc", text: "pinches the cotton"}, {from: 2, to: 2, cls: "actc", text: "holds it up"}, {from: 3, to: 3, cls: "actc", text: "points, smiles"}]},
+    {label: "Video", video: true},
+    {label: "Speech", items: [{wave: [0, 0]}, {wave: [2, 3]}]},
+    {label: "Sound", items: [{from: 0, to: 3, cls: "sound", text: "courtyard ambience"}]},
+    {label: "Effects", items: [{at: 2, off: 0.62, w: 0.36, cls: "sound", text: "💥 whoosh"}]},
+  ]});
+</script></body></html>

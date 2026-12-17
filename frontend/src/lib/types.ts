@@ -22,6 +22,8 @@ export type AdSummary = {
   photo: string;
   video: string;
   status: string;
+  ready: boolean;     // every voice and clip is made: it plays live and can be downloaded
+  fresh: boolean;     // the last downloaded MP4 is still the ad as it is now
 };
 
 /** GET /api/config — read field by field by the screens that need them */

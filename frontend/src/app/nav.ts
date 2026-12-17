@@ -1,16 +1,18 @@
 // Moving between the app's screens. Every screen is a path under /app ("" is the list of ads):
-// "settings", "actors/new", "brands/<id>", adPath(id, step) -> "ads/<id>/voice".
+// "settings", "actors/new", "brands/<id>", adPath(id, "voice") -> "ads/<id>/voice" (the editor's card).
 
-/** The steps of an ad as they read in its address, in order. */
-export const STEPS = ["product", "script", "voice", "actor", "place", "scenes", "video"] as const;
+/** The old steps' names in an address (before #50), as the editor's cards ("product", "voice", "video"… are cards' names too). */
+export const OLD_STEPS: Record<string, string> = { ad: "product", script: "text", scenes: "video" };
+const OLD_ORDER = ["product", "script", "voice", "actor", "place", "scenes", "video"];
+export const cardOfPath = (part?: string) => (part ? OLD_STEPS[part] || part : null);
 
-export const adPath = (id: string, step?: number | null) => `ads/${id}` + (step != null && STEPS[step] ? `/${STEPS[step]}` : "");
+export const adPath = (id: string, card?: string | null) => `ads/${id}` + (card ? `/${card}` : "");
 
 // Set by routes.tsx: the router imports the pages, which import this file.
 let navigate: (to: string, opts?: { replace?: boolean }) => unknown = () => {};
 export const setNavigate = (fn: typeof navigate) => { navigate = fn; };
 
-/** Opens a screen: go("settings"), go(adPath(id, 2)), go("") for the list of ads. */
+/** Opens a screen: go("settings"), go(adPath(id, "voice")), go("") for the list of ads. */
 export function go(to: string, replace = false) {
   navigate("/" + to, { replace });
 }
@@ -27,5 +29,5 @@ export function fromOldHash(hash: string): string | null {
   if (!old) return null;
   const [first, n] = old.split("/");
   if (["settings", "actors", "places", "brands"].includes(first)) return old;
-  return adPath(first, n ? +n - 1 : null);
+  return adPath(first, n ? cardOfPath(OLD_ORDER[+n - 1]) : null);
 }

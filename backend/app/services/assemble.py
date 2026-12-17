@@ -246,6 +246,16 @@ def places(band: tuple[float, float] | None, talking: bool) -> tuple[float, floa
     return 0.10 if _clear(0.10, LABEL_H, [(caption, caption + CAPTION_H)]) else round(TOP_SAFE, 3), caption
 
 
+def face_of(d: Path, scene: dict) -> tuple[float, float] | None:
+    """Where the face is in the scene's clip: the band saved for the live preview when it is for this clip
+    (preview.prepare), so both put the label and the subtitles in the same place; else measured now."""
+    saved = scene.get("face") or {}
+    if saved.get("of") == scene["clip"]:
+        band = saved.get("band")
+        return (band[0], band[1]) if band else None
+    return media.face_band(d / scene["clip"], d / "tmp")
+
+
 def _frames(secs: float) -> float:
     """A whole number of frames: picture and voice stay in step through every join."""
     return math.ceil(secs * config.FPS - 1e-6) / config.FPS
@@ -271,7 +281,7 @@ def _segment(d: Path, j: int, scene: dict, line: dict | None, framing: float | N
     cmd = ["ffmpeg", "-y"]
     cmd += ["-i", str(clip)]
     cmd += ["-i", str(audio)] if audio else ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
-    label_y, caption_y = places(framed(media.face_band(clip, d / "tmp"), framing), scene["type"] == "talking")
+    label_y, caption_y = places(framed(face_of(d, scene), framing), scene["type"] == "talking")
     layers = [overlay_png(scene.get("overlay", ""), d / "tmp" / f"ov{j}.png", label_y)]
     timed = [(cue_time(line["text"] if line else "", scene.get("cue", ""), secs), secs)]
     if captions and scene.get("subtitles", True) is not False and line and line.get("text", "").strip():

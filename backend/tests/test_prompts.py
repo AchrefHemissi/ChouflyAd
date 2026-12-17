@@ -20,7 +20,7 @@ def test_no_prompt_is_shipped_to_the_browser():
 def test_empty_fields_use_the_defaults():
     assert prompts.actor_image({"actor_prompt": ""}).startswith(prompts.ACTOR)
     talking = prompts.scene_image({"type": "talking", "image_prompt": ""}, has_actor=True)
-    assert talking.startswith(prompts.SCENE["talking"]) and "same person" in talking
+    assert talking.startswith(prompts._FACE + prompts.SCENE["talking"]) and "same person" in talking
     broll = prompts.scene_image({"type": "broll", "image_prompt": "  "}, has_actor=False)
     assert broll.startswith(prompts.SCENE["broll"]) and prompts._SAME_PERSON not in broll
     assert prompts.scene_motion({"type": "broll", "motion_prompt": ""}).startswith(prompts.MOTION["broll"])
@@ -28,7 +28,7 @@ def test_empty_fields_use_the_defaults():
 
 def test_typed_text_replaces_the_default_but_keeps_the_quality_rules():
     p = prompts.scene_image({"type": "talking", "image_prompt": "On a beach in Hammamet"}, has_actor=True)
-    assert p.startswith("On a beach in Hammamet") and "match the product reference images exactly" in p
+    assert p.startswith(prompts._FACE + "On a beach in Hammamet") and "match the product reference images exactly" in p
 
 
 def test_talking_scene_gets_acting_direction():
@@ -47,5 +47,6 @@ def test_scenes_share_the_first_scene_place():
     assert generators._place_reference(p, 1) == "images/scene0_0.jpg"
     assert generators._position(p["script"]["scenes"], 0) == "first"
     assert generators._position(p["script"]["scenes"], 2) == "last"
-    assert "same place" in prompts.scene_image({"type": "broll"}, True, has_place=True)
+    assert "filmed for real in the place" in prompts.scene_image({"type": "broll"}, True, has_place=True)
+    assert "same place" in prompts.scene_image({"type": "talking"}, True, has_place=True)
     assert "same place" not in prompts.scene_image({"type": "talking"}, True)

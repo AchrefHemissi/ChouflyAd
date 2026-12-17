@@ -77,10 +77,16 @@ def test_list_shows_a_status_per_ad(client, user):
     with projects.edit(ad["id"]) as p:
         p["actor"]["st"] = "running"
     assert client.get("/api/projects").json()[0]["status"] == "working"
-    with projects.edit(ad["id"]) as p:
+    with projects.edit(ad["id"]) as p:              # an MP4 alone isn't "ready": the ad's parts are (decision 010)
         p["actor"]["st"] = "done"
         p["final"]["video"] = "final/ad.mp4"
-    assert client.get("/api/projects").json()[0]["status"] == "ready"
+    assert client.get("/api/projects").json()[0]["status"] == "draft"
+    with projects.edit(ad["id"]) as p:              # every voice and clip made: it plays live and can be downloaded
+        p["script"] = {"actor_prompt": "", "lines": [{"text": "a", "converted": "audio/a.mp3", "st": "done", "err": ""}],
+                       "scenes": [{"type": "talking", "line": 0, "clip": "clips/a.mp4", "st_image": "done", "st_clip": "done", "err": ""}]}
+    item = client.get("/api/projects").json()[0]
+    assert item["status"] == "ready" and item["ready"] is True
+    assert item["fresh"] is False                   # that MP4 was not made from this ad as it is now
 
 
 def test_unnamed_ads_are_named_from_brand_and_product(client, user):
@@ -120,3 +126,24 @@ def test_ai_script_is_off_for_now(client, user):
     assert client.get("/api/config").json()["script_ai"] is False
     r = client.post(f"/api/projects/{ad['id']}/script/generate")
     assert r.status_code == 400 and r.json()["detail"] == "script_ai_off"
+
+
+def test_the_ad_card_saves_the_story(client, user):
+    """#50: the Ad card's story (a few sentences the AI wrote, changed by the seller) is saved with the ad."""
+    ad = new_ad(client)
+    r = client.put(f"/api/projects/{ad['id']}", json={"story": "Hares wears the pack and shows the price."})
+    assert r.status_code == 200 and r.json()["story"] == "Hares wears the pack and shows the price."
+    assert client.put(f"/api/projects/{ad['id']}", json={"story": "x" * 2001}).status_code == 422
+
+
+def test_what_the_ad_is_for_is_saved_capped_and_names_an_untitled_ad(client, user):
+    """#77: the Product card's "What is this ad for?" is saved with the ad (its info), capped by config."""
+    from app.infrastructure import config
+    from app.services import projects
+    ad = new_ad(client, name=next(iter(projects.DEFAULT_NAMES)))
+    r = client.put(f"/api/projects/{ad['id']}", json={"info": "Parfum Yasmine, a perfume in a glass bottle"})
+    assert r.status_code == 200 and r.json()["info"] == "Parfum Yasmine, a perfume in a glass bottle"
+    assert r.json()["name"] not in projects.DEFAULT_NAMES                  # an untitled ad takes a name from it
+    too_long = "x" * (config.MAX_ABOUT_CHARS + 1)
+    assert client.put(f"/api/projects/{ad['id']}", json={"info": too_long}).status_code == 422
+    assert client.get("/api/config").json()["limits"]["about_chars"] == config.MAX_ABOUT_CHARS

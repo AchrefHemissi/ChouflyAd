@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from .infrastructure import config, db, logs
 from .presentation import errors, ratelimits
 from .presentation.sessions import SessionMiddleware      # the login cookie carries its deadline (#14)
-from .presentation.routers import account, actors, admin, auth, brands, files, health, library, projects, system
+from .presentation.routers import account, actors, admin, auth, brands, files, health, library, preview, projects, system
 from .services import costs, credits
 from .services import projects as project_service
 
@@ -66,7 +66,7 @@ def create_app() -> FastAPI:
     )
 
     for r in (health.router, auth.router, account.router, admin.router, system.router, projects.router, actors.router,
-              brands.router, library.router, files.router):
+              brands.router, library.router, files.router, preview.router):
         app.include_router(r)
     return app
 
