@@ -30,7 +30,7 @@ import { useMainClass } from "../slots";
 
 type Grant = { pack: string; left: number; expired: boolean; expires_at: number; created_at: number };
 type Usage = {
-  balance: number; held: number; ads_left: number; grants: Grant[]; used_month: number; used_total: number;
+  balance: number; held: number; ads_left: number; short_ad?: boolean; grants: Grant[]; used_month: number; used_total: number;
   per_ad: { ad_id: string; name: string; credits: number; deleted?: boolean }[];
   assistant?: { used: number; limit: number; resets_at: number };   // the chat: free, a daily limit
 };
@@ -117,7 +117,7 @@ export function Settings() {
               <div className="flex items-center gap-2 text-sm text-muted-foreground">{t("credits_balance")}
                 {trialLeft ? <Badge variant="secondary" className="font-normal">{t("trial_mark")}</Badge> : null}</div>
               <div className="mt-1 text-3xl font-medium tabular-nums">{cr(C.balance)}</div>
-              <div className="mt-1 text-sm text-muted-foreground">{t("ads_left", { n: C.ads_left })}</div>
+              <div className="mt-1 text-sm text-muted-foreground">{!C.ads_left && C.short_ad ? t("ads_left_short_ad") : t("ads_left", { n: C.ads_left })}</div>
             </div>
             <div className="rounded-lg border border-border p-4">
               <div className="text-sm text-muted-foreground">{t("your_plan")}</div>

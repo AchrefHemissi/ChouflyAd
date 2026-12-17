@@ -116,8 +116,9 @@ PROMPT_LLM_MODEL = os.getenv("PROMPT_LLM_MODEL", "anthropic/claude-haiku-5.5")
 PROMPT_REASONING = os.getenv("PROMPT_REASONING", "low")
 PROMPT_MAX_TOKENS = int(os.getenv("PROMPT_MAX_TOKENS", "3000"))
 # The crew's director (services/crew.py, #90) plans the whole ad in one answer, so it needs more room than
-# the cameraman and the checker (PROMPT_*): about $0.003 an ad with the default model (claude-sonnet-5.5: $0.04).
-DIRECTOR_MODEL = os.getenv("DIRECTOR_MODEL", "anthropic/claude-haiku-5.5")
+# the cameraman and the checker (PROMPT_*): about $0.04 an ad. Sonnet, chosen by the user: it plays the
+# scenes more naturally than Haiku ($0.003), and an ad's videos cost dollars.
+DIRECTOR_MODEL = os.getenv("DIRECTOR_MODEL", "anthropic/claude-sonnet-5.5")
 DIRECTOR_REASONING = os.getenv("DIRECTOR_REASONING", "low")
 DIRECTOR_MAX_TOKENS = int(os.getenv("DIRECTOR_MAX_TOKENS", "16000"))
 # the assistant's chat (#54) is free: this many messages a day per account (its AI costs about $0.001-0.002 each)
