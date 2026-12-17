@@ -192,11 +192,12 @@ export function Timeline({ center = false }: { center?: boolean }) {
             return blk("text", j, w ? "" : "empty", at(2, col(j)), <span dir="auto">{w.slice(0, 80)}</span>, `${t("tk_text")} ${j + 1}`); })}
           {S.map((x, j) => {
             const run = x.st_image === "running" || x.st_clip === "running", bad = x.st_image === "error" || x.st_clip === "error" || !!x.err;
+            const wrong = x.check ? t("check_title") : "";
             const pic = x.image ? file(x.image) : "", old = picOutdated(P, x);
             const dropCls = drag && drag.over === j ? (drag.after ? "drop-after" : "drop-before") : "";
             return (
               <button key={"v" + j} className={`tl-seg tk-b tk-video ${lit("video") ? "lit" : ""} ${j === cur ? "sel" : ""} ${pic ? "has-pic" : "todo"} ${old ? "old" : ""} ${bad ? "error" : ""} ${drag && drag.from === j ? "dragging" : ""} ${dropCls}`}
-                title={old ? t("pic_outdated") : undefined}
+                title={wrong || (old ? t("pic_outdated") : undefined)}
                 style={{ ...at(3, col(j)), ["--d" as string]: secs(j), ...(pic ? { backgroundImage: `url('${pic}')` } : {}) }}
                 data-seg={j} draggable role="option" aria-selected={j === cur}
                 aria-label={`${t("scene")} ${j + 1}, ${x.type === "talking" ? t("talking") : t("broll")}, ${secs(j)} s`}
@@ -211,7 +212,7 @@ export function Timeline({ center = false }: { center?: boolean }) {
                 onDragLeave={() => { if (drag && drag.over === j) setDrag({ from: drag.from }); }}
                 onDrop={(e) => { e.preventDefault(); onDrop(j); }}>
                 <span className="tl-n">{j + 1}</span><span className="tk-kind">{x.type === "talking" ? ICON_MIC : ICON_TAG}</span>
-                {run ? <span className="tl-run" aria-label={t("working")} /> : old ? <span className="tk-old" aria-label={t("pic_outdated")}>!</span> : x.clip ? <span className="tk-clip">{ICON_PLAY}</span> : null}</button>
+                {run ? <span className="tl-run" aria-label={t("working")} /> : old || wrong ? <span className="tk-old" aria-label={wrong || t("pic_outdated")}>!</span> : x.clip ? <span className="tk-clip">{ICON_PLAY}</span> : null}</button>
             );
           })}
           {[...S.map((_, j) => j), S.length].map((k) => (

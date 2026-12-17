@@ -134,7 +134,10 @@ def view(pid: str) -> dict:
     out = public_state(p)
     from . import credits                          # here, not at the top: credits reads the ads too
     out["quality"] = credits.quality_of(p)         # what the clips are made in (Standard on the free trial)
+    out.pop("checks", None)
     for j, s in enumerate((out.get("script") or {}).get("scenes", [])):
+        wrong = wrong_picture(p, s)
+        s["check"] = {k: wrong.get(k, "") for k in ("fr", "en", "ar")} if wrong else None
         s["outdated"] = outdated(t, p, j, out["quality"])    # p and the quality worked out once, not per scene
     out["busy"] = is_busy(p)
     out["hd_ok"] = credits.hd_allowed(p["owner_id"])
@@ -151,6 +154,20 @@ def view(pid: str) -> dict:
     from . import preview                          # here: preview reads the ads too
     out["preview"] = preview.info(p)               # what the live preview plays besides the ad (decision 010)
     return _for_viewer(out)
+
+
+def wrong_picture(p: dict, scene: dict) -> dict | None:
+    """What the inspector found wrong in this scene's picture (crew.inspect), unless the seller chose to keep it. Kept
+    by picture file: the scenes that share a picture share its verdict, and another picture has its own."""
+    found = (p.get("checks") or {}).get(scene.get("image") or "")
+    return found if found and not found.get("kept") else None
+
+
+def keep_picture(pid: str, j: int) -> None:
+    """The seller has seen the warning and wants this picture as it is."""
+    with edit(pid) as p:
+        if found := wrong_picture(p, p["script"]["scenes"][j]):
+            found["kept"] = True
 
 
 def outdated(t: dict, p: dict, j: int, quality: str = "") -> dict | None:

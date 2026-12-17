@@ -591,6 +591,8 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
     else:
         prompt = prompts.picture(en, has_actor=bool(face), has_place=bool(place), follows=bool(follow),
                                  in_place=bool(chosen_place) and not follow)
+    if wrong := (p.get("checks") or {}).get(scene.get("image") or ""):      # made again after a warning: say what was wrong
+        prompt += f" The last picture of this scene had a mistake. Corrected here: {wrong['fix']}"
     used = {"prompt": prompt, "refs": files}                 # kept in the usage log, never in the ad
     if config.MOCK_MODE:
         def mock():
@@ -620,6 +622,16 @@ async def make_scene_image(pid: str, sid: str) -> list[str]:
         got.append(str(out.relative_to(d)))
     await _t(_collected, pid, slot)
     return got
+
+
+async def inspect_pictures(pid: str, sid: str, pictures: list[str]) -> dict[str, dict]:
+    """What is wrong in the pictures just made for scene `sid`, next to its product's photos: {picture: verdict}, only
+    the wrong ones. A picture shared with the first scene was checked there."""
+    p = await _t(projects.load, pid)
+    inputs = next(x for x in await crew.scenes_of(pid) if x["id"] == sid)
+    new = [x for x in pictures if Path(x).stem.startswith(f"{sid}_")]
+    found = await asyncio.gather(*(crew.inspect(pid, _product_photos(p, inputs), x) for x in new))
+    return {x: f for x, f in zip(new, found) if f}
 
 
 def _only_person(pid: str, picture: str) -> str:

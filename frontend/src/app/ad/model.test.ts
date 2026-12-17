@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batchCosts, offerState, type Project, type Scene } from "./model";
+import { batchCosts, offerState, wrongPictures, type Project, type Scene } from "./model";
 
 const scene = (type: Scene["type"], more: Partial<Scene> = {}): Scene =>
   ({ type, line: null, image_prompt: "", motion_prompt: "", overlay: "", duration: 3, ...more });
@@ -41,5 +41,16 @@ describe("Copilot's paid button (#86)", () => {
     expect(offerState(P, {}, one, true)).toBe("done");
     expect(offerState(ad(scene("talking", { st_clip: "error" })), {}, one, true)).toBe("ready");
     expect(offerState({ ...P, actor: { image: "x", st: "done", err: "" } }, {}, { action: "new_actor" }, true)).toBe("done");
+  });
+});
+
+describe("a picture where the product looks wrong (#90)", () => {
+  const check = { fr: "f", en: "e", ar: "a" };
+  const P = { script: { lines: [], scenes: [scene("talking", { image: "a.jpg" }), scene("broll", { image: "b.jpg", check }),
+    scene("broll", { image: "c.jpg", clip: "c.mp4", check }), scene("broll", { check })] } } as unknown as Project;
+  it("asks before filming it: all the videos still to make, or the ones asked for", () => {
+    expect(wrongPictures(P)).toEqual([1]);                       // not the one already filmed, nor one with no picture
+    expect(wrongPictures(P, [2])).toEqual([2]);                  // filming it again
+    expect(wrongPictures(P, [0])).toEqual([]);
   });
 });

@@ -121,6 +121,12 @@ PROMPT_MAX_TOKENS = int(os.getenv("PROMPT_MAX_TOKENS", "3000"))
 DIRECTOR_MODEL = os.getenv("DIRECTOR_MODEL", "anthropic/claude-sonnet-5.5")
 DIRECTOR_REASONING = os.getenv("DIRECTOR_REASONING", "low")
 DIRECTOR_MAX_TOKENS = int(os.getenv("DIRECTOR_MAX_TOKENS", "16000"))
+# The crew's inspector compares each scene picture with the product's photos, before the video is paid: about $0.02 a
+# picture. On 7 known pictures Sonnet found the piping drawn up to the waistband and gave no false alarm; Haiku saw it
+# but called it small. "off": pictures aren't checked.
+INSPECTOR_MODEL = os.getenv("INSPECTOR_MODEL", "anthropic/claude-sonnet-5.5")
+if INSPECTOR_MODEL.lower() in ("", "off", "0", "none"):
+    INSPECTOR_MODEL = ""
 # the assistant's chat (#54) is free: this many messages a day per account (its AI costs about $0.001-0.002 each)
 ASSISTANT_DAILY = int(os.getenv("ASSISTANT_DAILY", "50"))
 # ---- Size caps (#72): what goes into a prompt. Two kinds, kept together here:

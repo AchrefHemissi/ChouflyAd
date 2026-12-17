@@ -5,6 +5,7 @@ change it. They share one shot list, kept with the ad (prompts.json).
   DIRECTOR   the whole ad at once, shot by shot: the feeling, the eyes, each hand, the body, the framing, the camera
   CAMERAMAN  turns one shot into the prompt of the picture model and of the video model; decides nothing
   CHECKER    reads those prompts against the shot and the seller's forms; a problem sends them back once
+  INSPECTOR  compares each made picture with the product's photos, before the video is paid: the seller is warned
 
 The Writer is Copilot (services/assistant.py). Our must-haves (the scene's own actor and place, the product as in its
 photos, 9:16, no text) are added after them by code (services/prompts.py), whatever the AIs wrote.
@@ -181,6 +182,54 @@ _LOOKS_AWAY = re.compile(r"\b(look|glanc|gaz|peer)\w*\s+(briefly\s+|quickly\s+)?
                          r"(?!camera|lens|viewer))|\blower\w*\s+(his|her|their|the)\s+(eyes|gaze|head)", re.I)
 
 
+# ---------------------------------------------------------------- the inspector of the pictures
+INSPECTOR_ASK = """You are the quality checker of a video ad, before money is spent on the video. The LAST image is an AI
+picture of one scene. The images before it are the seller's real product photos: that same product must appear in the
+scene, exactly as it is.
+
+Compare the product in the scene with the real one, part by part: its type, its colour, its shape and width, and every
+distinctive detail (a line, a seam, a pocket, a button, a logo, a label): is each one there, at the same place, going
+from the same point to the same point, on each side? Is there a detail that doesn't exist on the real one?
+"details": for each distinctive detail, where it starts and ends on the real product, then in the scene.
+"differences": then every difference. Not differences: the folds, the light, the angle, a part that is out of the frame
+or hidden, how the product hangs because someone wears it. If the product isn't in the scene at all, there are none.
+Also a fault of the picture itself that anyone would notice: a hand with a wrong number of fingers, an impossible limb,
+the same person twice, letters written over the picture.
+"severity": "serious" if a buyer who receives the product would say "this is not what I saw in the ad", or if anyone
+would see at once that the picture is fake; else "small". When you are not sure, "small".
+"fix": for the AI that will make the picture again, in English: what must be different, in one sentence ("" if nothing
+is serious).
+"fr", "en", "ar": the serious differences told to the seller in one short, simple sentence (under 20 words), in French,
+in English and in Arabic ("" if nothing is serious)."""
+_INSPECTION = _obj({
+    "details": {"type": "array", "items": _obj({"detail": _STR, "on_the_real_one": _STR, "in_the_scene": _STR})},
+    "differences": {"type": "array", "items": _obj({"what": _STR, "severity": {"type": "string", "enum": ["serious", "small"]}})},
+    "fix": _STR, "fr": _STR, "en": _STR, "ar": _STR})
+INSPECTOR_WAIT = 60          # seconds: past this the picture is shown unchecked
+
+
+async def inspect(pid: str, photos: list[str], picture: str) -> dict | None:
+    """What is seriously wrong in a scene's picture next to the product's photos: {"fix", "fr", "en", "ar"}, kept with
+    the ad by the caller. None: nothing is, or it couldn't be checked (a picture is never held back for that)."""
+    d = projects.pdir(pid)
+    files = [f for f in (d / p for p in photos[:3]) if f.is_file()]
+    if config.MOCK_MODE or not config.OPENROUTER_API_KEY or not config.INSPECTOR_MODEL or not files:
+        return None
+    try:
+        got = await asyncio.wait_for(_ask(pid, "picture check", INSPECTOR_ASK, "The product's photos, then the scene.",
+                                          _INSPECTION, [*files, d / picture]), INSPECTOR_WAIT)
+        serious = [x["what"] for x in got.get("differences") or [] if isinstance(x, dict) and x.get("severity") == "serious"]
+        log.info("picture checked ad=%s picture=%s serious=%s", pid, picture, serious)
+        if not serious:
+            return None
+        en = str(got.get("en") or serious[0]).strip()[:300]
+        return {"fix": str(got.get("fix") or "; ".join(serious)).strip()[:500], "en": en,
+                **{lang: str(got.get(lang) or en).strip()[:300] for lang in ("fr", "ar")}}
+    except Exception:  # noqa: BLE001
+        log.warning("picture not checked ad=%s picture=%s", pid, picture, exc_info=True)
+        return None
+
+
 # ---------------------------------------------------------------- answers kept with the ad
 def _key(kind: str, *parts) -> str:
     return f"{kind}:" + hashlib.sha1(json.dumps(parts, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
@@ -203,9 +252,10 @@ async def _remember(pid: str, key: str, answer: dict) -> None:
 
 async def _ask(pid: str, role: str, system: str, data: dict | str, schema: dict, images=None) -> dict:
     """One question to one role. What it costs is written on the ad under the role's name."""
-    model, reasoning, room = ((config.DIRECTOR_MODEL, config.DIRECTOR_REASONING, config.DIRECTOR_MAX_TOKENS)
-                              if role == "director" else
-                              (config.PROMPT_LLM_MODEL, config.PROMPT_REASONING, config.PROMPT_MAX_TOKENS))
+    model, reasoning, room = {
+        "director": (config.DIRECTOR_MODEL, config.DIRECTOR_REASONING, config.DIRECTOR_MAX_TOKENS),
+        "picture check": (config.INSPECTOR_MODEL, "low", 6000),
+    }.get(role, (config.PROMPT_LLM_MODEL, config.PROMPT_REASONING, config.PROMPT_MAX_TOKENS))
     answer, usage, rid = await llm.achat(system, data if isinstance(data, str) else json.dumps(data, ensure_ascii=False),
                                          images, max_tokens=room, model=model, schema=schema, reasoning=reasoning)
     await background.to_thread(costs.llm_call, pid, role, usage, rid, model)

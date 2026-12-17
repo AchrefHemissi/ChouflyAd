@@ -21,6 +21,7 @@ export type Scene = {
   image?: string; clip?: string; options?: string[]; st_image?: St; st_clip?: St; err?: Err;
   made_from?: { actor?: number | null; place?: number | string | null };
   face?: { of: string; band: [number, number] | null };   // where the face is in `of` (the clip, else the picture)
+  check?: { fr: string; en: string; ar: string } | null;   // the product is wrong in its picture: what, in each language
   outdated?: { picture: boolean; video: boolean; credits: number } | null;   // made before the scene changed (#49)
 };
 export type Sheet = { wardrobe?: string; place?: string; light?: string; ambience?: string };
@@ -152,3 +153,8 @@ export function offerState(P: Project, cfg: Record<string, any>, o: Offer, used 
   if (S.some((s) => (clips && s.st_clip === "running") || s.st_image === "running")) return "running";
   return S.some((s, j) => (clips ? !s.clip : !s.image && !waits(j))) ? "ready" : "done";
 }
+
+/** The scenes a video is about to be made for from a picture with a warning: the seller is asked first. */
+export const wrongPictures = (P: Project, js?: number[]) =>
+  ((P.script && P.script.scenes) || []).map((s, j) => ({ s, j }))
+    .filter(({ s, j }) => s.check && s.image && s.st_clip !== "running" && (js ? js.includes(j) : !s.clip)).map(({ j }) => j);
