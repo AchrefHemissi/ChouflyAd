@@ -57,6 +57,7 @@ _MOTION_STYLE = (", photorealistic, smooth motion, keep the clothes and the prod
 # the framing a scenario block asks for, in the words the image model understands
 SHOT = {"medium": "medium shot from the waist up, hands visible",
         "full": "full body shot from head to shoes",
+        "product": "the whole product in the frame, from its top to its bottom, nothing cut off",
         "knees": "shot from the knees up, the face and the trousers both clearly visible",
         "seated": "the person sitting, the shoes toward the camera, the face and the shoes both clearly visible",
         "close": "close-up shot"}
@@ -561,6 +562,17 @@ def talking_video(en: dict, room: int = 0) -> str:
 _AVOID = (" The camera move is small: what is seen of the product at the start is still in the frame at the end. "
           "Avoid: text on screen, extra hands or fingers, hands pulling the product, the product changing shape or colour, "
           "the camera going around, the product or the person turning to another side, fast spins.")
+
+
+_GLIDE = (" One smooth, continuous, stabilised camera move, no cut, at a calm and steady pace. The person stands still, the "
+          "material barely moves, the daylight slides over it. Photorealistic. The product stays exactly the same from the "
+          "first image to the last: the same details at the same places. Nobody talks on screen. Avoid: text, logos, extra "
+          "lines or details, a design that changes, deformed limbs, anyone turning around.")
+
+
+def product_glide(en: dict) -> str:
+    """The video model for a product shot filmed between two images (#100): the cameraman's words, then our rules."""
+    return _cut(en.get("video"), MAX_SLOT["video"]).rstrip(". ") + "." + _GLIDE
 
 
 def product_video(en: dict) -> str:

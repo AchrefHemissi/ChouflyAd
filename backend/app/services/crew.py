@@ -41,12 +41,20 @@ show, in clear English:
 - "worn_on": where people wear it: "upper body", "legs", "whole body", "feet", "head or face", "carried" (a bag, a
   watch, jewellery on the hand), or "not worn" (a perfume, a phone, food, furniture...).
 - "details": its shape, colours, materials and every distinctive detail with exactly where it is, 30-70 words.
-- "sides": which sides are seen ("front only", "front and back"...)."""
-_PRODUCT = _obj({"what": _STR, "worn_on": {"type": "string", "enum": list(WORN_ON)}, "details": _STR, "sides": _STR})
+- "sides": which sides are seen ("front only", "front and back"...).
+- "strengths": 1 to 3, the most important first: what makes a buyer want THIS product and not another one, that a camera
+  can show in these photos: a line of the design, a cut, a material, a closure, a colour. Not its price, not a promise.
+  "what": a few words ("the light grey line that curves down each leg"). "begins" and "ends": from where to where on the
+  product, so that a camera could follow it ("outer side of the thigh, at the height of the hand" to "the hem, above
+  the shoe"); the same place twice for something small."""
+_DETAIL = _obj({"what": _STR, "begins": _STR, "ends": _STR})
+_PRODUCT = _obj({"what": _STR, "worn_on": {"type": "string", "enum": list(WORN_ON)}, "details": _STR, "sides": _STR,
+                 "strengths": {"type": "array", "items": _DETAIL}})
 
 
 # ---------------------------------------------------------------- the director
-FRAMINGS = {"talking": ("close", "medium", "knees", "seated"), "broll": ("close", "medium", "full")}
+FRAMINGS = {"talking": ("close", "medium", "knees", "seated"), "broll": ("product", "close", "medium", "full")}
+GLIDES = ("follow", "reveal", "approach")          # camera moves filmed between two images cut from the same picture
 MOVES = ("static", "slow push-in", "slow pull-out", "slow pan", "handheld")
 DIRECTOR_ASK = """You are the director of a short vertical (9:16) video ad for a Tunisian seller. The scenes are written
 and cut: you decide how they are PLAYED and FILMED, all of them together, as one ad. AI models will film it from your
@@ -87,6 +95,7 @@ FOR EACH SHOT RETURN
 - "beats": 1 to 4 moments, in order, that play every step of the scenario. "on": the words it happens on,
   ALWAYS translated into English (never the seller's language), or the moment ("first second") when nobody speaks. "eyes", "hands", "body", "face": what each does then.
 - "shows": what we see of the product in this shot, and which detail matters.
+- "move" and "detail": see PRODUCT SHOTS; "none" and empty for someone who talks.
 - "framing", "camera", "light" (fits the place, 2-5 words), "person": true if any part of a person is seen.
 - "link": how it follows the shot before and leads to the next.
 
@@ -109,10 +118,19 @@ TALKING SHOTS
   height, near the face): "medium"; "head or face": "close".
 PRODUCT SHOTS ("broll")
 - What is worn is shown on the person, the face out of the frame, unless the scenario says it is laid, hung or folded.
-- ONE thing moves. Either the camera ("slow push-in", "slow pan") while the person stands still; or the camera is
-  "static" and the person does one everyday action (two steps toward the camera, a hand into the pocket).
-- Choose what the shot shows: the whole product, or one detail up close ("close") when the scenario or the words are
-  about it. What it shows at the start is still in the frame at the end: the camera move is small.
+- It is never just a zoom: it SHOWS something, one strength of the product, the one the scenario names, else the one that
+  fits the words said over it ("product_seen" lists them). "detail": that strength, with where it begins and ends on the
+  product as the picture shows it. Two product shots of an ad don't show the same thing the same way.
+- "move": how we see it. ONE thing moves.
+    "follow": the camera hovers close and glides along the detail, from where it begins to where it ends: for a line, a
+      seam, a shape. "reveal": it starts close on the detail, then pulls back to the whole product: to discover it.
+      "approach": the whole product, then close to the detail: to end on it. In these three nobody moves.
+    "action": the camera is still and the person does one everyday thing that shows the strength: two steps toward the
+      camera for a wide cut, the hand that slides along a soft fabric, the bag that opens.
+  Never the same move in two product shots in a row. For a scene that isn't about the product (a place, food being
+  cooked...): "action", with "detail" empty.
+- The first picture shows the WHOLE product ("framing": "product"), from its top to its bottom, its strength well lit and
+  nothing in front of it: the camera comes close by itself. "full" only when the person walks.
 ALWAYS (the AI models break these)
 - Hands never pull, stretch, lift, pinch or bunch the product: it gets deformed. Use pointing, or a hand laid on it.
 - Nobody turns around and the camera never goes around: any side not in the photos would be invented. "Orbit", "from
@@ -124,7 +142,8 @@ _FIVE = {"eyes": _STR, "right_hand": _STR, "left_hand": _STR, "body": _STR, "fac
 _SHOT = _obj({
     "scene": {"type": "integer"}, "purpose": _STR, "feeling": _STR, "meaning": _STR, "start": _obj(_FIVE),
     "beats": {"type": "array", "items": _obj({"on": _STR, "eyes": _STR, "hands": _STR, "body": _STR, "face": _STR})},
-    "shows": _STR, "framing": {"type": "string", "enum": ["close", "medium", "knees", "seated", "full"]},
+    "shows": _STR, "framing": {"type": "string", "enum": ["product", "close", "medium", "knees", "seated", "full"]},
+    "move": {"type": "string", "enum": ["none", "action", *GLIDES]}, "detail": _DETAIL,
     "camera": {"type": "string", "enum": list(MOVES)}, "light": _STR, "person": {"type": "boolean"}, "link": _STR})
 _SHOTS = _obj({"line": _STR, "character": _STR, "shots": {"type": "array", "items": _SHOT}})
 
@@ -138,10 +157,13 @@ are the scene's actor, clothes, place and product: use them as they are and add 
   photos of the actor and the product. One flowing paragraph of 80-150 words, in this order: who (only what
   the facts say), where in the place, the start (the face, the eyes, each hand, the body), the product as "shows"
   says, the framing and the camera's height, the light, and the look: a candid, photorealistic vertical phone photo.
-  Describe only what that framing shows: no feet from the knees up, no face when it is out of the frame. No picture of
+  Describe only what that framing shows: no feet from the knees up, no face when it is out of the frame. Framing
+  "product" is the WHOLE product, from its top edge to its bottom edge, nothing cut off, the person's face out of the
+  frame: trousers from just above the waistband to the shoes, never "from the knees down", even when the "detail" is
+  low or the seller asked for a close-up: the camera comes close to it in the video. No picture of
   the place is sent, so your words make it: always name its walls, its floor and their exact colours and patterns as
   "place_seen" says, the same in every shot, or the ad seems to jump from one place to another.
-  Nothing from the beats: they haven't happened yet. In a "close" or "medium" product shot the camera is close: of the
+  Nothing from the beats: they haven't happened yet. In a "product", "close" or "medium" product shot the camera is close: of the
   place you only see the nearest wall and floor, out of focus, with their colours and patterns. Never its doors,
   arches, plants or depth there.
 "video": for the video model, which starts from that photo.
@@ -149,9 +171,11 @@ are the scene's actor, clothes, place and product: use them as they are and add 
   refuses more): short plain sentences, only what is seen. The spoken words always by their English meaning. First what the person says ("meaning", in quotes)
   and the feeling, and how the shot's "character" carries himself or herself: posture, energy, hands. Then every beat, in order: 'On "...": ' and what the eyes, the hands, the body and the face do, as
   precisely as the director wrote it. End on the last pose, held.
-  For "broll": 50-90 words: what moves, from where to where, how slowly, and that everything else stays still. If the
-  camera moves, it is a small move, the product and the background come closer together, and what the shot shows is
-  still in the frame at the end.
+  For "broll": 50-90 words, by the shot's "move". "follow": the camera hovers close and glides along the "detail", from
+  where it begins to where it ends. "reveal": it starts very close on the "detail", then pulls back to the whole product.
+  "approach": the whole product, then it comes close to the "detail". In these three the person stands still. "action":
+  the camera is still, say what the person does and how the product moves with it. "none": one small, slow camera move,
+  and what the shot shows is still in the frame at the end. Say how slowly, and that everything else stays still.
 
 Never write anything about text on screen, music or sounds. "moves" are gestures added by the app right after your
 "video": don't write them. When "fix" is given, your last version ("before") had these problems: correct them and
@@ -167,10 +191,12 @@ nothing new: you only list REAL problems, each with where it is and what to corr
 A problem is:
 - the prompt contradicts the shot, the facts or the seller: another person, clothes, place, product or detail; a beat
   missing, added or in another order; another hand; another framing or camera;
-- "picture" already shows what happens in the beats, or something that framing can't show;
+- "picture" already shows what happens in the beats, or something that framing can't show. Framing "product" is the WHOLE
+  product, from its top edge to its bottom edge: a "picture" that cuts it, even a close-up the seller asked for, is wrong.
+  That is for the picture only: in the "video" the camera goes close, as the "move" says, and the rest leaves the frame;
 - someone who talks looks or glances away from the camera;
 - a hand pulls, lifts, pinches or stretches the product; the person turns around or the camera goes around;
-- in a product shot both the camera and the person move, or what the shot shows leaves the frame;
+- in a product shot both the camera and the person move, or the "move" or the "detail" isn't the shot's;
 - two sentences of the same prompt contradict each other.
 Not problems: the words given by their meaning in English (the models read English only, and the voice is the seller's
 own recording: never ask for the original words); what the director changed in the seller's scenario because the AI
@@ -255,6 +281,8 @@ async def _ask(pid: str, role: str, system: str, data: dict | str, schema: dict,
     model, reasoning, room = {
         "director": (config.DIRECTOR_MODEL, config.DIRECTOR_REASONING, config.DIRECTOR_MAX_TOKENS),
         "picture check": (config.INSPECTOR_MODEL, "low", 6000),
+        "product": (config.DIRECTOR_MODEL, "low", 4000),             # it must have an eye for what sells
+        "detail": (config.DIRECTOR_MODEL, "low", 3000),
     }.get(role, (config.PROMPT_LLM_MODEL, config.PROMPT_REASONING, config.PROMPT_MAX_TOKENS))
     answer, usage, rid = await llm.achat(system, data if isinstance(data, str) else json.dumps(data, ensure_ascii=False),
                                          images, max_tokens=room, model=model, schema=schema, reasoning=reasoning)
@@ -268,7 +296,10 @@ async def _ask(pid: str, role: str, system: str, data: dict | str, schema: dict,
 
 # ---------------------------------------------------------------- the roles at work
 async def product_look(pid: str, photos: list[str]) -> dict:
-    """What the product's photos show: asked once for the same photos (about $0.001). {} if it can't be told."""
+    """What the product's photos show, and its strengths: asked once for the same photos (about $0.01). {} if it can't
+    be told."""
+    if config.MOCK_MODE or not config.OPENROUTER_API_KEY:
+        return {}
     files = [f for f in (projects.pdir(pid) / p for p in photos[:3]) if f.is_file()]
     if not files:
         return {}
@@ -284,6 +315,37 @@ async def product_look(pid: str, photos: list[str]) -> dict:
             log.warning("product photos not described ad=%s", pid, exc_info=True)
             return {}
     return seen
+
+
+async def strengths(pid: str, photos: list[str]) -> list[str]:
+    """What is worth showing of the product, for Copilot's scenarios. [] if it can't be told."""
+    async with _one_at_a_time(pid):                # the photos may be looked at already (they are, as soon as they arrive)
+        seen = await product_look(pid, photos)
+    return [x["what"] for x in seen.get("strengths") or [] if isinstance(x, dict) and x.get("what")][:3]
+
+
+FIND_ASK = """You find one detail of a product in a picture, for a camera that will move close to it. Give positions as
+fractions of the picture: x from 0 (left) to 1 (right), y from 0 (top) to 1 (bottom). If the detail is there twice (left
+and right), choose the side where it is seen best and stay on it. "begin" is where the detail begins, "end" where it
+ends; the same point twice for something small. "seen": false if it can't really be seen in this picture."""
+_FIND = _obj({"seen": {"type": "boolean"}, **{k: {"type": "number"} for k in ("begin_x", "begin_y", "end_x", "end_y")}})
+
+
+async def find_detail(pid: str, picture: str, detail: dict) -> dict | None:
+    """Where the shot's detail begins and ends in its picture: {"begin": (x, y), "end": (x, y)}. Asked once for the same
+    picture, so a video interrupted is asked for again with the same two images. None: not seen, or it couldn't be told."""
+    key = _key("detail", FIND_ASK, picture, detail)
+    if not (got := await _known(pid, key)):
+        try:
+            got = await _ask(pid, "detail", FIND_ASK, {"the detail": detail}, _FIND, [projects.pdir(pid) / picture])
+            await _remember(pid, key, got)
+        except Exception:  # noqa: BLE001
+            log.warning("detail not found ad=%s picture=%s", pid, picture, exc_info=True)
+            return None
+    at = [got.get(k) for k in ("begin_x", "begin_y", "end_x", "end_y")]
+    if not got.get("seen") or not all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in at):
+        return None
+    return {"begin": (at[0], at[1]), "end": (at[2], at[3])}
 
 
 _BRIEF = ("kind", "said", "action", "pose", "detail", "spot", "mood", "note", "who", "wearing", "place", "product",
@@ -307,6 +369,14 @@ def _clean_shot(s: dict, shot: dict) -> dict | None:
             "camera": s.get("camera") or prompts.camera_for(kind, shot.get("camera") or "static"),
             "beats": [b for b in shot["beats"] if isinstance(b, dict)][:4], "person": shot.get("person") is not False}
     shot.pop("scene", None)
+    what = shot.get("detail") if isinstance(shot.get("detail"), dict) else {}
+    if kind != "broll" or shot.get("move") not in ("action", *GLIDES):
+        shot["move"] = "none"
+    if shot["move"] in GLIDES:
+        if not str(what.get("what") or "").strip() or s.get("camera") or s.get("framing"):
+            shot["move"] = "none"                      # nothing to glide along, or the seller chose how it is filmed
+        else:
+            shot.update(framing="product", camera="static")
     return shot
 
 
@@ -411,7 +481,7 @@ async def direct(pid: str, sid: str, scenes: list[dict]) -> dict:
         return out
     worn = (scenes[j].get("product_seen") or {}).get("worn_on")
     return {**out, **got, "place_seen": scenes[j].get("place_seen") or "", "framing": shot["framing"], "camera": shot["camera"],
-            "person": "yes" if shot["person"] else "no", **({"worn": "no" if worn == "not worn" else "yes"} if worn else {})}
+            "person": "yes" if shot["person"] else "no", "move": shot.get("move") or "none", "detail": shot.get("detail") or {}, **({"worn": "no" if worn == "not worn" else "yes"} if worn else {})}
 
 
 async def scenes_of(pid: str) -> list[dict]:

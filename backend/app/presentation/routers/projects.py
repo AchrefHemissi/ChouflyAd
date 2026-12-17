@@ -15,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from ..deps import current_user, owned_project
 from ..schemas import AskIn, ActorIn, PlaceIn, ProjectUpdate, ScriptIn, SceneActorIn, SceneLibPlaceIn, ScenePlaceIn, TextIn, UseActorIn, UsePlaceIn
 from ...infrastructure import config
-from ...services import actors, assistant, brands, credits, jobs, limits, places, projects, script_writer
+from ...services import actors, assistant, background, brands, credits, crew, jobs, limits, places, projects, script_writer
 from ...services.errors import AppError, for_client
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -82,12 +82,20 @@ def list_projects(user: dict = Depends(current_user)):
     return projects.summaries_for(user["id"])
 
 
+def _look_at_photos(pid: str) -> None:
+    """What the photos show and what is worth showing (#100), known by the time Copilot writes the scenes."""
+    photos = projects.load(pid)["photos"]
+    if photos and not config.MOCK_MODE:
+        background.start(crew.strengths(pid, photos))
+
+
 @router.post("", status_code=201)
 async def create_project(name: str = Form(""), brand: str = Form(""), info: str = Form(""),
                          photos: list[UploadFile] = File(default=[]), user: dict = Depends(current_user)):
     check_photo_count(photos)                   # before the ad is made, so a refusal leaves nothing behind
     p = projects.new_project(name[:120], brand[:120], info[:5000], owner_id=user["id"])
     projects.add_photos(p["id"], await save_photos(p["id"], photos))
+    _look_at_photos(p["id"])
     return projects.view(p["id"])
 
 
@@ -120,6 +128,7 @@ def delete_project(p: dict = Depends(owned_project)):
 @router.post("/{pid}/photos")
 async def add_photos(photos: list[UploadFile] = File(...), p: dict = Depends(owned_project)):
     projects.add_photos(p["id"], await save_photos(p["id"], photos))
+    _look_at_photos(p["id"])
     return projects.view(p["id"])
 
 

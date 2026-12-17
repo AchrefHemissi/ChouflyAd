@@ -244,8 +244,12 @@ WHAT YOU FILL (only what the seller sees on the screen; nothing else exists for 
     shoes and what people wear are shown worn, product shots too (a close shot of them on the person), unless the
     seller asks to see them laid out or hung. Someone talking shows the product while they talk:
     say what they do with their hands and which part of it they point at. Nobody pulls, lifts or stretches the
-    product (the video would deform it): they point at it, wear it, walk in it. In a product shot nothing
-    turns around and the camera never goes around it (the back would be invented): it comes slowly closer. The
+    product (the video would deform it): they point at it, wear it, walk in it. A product scene ("broll") is
+    never just "a close-up" or "a zoom": say WHICH strength of the product we see ("product_strengths" lists them) and
+    how we discover it, in plain words that fit what is said over it: "the camera follows the grey line down the leg",
+    "we start on the gold clasp, then see the whole bag", "he walks and the wide trousers move with him". Another
+    strength, or another way, in each product scene. Nothing turns around and the camera never goes around the product
+    (its back would be invented). The
     person holds, uses, shows, tastes or wears the product, as fits what it is: they only wear what is worn;
   - "note": only for what the seller wants and the other fields can't say (e.g. "the logo stays visible", "the
     red version of the bag"); usually empty;
@@ -429,7 +433,10 @@ def _think(p: dict, data: dict, ctx: dict, lang: str, on_reply=None) -> dict:
                 on_reply(" ".join(words[:k]))
         return got
     talk = _history(messages)
-    text = (f"STATE OF THE AD:\n{json.dumps(_shorten(_state(p, data, ctx)), ensure_ascii=False)}\n\nTHE CHAT SO FAR:\n{talk}\n\n"
+    state = _state(p, data, ctx)
+    if p.get("photos") and state["stage"] not in ("photos", "cards"):       # what its scenarios can show (#100)
+        state["product_card"]["product_strengths"] = background.run(crew.strengths(p["id"], p["photos"]))
+    text = (f"STATE OF THE AD:\n{json.dumps(_shorten(state), ensure_ascii=False)}\n\nTHE CHAT SO FAR:\n{talk}\n\n"
             f"The app's language: {LANGUAGES.get(lang, LANGUAGES['fr'])}. Write every form field in it (never Derja). "
             "Write \"reply\" and \"chips\" in the language and style of the seller's last message. "
             f"Write the scenes' words in the spoken language: {SPOKEN.get(p.get('speech_lang') or '', 'the one the seller uses')}.")

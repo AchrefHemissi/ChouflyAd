@@ -248,6 +248,17 @@ def closer_to_face(picture: Path, min_width: int = 720, framing: str = "") -> bo
     return True
 
 
+def close_up(src: Path, dst: Path, x: float, y: float, part: float = 0.5) -> bool:
+    """A piece of a picture, same shape, `part` of its width, centred on (x, y) (fractions) and kept inside it."""
+    with Image.open(src) as im:
+        w, h = im.size
+        cw, ch = round(w * part), round(h * part)
+        left, top = (min(max(0, round(v * full - size / 2)), full - size) for v, full, size in ((x, w, cw), (y, h, ch)))
+        im.convert("RGB").crop((left, top, left + cw, top + ch)).resize((1080, round(1080 * h / w)), Image.Resampling.LANCZOS) \
+            .save(dst, quality=95)
+    return dst.is_file()
+
+
 def person_only(src: Path, dst: Path) -> bool:
     """The column of a picture where the person stands (3.5 faces wide, full height). False if no face is found."""
     model = _face_model()

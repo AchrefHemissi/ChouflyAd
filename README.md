@@ -190,7 +190,7 @@ default for new ads is `QUALITY` in `.env`. Change any model in `.env` if fal.ai
 | Actor and scene pictures | `google/nano-banana-3` at 2K (scenes: `…/edit`) | the same | ~$0.08 / image (billed by tokens) |
 | Talking clip (lip sync + acting) | `fal-ai/bytedance/omnihuman/v1.5` (1080p, any line length) | `bytedance/omnihuman/v2` | ~$0.16 / s (HD), ~$0.105 / s (Standard); on BytePlus when its keys are set: ~$0.12 and ~$0.07 |
 | Its lips, redrawn on the voice | `fal-ai/sync-lipsync/v3` | the same | ~$0.13 / s |
-| Product shot | `fal-ai/kling-video/v2.5-turbo/pro/image-to-video` | `…/v2.5-turbo/standard/image-to-video` | ~$0.07 / s (HD), ~$0.042 / s (Standard); 5 s or 10 s |
+| Product shot | `fal-ai/kling-video/v2.5-turbo/pro/image-to-video` (filmed between two images) | the same | ~$0.07 / s; 5 s or 10 s |
 | Voice | ElevenLabs speech-to-speech | the same | ~$0.12 / min, from your plan's credits |
 | Scene planning | OpenRouter, `LLM_MODEL` | the same | reported by OpenRouter for each call |
 
@@ -351,15 +351,15 @@ In a terminal: `python -m app.cli costs --days 30`.
 ### Credits: what users spend
 
 Users never see our provider costs. They see **credits**. One credit is worth about $0.02 of what the providers
-charge us. Packs are sized on a **25-second ad** (5 lines of 5 s: 3 talking scenes, 2 product shots), which uses 219
-credits on the first try in Standard and 278 in HD: so one ad = 220 credits.
+charge us. Packs are sized on a **25-second ad** (5 lines of 5 s: 3 talking scenes, 2 product shots), which uses 233
+credits on the first try in Standard and 278 in HD: so one ad = 235 credits.
 
 | Action | Credits |
 |---|---|
 | Voice conversion, per started 10 s of recording (max 30 s a line, 2 min a whole take) | 1 |
 | One image (actor, place or scene) | 4 |
 | Talking clip, its lips redone | 12 per second of voice (HD: 15) |
-| Product shot | 11 (5 s) / 21 (10 s) (HD: 18 / 35) |
+| Product shot | 18 (5 s) / 35 (10 s) |
 | Putting the video together | free |
 
 - **Each step sets its credits aside before it starts.** It keeps them if it succeeds and **gives them back if it
