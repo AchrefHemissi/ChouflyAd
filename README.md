@@ -37,7 +37,7 @@
 <p align="center"><i>A real ad made by the system: 2 photos and 4 lines of the seller's voice in, 19 s of 1080×1920 video out.<br>
 No prompt written by hand. <b>$4.40</b> in provider costs.</i></p>
 
-| 🗣️ **Derja lip-sync** | 🎬 **A crew of AI roles** | 💬 **A chat that builds the ad** | 🧱 **Edit in plain words** | 💸 **Never pays twice** |
+| **Derja lip-sync** | **A crew of AI roles** | **A chat that builds the ad** | **Edit in plain words** | **Never pays twice** |
 |:-:|:-:|:-:|:-:|:-:|
 | The seller's own voice is kept, the lips are redrawn on it | Director, Cameraman, Checker, Inspector, like a real shoot | Copilot fills the forms and writes the scenes | A timeline of layers, no prompting | Credits held first, refunded on failure |
 
@@ -111,7 +111,7 @@ than used) are in **[the full walkthrough](docs/example-baggy-ad.md)**.
 
 ## Highlights
 
-### 💬 Copilot: one sentence in Derja is enough
+### Copilot: one sentence in Derja is enough
 
 The seller adds photos and writes in their own words. Copilot answers in the same language, fills only what is
 missing, writes the scenes, and **offers** each paid step as a button with its price. Nothing costs money until the
@@ -124,7 +124,7 @@ seller taps, and every change has an **Undo**. Code keeps the order of the steps
 
 How it was built: **[Copilot](docs/copilot.md)**.
 
-### 🧱 The ad is a timeline of layers
+### The ad is a timeline of layers
 
 Text, video, scenario, actor, place, voice. The seller edits any layer in plain words and the AI writes the model
 prompts later. A changed scene is marked out of date, with the price to redo it.
@@ -134,7 +134,7 @@ prompts later. A changed scene is marked out of date, with the price to redo it.
 | ![The timeline editor](docs/assets/screens/timeline-editor.png) | ![A scene's scenario card](docs/assets/screens/scenario-card.png) |
 | **The editor.** Live preview, chat and layers side by side. | **A layer's card.** Plain words in, prompts out. |
 
-### 🎬 A crew, not one big prompt
+### A crew, not one big prompt
 
 One AI role decides each part: the Director plans the shots and casts one character, the Cameraman writes the
 picture and video prompts, the Checker and the Inspector catch mistakes **before** the video is paid. The result of a
@@ -144,7 +144,7 @@ real run, an actor picked from three candidates:
 
 [The agents](docs/agents.md) · [The same run, prompt by prompt](docs/example-baggy-ad.md)
 
-### 💸 Cost by design
+### Cost by design
 
 The script is cut into scene kinds and each kind goes to the cheapest model that works. Failed steps are refunded
 and saved answers are reused. The benchmark compares every model combination we tried: **[benchmark](docs/benchmark.md)**.
