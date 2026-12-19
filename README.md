@@ -86,6 +86,35 @@ Arabic, and a cost log of every provider call are built in.
 - **Libraries.** Actors, places and brands are made once, then reused for free in any ad.
 - **Costs in the open.** Every provider call is logged with its request id and checked against fal's bills.
 
+## Example: a real ad, prompt by prompt
+
+<table>
+<tr>
+<td width="240"><img src="docs/assets/example/hares-baggy-ad.gif" width="216" alt="The Hares Baggy ad, 19 seconds"></td>
+<td valign="top">
+
+**Input:** two product photos (black baggy track pants and a compression top) and four lines of the seller's own
+Derja voice. No prompt was written by hand.<br>
+**Output:** a 19-second 1080×1920 ad, in about 20 minutes, for **$4.40** in provider costs.
+
+What the system did on its own:
+
+- **Product look** read the photos and found three strengths a camera can show (the grey piping, the wide legs, the
+  raglan top).
+- **A more realistic actor**: the description asks for real skin (pores, uneven tone, no beauty filter). Three
+  candidates, one picked.
+- **The Director** cast one character for the whole ad and planned every shot, with one gesture on the right words.
+- **The Cameraman** wrote the picture and video prompts; **the Checker** and **the Inspector** found nothing to fix
+  before the video was paid.
+- **OmniHuman** made the acting, **Sync 3** redrew the lips on the seller's voice; **Kling** filmed the product shots.
+
+</td>
+</tr>
+</table>
+
+Every prompt, each step's cost, and **what was not good** (flat light, stiff talking scenes, a clip paid for longer
+than used) are in **[the full walkthrough](docs/example-baggy-ad.md)**.
+
 ## Screenshots
 
 Taken in test mode (free, placeholder pictures and sample product photos), so the preview stays black: the real
