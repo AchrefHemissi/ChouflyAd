@@ -359,7 +359,7 @@ Other admin commands: `python -m app.cli list-users`, `create-user --email …`,
 
 ## Costs and credits
 
-### What each ad costs us
+### What each ad costs
 
 Every call to a paid AI provider writes one line in the `usage_events` table **the moment it finishes**: who it was
 for (the ad's owner), the ad, the step, the provider and model, the provider's **request id**, the units it billed and
@@ -378,7 +378,7 @@ cost = units the provider billed  ×  its price per unit
 - **Confirmed by fal:** every hour, the server compares its fal lines with fal's own billing records (same request
   id) and keeps fal's exact figure. Lines show *measured*, then *confirmed*. Run it by hand with
   `python -m app.cli confirm-costs`. It needs a fal key with billing read access (the BILLING or FULL preset).
-- **In dinars:** `USD_TO_TND` (the BCT rate) plus `BANK_FEE_PCT` (what your bank adds when it pays in dollars).
+- **In dinars:** `USD_TO_TND` (the exchange rate) plus `BANK_FEE_PCT` (what your bank adds when it pays in dollars).
 - **Test mode** writes the same lines with status *test*: nothing is charged, but you see what the ad would have cost.
 - Lines are **kept when an ad or an account is deleted**, because the money was spent. Only the link to the user is
   removed.
@@ -388,11 +388,10 @@ cost = units the provider billed  ×  its price per unit
 every call. Only the emails in `ADMIN_EMAILS` can open it, and they get a "Provider costs" link in the account menu.
 In a terminal: `python -m app.cli costs --days 30`.
 
-### Credits: what users spend
+### Credits: a meter for the steps
 
-Users never see our provider costs. They see **credits**. One credit is worth about $0.02 of what the providers
-charge us. Packs are sized on a **25-second ad** (5 lines of 5 s: 3 talking scenes, 2 product shots), which uses 233
-credits on the first try in Standard and 278 in HD: so one ad = 235 credits.
+Users see **credits**, not provider costs. One credit is about $0.02 of provider cost, so the meter follows the
+real price of each step. An ad of 25 seconds (3 talking scenes, 2 product shots) is about 235 credits.
 
 | Action | Credits |
 |---|---|
@@ -407,23 +406,14 @@ credits on the first try in Standard and 278 in HD: so one ad = 235 credits.
   credits back at startup.
 - If the balance is too low, the step doesn't start, and the user sees how many credits they need and have.
   "Make all images" and "make all clips" check the total first: all or nothing.
-- **Packs** last 12 months. The ones that expire first are spent first. Every new account gets the **trial**
-  (`TRIAL_CREDITS`, 160 by default, one 15-second ad), and an ad made with trial credits gets the **chouflyAd
-  watermark** on its video.
+- New accounts get a small starting balance (`TRIAL_CREDITS`, 160 by default, one 15-second ad); an ad made with it
+  gets a watermark on its video. Credits expire after 12 months, the oldest first.
+- Credits are given by hand for now: `python -m app.cli give-pack --email someone@x.com --pack pro`, or the **Give**
+  button on `/admin`. See an account's credits with `python -m app.cli credits --email someone@x.com`.
+  The amounts are in `backend/app/services/credits.py`.
 
-| Pack | Credits | ≈ 25 s ads | Price | Our cost (worst case) | Margin |
-|---|---:|---:|---:|---:|---:|
-| Essai (trial) | 160 | 1 | free | ≈ 10 TND | — |
-| Starter | 480 | 3 | 59 TND | ≈ 30 TND | ≈ 38% |
-| Pro | 1,280 | 8 | 129 TND | ≈ 80 TND | ≈ 24% |
-| Agence | 3,200 | 20 | 299 TND | ≈ 201 TND | ≈ 18% |
-
-Margins are after 19% VAT and a 2% payment fee, with the dollar at 3.05 TND + 3% bank fee, assuming every credit is used.
-
-Payment isn't built yet. Until it is, give packs by hand:
-`python -m app.cli give-pack --email someone@x.com --pack pro`, or the **Give** button on `/admin`.
-See an account's credits with `python -m app.cli credits --email someone@x.com`.
-Prices and packs are in `backend/app/services/credits.py`.
+If you run it only for yourself, give your account plenty of credits. Taking payments is not built: it is up to
+whoever hosts it.
 
 ### Money we never waste
 
@@ -696,9 +686,8 @@ part is already ready for that (PostgreSQL, row locking on updates). The order: 
 
 ### Not built yet
 
-Payment for credit packs (Konnect / Flouci), phone check for the free trial, email verification at sign-up, usage
-limits per account, a library of consenting Tunisian voice actors, and the final (lawyer-reviewed)
-version of the legal pages.
+Payments, email verification at sign-up, usage limits per account, and a library of consenting Tunisian voice
+actors. See the [roadmap](docs/roadmap.md).
 
 ---
 
