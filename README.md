@@ -35,7 +35,7 @@
 </p>
 
 <p align="center"><i>A real ad made by the system: 2 photos and 4 lines of the seller's voice in, 19 s of 1080×1920 video out.<br>
-No prompt written by hand. <b>$4.40</b> in provider costs.</i></p>
+No prompt written by hand.</i></p>
 
 | **Derja lip-sync** | **A crew of AI roles** | **A chat that builds the ad** | **Edit in plain words** | **Never pays twice** |
 |:-:|:-:|:-:|:-:|:-:|
