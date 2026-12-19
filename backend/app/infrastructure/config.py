@@ -12,7 +12,7 @@ load_dotenv(REPO / ".env")
 # --- Storage -----------------------------------------------------------------
 def _local_dir(name: str, new: Path | None = None, old: Path | None = None) -> Path:
     """backend/<name>; or <name> in the repository folder, where versions before the backend/ folder kept it,
-    while it still holds data and backend/<name> holds none (see README, "Updating")."""
+    while it still holds data and backend/<name> holds none (see docs/setup.md, "Updating from an older version")."""
     new, old = new or ROOT / name, old or REPO / name
     has = lambda d: d.is_dir() and any(p.name != ".keep" for p in d.iterdir())  # noqa: E731
     return old if has(old) and not has(new) else new

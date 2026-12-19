@@ -4,7 +4,7 @@
 #   db        PostgreSQL
 #   1. cp .env.example .env   and fill in SECRET_KEY, POSTGRES_PASSWORD, API keys, MOCK_MODE=0
 #   2. docker compose up -d --build --remove-orphans
-#   3. put a reverse proxy with HTTPS in front of port 8000 (see README, "Deploying")
+#   3. put a reverse proxy with HTTPS in front of port 8000 (see docs/deployment.md)
 #
 # The visitor's real address: Caddy (on the server) reaches nginx through this network's gateway, 10.231.42.1, and
 # nginx has the fixed address 10.231.42.10. nginx believes X-Forwarded-For only from the gateway (Caddy), the

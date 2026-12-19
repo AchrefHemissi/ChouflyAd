@@ -26,7 +26,7 @@ async def lifespan(_: FastAPI):
     if n:
         log.warning("Marked %d ad(s) with steps interrupted by the last shutdown.", n)
     for d in config.OLD_PLACES:
-        log.warning("Using %s (where older versions kept it). Move it into backend/ (README, Updating).", d)
+        log.warning("Using %s (where older versions kept it). Move it into backend/ (docs/setup.md, Updating from an older version).", d)
     if config.SECRET_KEY_IS_DEFAULT:
         log.warning("SECRET_KEY is not set in .env: using a random key kept in the data folder. "
                     "Fine on your own computer; set SECRET_KEY before anyone else uses the app.")
