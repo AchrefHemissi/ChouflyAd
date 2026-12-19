@@ -16,8 +16,7 @@
 </p>
 
 <p align="center">
-  <b>An open-source workflow that turns product photos and a voice in Tunisian Derja into a 9:16 video ad.</b><br>
-  <sub><i>Chouf</i> = look. Built for Tunisian online sellers, in French, English and Arabic.</sub>
+  <b>An open-source workflow that turns product photos and a voice in Tunisian Derja into a 9:16 video ad.</b>
 </p>
 
 <p align="center">
@@ -25,6 +24,7 @@
   <a href="#how-it-works">How it works</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="docs/benchmark.md">Benchmark</a> ·
+  <a href="docs/agents.md">Agents</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#real-mode">Real mode</a> ·
   <a href="docs/README.md">Project notes</a>
@@ -42,7 +42,7 @@ simple e-commerce ad at the lowest cost and effort, and to keep working as the m
 - **Tunisian Derja is not covered by the big companies.** The seller's own voice is kept (speech-to-speech), and the
   lips are redrawn on it. The best lip-sync we found uses **two models**: OmniHuman acts, Sync 3 draws the mouth.
 - **Video looks plastic** when one prompt does everything. Here one AI role decides each part, like a real shoot
-  (Director, Cameraman, Checker, Inspector).
+  (Director, Cameraman, Checker, Inspector): see [the agents](docs/agents.md).
 - **Prompting is hard for sellers.** They edit plain-words layers on a timeline; the AI writes the prompts.
 - **Cost.** The script is cut into scene kinds, each made by the cheapest model that works (about $4-5 for 25 s).
 
