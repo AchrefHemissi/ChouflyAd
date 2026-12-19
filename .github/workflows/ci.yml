@@ -30,23 +30,11 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - name: Install FFmpeg and the font the video uses
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
-      - name: DIAGNOSTIC (temporary) cutting a pause out
-        run: |
-          ffmpeg -version | head -1
-          cd "$RUNNER_TEMP"
-          ffmpeg -loglevel error -y -f lavfi -i sine=f=300:d=1 -f lavfi -i anullsrc=r=44100:cl=mono:d=1.2 -f lavfi -i sine=f=400:d=1 -f lavfi -i anullsrc=r=44100:cl=mono:d=0.3 -f lavfi -i sine=f=500:d=0.5 -filter_complex "[0][1][2][3][4]concat=n=5:v=0:a=1,aresample=44100" -ac 1 rec.wav
-          d() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1"; }
-          echo "source: $(d rec.wav)  (expect 4.0; after cutting 1.2 s of pause down to 0.25 s: about 3.05)"
-          ffmpeg -loglevel error -y -i rec.wav -af "aselect='not(between(t,1.125,2.075))',asetpts=N/SR/TB" A.wav; echo "A current aselect+asetpts: $(d A.wav)"
-          ffmpeg -loglevel error -y -i rec.wav -af "aselect='not(between(t,1.125,2.075))',asetpts=N/SR/TB" -f wav -fflags +bitexact A2.wav; echo "A2 with bitexact: $(d A2.wav)"
-          ffmpeg -loglevel error -y -i rec.wav -af "aselect='not(between(t,1.125,2.075))',asetpts=N/SR/TB" -fps_mode passthrough A3.wav 2>/dev/null; echo "A3 passthrough: $(d A3.wav)"
-          ffmpeg -loglevel error -y -i rec.wav -filter_complex "[0:a]atrim=end=1.125,asetpts=PTS-STARTPTS[x];[0:a]atrim=start=2.075,asetpts=PTS-STARTPTS[y];[x][y]concat=n=2:v=0:a=1[o]" -map "[o]" D.wav; echo "D atrim+concat: $(d D.wav)"
-          ffmpeg -hide_banner -loglevel info -y -i rec.wav -af "aselect='not(between(t,1.125,2.075))',asetpts=N/SR/TB" A.wav 2>&1 | grep -iE 'warn|drop|dup|sync|size=' | head -5
       - name: Install Python packages
         run: pip install -r backend/requirements-dev.txt
       - name: Run the tests
         working-directory: backend
-        run: python -m pytest -q -p no:cacheprovider tests/test_pauses.py
+        run: python -m pytest -q -p no:cacheprovider
 
   frontend:
     name: Frontend tests and build
