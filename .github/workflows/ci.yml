@@ -36,7 +36,8 @@ jobs:
           cd "$RUNNER_TEMP"
           ffmpeg -loglevel error -y -f lavfi -i sine=f=300:d=1 -f lavfi -i anullsrc=r=44100:cl=mono:d=1.2 -f lavfi -i sine=f=400:d=1 -filter_complex "[0][1][2]concat=n=3:v=0:a=1,aresample=44100" -ac 1 rec.wav
           ffprobe -v error -show_entries format=duration -of csv=p=0 rec.wav
-          ffmpeg -hide_banner -nostats -i rec.wav -af silencedetect=noise=-35dB:d=0.4 -f null - 2>&1 | tail -12
+          echo "--- default level:"; ffmpeg -hide_banner -nostats -i rec.wav -af silencedetect=noise=-35dB:d=0.4 -f null - 2>&1 | grep -i silence || echo "(no silence lines)"
+          echo "--- verbose:"; ffmpeg -hide_banner -nostats -loglevel verbose -i rec.wav -af silencedetect=noise=-35dB:d=0.4 -f null - 2>&1 | grep -i silence || echo "(no silence lines)"
       - name: Install Python packages
         run: pip install -r backend/requirements-dev.txt
       - name: Run the tests
