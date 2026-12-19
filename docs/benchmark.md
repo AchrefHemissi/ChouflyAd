@@ -3,7 +3,7 @@
 chouflyAd makes a 9:16 video ad for a Tunisian seller from product photos and the seller's own voice in Derja.
 This page tells how the pipeline changed, what each model combination gave, the problems we met and how each one was
 fixed. Everything below comes from the commits and the code (issue numbers in brackets); lines marked
-**⟨to fill in⟩** are results that were judged by eye and not written down yet.
+**⟨to fill in⟩** are results that were judged by eye and not written down yet. The mouth meter is home-made and only a hint.
 
 > Prices are provider list prices on the dates of the work (Nov–Dec 2026). Models change fast: this page is a
 > snapshot, and `docs/model-watch.md` is the running log of what came out since.
@@ -15,10 +15,10 @@ model documents Tunisian Derja, so each combination was judged on a real Derja l
 
 | # | Combination | Acting | Lips on Derja | Verdict |
 |---|---|---|---|---|
-| 1 | OmniHuman v1.5 / v2 alone (picture + voice → clip) | natural head and body | good, not exact on some sounds ⟨to fill in⟩ | Default since 28 Nov (v2). Kept as the base. |
-| 2 | HeyGen Avatar 6 | actor moved strangely | better lips | Tried 16 Dec (#78), **dropped the next day**: "better lips, but the actor moved strangely". |
-| 3 | Seedance, Veo, Kling LipSync | ⟨to fill in⟩ | ⟨to fill in⟩ | Tried and not kept (#95). |
-| 4 | Kling Avatar v2 Pro, Wan 2.7, InfiniteTalk (open source) | ⟨to fill in⟩ | ⟨to fill in⟩ | Built into `compare-lipsync`, which films the same scene with every model side by side with its price. |
+| 1 | OmniHuman v1.5 / v2 alone (picture + voice → clip) | natural: small gestures, eyes on the camera, product unchanged | close, not exact: mouth meter 0.57 (first test, 16 Dec, #78) | Default since 28 Nov (v2). Kept as the base. |
+| 2 | HeyGen Avatar 6 | strange: points at the trousers, shows the leg, looks down for ~1.5 s, an extra line of piping appeared | better: mouth meter 0.76, and the best lips of the three for the user | Tried 16 Dec (#78), **not kept**: "better lips, but weird acting". Still selectable with `FAL_LIPSYNC_MODEL`. |
+| 3 | Seedance 2.0, Veo 3.1, Kling LipSync | **Seedance:** the best acting and place of all tests (calm, small natural gestures, real courtyard). **Veo:** natural, solid stance, one open hand, same pants as the picture. **Kling LipSync (on top of OmniHuman):** mouth movements still big, sometimes distorted. | **Seedance** speaks its own invented Arabic, not the seller's recording (the docs say the audio is only a reference), so "the voice is totally wrong". **Veo** said the exact Derja words when they were written in the prompt, but the seller's real voice is lost. **Kling LipSync** left the lips close to OmniHuman's. | Tried 16–17 Dec on a Derja line and not kept (#95). Seedance: can't speak Tunisian, kept for a later ticket (#92). Veo: messy teeth and a head that drops after the line; the user judged the result "not good enough" and the seller's own voice is a must. Kling LipSync: no better than OmniHuman, $0.014/s. |
+| 4 | Wan 2.7 | natural, like a real creator: points, hand on the hip, leans in, product unchanged | not measurable by the meter (he tilts his head); not judged by a Derja speaker | Tried once (16 Dec, #78) and set aside when OmniHuman + Sync 3 won. `compare-lipsync` films the same scene with several models side by side with their prices. |
 | 5 | **OmniHuman for the acting, then Sync 3 redraws only the mouth on the seller's voice** | natural (OmniHuman) | **best of all** | **The winner (17 Dec, #95).** |
 
 **Why two models beat one.** The models that act well draw lips that are close but not exact; the models that draw
@@ -100,4 +100,7 @@ wrong without anyone seeing.
 - Videos can still look a bit **plastic**. A better workflow, not a better model, is the plan.
 - **Cinematic quality** is behind pro tools: camera moves are limited to what Kling does between two images.
 - The **final editing layer** (on-screen text, end card, ambience, music) is partly built; generation came first.
+- **Ruled out: the seller films themselves** (Recast and similar models, which swap the actor into the seller's own
+  video). It would give real acting, but a seller who can film the ad doesn't need us. Sellers give photos, words and
+  their voice, nothing more.
 - **Derja lip-sync** is judged by eye and by Tunisian listeners. A written test set would make it measurable. ⟨to fill in⟩
