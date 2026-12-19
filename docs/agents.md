@@ -46,6 +46,8 @@ JSON or an unknown action. Every call is logged on the ad with its role's name a
 
 ### Copilot, the writer
 
+Full story with screenshots: [Copilot](copilot.md).
+
 The chat is the front door of the editor. Code keeps the order of the steps, so the AI never has to remember it:
 
 1. **photos**: asks for the product photos.
