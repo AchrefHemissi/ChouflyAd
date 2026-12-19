@@ -1,8 +1,8 @@
 # Rules for writing code in chouflyAd
 
 These rules are strict. Follow them in every change, however small. If a rule blocks what you're asked to do, say
-so and ask: don't quietly break it. Why the project is built this way: `docs/decisions/` and `README.md` → "For
-developers".
+so and ask: don't quietly break it. Why the project is built this way: `docs/decisions/` and
+`docs/development.md`.
 
 ## Before writing code
 - Read the code you're changing and the code around it first. Follow the patterns already there; don't bring in

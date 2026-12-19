@@ -134,6 +134,7 @@ def test_omnihuman_15_goes_to_byteplus_first_when_its_keys_are_set(monkeypatch):
 def test_omnihuman_v2_goes_to_byteplus_when_its_keys_are_set_else_to_fal(monkeypatch):
     """The same model, about a third cheaper at BytePlus; without BytePlus keys nothing changes."""
     from app.services.providers import byteplus
+    monkeypatch.setattr(config, "FAL_KEY", "x")      # fal must count as available: this must not depend on .env
     monkeypatch.delenv("BYTEPLUS_ACCESS_KEY", raising=False)
     monkeypatch.delenv("BYTEPLUS_SECRET_KEY", raising=False)
     assert [(r.provider.name, r.model) for r in providers.routes("bytedance/omnihuman/v2")] == \

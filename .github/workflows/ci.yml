@@ -1,0 +1,58 @@
+# The same checks as `make check`: backend tests, frontend tests, type check and build.
+# Tests never call a paid service: they run in MOCK_MODE and need no keys.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MOCK_MODE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install FFmpeg and the font the video uses
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+      - name: Install Python packages
+        run: pip install -r backend/requirements-dev.txt
+      - name: Run the tests
+        working-directory: backend
+        run: python -m pytest -q -p no:cacheprovider
+
+  frontend:
+    name: Frontend tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install npm packages
+        working-directory: frontend
+        run: npm ci
+      - name: Run the tests
+        working-directory: frontend
+        run: npm test
+      - name: Type check and build
+        working-directory: frontend
+        run: npm run build

@@ -149,16 +149,21 @@ def pause_cuts(pauses: list[tuple[float, float]], longer_than: float, keep: floa
 
 def shorten_pauses(src: Path, dst: Path, longer_than: float, keep: float, threshold: str = "-35dB") -> Path:
     """The same recording with its long pauses (hesitations, breaths) shortened to `keep` seconds. The words are
-    untouched. Pauses are found like the cuts of a one-take recording (silencedetect), and removed with aselect:
-    both work the same in every ffmpeg version."""
+    untouched. Pauses are found like the cuts of a one-take recording (silencedetect), and the pieces between them
+    are joined again (atrim + concat): aselect left the length unchanged in ffmpeg 8, this works in every version."""
     cuts = pause_cuts(silences(src, threshold, min_len=max(0.18, longer_than)), longer_than, keep)
     if not cuts:
         if src != dst:
             run(["ffmpeg", "-y", "-i", str(src), str(dst)])
         return dst
-    drop = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in cuts)
+    ends = [a for a, _ in cuts] + [None]                # each piece runs from the end of one cut to the start of the next
+    starts = [0.0] + [b for _, b in cuts]
+    pieces = [(s, e) for s, e in zip(starts, ends) if e is None or e - s > 0.001]
+    parts = [f"[0:a]atrim=start={s:.3f}" + (f":end={e:.3f}" if e is not None else "") + f",asetpts=PTS-STARTPTS[p{k}]"
+             for k, (s, e) in enumerate(pieces)]
+    graph = ";".join(parts) + ";" + "".join(f"[p{k}]" for k in range(len(pieces))) + f"concat=n={len(pieces)}:v=0:a=1[out]"
     tmp = dst.with_name(dst.stem + "_tight" + dst.suffix)
-    run(["ffmpeg", "-y", "-i", str(src), "-af", f"aselect='not({drop})',asetpts=N/SR/TB", str(tmp)])
+    run(["ffmpeg", "-y", "-i", str(src), "-filter_complex", graph, "-map", "[out]", str(tmp)])
     tmp.replace(dst)
     return dst
 
