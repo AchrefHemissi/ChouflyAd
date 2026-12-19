@@ -16,44 +16,70 @@
 </p>
 
 <p align="center">
-  <b>Product photos + your voice in Derja → a 9:16 video ad, ready for TikTok, Instagram and Facebook.</b><br>
-  <sub><i>Chouf</i> = look. Made for Tunisian online sellers. In French, English and Arabic.</sub>
+  <b>An open-source workflow that turns product photos and a voice in Tunisian Derja into a 9:16 video ad.</b><br>
+  <sub><i>Chouf</i> = look. Built for Tunisian online sellers, in French, English and Arabic.</sub>
 </p>
 
 <p align="center">
+  <a href="#why-this-exists">Why</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="docs/benchmark.md">Benchmark</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#real-mode">Real mode</a> ·
-  <a href="#costs-and-credits">Costs and credits</a> ·
-  <a href="#deploying-on-a-server">Deploy</a> ·
   <a href="docs/README.md">Project notes</a>
 </p>
 
 ---
 
+## Why this exists
+
+Most AI video apps need skills and repeat the same patterns, so every ad looks alike. chouflyAd tries to make a
+simple e-commerce ad at the lowest cost and effort, and to keep working as the models change. What it found:
+
+- **No single workflow fits every ad, and the models change every few weeks.** So the models are settings
+  (`.env`), prices are read live, and a [model-watch log](docs/benchmark.md) tracks what is new.
+- **Tunisian Derja is not covered by the big companies.** The seller's own voice is kept (speech-to-speech), and the
+  lips are redrawn on it. The best lip-sync we found uses **two models**: OmniHuman acts, Sync 3 draws the mouth.
+- **Video looks plastic** when one prompt does everything. Here one AI role decides each part, like a real shoot
+  (Director, Cameraman, Checker, Inspector).
+- **Prompting is hard for sellers.** They edit plain-words layers on a timeline; the AI writes the prompts.
+- **Cost.** The script is cut into scene kinds, each made by the cheapest model that works (about $4-5 for 25 s).
+
+The whole story, with the models we tried, the numbers and the fixes, is in the **[benchmark](docs/benchmark.md)**.
+It is open source (AGPL-3.0) so others can reuse and update the workflow.
+
 ## How it works
 
 The seller brings photos and their own voice. The AI makes the actor, the scenes and the video.
 
-| | Step | What happens |
-|:-:|---|---|
-| **1** | **Products** | Upload photos and the seller's text (Arabizi, Derja or French is fine). |
-| **2** | **Script** | Paste your Derja text and press *Let's plan the scenes*: the text AI (through OpenRouter) cuts it into scenes. Adjust them. |
-| **3** | **Voice** | Record each line in the browser. ElevenLabs turns it into a pro voice **keeping your Tunisian accent**. |
-| **4** | **Actor** | One AI person, used in every scene. |
-| **5** | **Scenes** | A picture of each scene (actor + the real product), then a lip-synced talking clip or a product shot. |
-| **6** | **Final video** | Everything joined with the voice, on-screen text and optional music. Download the MP4. |
+1. **Product.** Drop the photos and say what you sell.
+2. **Copilot.** A chat asks only what is missing (kind of ad, length, language), then cuts the idea or your text into
+   scenes: **talking** scenes (the actor speaks to the camera) and **product shots** (the product, your voice over it).
+3. **Layers.** The ad is a timeline: text, video, scenario, actor, place, voice. Edit any layer in plain words; a
+   changed scene is marked out of date with the price to redo it.
+4. **Voice.** Record each line in the browser; ElevenLabs makes it a pro voice **keeping your Tunisian accent**.
+5. **Make.** The crew writes the pictures and video directions, each scene is checked against the product's photos
+   before its video is paid, then the lips are redrawn on your voice.
+6. **Export.** Everything joined with the voice, on-screen text and optional music. Download the MP4.
 
-The site has a public homepage (`/`), log in / sign up (`/login`, `/signup`) and the app itself (`/app`), which works
-one step at a time (Retour / Continuer). Everything is in **French, English or Arabic** (language menu in the top
-corner). The app has two styles, picked in **Paramètres** (Settings): **Pro** (a left sidebar with your recent ads
-and help) and **Cool** (the original top bar). Each user only sees their own ads, each step can be redone on its own,
-and the app logs the cost of every ad.
+Sign-up, ads per user, credits (a step's credits are set aside first and given back if it fails), French / English /
+Arabic, and a cost log of every provider call are built in.
+
+### The workflow in one picture
+
+| Scene kind | Made by | About |
+|---|---|---|
+| Pictures (actor, place, scene) | Nano Banana 3 | $0.08 each |
+| Talking clip | OmniHuman (acting), then Sync 3 (lips on your voice) | $0.24-0.29 / s |
+| Product shot | Kling 2.5 Turbo | $0.07 / s |
+| Voice | ElevenLabs speech-to-speech | $0.12 / min |
+| Planning, directing, checking | Claude through OpenRouter | cents per ad |
 
 ### Highlights
 
 - **Your voice, your accent.** Speech-to-speech keeps the Tunisian Derja and the energy of the seller.
-- **Scenes that look like one shoot.** One character and place sheet, one light, a camera move per scene.
+- **Scenes that look like one shoot.** One actor and place, one light, a camera move per scene.
 - **Credits that are fair.** Each step sets its credits aside and gives them back if it fails.
 - **Never paid twice.** A result the provider already billed is collected, never ordered again.
 - **Libraries.** Actors, places and brands are made once, then reused for free in any ad.
