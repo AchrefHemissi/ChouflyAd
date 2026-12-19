@@ -30,6 +30,19 @@
 
 ---
 
+<p align="center">
+  <img src="docs/assets/example/hares-baggy-ad.gif" width="260" alt="A real ad made by chouflyAd: Hares Baggy, 19 seconds">
+</p>
+
+<p align="center"><i>A real ad made by the system: 2 photos and 4 lines of the seller's voice in, 19 s of 1080×1920 video out.<br>
+No prompt written by hand. <b>$4.40</b> in provider costs.</i></p>
+
+| 🗣️ **Derja lip-sync** | 🎬 **A crew of AI roles** | 💬 **A chat that builds the ad** | 🧱 **Edit in plain words** | 💸 **Never pays twice** |
+|:-:|:-:|:-:|:-:|:-:|
+| The seller's own voice is kept, the lips are redrawn on it | Director, Cameraman, Checker, Inspector, like a real shoot | Copilot fills the forms and writes the scenes | A timeline of layers, no prompting | Credits held first, refunded on failure |
+
+---
+
 ## Why this exists
 
 Most AI video apps need skills and repeat the same patterns, so every ad looks alike. chouflyAd tries to make a
@@ -76,11 +89,6 @@ call are built in.
 
 ## Example: a real ad, prompt by prompt
 
-<table>
-<tr>
-<td width="240"><img src="docs/assets/example/hares-baggy-ad.gif" width="216" alt="The Hares Baggy ad, 19 seconds"></td>
-<td valign="top">
-
 **Input:** two product photos (black baggy track pants and a compression top) and four lines of the seller's own
 Derja voice. No prompt was written by hand.<br>
 **Output:** a 19-second 1080×1920 ad, in about 20 minutes, for **$4.40** in provider costs.
@@ -96,26 +104,54 @@ What the system did on its own:
   before the video was paid.
 - **OmniHuman** made the acting, **Sync 3** redrew the lips on the seller's voice; **Kling** filmed the product shots.
 
-</td>
-</tr>
-</table>
+![Frames of the ad: talking scenes and product shots](docs/assets/example/contact-sheet.jpg)
 
 Every prompt, each step's cost, and **what was not good** (flat light, stiff talking scenes, a clip paid for longer
 than used) are in **[the full walkthrough](docs/example-baggy-ad.md)**.
 
-## Screenshots
+## Highlights
 
-Taken in test mode (free, placeholder pictures and sample product photos), so the preview stays black: the real
-clips come from the AI providers in real mode.
+### 💬 Copilot: one sentence in Derja is enough
+
+The seller adds photos and writes in their own words. Copilot answers in the same language, fills only what is
+missing, writes the scenes, and **offers** each paid step as a button with its price. Nothing costs money until the
+seller taps, and every change has an **Undo**. Code keeps the order of the steps and checks every change the AI makes.
 
 | | |
 |:-:|:-:|
-| ![The landing page](docs/assets/screens/landing.png) | ![Copilot asks what is missing, then plans the scenes](docs/assets/screens/copilot-chat.png) |
-| **Landing page.** Photos and your voice in, an ad out. | **Copilot.** Asks only what is missing: kind, length, language. |
+| ![One sentence in Derja, Copilot fills the card and asks the next question](docs/assets/copilot/2-first-message.png) | ![Seven scenes written and placed on the timeline, with Undo](docs/assets/copilot/3-scenes-made.png) |
+| **Understands Derja.** Fills "what is this ad for" and asks the next thing, with tap-able answers. | **Writes the scenes.** They land on the timeline at once, with one step of Undo. |
+
+How it was built: **[Copilot](docs/copilot.md)**.
+
+### 🧱 The ad is a timeline of layers
+
+Text, video, scenario, actor, place, voice. The seller edits any layer in plain words and the AI writes the model
+prompts later. A changed scene is marked out of date, with the price to redo it.
+
+| | |
+|:-:|:-:|
 | ![The timeline editor](docs/assets/screens/timeline-editor.png) | ![A scene's scenario card](docs/assets/screens/scenario-card.png) |
-| **The editor.** The ad is a timeline of layers: text, video, scenario, actor, place, voice. Live preview and chat beside it. | **A layer's card.** The seller writes what happens in plain words; the AI writes the prompts when the scene is made. |
-| ![Video settings](docs/assets/screens/video-settings.png) | |
-| **Video settings.** Kind of ad, length and language, so the AI plans the scenes for them. | |
+| **The editor.** Live preview, chat and layers side by side. | **A layer's card.** Plain words in, prompts out. |
+
+### 🎬 A crew, not one big prompt
+
+One AI role decides each part: the Director plans the shots and casts one character, the Cameraman writes the
+picture and video prompts, the Checker and the Inspector catch mistakes **before** the video is paid. The result of a
+real run, an actor picked from three candidates:
+
+![Three actor candidates and the chosen one](docs/assets/example/actors.jpg)
+
+[The agents](docs/agents.md) · [The same run, prompt by prompt](docs/example-baggy-ad.md)
+
+### 💸 Cost by design
+
+The script is cut into scene kinds and each kind goes to the cheapest model that works. Failed steps are refunded
+and saved answers are reused. The benchmark compares every model combination we tried: **[benchmark](docs/benchmark.md)**.
+
+More screens: [landing page](docs/assets/screens/landing.png) · [video settings](docs/assets/screens/video-settings.png).
+The Copilot shots are from a real run (no paid step tapped); the editor shots are from free test mode, so the
+preview stays black.
 
 ### Architecture
 
