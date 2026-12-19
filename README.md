@@ -12,6 +12,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Vite-2D3034?style=flat-square&logo=typescript&logoColor=4FC1B1&labelColor=1A1C1E">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-database-2D3034?style=flat-square&logo=postgresql&logoColor=4FC1B1&labelColor=1A1C1E">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-compose-2D3034?style=flat-square&logo=docker&logoColor=4FC1B1&labelColor=1A1C1E">
+  <a href="https://github.com/AchrefHemissi/ChouflyAd/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/AchrefHemissi/ChouflyAd/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-2D3034?style=flat-square&labelColor=1A1C1E">
 </p>
 
@@ -160,7 +161,7 @@ ad costs about $4-5 in provider costs. Windows steps, the keys, the models and t
 | [Setup](docs/setup.md) | install, run, test mode, real mode and models |
 | [Using the app](docs/using-the-app.md) | writing a script, tips for good results |
 | [Costs and credits](docs/costs-and-credits.md) | what each call costs, the credits meter, never paying twice |
-| [Development](docs/development.md) | rules for contributors and a tour of the code |
+| [Contributing](CONTRIBUTING.md) · [Development](docs/development.md) | how to help, the rules, and a tour of the code |
 | [Deployment](docs/deployment.md) | putting it on a server, scaling, what is not built |
 | [Data and privacy](docs/data-and-privacy.md) · [Errors and troubleshooting](docs/errors-and-troubleshooting.md) | |
 | [Decisions, concepts, roadmap, security, vision](docs/README.md) | why it is built this way |
