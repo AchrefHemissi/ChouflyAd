@@ -59,6 +59,20 @@ and the app logs the cost of every ad.
 - **Libraries.** Actors, places and brands are made once, then reused for free in any ad.
 - **Costs in the open.** Every provider call is logged with its request id and checked against fal's bills.
 
+## Screenshots
+
+Taken in test mode (free, placeholder pictures and sample product photos), so the preview stays black: the real
+clips come from the AI providers in real mode.
+
+| | |
+|:-:|:-:|
+| ![The landing page](docs/assets/screens/landing.png) | ![Copilot asks what is missing, then plans the scenes](docs/assets/screens/copilot-chat.png) |
+| **Landing page.** Photos and your voice in, an ad out. | **Copilot.** Asks only what is missing: kind, length, language. |
+| ![The timeline editor](docs/assets/screens/timeline-editor.png) | ![A scene's scenario card](docs/assets/screens/scenario-card.png) |
+| **The editor.** The ad is a timeline of layers: text, video, scenario, actor, place, voice. Live preview and chat beside it. | **A layer's card.** The seller writes what happens in plain words; the AI writes the prompts when the scene is made. |
+| ![Video settings](docs/assets/screens/video-settings.png) | |
+| **Video settings.** Kind of ad, length and language, so the AI plans the scenes for them. | |
+
 ### Architecture
 
 ```mermaid
