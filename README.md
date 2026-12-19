@@ -156,6 +156,7 @@ ad costs about $4-5 in provider costs. Windows steps, the keys, the models and t
 | | |
 |---|---|
 | [Benchmark](docs/benchmark.md) | the model combinations we tried, the cost split, the problems and the fixes |
+| [Copilot](docs/copilot.md) | How the chat that builds the ad works, with screenshots |
 | [The agents](docs/agents.md) | Copilot, Product look, Director, Cameraman, Checker, Inspector |
 | [Example run](docs/example-baggy-ad.md) | a real ad, every prompt and cost |
 | [Setup](docs/setup.md) | install, run, test mode, real mode and models |

@@ -28,7 +28,7 @@ docs/
   roadmap.md       what is planned next, in which order, and why
   setup.md, using-the-app.md, costs-and-credits.md, data-and-privacy.md,
   errors-and-troubleshooting.md, development.md, deployment.md    the guides that used to be in the README
-  benchmark.md, agents.md, example-baggy-ad.md                    the models, the AI roles, and a real run
+  benchmark.md, agents.md, copilot.md, example-baggy-ad.md                   the models, the AI roles, and a real run
   decisions/       one file per decision: the problem, what we chose, what we rejected
   concepts/        technical ideas explained from zero (threads, async, nginx, Docker…)
   security/        security audits: what was checked, what was found, what is still open
