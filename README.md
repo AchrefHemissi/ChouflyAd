@@ -12,7 +12,7 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-Vite-2D3034?style=flat-square&logo=typescript&logoColor=4FC1B1&labelColor=1A1C1E">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-database-2D3034?style=flat-square&logo=postgresql&logoColor=4FC1B1&labelColor=1A1C1E">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-compose-2D3034?style=flat-square&logo=docker&logoColor=4FC1B1&labelColor=1A1C1E">
-  <img alt="License: proprietary" src="https://img.shields.io/badge/license-proprietary-2D3034?style=flat-square&labelColor=1A1C1E">
+  <img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-2D3034?style=flat-square&labelColor=1A1C1E">
 </p>
 
 <p align="center">
@@ -664,18 +664,11 @@ version of the legal pages.
 
 ## License
 
-Copyright © 2026 ChouflyAd. All rights reserved.
+Copyright © 2026 Mohamed Achref Hemissi.
 
-This code is proprietary. No one may copy, modify, host, distribute or reuse it, in whole or in part,
-without a written agreement from ChouflyAd. See [LICENSE](LICENSE) (French and English).
-Third-party libraries keep their own licenses. Contributors are listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).
-
-<p align="center">
-  <br>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="frontend/public/img/logo-dark.svg">
-    <img alt="chouflyAd" src="frontend/public/img/logo.svg" width="56">
-  </picture>
-  <br>
-  <sub>chouflyAd · Video ads in Tunisian Derja</sub>
-</p>
+chouflyAd is free software under the [GNU Affero General Public License v3.0](LICENSE). You can use, study,
+change and share it. If you run a modified version as a service for other people, you must publish your changes
+under the same license.
+Third-party libraries keep their own licenses. Note that Remotion (the live preview) has its own license: free for
+companies of up to 3 people, paid from 4 (see [decision 010](docs/decisions/010-remotion-for-the-preview.md)).
+Contributors are listed in [CONTRIBUTORS.md](CONTRIBUTORS.md).

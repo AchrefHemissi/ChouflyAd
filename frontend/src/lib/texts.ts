@@ -104,7 +104,7 @@ export const I18N: Record<string, Record<string, string>> = {
     lp_q3: "Combien coûte une pub ?", lp_a3: "Environ 235 crédits pour une pub de 25 secondes en Standard (280 en HD) : de 22 à 29 TND selon le pack. Le compte gratuit offre 160 crédits : assez pour une pub de 15 secondes.",
     lp_q4: "Puis-je utiliser mes propres photos de produit ?", lp_a4: "Oui : vos photos sont utilisées dans chaque scène. Vérifiez chaque image avant de créer les clips.",
     lp_cta_title: "Prêt pour votre première pub ?", lp_cta_sub: "Créez votre compte et commencez avec les photos de votre produit.",
-    lp_rights: "Tous droits réservés.",
+    lp_rights: "Open source (AGPL-3.0).",
     phone_tag: "Voix : votre accent",
     // --- login / sign up
     auth_login_title: "Bon retour", auth_signup_title: "Créez votre compte",
@@ -324,7 +324,7 @@ export const I18N: Record<string, Record<string, string>> = {
     lp_q3: "How much does an ad cost?", lp_a3: "About 235 credits for a 25-second ad in Standard (280 in HD): 22 to 29 TND depending on the pack. A free account gets 160 credits: enough for a 15-second ad.",
     lp_q4: "Can I use my own product photos?", lp_a4: "Yes: your photos are used in every scene. Check each image before creating the clips.",
     lp_cta_title: "Ready for your first ad?", lp_cta_sub: "Create your account and start with your product photos.",
-    lp_rights: "All rights reserved.",
+    lp_rights: "Open source (AGPL-3.0).",
     phone_tag: "Voice: your accent",
     // --- login / sign up
     auth_login_title: "Welcome back", auth_signup_title: "Create your account",
@@ -543,7 +543,7 @@ export const I18N: Record<string, Record<string, string>> = {
     lp_q3: "كم يكلّف الإعلان؟", lp_a3: "حوالي 235 رصيد لإعلان من 25 ثانية في الجودة العادية (280 في HD): من 22 إلى 29 دينارًا حسب الباقة. الحساب المجاني يمنحك 160 رصيدًا: تكفي لإعلان من 15 ثانية.",
     lp_q4: "هل أستعمل صور منتوجي؟", lp_a4: "إيه: تصاورك يستعملوهم في كل مشهد. ثبّت في كل تصويرة قبل ما تعمل الكليبات.",
     lp_cta_title: "جاهز لإعلانك الأول؟", lp_cta_sub: "أنشئ حسابك وابدأ بصور منتوجك.",
-    lp_rights: "جميع الحقوق محفوظة.",
+    lp_rights: "مفتوح المصدر (AGPL-3.0).",
     phone_tag: "الصوت: لهجتك",
     // --- login / sign up
     auth_login_title: "مرحبًا بعودتك", auth_signup_title: "أنشئ حسابك",
