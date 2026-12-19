@@ -105,9 +105,8 @@ def gain_to(lufs: float | None, target: float = -16.0, most: float = 20.0) -> fl
 
 
 def silences(path: Path, threshold: str = "-35dB", min_len: float = 0.18) -> list[tuple[float, float]]:
-    """The pauses in a recording, as (start, end) in seconds. -loglevel verbose: ffmpeg 8 no longer prints the
-    silencedetect lines at the default level (older versions print them at both)."""
-    r = _sub(["ffmpeg", "-hide_banner", "-nostats", "-loglevel", "verbose", "-i", str(path), "-af",
+    """The pauses in a recording, as (start, end) in seconds."""
+    r = _sub(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af",
                         f"silencedetect=noise={threshold}:d={min_len}", "-f", "null", "-"],
                        capture_output=True, text=True)
     out, start = [], None
